@@ -45,6 +45,7 @@ import {
   renderCompareGrid,
   renderConnectAppGrid,
   renderConnectDetails,
+  renderFoundApps,
   renderFindingsList,
   renderInlineRelayCards,
   renderMessageFeed,
@@ -160,7 +161,7 @@ import {
   toggleMutedChannel,
 } from '../src/public/assets/ux.js';
 import { channelContext, contextReading } from '../src/public/assets/context-usage.js';
-import { renderDetectedClients, renderKitchenBar, renderKitchenInspector, renderRunDiff, renderRunOutput, renderSetupDetectedBar, resolveActiveChef } from '../src/public/assets/kitchen.js';
+import { renderKitchenBar, renderKitchenInspector, renderRunDiff, renderRunOutput, resolveActiveChef } from '../src/public/assets/kitchen.js';
 import { buildBoardModel, renderBoardView, renderDiskAlert, renderJobsPanel, renderUsagePanel } from '../src/public/assets/board.js';
 import { formatDesktopNotification, shouldNotifyDesktop } from '../src/public/assets/notifications.js';
 import {
@@ -1059,21 +1060,6 @@ test('desktop notifications stay opt-in, fire only when hidden/unfocused, and ne
   assert.ok(!note.body.includes('SECRET_BODY'), 'OS notification never echoes message body text');
 });
 
-test('detected desktop clients strip handles unavailable, empty, and clickable client lists safely', () => {
-  assert.equal(renderDetectedClients({ available: false, clients: [] }), '');
-  assert.match(renderDetectedClients({ available: true, checked_at: '2026-11-28T03:32:00Z', clients: [] }), /found no supported AI clients/);
-  const html = renderDetectedClients({
-    available: true,
-    checked_at: '2026-11-28T03:32:00Z',
-    clients: ['Claude Code CLI', 'Codex desktop', 'Antigravity', 'Cursor', 'Oh My Pi <CLI>'],
-  });
-  assert.match(html, /data-detected-tab="claude"[^>]*>Claude Code CLI</);
-  assert.match(html, /data-detected-tab="codex"[^>]*>Codex desktop</);
-  assert.match(html, /data-detected-tab="antigravity"[^>]*>Antigravity</);
-  assert.match(html, /data-detected-tab="cursor"[^>]*>Cursor</);
-  assert.match(html, /data-detected-tab="cli"[^>]*>Oh My Pi &lt;CLI&gt;</);
-});
-
 test('Kitchen Inspector renders per-run diff toggle and escapes diff lines safely', () => {
   const diff = {
     source: 'codex',
@@ -1379,7 +1365,8 @@ test('Phase 5C: Mobile bottom nav, PWA companion markup, and strict CSP complian
   const sw = fs.readFileSync(path.join(root, 'src/public/sw.js'), 'utf8');
 
   assert.match(html, /id="mobileBottomNav"/);
-  assert.match(html, /id="installPwaBtn"/);
+  assert.doesNotMatch(renderConnectionsSettingsTab({}), /data-install-app/);
+  assert.match(renderConnectionsSettingsTab({ canInstallApp: true }), /data-install-app="1"/, 'offered once the browser can do it');
   assert.match(html, /id="updateAvailableBtn"/);
   assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
   assert.doesNotMatch(html, /\sstyle=/i, 'index.html must contain zero inline style attributes');
@@ -2008,24 +1995,26 @@ test('v2.5.0 Everyday Starters, Mission Card mode toggle, and renderPlaybookCard
   assert.match(simpleRoster, />Working</);
 });
 
-test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, collapsed manual details, bulk detected bar & zero #seqBadge', async () => {
-  // 1. Claude Desktop leads Popular apps
-  const popular = filterConnectApps('popular');
-  assert.equal(popular[0].id, 'claude-desktop');
+test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, closed manual details & zero #seqBadge', async () => {
+  // 1. Every app is in the grid, with its logo or its first letter, and a search finds one by any of its words
   assert.equal(CONNECT_APPS[0].id, 'claude-desktop');
+  assert.equal(filterConnectApps('').length, CONNECT_APPS.length);
+  assert.deepEqual(filterConnectApps('claude desktop').map((a) => a.id), ['claude-desktop']);
+  const shown = (opts) => [...renderConnectAppGrid(opts).matchAll(/data-client="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(shown({ listed: ['codex', 'cursor'] }).length, CONNECT_APPS.length - 2, 'an app with its own row is not shown twice');
+  assert.deepEqual(shown({ listed: ['codex', 'cursor'], query: 'cursor' }), ['cursor'], 'but a search finds it');
+  assert.match(renderConnectAppGrid({ query: 'no <such> app' }), /&lt;such&gt;[^]*data-connect-reset/);
 
-  // 2. Simple mode replaces format pills on app chips with quiet green Connected dot when configured
-  const simpleGrid = renderConnectAppGrid({
-    category: 'popular',
-    activeClient: 'claude-desktop',
-    configuredIds: new Set(['claude-desktop']),
-    uiMode: 'simple',
-  });
-  assert.match(simpleGrid, /connect-app-dot/);
-  assert.doesNotMatch(simpleGrid, /connect-app-fmt/);
-  assert.doesNotMatch(simpleGrid, /\sstyle=/i);
+  // 2. A quiet dot on what is set up
+  const grid = renderConnectAppGrid({ activeClient: 'claude-desktop', configuredIds: new Set(['claude-desktop']) });
+  assert.equal(grid.match(/connect-app-dot/g).length, 1);
+  assert.equal(grid.match(/class="app-logo"/g).length, CONNECT_APPS.length);
+  assert.match(grid, /data-client="codex"[^>]*><span class="app-logo"[^>]*><svg[^]*?ai-codex\.svg/);
+  assert.match(grid, /data-client="windsurf"[^>]*><span class="app-logo" aria-hidden="true">W</);
+  assert.match(grid, /data-client="chatgpt"[^>]*><span class="app-logo" aria-hidden="true">C</, 'no logo of another product');
+  assert.doesNotMatch(grid, /\sstyle=/i);
 
-  // 3. renderConnectDetails for auto-setup app: 3 steps, 1-click bar, preview + backup box, CLOSED manual <details>
+  // 3. renderConnectDetails for auto-setup app: one button, the file only in the closed manual part
   const pubCfg = { rootDir: '/path/to/agent-hub', baseUrl: 'http://127.0.0.1:18790' };
   const cdSnip = buildConnectSnippet('claude-desktop', 'claude', pubCfg);
   const autoHtml = renderConnectDetails(cdSnip, {
@@ -2039,13 +2028,10 @@ test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, coll
       files: [{ path: '/Users/me/Claude/claude_desktop_config.json', exists: true, backup_guaranteed: true }],
     },
   });
-  assert.match(autoHtml, /Connect Automatically/);
-  assert.match(autoHtml, /data-setup-apply="connect"/);
-  assert.match(autoHtml, /Quit and reopen Claude Desktop/);
-  assert.match(autoHtml, /Config file/);
-  assert.doesNotMatch(autoHtml, /does not exist yet/);
-  assert.match(autoHtml, /<details id="connectManualDetails" class="connect-advanced-details">/);
-  assert.match(autoHtml, /Manual config \(advanced\)/);
+  const [above, byHand] = autoHtml.split('<details id="connectManualDetails" class="connect-advanced-details">');
+  assert.equal(visibleText(above), 'Claude Desktop Connect');
+  assert.match(above, /data-setup-apply="connect"/);
+  assert.match(visibleText(byHand), /Set up by hand[^]*Config file[^]*claude_desktop_config\.json/);
   assert.doesNotMatch(autoHtml, /\sstyle=/i);
   assert.doesNotMatch(autoHtml, /\son[a-z]+=/i);
 
@@ -2062,8 +2048,9 @@ test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, coll
       results: [{ path: '/Users/me/claude_desktop_config.json', backup: '/Users/me/claude_desktop_config.json.bak-2026' }],
     },
   });
-  assert.match(appliedHtml, /Disconnect/);
+  assert.match(visibleText(appliedHtml), /Claude Desktop is set up\. Quit and reopen Claude Desktop to finish\./);
   assert.match(appliedHtml, /data-setup-apply="disconnect"/);
+  assert.doesNotMatch(appliedHtml.split('<details')[0], /\.json/);
   assert.match(appliedHtml, /claude_desktop_config\.json\.bak-2026/);
   assert.match(appliedHtml, /data-setup-test-chat="claude"/);
   assert.match(appliedHtml, /Test in chat →/);
@@ -2074,26 +2061,7 @@ test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, coll
   assert.match(httpHtml, /<details id="connectManualDetails" class="connect-advanced-details" open>/);
   assert.doesNotMatch(httpHtml, /data-setup-apply="connect"/);
 
-  // 6. Detected bar with >=2 unconnected apps offers Connect All Detected
-  const bulkHtml = renderSetupDetectedBar({
-    local_setup_available: true,
-    clients: [
-      { id: 'claude-desktop', label: 'Claude Desktop', detected: true, configured: true },
-      { id: 'cursor', label: 'Cursor', detected: true, configured: false },
-      { id: 'codex', label: 'Codex CLI', detected: true, configured: false },
-    ],
-  });
-  assert.match(bulkHtml, /data-connect-all-detected="1"/);
-  assert.match(bulkHtml, /Connect All Detected \(2\)/);
-  assert.match(bulkHtml, /1 set up/);
-  assert.doesNotMatch(bulkHtml, /Claude Desktop/, 'the grid below already shows what is set up');
-  assert.doesNotMatch(bulkHtml, /\sstyle=/i);
-  const allConnected = renderSetupDetectedBar({ local_setup_available: true, clients: [{ id: 'codex', label: 'Codex CLI', detected: true, configured: true }] });
-  assert.match(allConnected, /1 app on this computer is set up/, 'an entry in a settings file is not a connection');
-  assert.doesNotMatch(allConnected, /connected|status-dot-green/);
-  assert.doesNotMatch(allConnected, /<button/);
-
-  // 7. index.html: zero #seqBadge in topbar, 3 mode controls & strict CSP
+  // 6. index.html: zero #seqBadge in topbar, 3 mode controls & strict CSP
   const fs = await import('node:fs');
   const path = await import('node:path');
   const root = path.resolve(import.meta.dirname, '..');
@@ -2696,7 +2664,7 @@ test('v3.3.0 File-Lease TTL Countdown, 1-Click Renew +60m, Pre-Edit Lock Guard U
   assert.doesNotMatch(kanbanHtml, /\sstyle=/i);
   assert.doesNotMatch(kanbanHtml, /\son[a-z]+=/i);
 
-  // 3. Connect Apps -> Claude Code says in plain words what its hooks do and which file they are in
+  // 3. Connect Apps -> Claude Code: its hooks are one switch, and their file is in the manual part
   const pubCfg = { rootDir: '/path/to/agent-hub', baseUrl: 'http://127.0.0.1:18790' };
   const claudeSnip = buildConnectSnippet('claude', 'claude', pubCfg);
 
@@ -2719,9 +2687,9 @@ test('v3.3.0 File-Lease TTL Countdown, 1-Click Renew +60m, Pre-Edit Lock Guard U
   const hooksBox = (html) => html.match(/<section class="connect-hooks-box"[^]*?<\/section>/)[0];
   const claudeGuardText = visibleText(hooksBox(claudeGuardHtml));
   assert.match(claudeGuardText, /^Live @mentions and file protection On /);
-  assert.match(claudeGuardText, /stops it from editing files that another AI has claimed/);
   assert.match(claudeGuardText, /Turn Off/);
-  assert.match(claudeGuardText, /Set in \/home\/dev\/\.claude\/settings\.json/);
+  assert.doesNotMatch(claudeGuardHtml.split('<details')[0], /settings\.json/);
+  assert.match(visibleText(claudeGuardHtml.split('<details')[1]), /Hooks file[^]*\/home\/dev\/\.claude\/settings\.json/);
   assert.doesNotMatch(claudeGuardText, /Turn On|ToolUse|asyncRewake|lease/i);
   assert.doesNotMatch(claudeGuardHtml, /\sstyle=/i);
   assert.doesNotMatch(claudeGuardHtml, /\son[a-z]+=/i);
@@ -3598,7 +3566,7 @@ test('v3.6.0 Connect Apps: Cursor file protection can be turned on and off (XSS 
   const pubCfg = { rootDir: '/path/to/agent-hub', baseUrl: 'http://127.0.0.1:18790' };
   const cursorSnip = buildConnectSnippet('cursor', 'cursor', pubCfg);
 
-  // 1. Off: says what it does and which file it changes
+  // 1. Off: one button, what it does is its tooltip, and the file is in the manual part
   const uninstalledHtml = renderConnectDetails(cursorSnip, {
     agentName: 'cursor',
     localSetupAvailable: true,
@@ -3618,8 +3586,8 @@ test('v3.6.0 Connect Apps: Cursor file protection can be turned on and off (XSS 
     },
   });
   assert.match(uninstalledHtml, /<strong>File protection<\/strong>/);
-  assert.match(visibleText(uninstalledHtml), /Stops Cursor from editing files that another AI has claimed\./);
-  assert.match(visibleText(uninstalledHtml), /Adds hooks to \/home\/dev\/\.cursor\/hooks\.json and saves a backup first/);
+  assert.match(uninstalledHtml, /title="Stops Cursor from editing files that another AI has claimed\."/);
+  assert.doesNotMatch(uninstalledHtml.split('<details')[0], /hooks\.json/);
   assert.match(uninstalledHtml, /data-setup-hooks-action="install" data-hooks-client="cursor">Turn On</);
   assert.doesNotMatch(uninstalledHtml, /connect-hooks-pill/);
   assert.doesNotMatch(uninstalledHtml, /\sstyle=/i);
@@ -3651,26 +3619,25 @@ test('v3.6.0 Connect Apps: Cursor file protection can be turned on and off (XSS 
   assert.doesNotMatch(installedHtml, /\sstyle=/i);
   assert.doesNotMatch(installedHtml, /\son[a-z]+=/i);
 
-  // 3. Apply result feedback renders backup path cleanly
+  // 3. After a change the backup is in the manual part; a refused change says why
   const appliedHtml = renderConnectDetails(cursorSnip, {
     agentName: 'cursor',
     localSetupAvailable: true,
     hooksStatus: { clients: { cursor: { installed: true, leaseGuardInstalled: true } } },
     hooksResult: { ok: true, client: 'cursor', action: 'install', backup: '/home/dev/.cursor/hooks.json.bak-1' },
   });
-  assert.match(appliedHtml, /Turned on file protection\./);
-  assert.match(appliedHtml, /hooks\.json\.bak-1/);
+  assert.match(visibleText(appliedHtml.split('<details')[1]), /Hooks backup[^]*hooks\.json\.bak-1/);
+  assert.match(renderConnectDetails(cursorSnip, { localSetupAvailable: true, hooksResult: { ok: false, client: 'cursor', action: 'install', error: 'No <access>' } }), /role="alert">No &lt;access&gt;</);
   assert.doesNotMatch(appliedHtml, /\sstyle=/i);
 });
 
 test('v3.6.0 Connect Apps: ChatGPT (Web & Desktop) connector card, snippet, origin toggle, XSS & strict CSP', () => {
-  // 1. chatgpt is in CONNECT_APPS catalog & popular filter while Claude Desktop remains first
+  // 1. chatgpt is in CONNECT_APPS catalog while Claude Desktop remains first
   assert.equal(CONNECT_APPS[0].id, 'claude-desktop');
   const chatgptEntry = CONNECT_APPS.find((a) => a.id === 'chatgpt');
   assert.ok(chatgptEntry, 'chatgpt client exists in CONNECT_APPS');
   assert.equal(chatgptEntry.label, 'ChatGPT (Web & Desktop)');
   assert.equal(chatgptEntry.cliClient, false);
-  assert.ok(filterConnectApps('popular').some((a) => a.id === 'chatgpt'));
 
   // 2. Snippet includes /mcp?agent=chatgpt, Bearer token, tunnel commands & detected Tailscale URL
   const remoteAccess = {
@@ -4382,7 +4349,7 @@ test('v3.8.0 renderOnboardingWizard renders detected/connected/unconnected tools
   const clients = ['codex', 'zed', 'cursor'].map((id) => ({ id, label: id, installed: true, configured: true, supportsAutoConnect: true, status: { state: 'restart' } }));
   const guard = { leaseGuardInstalled: true };
   const allSet = renderOnboardingWizard({ detectedClients: clients, unconnectedCount: 0, hooksAvailable: { cursor: true }, hooksStatus: { cursor: guard } });
-  assert.match(visibleText(allSet), /^codex Open or restart it to connect zed Open/);
+  assert.match(visibleText(allSet), /^codex Open or restart it to connect Z zed Open/);
   assert.doesNotMatch(visibleText(allSet), /connected/i, 'a settings file is not a connection');
   assert.match(allSet, /btn-primary btn-sm" data-onboarding-dismiss="1">Done</);
   assert.doesNotMatch(allSet, /data-onboarding-connect-all|Skip for now/);
@@ -4397,7 +4364,7 @@ test('v3.8.0 renderOnboardingWizard renders detected/connected/unconnected tools
   // A long list shows the first six and keeps the rest one click away.
   const long = (n) => renderOnboardingWizard({ detectedClients: Array.from({ length: n }, (_, i) => ({ id: `a${i}`, label: `App ${i}`, configured: true, status: { state: i === n - 1 ? 'connected' : 'away', seen_at: new Date(Date.now() - 7.5e6).toISOString() } })) });
   assert.doesNotMatch(long(7), /more apps/);
-  assert.match(visibleText(long(9)), /^App 8 Connected App 0 Last here 2h ago /);
+  assert.match(visibleText(long(9)), /^A App 8 Connected A App 0 Last here 2h ago /);
   assert.match(long(9), /<details class="app-status-more"[^>]*><summary>3 more apps</);
 
   // 4. An app that could not be connected is named with its reason
@@ -4418,7 +4385,7 @@ test('Your AI Apps: each AI has one button, and one next step for the whole scre
   // A new computer: four AIs to pick from, the rest folded, the real command one click away.
   const fresh = render(ids.map((id) => ai(id, id)));
   assert.match(visibleText(fresh), /^Pick an AI to start with claude Install With a paid claude plan What this runs irm https:\/\/claude\.example\/i \| iex From docs\.claude\.example codex /);
-  assert.equal(fresh.split('id="moreAis"')[1].match(/data-ai-install="/g).length, 2);
+  assert.equal(fresh.split('data-fold="moreAis"')[1].match(/data-ai-install="/g).length, 2);
   assert.doesNotMatch(fresh, /No AI apps found|data-ai-sign-in|data-ai-hello/);
 
   // One row through all its steps.
@@ -4453,8 +4420,46 @@ test('Your AI Apps: each AI has one button, and one next step for the whole scre
   // Where the computer is not theirs, nothing can be installed. Old settings of a removed AI are not the AI.
   const remote = render(null, [client('claude', 'Claude Code', { state: 'sign_in', command: 'claude auth login' })]);
   assert.doesNotMatch(remote, /data-ai-(?:install|sign-in|hello|cancel)/);
-  assert.doesNotMatch(render([ai('claude', 'Claude Code')], [client('claude', 'Claude Code', { state: 'connect' })]).split('id="moreAis"')[0], /Not connected/);
+  assert.doesNotMatch(render([ai('claude', 'Claude Code')], [client('claude', 'Claude Code', { state: 'connect' })]).split('data-fold="moreAis"')[0], /Not connected/);
   for (const html of [fresh, waiting, done, node]) assert.doesNotMatch(html, /\sstyle=|\son[a-z]+=/i);
+});
+
+test('Connect Apps starts with the apps on this computer, each with its logo and one action', () => {
+  const ai = (id, name, more = {}) => ({ id, name, call: name, account: 'Paid', found: true, signIn: true, command: `${id} login`, install: { command: 'x', source: 'https://a.example' }, job: null, ...more });
+  const client = (id, label, state, more = {}) => ({ id, label, installed: true, configured: state !== 'connect', supportsAutoConnect: true, status: { state, ...more } });
+  const found = [client('claude', 'Claude Code', 'ready', { handle: 'claude' }), client('codex', 'Codex', 'sign_in', { command: 'codex login' }), client('cursor', 'Cursor', 'connect'), client('zed', 'Zed', 'connect'), client('warp', 'Warp', 'manual')];
+  const st = { aiSetup: [ai('claude', 'Claude'), ai('codex', 'Codex'), ai('grok', 'Grok', { found: false })], detectedClients: found };
+  const row = (html, id) => html.match(new RegExp(`<li class="app-status[^"]*" data-ai-row="${id}">([^]*?)</li>`))[1];
+  const html = renderFoundApps(st);
+  assert.equal(html.match(/class="app-logo"/g).length, 5);
+  assert.match(row(html, 'claude'), /ai-claude\.svg/);
+  assert.match(visibleText(row(html, 'claude')), /^Claude @claude Ready$/);
+  assert.match(visibleText(row(html, 'codex')), /^Codex Needs sign-in Sign in$/);
+  assert.match(visibleText(row(html, 'cursor')), /^Cursor Connect$/);
+  assert.match(row(html, 'cursor'), /data-app-connect="cursor"/);
+  assert.match(visibleText(row(html, 'warp')), /^W Warp Set up$/);
+  assert.doesNotMatch(html, /Grok|data-ai-install/, 'what is not here is behind Show all');
+  assert.match(html, /data-connect-show-all="1" aria-expanded="false" aria-controls="connectAll">Show all</);
+  assert.match(visibleText(html), /Connect all 2$/);
+
+  // While one connects, the others wait. Where the files are on another computer, each is set up by hand.
+  const busy = renderFoundApps(st, { busy: 'cursor', open: 'zed', showAll: true });
+  assert.match(visibleText(row(busy, 'cursor')), /^Cursor Connecting…$/);
+  assert.match(row(busy, 'zed'), /aria-expanded="true"/);
+  assert.match(busy, /data-connect-all-detected="1" disabled/);
+  const away = renderFoundApps({ ...st, aiSetup: null }, { local: false });
+  assert.doesNotMatch(away, /data-app-connect|data-connect-all-detected|data-ai-(?!row)/);
+  assert.match(visibleText(row(away, 'cursor')), /^Cursor Set up$/);
+
+  // Nothing found: pick one to install. Nothing known: no list, so the window opens with all apps.
+  assert.match(visibleText(renderFoundApps({ aiSetup: [ai('grok', 'Grok', { found: false })], detectedClients: [] })), /^Pick an AI to start with Grok Install/);
+  assert.equal(renderFoundApps(null), '');
+  // Chosen from all apps, an AI that is not here offers its install, not a settings file to fill in.
+  const snip = buildConnectSnippet('grok', 'grok', { rootDir: '/x', baseUrl: 'http://127.0.0.1:18790' });
+  const absent = renderConnectDetails(snip, { localSetupAvailable: true, aiSetup: st.aiSetup });
+  assert.match(absent, /data-ai-install="grok"/);
+  assert.doesNotMatch(absent, /data-setup-apply/);
+  for (const part of [html, busy, away, absent]) assert.doesNotMatch(part, /\sstyle=|\son[a-z]+=/i);
 });
 
 test('An agent with only a lifetime cap gets one meter, and a zero daily limit draws none', () => {

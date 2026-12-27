@@ -77,11 +77,9 @@ import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
 import { createKeyRegistry, formatKeyCombo } from './keys.js';
 import {
-  renderDetectedClients,
   renderKitchenBar,
   renderContextMeter,
   renderKitchenInspector,
-  renderSetupDetectedBar,
   resolveActiveChef,
   setDiffCommentHandler,
 } from './kitchen.js';
@@ -159,8 +157,8 @@ import {
   renderCompareDeck,
   renderComposerQuotaStrip,
   renderConnectAppGrid,
-  renderConnectCategories,
   renderConnectDetails,
+  renderFoundApps,
   renderFindingsList,
   renderInlineRelayCards,
   renderLedgerHandoffsList,
@@ -483,13 +481,13 @@ const state = {
   connectClient: 'claude-desktop',
   connectAgent: 'claude',
   connectAgentCustom: false,
-  connectCategory: 'popular',
+  connectOpen: false,
+  connectShowAll: false,
   connectQuery: '',
   connectManualOpen: null,
   setupClientsData: null,
   setupLocalAvailable: true,
   setupPreview: null,
-  setupPreviewLoading: false,
   setupApplying: false,
   setupApplyingAll: false,
   setupApplyResult: null,
@@ -7018,7 +7016,7 @@ function connectSSE() {
     }
   });
   es.addEventListener('providers_updated', () => { if ($('settingsDialog')?.open && state.settingsTab === 'tools') loadSettingsData({ refreshProviders: true }).catch(() => {}); });
-  es.addEventListener('setup_updated', () => { if ($('connectDialog')?.open) { loadSetupClients({ keepApplyResult: true }).catch(() => {}); loadSetupHooks().catch(() => {}); } });
+  es.addEventListener('setup_updated', () => { if ($('connectDialog')?.open) { loadSetupClients({ keepApplyResult: true }).catch(() => {}); loadSetupHooks().catch(() => {}); watchOnboardingApps(); } });
   es.addEventListener('ai_setup_updated', refreshAiSetup);
   es.addEventListener('reachability_updated', (ev) => {
     const d = safeJson(ev), activeCh = composerChannel();
@@ -7907,19 +7905,15 @@ function clearMintedToken() {
   setHidden('mintedTokenBox', true);
 }
 
-function renderDetectedBarUI() {
-  const bar = $('detectedClientsBar');
-  if (!bar || !Array.isArray(state.setupClientsData?.clients)) return;
-  const html = renderSetupDetectedBar(state.setupClientsData, { applyingAll: state.setupApplyingAll });
-  bar.innerHTML = html;
-  bar.classList.toggle('hidden', !html);
-}
+const connectRows = () => renderFoundApps(state.onboarding, {
+  local: state.setupLocalAvailable, busy: state.setupApplyingAll ? 'all' : state.setupApplying ? state.connectClient : '',
+  open: state.connectOpen ? state.connectClient : '', showAll: state.connectShowAll,
+});
 
 function renderConnectBrowser() {
-  if ($('connectCategoryPills')) $('connectCategoryPills').innerHTML = renderConnectCategories(state.connectCategory, state.connectQuery);
-  if ($('connectAppGrid')) {
-    $('connectAppGrid').innerHTML = renderConnectAppGrid({ category: state.connectCategory, query: state.connectQuery, activeClient: state.connectClient, configuredIds: configuredClientIds(), uiMode: state.uiMode });
-  }
+  paintAppRows($('connectFound'), connectRows());
+  for (const id of ['connectAll', 'connectMore']) setHidden(id, !state.connectShowAll);
+  $('connectAppGrid').innerHTML = renderConnectAppGrid({ query: state.connectQuery, activeClient: state.connectOpen ? state.connectClient : '', configuredIds: configuredClientIds(), listed: [...$('connectFound').querySelectorAll('[data-ai-row]')].map((row) => row.dataset.aiRow) });
   setHidden('connectSearchClear', !String(state.connectQuery || '').trim());
 }
 
@@ -7930,16 +7924,16 @@ function renderConnectSnippet() {
   const activeTok = state.mintedToken?.agent_id === agent ? state.mintedToken.token : '';
   const snippet = buildConnectSnippet(state.connectClient, agent, { ...state.publicConfig, remoteAccess: state.remoteAccess }, activeTok);
   const detailEl = $('connectDetailCard');
-  if (!detailEl) return;
+  if (!state.connectOpen) { detailEl.innerHTML = ''; return; }
   preserveFocus(detailEl, '#connectAgentName', () => {
-    detailEl.innerHTML = renderConnectDetails(snippet, {
+    paintAppRows(detailEl, renderConnectDetails(snippet, {
       runnersEnabled: Boolean(state.publicConfig.runnersEnabled), agentName: agent, localSetupAvailable: state.setupLocalAvailable,
-      setupClient: setupClientById(state.connectClient), preview: state.setupPreview, previewLoading: state.setupPreviewLoading,
+      setupClient: setupClientById(state.connectClient), preview: state.setupPreview,
       applying: state.setupApplying, applyResult: state.setupApplyResult, manualOpen: state.connectManualOpen,
       hooksStatus: state.setupHooksData, hooksAvailable: state.setupHooksAvailable, hooksBusy: state.setupHooksBusy,
       hooksResult: state.setupHooksResult, includeAsyncRewake: state.hooksIncludeAsyncRewake,
-      remoteAccess: state.remoteAccess, remoteOriginsBusy: Boolean(state.remoteOriginsBusy),
-    });
+      remoteAccess: state.remoteAccess, remoteOriginsBusy: Boolean(state.remoteOriginsBusy), aiSetup: state.onboarding?.aiSetup,
+    }));
   });
 }
 
@@ -7963,10 +7957,8 @@ function updateConnectAgentInPlace(rawValue) {
 
 async function loadConnectPreview() {
   const clientId = state.connectClient;
-  if (!isAutoSetupClient(clientId) || !state.setupLocalAvailable) { state.setupPreview = null; state.setupPreviewLoading = false; return; }
+  if (!isAutoSetupClient(clientId) || !state.setupLocalAvailable) { state.setupPreview = null; return; }
   const reqId = ++connectPreviewReq;
-  state.setupPreviewLoading = true;
-  if ($('connectDialog')?.open && document.activeElement?.id !== 'connectAgentName') renderConnectSnippet();
   try {
     const res = await postJson('/api/setup/preview', { client: clientId, agent: cleanConnectAgent(), action: 'connect' });
     if (reqId !== connectPreviewReq) return;
@@ -7976,22 +7968,17 @@ async function loadConnectPreview() {
     state.setupPreview = null;
     if (err?.status === 403) state.setupLocalAvailable = false;
   } finally {
-    if (reqId === connectPreviewReq) {
-      state.setupPreviewLoading = false;
-      if ($('connectDialog')?.open) renderConnectSnippet();
-    }
+    if (reqId === connectPreviewReq && $('connectDialog')?.open) renderConnectSnippet();
   }
 }
 
 async function loadSetupClients({ keepApplyResult = false } = {}) {
-  const bar = $('detectedClientsBar');
   try {
     const data = await api('/api/setup/clients');
     if (Array.isArray(data?.clients)) {
       state.setupClientsData = data;
       state.setupLocalAvailable = data.local_setup_available !== false;
       if (!keepApplyResult) state.setupApplyResult = null;
-      renderDetectedBarUI();
       renderConnectBrowser();
       renderConnectSnippet();
       return data;
@@ -7999,13 +7986,6 @@ async function loadSetupClients({ keepApplyResult = false } = {}) {
   } catch {
     state.setupClientsData = null;
     state.setupLocalAvailable = false;
-    if (bar) {
-      try {
-        const html = renderDetectedClients(await api('/api/runner/detected-clients'));
-        bar.innerHTML = html;
-        bar.classList.toggle('hidden', !html);
-      } catch { bar.classList.add('hidden'); }
-    }
     renderConnectBrowser();
     renderConnectSnippet();
   }
@@ -8017,6 +7997,7 @@ async function applyConnectSetup(action = 'connect') {
   if (!isAutoSetupClient(clientId) || state.setupApplying) return;
   state.setupApplying = true;
   state.setupApplyResult = null;
+  renderConnectBrowser();
   renderConnectSnippet();
   try {
     const res = await postJson('/api/setup/apply', { client: clientId, agent: cleanConnectAgent(), action });
@@ -8039,6 +8020,7 @@ async function applyConnectSetup(action = 'connect') {
     state.setupApplying = false;
     renderConnectBrowser();
     renderConnectSnippet();
+    watchOnboardingApps();
   }
 }
 
@@ -8047,7 +8029,7 @@ async function applyConnectAllDetected() {
   const targets = (state.setupClientsData?.clients || []).filter((c) => c?.detected && c.installed !== false && !c.configured).map((c) => c.id);
   if (!targets.length) return;
   state.setupApplyingAll = true;
-  renderDetectedBarUI();
+  renderConnectBrowser();
   try {
     const res = await postJson('/api/setup/apply', { clients: targets, action: 'connect' });
     const results = res?.results || [];
@@ -8064,9 +8046,9 @@ async function applyConnectAllDetected() {
     showToast(err?.message || 'Could not connect all detected apps', 'error', 4000);
   } finally {
     state.setupApplyingAll = false;
-    renderDetectedBarUI();
     renderConnectBrowser();
     renderConnectSnippet();
+    watchOnboardingApps();
   }
 }
 
@@ -8282,19 +8264,24 @@ async function handleWebPushAction(action) {
   }
 }
 
-function selectConnectClient(clientId, { ensureVisible = false } = {}) {
+/** `open`: its settings are shown. Connecting from a row needs the choice only. */
+function selectConnectClient(clientId, { open = true } = {}) {
   if (!clientId) return;
-  Object.assign(state, { connectClient: clientId, connectManualOpen: null, setupApplyResult: null, setupHooksResult: null, setupPreview: null });
+  Object.assign(state, { connectClient: clientId, connectOpen: open, connectManualOpen: null, setupApplyResult: null, setupHooksResult: null, setupPreview: null });
   if (!state.connectAgentCustom) state.connectAgent = defaultConnectHandle(clientId);
-  if (ensureVisible && !filterConnectApps(state.connectCategory, state.connectQuery).some((a) => a.id === clientId)) {
-    state.connectCategory = 'all';
-    state.connectQuery = '';
-    if ($('connectSearchInput')) $('connectSearchInput').value = '';
-  }
   renderConnectBrowser();
   renderConnectSnippet();
+  if (!open) return;
+  $('connectDetailCard').scrollIntoView({ block: 'nearest' });
   loadConnectPreview();
   if (clientId === 'chatgpt' && !state.remoteAccess) loadRemoteAccess();
+}
+
+const connectFromRow = (clientId) => { selectConnectClient(clientId, { open: false }); return applyConnectSetup('connect'); };
+
+function showAllConnectApps(show) {
+  state.connectShowAll = show;
+  renderConnectBrowser();
 }
 
 const renderScopedTokensUI = () => { if ($('scopedTokenList')) $('scopedTokenList').innerHTML = renderScopedTokensList(state.scopedTokens); };
@@ -8313,20 +8300,27 @@ async function loadScopedTokens() {
   }
 }
 
+async function loadConnectApps() {
+  if (!state.onboarding && !isTeammateSession()) showOnboardingStatus(await getOnboardingStatus().catch(() => null));
+  if (!connectRows()) showAllConnectApps(true);
+  if (!isTeammateSession()) watchOnboardingApps();
+}
+
 function openConnectDialog() {
   clearMintedToken();
   $('windowSetup').open = false;
   $('windowSetupForm').reset();
   delete $('windowHandle').dataset.edited;
-  Object.assign(state, { connectManualOpen: null, setupApplyResult: null, setupHooksResult: null, setupPreview: null });
+  Object.assign(state, { connectOpen: false, connectShowAll: false, connectQuery: '', connectManualOpen: null, setupApplyResult: null, setupHooksResult: null, setupPreview: null });
   if (!state.connectAgentCustom) state.connectAgent = defaultConnectHandle(state.connectClient);
   setText('tokenErr', '');
-  if ($('connectSearchInput')) $('connectSearchInput').value = state.connectQuery || '';
+  $('connectSearchInput').value = '';
   renderConnectBrowser();
   renderConnectSnippet();
   refreshWindowSetup();
   $('connectDialog').showModal();
-  loadSetupClients().then(() => loadConnectPreview());
+  loadSetupClients();
+  loadConnectApps();
   loadSetupHooks();
   loadScopedTokens();
   loadRemoteAccess();
@@ -8367,21 +8361,28 @@ function syncStarterParticipants(buckets, selected = selectedStarterIds()) {
   }
 }
 
-let aiFocus = {};
+let rowFocus = {};
+/** Paints a list of apps again, and keeps what is open in it and the button that has the focus. */
+function paintAppRows(box, html) {
+  const open = [...box.querySelectorAll('details[open][data-fold]')].map((d) => d.dataset.fold);
+  const focused = document.activeElement;
+  // A row without a button for a moment, such as while the sign-in is checked, gets the focus back with its next one.
+  if (focused && focused !== document.body) {
+    const row = box.contains(focused) && focused.closest('[data-ai-row], .connect-foot');
+    rowFocus = { box, row: row && (row.dataset.aiRow ? `[data-ai-row="${row.dataset.aiRow}"]` : '.connect-foot'), text: focused.textContent, label: focused.ariaLabel };
+  }
+  box.innerHTML = html;
+  for (const fold of box.querySelectorAll('details[data-fold]')) if (open.includes(fold.dataset.fold)) fold.open = true;
+  if (rowFocus.box !== box || !rowFocus.row) return;
+  const choices = [...box.querySelectorAll(`${rowFocus.row} :is(button, a, summary)`)];
+  (choices.find((el) => el.textContent === rowFocus.text && el.ariaLabel === rowFocus.label) || choices[0])?.focus();
+}
+
 function renderOnboardingWizardUI() {
   const body = $('onboardingBody');
   if (!body) return;
   const selected = selectedStarterIds();
-  const open = [...body.querySelectorAll('details[open][id]')].map((d) => d.id);
-  const focused = document.activeElement;
-  // A row without a button for a moment, such as while the sign-in is checked, gets the focus back with its next one.
-  if (focused && focused !== document.body) aiFocus = { row: focused.closest('#onboardingBody [data-ai-row]')?.dataset.aiRow, text: focused.textContent };
-  body.innerHTML = renderOnboardingWizard(state.onboarding || {}, { connecting: Boolean(state.onboardingConnecting), connectResult: state.onboardingResult, includeLockGuards: state.onboardingIncludeLockGuards !== false, pickAi: state.onboardingPickAi });
-  for (const id of open) $(id)?.setAttribute('open', '');
-  if (aiFocus.row) {
-    const choices = [...body.querySelectorAll(`[data-ai-row="${aiFocus.row}"] :is(button, a, summary)`)];
-    (choices.find((el) => el.textContent === aiFocus.text) || choices[0])?.focus();
-  }
+  paintAppRows(body, renderOnboardingWizard(state.onboarding || {}, { connecting: Boolean(state.onboardingConnecting), connectResult: state.onboardingResult, includeLockGuards: state.onboardingIncludeLockGuards !== false, pickAi: state.onboardingPickAi }));
   syncStarterParticipants(null, selected);
 }
 
@@ -8432,6 +8433,7 @@ async function sayHello(btn) {
   try {
     await postJson('/api/messages', { channel: composerChannel(), sender: activeActor(), kind: 'chat', body: `@${btn.dataset.aiHello} ${HELLO}`, wake: true });
     await handleOnboardingDismiss();
+    $('connectDialog').close();
     switchView('chat');
   } catch (err) {
     showToast(err?.message || 'The message was not sent.', 'error');
@@ -8439,11 +8441,20 @@ async function sayHello(btn) {
   }
 }
 
+const APP_ROW_ACTIONS = {
+  '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
+  '[data-ai-install]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiInstall, 'install')),
+  '[data-ai-sign-in]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiSignIn, 'sign_in')),
+  '[data-ai-cancel]': (b) => runAiStep(b, () => cancelAiSetup(b.dataset.aiCancel)),
+  '[data-ai-hello]': (b) => sayHello(b),
+};
+
 function showOnboardingStatus(status) {
   if (!status || status.ok === false) return;
   const changed = JSON.stringify(status) !== JSON.stringify(state.onboarding);
   state.onboarding = status;
   if (changed && $('onboardingDialog').open) renderOnboardingWizardUI();
+  if (changed && $('connectDialog').open) { renderConnectBrowser(); renderConnectSnippet(); }
 }
 
 let onboardingTimer = 0;
@@ -8452,7 +8463,7 @@ async function watchOnboardingApps() {
   clearTimeout(onboardingTimer);
   if (!document.hidden) showOnboardingStatus(await getOnboardingStatus({ check: true }).catch(() => null));
   const waiting = (state.onboarding?.detectedClients || []).some((c) => ['sign_in', 'restart', 'checking'].includes(c.status?.state));
-  if (waiting && $('onboardingDialog').open) onboardingTimer = setTimeout(watchOnboardingApps, 8000);
+  if (waiting && ($('onboardingDialog').open || $('connectDialog').open)) onboardingTimer = setTimeout(watchOnboardingApps, 8000);
 }
 
 async function openOnboardingWizard({ refresh = true } = {}) {
@@ -8552,11 +8563,7 @@ function bindOnboardingWizardEvents() {
     }
   });
   delegate('onboardingBody', {
-    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
-    '[data-ai-install]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiInstall, 'install')),
-    '[data-ai-sign-in]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiSignIn, 'sign_in')),
-    '[data-ai-cancel]': (b) => runAiStep(b, () => cancelAiSetup(b.dataset.aiCancel)),
-    '[data-ai-hello]': (b) => sayHello(b),
+    ...APP_ROW_ACTIONS,
     '[data-onboarding-connect-all]': () => handleOnboardingConnectAll(),
     '[data-onboarding-protect]': (btn) => handleOnboardingProtect(btn),
     '[data-onboarding-dismiss]': () => handleOnboardingDismiss(),
@@ -9664,7 +9671,7 @@ function renderSettingsModal() {
       remotePairBusy: Boolean(state.remotePairBusy),
       remotePairCode: state.remotePairCode || null,
       webPushBusy: Boolean(state.webPushBusy),
-      webPushStatusMsg: state.webPushStatusMsg || '',
+      webPushStatusMsg: state.webPushStatusMsg || '', canInstallApp: Boolean(state.installPrompt),
     }),
     webhooks: () => renderWebhooksSettingsTab({
       webhook: state.settingsWebhook || {}, testResult: state.webhookTestResult || null,
@@ -9926,6 +9933,7 @@ function bindSettingsDialog() {
       $('settingsDialog').close();
       ({ connect: () => openConnectDialog(), agents: () => openAgentsModal(), onboarding: () => openOnboardingWizard({ refresh: true }) })[b.dataset.settingsOpen]?.();
     },
+    '[data-install-app]': () => installAsApp(),
     '[data-toggle-computer-use]': (b) => handleToggleComputerUse(b.dataset.toggleComputerUse === 'enable'),
     '[data-export-computer-audit]': () => handleExportComputerAudit(),
     '[data-settings-test-telegram]': () => runSettingsTest('/api/bridges/telegram/test', 'telegramTesting', 'telegramTestResult', (res) => `Connected to Telegram bot${res?.bot?.username ? ` @${res.bot.username}` : ''}.`, 'Telegram test failed.'),
@@ -11374,17 +11382,18 @@ function bindEvents() {
   });
   on('connectSearchInput', 'input', (e) => { state.connectQuery = e.target.value || ''; renderConnectBrowser(); });
   on('connectSearchInput', 'keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); const first = filterConnectApps(state.connectCategory, state.connectQuery)[0]; if (first) selectConnectClient(first.id); }
+    if (e.key === 'Enter') { e.preventDefault(); const first = filterConnectApps(state.connectQuery)[0]; if (first) selectConnectClient(first.id); }
   });
-  onClick('connectSearchClear', () => { state.connectQuery = ''; if ($('connectSearchInput')) { $('connectSearchInput').value = ''; $('connectSearchInput').focus(); } renderConnectBrowser(); });
-  delegate('connectCategoryPills', {
-    '[data-connect-cat]': (b) => { state.connectCategory = b.dataset.connectCat || 'popular'; state.connectQuery = ''; if ($('connectSearchInput')) $('connectSearchInput').value = ''; renderConnectBrowser(); },
+  const clearConnectSearch = () => { state.connectQuery = ''; $('connectSearchInput').value = ''; $('connectSearchInput').focus(); renderConnectBrowser(); };
+  onClick('connectSearchClear', clearConnectSearch);
+  delegate('connectFound', {
+    ...APP_ROW_ACTIONS,
+    '[data-app-connect]': (b) => connectFromRow(b.dataset.appConnect),
+    '[data-client]': (b) => selectConnectClient(b.dataset.client, { open: b.ariaExpanded !== 'true' }),
+    '[data-connect-show-all]': () => showAllConnectApps(!state.connectShowAll),
+    '[data-connect-all-detected]': () => applyConnectAllDetected(),
   });
-  delegate('connectAppGrid', {
-    '[data-connect-reset]': () => { state.connectCategory = 'all'; state.connectQuery = ''; if ($('connectSearchInput')) $('connectSearchInput').value = ''; renderConnectBrowser(); },
-    '[data-connect-cat]': (b) => { state.connectCategory = b.dataset.connectCat || 'all'; renderConnectBrowser(); },
-    '[data-client]': (b) => selectConnectClient(b.dataset.client),
-  });
+  delegate('connectAppGrid', { '[data-connect-reset]': clearConnectSearch, '[data-client]': (b) => selectConnectClient(b.dataset.client) });
   on('connectDetailCard', 'input', (e) => { if (e.target?.id === 'connectAgentName') updateConnectAgentInPlace(e.target.value); });
   on('connectDetailCard', 'toggle', (e) => { if (e.target?.id === 'connectManualDetails') state.connectManualOpen = Boolean(e.target.open); }, true);
   on('connectDetailCard', 'change', (e) => {
@@ -11395,6 +11404,7 @@ function bindEvents() {
     if (cc?.installed && state.connectClient === 'claude') applySetupHooks('claude-code', 'install');
   });
   delegate('connectDetailCard', {
+    ...APP_ROW_ACTIONS,
     '[data-toggle-chatgpt-origins]': () => toggleChatGPTOrigins(),
     '[data-setup-hooks-action]': (b) => applySetupHooks(b.dataset.hooksClient || '', b.dataset.setupHooksAction || 'install'),
     '[data-setup-apply]': (b) => applyConnectSetup(b.dataset.setupApply || 'connect'),
@@ -11402,10 +11412,6 @@ function bindEvents() {
     '[data-copy-snippet], #copyConnectBtn': () => copyToClipboard($('connectSnippetCode')?.textContent || '', 'Config snippet copied'),
     '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, b.dataset.copyLabel || 'Setup command copied'),
     '[data-open-byo-models]': () => { $('connectDialog').close(); openAgentsModal(null, 'openai-compat'); },
-  });
-  delegate('detectedClientsBar', {
-    '[data-connect-all-detected]': () => applyConnectAllDetected(),
-    '[data-detected-tab]': (b) => selectConnectClient(b.dataset.detectedTab, { ensureVisible: true }),
   });
   on('tokenMintForm', 'submit', async (e) => {
     e.preventDefault();
@@ -11417,6 +11423,7 @@ function bindEvents() {
       setText('mintedTokenValue', res.token);
       setHidden('mintedTokenBox', false);
       if ($('tokenLabelInput')) $('tokenLabelInput').value = '';
+      state.connectOpen = true; // the setup text with the token in it
       renderConnectSnippet();
       await loadScopedTokens();
       showToast(`Token generated for @${res.record.agent_id}`, 'success');
@@ -11702,17 +11709,18 @@ async function bootstrap(attempt = 1) {
 function initPwaSupport() {
   const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
   if (isHttp && !isDesktopShell(window) && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
-  let deferredPrompt = null;
-  const btn = $('installPwaBtn');
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; btn?.classList.remove('hidden'); });
-  window.addEventListener('appinstalled', () => { deferredPrompt = null; btn?.classList.add('hidden'); showToast('Utazora installed as a standalone app', 'success'); });
-  onClick(btn, async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    try { await deferredPrompt.userChoice; } catch { /* ignore */ }
-    deferredPrompt = null;
-    btn.classList.add('hidden');
-  });
+  const offer = (prompt) => { state.installPrompt = prompt; if ($('settingsDialog').open && state.settingsTab === 'connections') renderSettingsModal(); };
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer(e); });
+  window.addEventListener('appinstalled', () => { offer(null); showToast('Utazora installed as a standalone app', 'success'); });
+}
+
+async function installAsApp() {
+  const prompt = state.installPrompt;
+  if (!prompt) return;
+  state.installPrompt = null;
+  prompt.prompt();
+  await prompt.userChoice?.catch(() => {});
+  renderSettingsModal();
 }
 
 function initToastEnhancer() {

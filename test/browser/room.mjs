@@ -12,6 +12,7 @@ import { chromium, webkit } from 'playwright';
 import { createCheckpoint } from '../../src/git.mjs';
 import { createHubServer } from '../../src/server.mjs';
 import { Keychain, memoryBackend } from '../../src/runners/keychain.mjs';
+import { putCli } from '../fixtures/fake-ai-setup.mjs';
 
 async function withRoom(t, engine, check, mode = 'simple', opts = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'ahub-ui-'));
@@ -31,7 +32,7 @@ async function withRoom(t, engine, check, mode = 'simple', opts = {}) {
     rootDir: root, homeDir: root, setupHomeDir: root, dataDir: path.join(root, 'room'),
     configPath: path.join(root, 'hub.config.json'), skillsHomeDir: root, includeExternalSkills: false,
     autoWakeEnabled: false, runnersEnabled: Boolean(opts.runnersEnabled), bridgeEnabled: false, automationsAutoStart: false,
-    secretKeychain: new Keychain({ backend: memoryBackend() }), ...opts.hub,
+    secretKeychain: new Keychain({ backend: memoryBackend() }), ...(typeof opts.hub === 'function' ? opts.hub(root) : opts.hub),
   });
   const { url } = await hub.listen();
   hub.db.updateWorkspace('default', { cwd: root });
@@ -1600,7 +1601,8 @@ async function pausedAgents({ page, post, url }) {
 
 /** A new user with Claude Code signed in and Codex signed out: what the first screen says, and what a question to Codex does. */
 const signIn = { codex: 'signed_out' };
-const signedOutCli = {
+const signedOutCli = (root) => ({
+  runnerEnv: { PATH: '', HOME: root, USERPROFILE: root, PATHEXT: process.env.PATHEXT, SystemRoot: process.env.SystemRoot },
   autoWakeDetectCliTools: () => ['claude', 'codex'].map((id) => ({ id, found: true })), autoWakeEnabled: true,
   runnerSignInPollMs: 200, runnerCheckSignIn: async (cli) => signIn[cli.provider] || 'signed_in',
   runnerSessionFactory: (provider) => Object.assign(new EventEmitter(), {
@@ -1614,9 +1616,10 @@ const signedOutCli = {
       }, 30);
     },
   }),
-};
+});
 async function signedOut({ page, url, root, db }) {
   signIn.codex = 'signed_out';
+  for (const cli of ['claude', 'codex']) putCli(cli, path.join(root, '.local', 'bin'));
   for (const [file, text] of [['.claude.json', '{"numStartups":3}'], ['.codex/config.toml', 'model = "gpt-5.5"\n'], ['.vibe/skills/a/SKILL.md', 'a']]) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
@@ -1630,10 +1633,10 @@ async function signedOut({ page, url, root, db }) {
   await row('Claude Code').getByText('Ready', { exact: true }).waitFor();
   await page.locator('#onboardingDesc').waitFor();
   await row('Codex').getByText('Needs sign-in').waitFor();
-  await row('Codex').locator('[data-copy-text="codex login"]').waitFor();
-  assert.equal(await rows.count(), 2);
+  await row('Codex').locator('[data-ai-sign-in="codex"]').waitFor();
+  assert.equal(await page.locator('#onboardingBody .app-status:not(details .app-status)').count(), 2, 'the other AIs are folded');
   assert.ok(await fits());
-  await page.locator('#onboardingBody summary').click();
+  await page.locator('#onboardingBody [data-fold="starters"] > summary').click();
   assert.deepEqual(await page.locator('#starterParticipants input').evaluateAll((all) => all.map((i) => i.value)), ['claude']);
   await page.locator('#onboardingBody [data-onboarding-dismiss]').first().click();
   await page.locator('#onboardingDialog').waitFor({ state: 'hidden' });

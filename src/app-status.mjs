@@ -20,8 +20,8 @@ export async function appStatus(app, { apps, reach, agents, signIn }) {
   if (row) {
     const answer = row.auth_paused ? 'signed_out' : await signIn(cli);
     if (answer === 'signed_out') return { state: 'sign_in', command: signInCommand(cli) };
-    // An app that joined by itself is not started a second time, so only its own window can answer.
-    if (!row.external_app && ['listening', 'auto_wake'].includes(row.state)) {
+    // An app that joined by itself and is busy in its own window is not started a second time.
+    if (row.state === 'auto_wake' || (row.state === 'listening' && !row.external_app)) {
       return { state: answer === 'signed_in' ? 'ready' : answer ? 'unchecked' : 'checking', handle: row.id };
     }
   }

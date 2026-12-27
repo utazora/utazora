@@ -624,7 +624,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
 export function renderConnectionsSettingsTab({
   effective = {}, activeWorkspace = null, invites = [], createdInvite = null, creatingInvite = false,
   inviteError = '', isOwner = true, nowMs = Date.now(), remoteAccess = null, togglingChatGPT = false,
-  remoteTunnelBusy = false, remotePairBusy = false, remotePairCode = null, webPushBusy = false, webPushStatusMsg = '',
+  remoteTunnelBusy = false, remotePairBusy = false, remotePairCode = null, webPushBusy = false, webPushStatusMsg = '', canInstallApp = false,
 } = {}) {
   const origins = Array.isArray(remoteAccess?.allowedOrigins) ? remoteAccess.allowedOrigins : Array.isArray(effective.allowedOrigins) ? effective.allowedOrigins : [];
   const kvRows = [
@@ -642,6 +642,7 @@ export function renderConnectionsSettingsTab({
         ${isOwner ? btn('btn-primary btn-xs', 'Open Setup Wizard', 'data-settings-open="onboarding"') : ''}
         ${btn('btn-secondary btn-xs', 'Connect Apps', 'data-settings-open="connect"')}
         ${effective.runnersEnabled ? btn('btn-secondary btn-xs', 'Agents', 'data-settings-open="agents"') : ''}
+        ${canInstallApp ? btn('btn-secondary btn-xs', 'Install App', 'data-install-app="1"') : ''}
       </div>
     </section>
     ${renderTeammateInvitesSection({ invites, createdInvite, creating: creatingInvite, error: inviteError, isOwner, baseUrl: effective.baseUrl || '', reachableUrl: reachableHubUrl({ ...remoteAccess, allowedOrigins: origins }), nowMs })}

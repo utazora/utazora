@@ -11,17 +11,6 @@ import { isActiveClaim } from './ux.js';
 const EFFORT_SHORT = { '': 'Default effort', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', ultra: 'Ultra', max: 'Max' };
 const SPEED_SHORT = { standard: 'Standard', fast: 'Fast', ultrafast: 'Ultrafast' };
 const CONTEXT_SHORT = { default: 'Standard ctx', '1m': '1M context' };
-const CLIENT_TAB_RULES = [
-  ['claude desktop', 'claude-desktop'], ['claude'], ['codex'], [/antigravity|\bagy\b/, 'antigravity'],
-  ['gemini', 'gemini-cli'], ['cursor'], ['windsurf'], [/copilot[ -]cli/, 'copilot-cli'],
-  [/vscode|vs code|copilot/, 'vscode'], ['opencode'], [/trae[ -]cn/, 'trae-cn'], [/\btrae\b|marscode/, 'trae'],
-  [/\bqwen\b/, 'qwen'], [/\bkimi\b|moonshot/, 'kimi'], [/qoder|lingma/, 'qoder'], ['codebuddy'], ['comate'],
-  [/\bgrok\b/, 'grok'], [/\bvibe\b|mistral/, 'vibe'], [/lm ?studio/, 'lmstudio'],
-  [/^(?!.*roo).*cline/s, 'cline'], [/roo[ -]code|\broo\b/, 'roo-code'], [/kilo[ -]code|\bkilo\b/, 'kilo-code'],
-  [/\bzed\b/, 'zed'], [/\bkiro\b/, 'kiro'], [/amazon ?q/, 'amazonq'], [/\bamp\b|sourcegraph/, 'amp'],
-  ['goose'], [/droid|factory/, 'droid'], [/auggie|augment/, 'auggie'], ['continue'],
-  [/junie|jetbrains/, 'junie'], [/\bwarp\b/, 'warp'], ['openhands'], ['hermes'],
-];
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 /** Attribute for a control the hub refuses to a teammate; app.css hides it from them. */
@@ -198,42 +187,6 @@ export function renderKitchenBar({
     `<div class="kitchen-bar-actions">${ctxPill}` +
     `${btn(`btn-secondary btn-xs kitchen-new-session${hasSession ? '' : ' hidden'}`, { 'data-kitchen-reset': c.id, title: `@${c.id} remembers this room from earlier turns. Start again without that.` }, 'New session')}` +
     `${secBtn({ 'data-inspect-agent': c.id, title: `Session, tools and history of @${c.id}` }, `${iconSvg('sliders')} Inspect`)}</div></div>`;
-}
-
-export function mapDetectedClientTab(name) {
-  const s = String(name || '').toLowerCase();
-  const hit = CLIENT_TAB_RULES.find(([pat]) => (typeof pat === 'string' ? s.includes(pat) : pat.test(s)));
-  return hit ? hit[1] || hit[0] : 'cli';
-}
-
-const detectedShell = (headInner, pills) => `<div class="detected-clients-head">${headInner}</div><div class="detected-clients-pills">${pills}</div>`;
-const detectedTitle = (label) => `<span class="detected-clients-title"><strong>${label}</strong></span>`;
-
-/** Render the desktop client's latest local app scan (`GET /api/runner/detected-clients`). */
-export function renderDetectedClients(scan) {
-  if (!scan?.available) return '';
-  const clients = arr(scan.clients);
-  const when = scan.checked_at ? ` · scanned ${formatRelativeTime(scan.checked_at)}` : '';
-  if (!clients.length) return metaSpan(`Desktop scan found no supported AI clients yet${when}.`);
-  const pills = clients.map((name) => btn('kitchen-detect-chip', { 'data-detected-tab': mapDetectedClientTab(name), title: `Show setup snippet for ${name}` }, escHtml(name))).join('');
-  return detectedShell(`${detectedTitle('Detected on this PC')}${metaSpan(when.replace(/^ · /, ''))}`, pills);
-}
-
-/** Connect Apps, above the grid: the apps found on this computer (`GET /api/setup/clients`) that are not set up yet. */
-export function renderSetupDetectedBar(setupData, { applyingAll = false } = {}) {
-  const detected = arr(setupData?.clients).filter((c) => c && c.installed !== false && (c.detected || c.configured));
-  if (!detected.length) return '';
-  const unconnected = detected.filter((c) => c.detected && !c.configured);
-  const configuredCount = detected.filter((c) => c.configured).length;
-  if (!unconnected.length) return `<div class="detected-clients-meta">${detectedTitle(`${plural(configuredCount, 'app')} on this computer ${configuredCount === 1 ? 'is' : 'are'} set up`)}</div>`;
-  const pills = unconnected.map((c) => {
-    const label = String(c.label || c.id || '');
-    return btn('kitchen-detect-chip', { 'data-detected-tab': String(c.id || ''), title: `Select ${label} to connect` }, `<span>${escHtml(label)}</span>`);
-  }).join('');
-  const bulkBtn = setupData.local_setup_available && unconnected.length >= 2
-    ? btn('btn-primary btn-xs', { 'data-connect-all-detected': '1', disabled: applyingAll }, `${iconSvg('plug')}<span>${applyingAll ? 'Connecting…' : `Connect All Detected (${unconnected.length})`}</span>`)
-    : '';
-  return detectedShell(`<div class="detected-clients-meta">${detectedTitle('Found on this computer, not set up yet')}${configuredCount ? metaSpan(`${configuredCount} set up`) : ''}</div>${bulkBtn}`, pills);
 }
 
 let diffCommentHandler = null;

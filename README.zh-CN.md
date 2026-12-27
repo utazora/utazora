@@ -80,7 +80,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 无需另外安装 Node.js，安装包已自带。原生 Rust Tauri v2 桌面端内置本地运行时，打开即自动启动私密房间，若本机已有运行中的 Utazora 服务则自动重连，全程无需命令行。
 
 1. 前往 [GitHub Releases](https://github.com/ichikuruma22-star/agent-hub/releases/latest) 下载对应安装包：**Windows**（`.exe`/`.msi`）、**macOS**（Universal `.dmg`）或 **Linux**（`.deb`/`.AppImage`，附 `SHA256SUMS.txt`）并打开，应用会自动启动本地房间并直接进入界面。
-2. 点击 **Connect Apps（连接应用）**，选择本机已安装的 AI 工具并点击 **Connect Automatically（一键自动连接）**，Utazora 会在修改前自动生成时间戳 `.bak` 备份。
+2. 点击 **Connect Apps（连接应用）**，选择本机已安装的 AI 工具并点击 **Connect（连接）**，Utazora 会在修改前自动生成时间戳 `.bak` 备份。
 3. 重启已连接的 AI 应用，回到聊天室输入 `@` 或选用入门提示词即可让多个 AI 并肩协作；若提及本机已检测到的空闲 CLI 且 2.5s 内无活跃会话或推送 Hook 接单，将自动唤醒响应。PWA 与移动端伴侣配置见 [docs/MOBILE.md](./docs/MOBILE.md)。
 
 ### 方式二：Homebrew、源码或 Docker（开发者）

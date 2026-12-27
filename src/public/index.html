@@ -1374,33 +1374,29 @@
       <div class="modal-head">
         <div>
           <h2 id="connectTitle">Connect Your AI Apps</h2>
-          <p class="modal-desc tight">Pick an app you already use and click Connect. Utazora edits its settings file and keeps a backup.</p>
         </div>
         <button type="button" id="closeConnectBtn" class="ghost-icon-btn" aria-label="Close dialog">
           <span data-icon="close"></span>
         </button>
       </div>
 
-      <div id="detectedClientsBar" class="detected-clients-bar hidden" aria-label="Detected installed AI apps on this computer"></div>
+      <div id="connectFound"></div>
 
-      <div class="connect-controls">
-        <div class="connect-toolbar">
-          <div class="connect-search-shell">
-            <span class="search-icon" data-icon="search"></span>
-            <input id="connectSearchInput" class="connect-search-input" type="search" placeholder="Find an app or model…" aria-label="Search supported apps and models" autocomplete="off" />
-            <button type="button" id="connectSearchClear" class="search-clear hidden" aria-label="Clear app search">&times;</button>
-          </div>
+      <div id="connectAll" class="connect-controls hidden">
+        <div class="connect-search-shell">
+          <span class="search-icon" data-icon="search"></span>
+          <input id="connectSearchInput" class="connect-search-input" type="search" placeholder="Find an app or model…" aria-label="Search supported apps and models" autocomplete="off" />
+          <button type="button" id="connectSearchClear" class="search-clear hidden" aria-label="Clear app search">&times;</button>
         </div>
-        <div id="connectCategoryPills" class="connect-cat-pills" role="group" aria-label="Filter apps by category"></div>
         <div id="connectAppGrid" class="connect-app-grid" role="tablist" aria-label="Supported AI apps and protocols"></div>
       </div>
 
       <div id="connectDetailCard" class="connect-detail-slot"></div>
 
+      <div id="connectMore" class="hidden">
       <details id="windowSetup" class="connect-advanced-details">
         <summary>Give a second window its own @name</summary>
         <form id="windowSetupForm" class="connect-advanced-body">
-          <p class="modal-desc tight">Already connected? Paste these instructions into the other AI window so you can message it separately.</p>
           <div class="window-identity-fields">
             <label>Handle
               <input id="windowHandle" type="text" class="field-input compact" placeholder="atlas-qa" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="windowSetupHint" />
@@ -1446,18 +1442,7 @@
           <div id="scopedTokenList" class="scoped-token-list"></div>
         </section>
       </details>
-
-      <section id="pwaCompanionSection" class="pwa-companion-box" aria-label="Phone and mobile companion">
-        <div class="pwa-companion-head">
-          <div>
-            <h3 class="scoped-tokens-title">Phone and Tablet</h3>
-            <p class="modal-desc tight">Open Utazora on your phone, then choose <strong>Share → Add to Home Screen</strong> (iOS) or <strong>Install app</strong> (Android). Settings → Connections lists the addresses that work.</p>
-          </div>
-          <button type="button" id="installPwaBtn" class="btn-primary btn-xs hidden">Install app</button>
-        </div>
-      </section>
-
-      <p class="connect-footnote mono-meta">Utazora runs on this computer. Your accounts stay in their own apps, and nothing is sent to us.</p>
+      </div>
     </div>
   </dialog>
 
