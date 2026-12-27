@@ -7,6 +7,7 @@ import { escHtml, previewText, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
 import { renderLimitWait } from './plan-limits.js';
 import { renderWorkRow } from './pull-row.js';
+import { outsideIdentity, renderAnswerState, senderHandle } from './outside-ui.js';
 import { ONBOARDING_STARTERS } from './starters.js';
 import {
   findUnansweredWakeTargets,
@@ -1105,7 +1106,7 @@ const ownAppLine = (ids, seq, ch, state, owner) => {
 export function calledAgents(m, state) {
   const human = state.publicConfig?.defaultHuman || 'human';
   const me = state.currentSender || human;
-  if (!m || m.deleted_at || (m.sender !== me && m.sender !== human) || getBlindRound(m) || getCompareTargets(m).length >= 2) return [];
+  if (!m || m.deleted_at || (m.sender !== me && m.sender !== human && !m.meta?.outside) || getBlindRound(m) || getCompareTargets(m).length >= 2) return [];
   const seq = Number(m.seq);
   const later = (state.messages || []).filter((o) => o && !o.deleted_at && o.channel === m.channel && Number(o.seq) > seq && o.kind !== 'status');
   const live = new Set((state.liveRuns || []).filter((r) => r?.agent && (!r.channel || r.channel === m.channel)).map((r) => String(r.agent).toLowerCase()));
@@ -1245,8 +1246,8 @@ export function renderMessageHtml(
   { grouped = false, inThread = false, knownAgents: precomputedKnownAgents = null, agentsById = null, channelsByName = null } = {},
 ) {
   const knownAgents = precomputedKnownAgents || state.agents.map((a) => a.id);
-  const hue = agentHueClass(m.sender);
-  const author = (agentsById ? agentsById.get(m.sender) : state.agents.find((a) => a.id === m.sender)) || { id: m.sender || 'system' };
+  const hue = m.meta?.outside ? 'hue-system' : agentHueClass(m.sender);
+  const author = m.meta?.outside ? { id: m.sender, metadata: { teammate: true } } : (agentsById ? agentsById.get(m.sender) : state.agents.find((a) => a.id === m.sender)) || { id: m.sender || 'system' };
   const card = ['handoff', 'decision', 'alert', 'proposal'].includes(m.kind);
   const recorded = m.delivered_to?.map((d) => d.agent) || [];
   const declared = m.edited_at ? m.to || [] : [...(m.to || []), ...(m.mentions || [])];
@@ -1278,7 +1279,7 @@ export function renderMessageHtml(
     ? btn(
         'reply-quote',
         `data-open-thread="${m.reply_to}"`,
-        `<span>↳ #${m.reply_to}${m.reply_preview ? ` @${escHtml(m.reply_preview.sender)}` : ''}</span>` +
+        `<span>↳ #${m.reply_to}${m.reply_preview ? ` ${escHtml(senderHandle(m.reply_preview.sender))}` : ''}</span>` +
         (m.reply_preview?.preview ? `<span class="reply-quote-text">${escHtml(previewText(m.reply_preview.preview))}</span>` : ''),
       )
     : '';
@@ -1361,6 +1362,7 @@ export function renderMessageHtml(
   const callRingsHtml = renderCallRings(m, state);
   const workHtml = isBlindSealedReply || m.deleted_at || isTeammateView(state) ? ''
     : renderWorkRow(m, { agents: m.meta?.work ? state.handoverAgents?.(m.channel) : [], nameOf: (id) => state.agents.find((a) => a.id === id)?.display_name || id });
+  const answerHtml = renderAnswerState(m, { owner: !isTeammateView(state), seal: SEAL });
 
   const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderMarkdown(m.body, knownAgents)}</div>`;
   const bodyBlock = state.editingSeq === m.seq
@@ -1406,14 +1408,14 @@ export function renderMessageHtml(
     return `<article class="thread-item msg-card ${hue} ${m.seq === state.threadData?.root?.seq ? 'is-root' : ''}${isBlindSealedReply ? ' is-blind-sealed' : ''}${isSpeaking ? ' is-speaking' : ''}" data-seq="${m.seq}">
       <div class="thread-item-head">
         <div class="msg-head">
-          ${senderIdentity(m.sender, state)}<span class="mono-meta">${btn('seq-link', `data-jump-seq="${m.seq}" data-jump-ch="${escHtml(m.channel)}" title="Show #${m.seq} in the room"`, `#${m.seq}`)} · ${escHtml(formatTime(m.created_at))}</span>
+          ${outsideIdentity(m) || senderIdentity(m.sender, state)}<span class="mono-meta">${btn('seq-link', `data-jump-seq="${m.seq}" data-jump-ch="${escHtml(m.channel)}" title="Show #${m.seq} in the room"`, `#${m.seq}`)} · ${escHtml(formatTime(m.created_at))}</span>
           ${direction}${kindBadge}${severityBadge}${compareBadge}${editedDetail(m)}
         </div>
         <div class="thread-actions" role="toolbar" aria-label="Thread message actions">
           ${readAloudBtn}${ackActBtn}${copyMsgBtn}${moreBtn}
         </div>
       </div>
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${limitHtml}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${callRingsHtml}${wakeStripHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${limitHtml}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${answerHtml}${callRingsHtml}${wakeStripHtml}
       ${reactionsHtml ? `<div class="msg-footer">${reactionsHtml}</div>` : ''}
     </article>`;
   }
@@ -1441,7 +1443,7 @@ export function renderMessageHtml(
     isFindMatch ? 'is-find-match' : '', isFindActive ? 'is-find-active' : '',
   ].filter(Boolean).join(' ');
   const msgHeadHtml = hideHead ? '' : `<div class="msg-head">
-    ${senderIdentity(m.sender, state)}
+    ${outsideIdentity(m) || senderIdentity(m.sender, state)}
     <span class="mobile-seq-meta"><span class="mobile-seq-num">#${m.seq} · </span>${escHtml(formatTime(m.created_at))}</span>
     ${direction}${chBadge}${kindBadge}${severityBadge}${pinnedBadge}${compareBadge}${editedDetail(m)}
   </div>`;
@@ -1453,14 +1455,14 @@ export function renderMessageHtml(
     <div class="msg-avatar-col">${grouped ? '<span class="agent-swatch-bar" aria-hidden="true"></span>' : avatar(author, null, 'message', state.publicConfig.defaultHuman)}</div>
     <div class="msg-content">
       ${replyQuote}${msgHeadHtml}
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${limitHtml}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${limitHtml}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${answerHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
     </div>
     <div class="msg-actions" role="toolbar" aria-label="Message actions">${feedActions}</div>
   </article>`;
 }
 
 const isTeammateView = (state) => state?.publicConfig?.currentActor?.role === 'teammate';
-const isAiMessage = (m, state) => Boolean(m.sender && m.sender !== 'system' && m.sender !== (state?.publicConfig?.defaultHuman || 'human'));
+const isAiMessage = (m, state) => Boolean(m.sender && !m.meta?.outside && m.sender !== 'system' && m.sender !== (state?.publicConfig?.defaultHuman || 'human'));
 
 /** What the "…" button on a message offers: everything not worth a button on every row. */
 const turnRefAttrs = (meta) => `data-checkpoint-from="${escHtml(meta?.checkpoint_before || '')}" data-checkpoint-to="${escHtml(meta?.checkpoint_after || '')}"`;
@@ -1830,7 +1832,7 @@ function senderIdentity(id, state) {
 const FOLDABLE_KINDS = new Set(['chat', 'handoff']);
 
 function isIntermediateAiHandoff(m, humanIds) {
-  if (!m || m.deleted_at || m.pinned) return false;
+  if (!m || m.deleted_at || m.pinned || m.meta?.outside || m.meta?.outside_answer) return false;
   const sender = String(m.sender || '').trim().toLowerCase();
   if (!sender || sender === 'system' || humanIds.has(sender)) return false;
   if (m.meta?.human === true || m.meta?.human_teammate === true) return false;
@@ -1987,7 +1989,7 @@ export function renderMessageFeed(messages, state) {
     const prevMs = prev ? Date.parse(prev.created_at) : 0;
     const curMs = Date.parse(m.created_at);
     const grouped = Boolean(
-      prev && prev.sender === m.sender && prev.channel === m.channel && !m.reply_to && !m.subject &&
+      prev && prev.sender === m.sender && prev.channel === m.channel && !m.reply_to && !m.subject && !m.meta?.outside &&
       !m.meta?.blind_round && !m.meta?.blind_sealed && !m.meta?.blind_round_id && m.kind === 'chat' &&
       !Number.isNaN(prevMs) && !Number.isNaN(curMs) && curMs - prevMs < 180_000,
     );
@@ -3183,6 +3185,8 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
   const acks = listOf('pending_acks').map((m) => messageItem(m, `${nyHandle(m.sender)} is waiting for your ack`, 'Open Message'));
   const mentions = listOf('unread_mentions').map((m) => messageItem(m, `${nyHandle(m.sender)} mentioned you`, 'Open Message'));
 
+  const answers = listOf('outside_answers').map((m) => messageItem(m, `${nyHandle(m.sender)}’s answer for ${m.service === 'github' ? 'GitHub' : escHtml(String(m.service))} is ready`, 'Open Answer'));
+
   const paused = listOf('paused_agents').map((p) => {
     const id = String(p.agent);
     const eid = escHtml(id);
@@ -3257,7 +3261,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
   });
 
   const markRead = mentions.length > 1 ? btn('btn-ghost-xs', 'data-ny-mark-read="1"', 'Mark mentions as read') : '';
-  const groups = nyGroup('Waiting on you', [...computer, ...relays, ...tools, ...proposals, ...acks, ...mentions, ...paused], markRead)
+  const groups = nyGroup('Waiting on you', [...computer, ...relays, ...tools, ...proposals, ...answers, ...acks, ...mentions, ...paused], markRead)
     + nyGroup('Ready to review', [...blind, ...worktrees])
     + nyGroup('Notices', [...usage, ...blockedScopes, ...leases]);
   const inUse = listOf('unmerged_worktrees').filter((wt) => wt.in_progress).map((wt) => `<code>${escHtml(String(wt.branch || wt.id))}</code>`);

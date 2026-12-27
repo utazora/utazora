@@ -6,7 +6,7 @@ import { isDesktopShell } from './ux.js';
 import { APPROVAL_LABELS, formatRelativeTime, plural, PROVIDER_NAMES } from './views.js';
 import { renderTelegramBridgeCard } from './automations-ui.js';
 
-const SETTINGS_TABS = [['general', 'General'], ['looks', 'Appearance'], ['tools', 'AI Tools & Updates'], ['safety', 'Safety & Approvals'], ['connections', 'Connections'], ['webhooks', 'Telegram & Webhooks'], ['data', 'Data & Backups']];
+const SETTINGS_TABS = [['general', 'General'], ['looks', 'Appearance'], ['tools', 'AI Tools & Updates'], ['safety', 'Safety & Approvals'], ['connections', 'Connections'], ['webhooks', 'Messages & Alerts'], ['data', 'Data & Backups']];
 const UPDATE_INTERVALS = [[6, 'Every 6 hours'], [12, 'Every 12 hours'], [24, 'Daily (24 hours)'], [168, 'Weekly (7 days)']];
 const UPDATE_PROVIDERS = ['claude', 'codex', 'antigravity'].map((id) => [id, PROVIDER_NAMES[id]]);
 const APPROVAL_MODES = ['ask', 'auto_safe', 'auto-edits', 'plan', 'read-only'].map((id) => [id, `${APPROVAL_LABELS[id]}${id === 'ask' ? ' (recommended)' : ''}`]);
@@ -670,7 +670,7 @@ export function renderConnectionsSettingsTab({
 
 export function renderWebhooksSettingsTab({
   webhook = {}, testResult = null, saving = false, testing = false,
-  telegramBridge = null, telegramTestResult = null, telegramSaving = false, telegramTesting = false, channels = [],
+  telegramBridge = null, telegramTestResult = null, telegramSaving = false, telegramTesting = false, channels = [], outsideHtml = '',
 } = {}) {
   const cfg = webhook && typeof webhook === 'object' ? webhook : {};
   const enabled = Boolean(cfg.enabled);
@@ -678,7 +678,9 @@ export function renderWebhooksSettingsTab({
   const hasToken = Boolean(cfg.has_token);
   const events = new Set(Array.isArray(cfg.events) ? cfg.events : ['proposal', 'blocked', 'budget', 'mention']);
 
-  return `<form class="settings-card" data-settings-webhook-form="1" autocomplete="off">
+  return `${outsideHtml}
+    ${renderTelegramBridgeCard({ bridge: telegramBridge || {}, channels, testResult: telegramTestResult, saving: telegramSaving, testing: telegramTesting })}
+    <form class="settings-card" data-settings-webhook-form="1" autocomplete="off">
       ${cardHead('<h3>Webhook Alerts</h3>', 'Posts the events you pick to ntfy, Slack, Discord, Telegram or your own URL. It never sends whole conversations.', settingsSwitch('enabled', enabled))}
       <div class="form-grid two-col">
         <label class="field-label"><span>Provider</span><select class="field-select" name="kind" data-webhook-kind="1">${optTags(WEBHOOK_PROVIDERS, kind)}</select></label>
@@ -701,8 +703,7 @@ export function renderWebhooksSettingsTab({
         ${btn('btn-secondary btn-xs', testing ? 'Sending test…' : 'Send Test', `data-settings-test-webhook="1"${testing ? ' disabled' : ''}`)}
         <button type="submit" class="btn-primary btn-xs"${saving ? ' disabled' : ''}>${saving ? 'Saving…' : 'Save'}</button>
       </div>
-    </form>
-    ${renderTelegramBridgeCard({ bridge: telegramBridge || {}, channels, testResult: telegramTestResult, saving: telegramSaving, testing: telegramTesting })}`;
+    </form>`;
 }
 
 export function renderDataSettingsTab({ dbStats = {}, backups = [], system = null, lastBackup = null } = {}) {

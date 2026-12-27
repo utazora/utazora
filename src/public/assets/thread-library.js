@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { language, t, tn } from './i18n.js';
 import { escHtml, previewText } from './markdown.js';
 import { iconSvg } from './icons.js';
+import { senderHandle } from './outside-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const key = (ws) => `ahub_saved_threads_v1:${ws}`;
@@ -29,13 +30,13 @@ export function toggleSavedThread(storage, workspace, id) {
 export function threadRow(item, saved, room) {
   const label = item.pending ? t('Pending proposal') : item.interrupted ? t('Interrupted') : '';
   const snippet = item.answers >= 2 || (item.matched === item.seq && item.title === item.preview)
-    ? '' : `<span class="thread-snippet">@${escHtml(item.match_sender)} · ${escHtml(previewText(item.preview))}</span>`;
+    ? '' : `<span class="thread-snippet">${escHtml(senderHandle(item.match_sender))} · ${escHtml(previewText(item.preview))}</span>`;
   return `<div class="thread-entry"><div class="thread-summary">` +
     `<button type="button" class="thread-open" data-open="${item.seq}">` +
     `<span class="thread-meta"><span class="thread-room">#${escHtml(room)}</span>${label ? `<span class="thread-pending">${label}</span>` : ''}` +
     `<time datetime="${escHtml(item.updated)}">${escHtml(dateFmt.format(new Date(item.updated)))}</time></span>` +
     `<strong>${escHtml(previewText(item.title) || t('Thread #{n}', { n: item.seq }))}</strong>${snippet}` +
-    `<span class="thread-stats">${t('Started by @{name}', { name: escHtml(item.sender) })} · ${tn(item.replies, '{n} reply', '{n} replies')}</span></button>` +
+    `<span class="thread-stats">${t('Started by {name}', { name: escHtml(senderHandle(item.sender)) })} · ${tn(item.replies, '{n} reply', '{n} replies')}</span></button>` +
     `${item.answers >= 2 ? `<button type="button" class="btn-secondary btn-xs" data-mask="${item.seq}">${t('Compare without names')}</button>` : ''}</div>` +
     `<div class="thread-tools">` +
     `<button type="button" class="ghost-icon-btn" data-save="${item.seq}" aria-label="${t('Save thread #{n}', { n: item.seq })}" title="${saved ? t('Remove from saved') : t('Save on this browser')}" aria-pressed="${saved}">${iconSvg('bookmark')}</button>` +
