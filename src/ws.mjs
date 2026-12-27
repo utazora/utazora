@@ -1,4 +1,4 @@
-// The part of the WebSocket protocol (RFC 6455) the terminals need: text both ways, no extensions.
+// The part of the WebSocket protocol (RFC 6455) the terminals and the live page need: text both ways, pictures out, no extensions.
 import crypto from 'node:crypto';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -35,7 +35,7 @@ function frame(opcode, payload) {
 
 /**
  * Finishes the handshake. The caller has already checked who is asking.
- * @returns {{ send(text: string): void, close(code?: number, reason?: string): void, waiting: number, open: boolean } | null}
+ * @returns {{ send(data: string | Buffer): void, close(code?: number, reason?: string): void, waiting: number, open: boolean } | null}
  */
 export function acceptWebSocket(req, socket, head, { maxBytes = 1_048_576, onMessage, onClose = () => {} }) {
   const key = String(req.headers['sec-websocket-key'] || '');
@@ -137,8 +137,8 @@ export function acceptWebSocket(req, socket, head, { maxBytes = 1_048_576, onMes
   if (head?.length) queueMicrotask(() => read(head));
 
   return {
-    send(text) {
-      if (open) socket.write(frame(1, Buffer.from(text)));
+    send(data) {
+      if (open) socket.write(typeof data === 'string' ? frame(1, Buffer.from(data)) : frame(2, data));
     },
     close,
     get waiting() {

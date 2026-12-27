@@ -19,6 +19,7 @@ import { appStatus } from './app-status.mjs';
 import { AutoWakeEngine } from './auto-wake.mjs';
 import { AgentBusBridge, TELEGRAM_TOKEN_KEY, TelegramBridge } from './bridge.mjs';
 import { createBrowserCdpManager } from './browser-cdp.mjs';
+import { createBrowserLive } from './browser-live.mjs';
 import { createKeepAwake } from './keep-awake.mjs';
 import { createPairingCodeStore, createRemoteTunnelManager } from './remote-tunnel.mjs';
 import { createWebPushManager } from './web-push.mjs';
@@ -2783,7 +2784,7 @@ function createOwnedHubServer(options, config, roomLock) {
 
   const withBrowserShot = async (extra) => {
     const shot = await browserCdp.screenshot();
-    return { ...extra, screenshotDataUrl: shot.dataUrl, console: browserCdp.console({ limit: 30 }) };
+    return { ...extra, url: browserCdp.status().url, screenshotDataUrl: shot.dataUrl, console: browserCdp.console({ limit: 30 }) };
   };
 
   const formatBrowserChatBody = (body, pageUrl) => {
@@ -3641,7 +3642,7 @@ function createOwnedHubServer(options, config, roomLock) {
       if (pathname === '/api/browser/screenshot') {
         const shot = await browserCdp.screenshot({ fullPage: sp.get('fullPage') === '1' || sp.get('full_page') === '1' });
         return {
-          ok: true, url: shot.url, title: shot.title, viewport: shot.viewport,
+          ok: true, url: browserCdp.status().url, title: shot.title, viewport: shot.viewport,
           screenshotDataUrl: shot.dataUrl, console: browserCdp.console({ limit: 30 }),
         };
       }
@@ -3664,6 +3665,7 @@ function createOwnedHubServer(options, config, roomLock) {
         selector: b.selector, text: b.text, clear: Boolean(b.clear), submit: Boolean(b.submit),
       }),
     };
+    if (/click|type/.test(pathname)) browserLive.requireUse(req);
     if (shotActions[pathname]) return withBrowserShot(await shotActions[pathname](await readJsonBody(req)));
     if (pathname === '/api/browser/inspect') {
       const b = await readJsonBody(req);
@@ -3675,7 +3677,7 @@ function createOwnedHubServer(options, config, roomLock) {
     const MAX_ANNOTATED_PNG_BYTES = 6 * 1024 * 1024;
     const body = await readJsonBody(req, 9 * 1024 * 1024);
     const curStatus = browserCdp.status();
-    const pageUrl = String(body.url || curStatus.url || '').trim().slice(0, 2048);
+    const pageUrl = browserCdp.hideParams(String(body.url || curStatus.url || '').trim().slice(0, 2048));
     const pageTitle = String(body.title || curStatus.title || '').trim().slice(0, 200);
     const rawTo = Array.isArray(body.to) ? body.to : typeof body.to === 'string' && body.to.trim() ? body.to.trim().split(/[,\s]+/) : [];
     const toList = rawTo.map((t) => String(t || '').trim().replace(/^@/, '')).filter(Boolean);
@@ -3695,7 +3697,7 @@ function createOwnedHubServer(options, config, roomLock) {
     const posted = postAndBroadcast({
       channel: normalizeChannel(body.channel || 'general'), sender: config.defaultHuman, to: toList, kind: 'chat',
       subject: pageTitle ? `Design note: ${pageTitle}`.slice(0, 160) : 'Browser design note',
-      body: formatBrowserChatBody(body, pageUrl), screenshots,
+      body: browserCdp.hideParams(formatBrowserChatBody(body, pageUrl)), screenshots,
       meta: {
         actor: actor === 'human' ? 'human' : 'api', browser_inspect: true,
         ...(pageUrl ? { browser_url: pageUrl } : {}),
@@ -6179,15 +6181,24 @@ function createOwnedHubServer(options, config, roomLock) {
     onChange: () => broadcastEvent('terminals_changed', {}, null, true),
   });
 
+  const browserLive = createBrowserLive({
+    ...options.browserLive, browser: browserCdp,
+    isOwnerPage: (req) => authenticateRequest(req)?.actor === 'human', isLocal: isDirectLoopbackRequest,
+    remote: { read: () => readHubMetaJson('browser_remote') === true, write: (on) => writeHubMetaJson('browser_remote', on) },
+    screens: () => ptyTerminals.screens(), blockedPorts: () => [serverPort],
+    onChange: (page) => broadcastEvent('browser_changed', page, null, true),
+  });
+
   const prefixDispatchers = [
     ['/api/files/', handleFileRoutes],
     ['/api/terminals', (c) => ptyTerminals.handleHttp(c, readJsonObject)],
     ['/api/git/', handleGitRoutes],
     ['/api/terminal/', handleTerminalRoutes],
+    ['/api/browser/live', (c) => browserLive.handleHttp(c, readJsonObject)],
     ['/api/browser/', handleBrowserRoutes],
   ];
 
-  const server = http.createServer({ shouldUpgradeCallback: ptyTerminals.wantsUpgrade }, async (req, res) => {
+  const server = http.createServer({ shouldUpgradeCallback: (req) => ptyTerminals.wantsUpgrade(req) || browserLive.wantsUpgrade(req) }, async (req, res) => {
     try {
       if (!isValidHost(req)) return sendJson(res, 403, { error: 'Forbidden host header' });
       if (!isValidOrigin(req)) return sendJson(res, 403, { error: 'Cross-origin request rejected' });
@@ -6278,7 +6289,7 @@ function createOwnedHubServer(options, config, roomLock) {
   if (typeof server.shouldUpgradeCallback === 'function') {
     server.on('upgrade', (req, socket, head) => {
       if (!isValidHost(req)) return refuseWebSocket(socket, 403, 'Forbidden host header');
-      ptyTerminals.handleUpgrade(req, socket, head);
+      (browserLive.wantsUpgrade(req) ? browserLive : ptyTerminals).handleUpgrade(req, socket, head);
     });
   }
 
@@ -6336,6 +6347,7 @@ function createOwnedHubServer(options, config, roomLock) {
       await automationEngine?.shutdown().catch(() => {});
       await terminalManager?.shutdown().catch(() => {});
       await ptyTerminals.shutdown();
+      browserLive.shutdown();
       await browserCdp?.close().catch(() => {});
       computerUse?.close();
       await aiSetup.close();

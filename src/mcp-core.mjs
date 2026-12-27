@@ -2236,11 +2236,11 @@ const TOOL_HANDLERS = {
   },
 
   hub_browser_open: (ctx, a) =>
-    ctx.requireBrowser().open({ url: a.url, width: a.width, height: a.height, allowRemote: Boolean(a.allow_remote ?? a.allowRemote) }),
+    ctx.requireBrowser().open({ url: a.url, width: a.width, height: a.height, allowRemote: Boolean(a.allow_remote ?? a.allowRemote), by: ctx.caller }),
   hub_browser_snapshot: (ctx, a) => ctx.requireBrowser().snapshot({ maxNodes: a.max_nodes ?? a.maxNodes }),
-  hub_browser_click: (ctx, a) => ctx.requireBrowser().click({ selector: a.selector, x: a.x, y: a.y }),
+  hub_browser_click: (ctx, a) => ctx.requireBrowser().click({ selector: a.selector, x: a.x, y: a.y, by: ctx.caller }),
   hub_browser_type: (ctx, a) =>
-    ctx.requireBrowser().type({ selector: a.selector, text: a.text, clear: Boolean(a.clear), submit: Boolean(a.submit) }),
+    ctx.requireBrowser().type({ selector: a.selector, text: a.text, clear: Boolean(a.clear), submit: Boolean(a.submit), by: ctx.caller }),
   hub_browser_console: (ctx, a) => ctx.requireBrowser().console({ limit: a.limit, level: a.level, clear: Boolean(a.clear) }),
 
   async hub_browser_screenshot(ctx, args) {

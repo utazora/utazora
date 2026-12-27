@@ -4324,7 +4324,7 @@ button.room-sun:active { transform: scale(0.94); }
   transition: background 120ms var(--ease), color 120ms var(--ease), border-color 120ms var(--ease);
 }
 .ui-mode-btn:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
-[data-ui-mode="simple"] [data-dev-only="1"], [data-ui-mode="simple"] .kitchen-bar-empty,
+[data-ui-mode="simple"] [data-dev-only="1"]:not(.has-page), [data-ui-mode="simple"] .kitchen-bar-empty,
 [data-actor-role="teammate"] [data-owner-only="1"],
 [data-ui-mode="simple"] .msg-rail .seq-link, [data-ui-mode="simple"] .mobile-seq-num,
 [data-ui-mode="simple"] [data-ledger-tab="handoffs"],
@@ -4332,8 +4332,7 @@ button.room-sun:active { transform: scale(0.94); }
 [data-ui-mode="simple"] .connect-detail-fmt,
 .review-note:empty,
 .topbar-right > :is(#popoutChannelBtn, #chatFiltersToggle, #memoryBtn, #splitViewBtn, #soundToggleBtn, #inspectorToggleBtn, #exportReplayBtn),
-[data-ui-mode="simple"] #relayModeBtn:not(.is-review),
-[data-ui-mode="simple"] #browserDrawerBtn, [data-ui-mode="simple"] #browserDrawer {
+[data-ui-mode="simple"] #relayModeBtn:not(.is-review) {
   display: none;
 }
 
@@ -8763,3 +8762,95 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
   .auth-page[open] { grid-template-columns: minmax(0, 420px); align-content: safe center; gap: 24px; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
   .auth-page .room-painting { width: min(62vw, 32vh); justify-self: center; }
 }
+
+/* === The live page in the browser panel === */
+.browser-nav { display: flex; gap: 2px; }
+.browser-nav:not(:has(> :not(.hidden))) { display: none; }
+.browser-nav .is-forward .icon { transform: scaleX(-1); }
+.browser-nav button:disabled { opacity: 0.35; cursor: default; }
+#browserOutsideLink { display: inline-flex; align-items: center; justify-content: center; color: inherit; }
+#browserOutsideLink.hidden { display: none; }
+
+.browser-stage-wrap { display: flex; align-items: center; overflow: hidden; }
+.browser-stage { --page-w: 100%; height: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.browser-canvas { max-width: min(100%, var(--page-w)); max-height: 100%; transform-origin: 0 0; }
+.browser-stage-wrap.is-fit { padding: 0; }
+.browser-canvas.hidden { display: none; }
+.browser-stage-placeholder { max-height: 100%; overflow: auto; border: 0; }
+.browser-sites { display: grid; width: 100%; margin-top: 14px; border-top: 1px solid var(--border); }
+.browser-sites.hidden { display: none; }
+.browser-site { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; padding: 10px 6px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text-primary); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.browser-site strong { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.browser-site span { flex: none; color: var(--text-secondary); font-family: var(--font-mono); font-size: 12px; }
+.browser-site:hover { background: var(--bg-surface-hover); }
+
+.browser-line { display: flex; align-items: center; gap: 8px; flex: none; min-height: 36px; padding: 4px 14px; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 12px; }
+.browser-line.hidden { display: none; }
+.browser-line-text { display: flex; flex: 1 1 0; align-items: center; gap: 8px; min-width: 0; }
+.browser-line-text > span:not(.browser-line-dot, .is-notice) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-line-text button { flex: none; margin-left: auto; }
+.browser-line-text > .is-notice { min-width: 0; color: var(--text-primary); }
+.browser-line-text a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+.browser-line .browser-viewport-select { flex: none; width: auto; border-color: transparent; background-color: transparent; color: var(--text-secondary); }
+.browser-line .browser-viewport-select:hover { border-color: var(--border-strong); }
+.browser-line-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--agent-hue); }
+
+/* The picture keeps its size while something is pointed at, marked or read. */
+@media (min-width: 781px) {
+  .browser-stage-wrap:has(.browser-canvas:not(.hidden)) ~ .browser-inspector-pane:not(:empty) { flex-basis: min(300px, 42vh); }
+}
+.browser-stage-icon, .browser-tab-count:not(.is-error), .browser-ann-num { border-color: var(--border-strong); background: var(--bg-surface-hover); color: var(--text-primary); }
+
+/* Typed text goes to the page, so its field is there but not seen. */
+.live-input { position: absolute; inset: auto auto 0 50%; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; font-size: 16px; pointer-events: none; }
+.browser-stage.is-focused .browser-canvas { outline: 2px solid var(--text-secondary); outline-offset: -2px; }
+.browser-stage.is-loading::before { content: ""; position: absolute; z-index: 2; top: 0; left: 0; width: 30%; height: 2px; background: var(--text-secondary); animation: live-loading 1.1s ease-in-out infinite; }
+@keyframes live-loading { from { transform: translateX(0); } to { transform: translateX(233%); } }
+
+.live-mark, .live-ring, .live-list { position: absolute; top: 0; left: 0; }
+.live-mark { z-index: 2; width: 0; height: 0; opacity: 0; pointer-events: none; transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms ease-out; }
+.live-mark.is-here { opacity: 1; }
+.live-mark.is-new { transition: none; }
+.live-mark-spot, .live-mark-spot::after { position: absolute; border-radius: 50%; }
+.live-mark-spot { top: -6px; left: -6px; width: 12px; height: 12px; border: 2px solid #fff; background: var(--agent-hue); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+.live-mark-spot::after { content: ""; inset: -2px; border: 2px solid var(--agent-hue); opacity: 0; }
+.live-mark.is-click .live-mark-spot::after { animation: live-ring 520ms ease-out 240ms; }
+.live-mark-name { position: absolute; top: 10px; left: 8px; padding: 2px 7px; border-radius: 4px; background: #14161b; color: #fff; font-size: 11.5px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.live-mark.is-low .live-mark-name { top: auto; bottom: 10px; }
+.live-mark.is-left .live-mark-name { right: 8px; left: auto; }
+/* You clap, and it stops. */
+.live-ring { z-index: 2; width: 0; height: 0; pointer-events: none; }
+.live-ring::after { content: ""; position: absolute; top: -11px; left: -11px; width: 22px; height: 22px; border: 2.5px solid var(--accent); border-radius: 50%; animation: live-ring 640ms ease-out both; }
+@keyframes live-ring { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(3); } }
+
+.live-ask { position: absolute; z-index: 3; top: 8px; left: 50%; max-width: min(420px, calc(100% - 16px)); padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); box-shadow: var(--shadow-lg); color: var(--text-primary); font-size: 13px; transform: translateX(-50%); }
+.live-ask p { max-height: 30vh; margin: 4px 0 0; overflow: auto; overflow-wrap: anywhere; white-space: pre-line; }
+.live-ask input { width: 100%; margin-top: 8px; }
+.live-ask-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.live-list { z-index: 3; min-width: 60px; margin: 0; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-elevated); color: var(--text-primary); font-size: 13px; }
+.live-keyboard { position: absolute; z-index: 3; right: 10px; bottom: 10px; min-height: 44px; }
+.live-keyboard[hidden] { display: none; }
+
+#browserDrawerBtn { position: relative; }
+#browserDrawerBtn[data-agent]:not([data-agent=""])::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--agent-hue); }
+
+/* Simple mode points and sends. What a developer reads stays in Full mode. */
+[data-ui-mode="simple"] :is([data-browser-mode="console"], .browser-inspect-head, .browser-style-pills, .browser-html-preview, #browserStopBtn) { display: none; }
+
+@media (max-width: 780px) {
+  .browser-toolbar .browser-url-input { flex: 1 1 0; }
+  .browser-drawer:has(#browserModeTabs:not(.hidden)) .browser-drawer-title-group { display: none; }
+  .browser-drawer-head-right { flex: 1; justify-content: space-between; }
+  .browser-nav button, #browserOutsideLink { min-width: 36px; min-height: 40px; }
+  .browser-stage-wrap { padding: 0; }
+  .browser-line { min-height: 45px; padding: 4px 10px; }
+  .browser-toolbar .browser-url-input { min-height: 40px; }
+  .browser-line button { min-height: 36px; }
+  .browser-line:has(.browser-line-dot) .browser-viewport-select { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-mark { transition: opacity 200ms ease-out; }
+  .live-mark.is-click .live-mark-spot::after, .browser-stage.is-loading::before { animation: none; }
+  .live-ring::after { animation: live-fade 640ms ease-out both; }
+}
+@keyframes live-fade { from { opacity: 0.9; } to { opacity: 0; } }

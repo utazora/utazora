@@ -95,7 +95,7 @@ async function startMockCdpServer() {
     const { id, method, params = {} } = msg;
     calls.push({ method, params });
 
-    if (method === 'Page.enable' || method === 'Runtime.enable' || method === 'Log.enable' || method === 'Network.enable') {
+    if (method.endsWith('.enable') || ['Browser.setDownloadBehavior', 'Page.setInterceptFileChooserDialog'].includes(method)) {
       return sendJson(socket, { id, result: {} });
     }
 

@@ -3383,7 +3383,7 @@ const browserSendFooter = ({ note, targetAgent, opts, placeholder, sendKey, btnL
 
 export function renderBrowserInspectorPane(browserState = {}, opts = {}) {
   // Without a page there is nothing to work on, and the stage above says why.
-  if (!browserState?.screenshotDataUrl) return '';
+  if (!browserState?.screenshotDataUrl && !browserState?.live) return '';
   const errorBanner = browserState?.error ? `<div class="browser-inline-error" role="alert">${escHtml(String(browserState.error))}</div>` : '';
   const mode = String(browserState?.mode || 'inspect').toLowerCase();
   if (mode === 'console') return errorBanner + renderBrowserConsolePane(browserState, opts);
@@ -3431,6 +3431,9 @@ export function renderBrowserInspectorPane(browserState = {}, opts = {}) {
       })}
     </div>`;
   }
+
+  // In the live page you just click and type.
+  if (mode === 'interact' && browserState.live) return errorBanner;
 
   if (mode === 'interact') {
     const sel = String(browserState?.typeSelector || browserState?.inspectedElement?.selector || '');
