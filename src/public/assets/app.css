@@ -7742,3 +7742,17 @@ input.switch:disabled { opacity: 0.45; cursor: default; }
   [data-ui-mode="simple"] .composer-context > .kitchen-bar-wrap { container: none; order: 1; margin: 0 0 0 auto; }
   [data-ui-mode="simple"] .kitchen-bar-simple { margin: 0; padding: 0; }
 }
+
+/* === Room for longer words, as other languages have them === */
+.form-grid > *, .key-row > * { min-width: 0; }
+.board-job-row, .memory-add-row { flex-wrap: wrap; }
+.board-job-main { flex: 1 1 220px; }
+.memory-add-row .field-input { min-width: 160px; }
+.usage-days { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+.approval-actions > .mono-meta { flex-basis: 160px; }
+#connectAppsBtn { white-space: normal; }
+.notify-problem .btn-secondary, .notify-chip > .mono-meta { flex: none; white-space: nowrap; }
+.mcp-inspector-toolbar { flex-wrap: wrap; }
+.mcp-inspector-toolbar .field-input { min-width: 130px; }
+@media (min-width: 781px) { .swimlane-row { grid-template-columns: auto minmax(60px, 1fr) auto; } }
+@media (max-width: 460px) { .thread-filters { flex-wrap: wrap; } }

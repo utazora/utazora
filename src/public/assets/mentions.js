@@ -1,4 +1,6 @@
 // Shared @mention grammar for routing, preview, wake suggestions, and Markdown.
+import { t } from './i18n.js';
+
 const cleanHandle = (s) => String(s || '').trim().replace(/^@/, '').toLowerCase();
 
 // The well-known AIs keep one colour each. Red belongs to the room itself.
@@ -72,7 +74,7 @@ export function rankMentions(candidates, query, limit = 6) {
 /** Role, model and current task in one line. "claude default" only says that no model was picked, so it is left out. */
 export function agentContext(agent) {
   if (!agent) return '';
-  if (agent.metadata?.teammate || agent.client === 'teammate') return 'Teammate';
+  if (agent.metadata?.teammate || agent.client === 'teammate') return t('Teammate');
   const detail = [
     String(agent.role || agent.metadata?.role || '').trim(),
     String(agent.model || agent.metadata?.model || '').trim().replace(/^\S+ default(?: · |$)/, ''),
@@ -101,11 +103,12 @@ export function suggestWindowHandle(base, options = {}) {
 
 export function sessionInstructions({ handle = '', role = '', dedicated = false, ...options } = {}) {
   const id = cleanHandle(handle);
-  if (!/^[a-z][a-z0-9_-]{0,31}$/.test(id)) return { error: 'Start with a letter. Use up to 32 letters, numbers, hyphens or underscores.' };
-  if (unavailableHandles(options).has(id)) return { error: `@${id} is taken or reserved. Try another name.` };
+  if (!/^[a-z][a-z0-9_-]{0,31}$/.test(id)) return { error: t('Start with a letter. Use up to 32 letters, numbers, hyphens or underscores.') };
+  if (unavailableHandles(options).has(id)) return { error: t('@{id} is taken or reserved. Try another name.', { id }) };
   const registration = { agent: id };
   if (role.trim()) registration.role = role.trim().replace(/\s+/g, ' ');
   if (dedicated) registration.use_for_session = true;
+  // From here on it is an instruction for an AI, so it stays English.
   const onEachCall = `Use "${id}" as agent on reads, waits, memory and channel creation, from on posts, and owner on claims.`;
   const text = [
     `Join Utazora as @${id} in this window. Call hub_register with ${JSON.stringify(registration)}.`,

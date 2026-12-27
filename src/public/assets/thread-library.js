@@ -1,14 +1,15 @@
 import { api } from './api.js';
+import { language, t, tn } from './i18n.js';
 import { escHtml, previewText } from './markdown.js';
 import { iconSvg } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const key = (ws) => `ahub_saved_threads_v1:${ws}`;
-const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const dateFmt = new Intl.DateTimeFormat(language === 'en' ? undefined : language, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const EMPTY_MSG = {
-  saved: 'Save a thread with the bookmark button to find it here.',
-  review: 'No pending proposals or interrupted threads.',
-  recent: 'Start a conversation to see it here.',
+  saved: t('Save a thread with the bookmark button to find it here.'),
+  review: t('No pending proposals or interrupted threads.'),
+  recent: t('Start a conversation to see it here.'),
 };
 
 export function readSavedThreads(storage, workspace) {
@@ -19,26 +20,26 @@ export function readSavedThreads(storage, workspace) {
 export function toggleSavedThread(storage, workspace, id) {
   const saved = readSavedThreads(storage, workspace);
   if (saved.has(id)) saved.delete(id);
-  else if (saved.size >= 100) throw new Error('You have 100 saved threads. Remove one to save another.');
+  else if (saved.size >= 100) throw Object.assign(new Error(t('You have 100 saved threads. Remove one to save another.')), { full: true });
   else saved.add(id);
   storage.setItem(key(workspace), JSON.stringify([...saved]));
   return saved.has(id);
 }
 
 export function threadRow(item, saved, room) {
-  const label = item.pending ? 'Pending proposal' : item.interrupted ? 'Interrupted' : '';
+  const label = item.pending ? t('Pending proposal') : item.interrupted ? t('Interrupted') : '';
   const snippet = item.answers >= 2 || (item.matched === item.seq && item.title === item.preview)
     ? '' : `<span class="thread-snippet">@${escHtml(item.match_sender)} · ${escHtml(previewText(item.preview))}</span>`;
   return `<div class="thread-entry"><div class="thread-summary">` +
     `<button type="button" class="thread-open" data-open="${item.seq}">` +
     `<span class="thread-meta"><span class="thread-room">#${escHtml(room)}</span>${label ? `<span class="thread-pending">${label}</span>` : ''}` +
     `<time datetime="${escHtml(item.updated)}">${escHtml(dateFmt.format(new Date(item.updated)))}</time></span>` +
-    `<strong>${escHtml(previewText(item.title) || `Thread #${item.seq}`)}</strong>${snippet}` +
-    `<span class="thread-stats">Started by @${escHtml(item.sender)} · ${item.replies} ${item.replies === 1 ? 'reply' : 'replies'}</span></button>` +
-    `${item.answers >= 2 ? `<button type="button" class="btn-secondary btn-xs" data-mask="${item.seq}">Compare without names</button>` : ''}</div>` +
+    `<strong>${escHtml(previewText(item.title) || t('Thread #{n}', { n: item.seq }))}</strong>${snippet}` +
+    `<span class="thread-stats">${t('Started by @{name}', { name: escHtml(item.sender) })} · ${tn(item.replies, '{n} reply', '{n} replies')}</span></button>` +
+    `${item.answers >= 2 ? `<button type="button" class="btn-secondary btn-xs" data-mask="${item.seq}">${t('Compare without names')}</button>` : ''}</div>` +
     `<div class="thread-tools">` +
-    `<button type="button" class="ghost-icon-btn" data-save="${item.seq}" aria-label="Save thread #${item.seq}" title="${saved ? 'Remove from saved' : 'Save on this browser'}" aria-pressed="${saved}">${iconSvg('bookmark')}</button>` +
-    `<button type="button" class="ghost-icon-btn" data-pass="${item.seq}" aria-label="Hand off thread #${item.seq}" title="Preview handoff">${iconSvg('send')}</button></div></div>`;
+    `<button type="button" class="ghost-icon-btn" data-save="${item.seq}" aria-label="${t('Save thread #{n}', { n: item.seq })}" title="${saved ? t('Remove from saved') : t('Save on this browser')}" aria-pressed="${saved}">${iconSvg('bookmark')}</button>` +
+    `<button type="button" class="ghost-icon-btn" data-pass="${item.seq}" aria-label="${t('Hand off thread #{n}', { n: item.seq })}" title="${t('Preview handoff')}">${iconSvg('send')}</button></div></div>`;
 }
 
 /** A conversation from Claude Code or Codex on this computer. The whole row carries on with it. */
@@ -47,7 +48,7 @@ export function pastSessionRow(item) {
     `<span class="thread-meta">${item.provider ? iconSvg(`ai-${item.provider}`) : ''}<span class="past-session-app">${escHtml(item.app)}</span>${item.folder ? `<span class="past-session-folder" title="${escHtml(item.cwd)}">${escHtml(item.folder)}</span>` : ''}` +
     `<time datetime="${escHtml(item.updated_at)}">${escHtml(dateFmt.format(new Date(item.updated_at)))}</time></span>` +
     `<strong>${escHtml(item.title)}</strong>${item.snippet ? `<span class="thread-snippet">${escHtml(item.snippet)}</span>` : ''}` +
-    `<span class="past-session-go">${item.room ? 'Open room' : 'Continue here'}</span></button></div>`;
+    `<span class="past-session-go">${item.room ? t('Open room') : t('Continue here')}</span></button></div>`;
 }
 
 // Search and paging are on demand. Local storage only contains opaque message IDs.
@@ -59,10 +60,11 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
   const on = (el, ev, fn) => el.addEventListener(ev, fn);
   const savedIds = () => { try { return readSavedThreads(window.localStorage, workspace().id); } catch { return new Set(); } };
   const current = () => dialog.open && workspace().id === scope && isOwner();
+  const found = () => `${entries.size}${cursor ? '+' : ''}`;
   const clearList = () => { entries.clear(); list.replaceChildren(); };
-  const setSaveAttr = (btn, saved, title) => { if (!btn) return; btn.setAttribute('aria-pressed', String(saved)); btn.title = saved ? 'Remove from saved' : title; };
+  const setSaveAttr = (btn, saved, title) => { if (!btn) return; btn.setAttribute('aria-pressed', String(saved)); btn.title = saved ? t('Remove from saved') : title; };
   const cancel = () => { clearTimeout(timer); timer = null; request?.controller.abort(); request = null; };
-  const busy = (val) => { list.setAttribute('aria-busy', String(val)); list.inert = val; if (val) { more.hidden = true; note.textContent = filter === 'apps' ? 'Finding conversations…' : 'Finding threads…'; } };
+  const busy = (val) => { list.setAttribute('aria-busy', String(val)); list.inert = val; if (val) { more.hidden = true; note.textContent = filter === 'apps' ? t('Finding conversations…') : t('Finding threads…'); } };
   const selectFirst = (intent) => {
     if (!intent || !current() || document.activeElement !== search) return;
     const first = list.querySelector('[data-open]');
@@ -72,7 +74,7 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
   function syncSaveButton() {
     const root = currentThread(), btn = $('threadSaveBtn');
     btn.hidden = !isOwner() || !root?.id || !!root.deleted_at;
-    if (!btn.hidden) setSaveAttr(btn, savedIds().has(root.id), 'Save this thread on this browser');
+    if (!btn.hidden) setSaveAttr(btn, savedIds().has(root.id), t('Save this thread on this browser'));
   }
 
   function changeSaved(item) {
@@ -80,12 +82,12 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
       const saved = toggleSavedThread(window.localStorage, workspace().id, item.id);
       syncSaveButton();
       if (dialog.open) {
-        setSaveAttr(list.querySelector(`[data-save="${item.seq}"]`), saved, 'Save on this browser');
-        note.textContent = saved ? 'Saved on this browser.' : 'Removed from saved.';
+        setSaveAttr(list.querySelector(`[data-save="${item.seq}"]`), saved, t('Save on this browser'));
+        note.textContent = saved ? t('Saved on this browser.') : t('Removed from saved.');
         if (!saved && filter === 'saved') refresh();
-      } else notify(saved ? 'Saved to Threads on this browser' : 'Removed from saved', 'success');
+      } else notify(saved ? t('Saved to Threads on this browser') : t('Removed from saved'), 'success');
     } catch (err) {
-      const msg = err.message?.startsWith('You have 100') ? err.message : 'This browser could not save the thread.';
+      const msg = err.full ? err.message : t('This browser could not save the thread.');
       if (dialog.open) note.textContent = msg; else notify(msg, 'error');
     }
   }
@@ -106,22 +108,22 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
       if (request !== pending || !current()) return;
       const saved = savedIds();
       if (!append) { clearList(); list.scrollTop = 0; }
-      list.insertAdjacentHTML('beforeend', data.threads.filter((t) => !entries.has(String(t.seq))).map((t) => {
-        entries.set(String(t.seq), t);
-        return threadRow(t, saved.has(t.id), roomName(t.channel));
+      list.insertAdjacentHTML('beforeend', data.threads.filter((row) => !entries.has(String(row.seq))).map((row) => {
+        entries.set(String(row.seq), row);
+        return threadRow(row, saved.has(row.id), roomName(row.channel));
       }).join(''));
       cursor = data.next;
       if (!entries.size) {
-        const msg = search.value.trim() ? 'No matching threads. Try another word or room.' : (EMPTY_MSG[filter] || EMPTY_MSG.recent);
+        const msg = search.value.trim() ? t('No matching threads. Try another word or room.') : (EMPTY_MSG[filter] || EMPTY_MSG.recent);
         list.innerHTML = `<div class="thread-empty">${iconSvg('chat')}<p>${msg}</p></div>`;
       }
-      note.textContent = filter === 'saved' ? 'Saved on this browser only.' : filter === 'review' ? 'Pending proposals and interrupted runs.'
-        : `${entries.size}${cursor ? '+' : ''} ${entries.size === 1 ? 'thread' : 'threads'} · Most recent activity first`;
+      note.textContent = filter === 'saved' ? t('Saved on this browser only.') : filter === 'review' ? t('Pending proposals and interrupted runs.')
+        : `${tn(entries.size, '{n} thread', '{n} threads', { n: found() })} · ${t('Most recent activity first')}`;
       ok = true;
     } catch {
       if (request !== pending || !current()) return;
       if (!append) { cursor = null; clearList(); }
-      note.textContent = 'Could not load threads. Refresh to try again.';
+      note.textContent = t('Could not load threads. Refresh to try again.');
     }
     more.hidden = !cursor;
     request = null;
@@ -150,19 +152,19 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
         cursor = data.next;
         if (!entries.size) continue;
         busy(false);
-        note.textContent = 'Looking further back…';
+        note.textContent = t('Looking further back…');
         selectFirst(pending.intent);
         pending.intent = null;
       } while (cursor && entries.size < enough);
-      note.textContent = entries.size ? `${entries.size}${cursor ? '+' : ''} ${entries.size === 1 ? 'conversation' : 'conversations'} · Newest first` : '';
+      note.textContent = entries.size ? `${tn(entries.size, '{n} conversation', '{n} conversations', { n: found() })} · ${t('Newest first')}` : '';
       if (!entries.size) {
-        const msg = search.value.trim() ? 'No matching conversations. Try another word.' : 'No conversations from Claude Code or Codex on this computer.';
+        const msg = search.value.trim() ? t('No matching conversations. Try another word.') : t('No conversations from Claude Code or Codex on this computer.');
         list.innerHTML = `<div class="thread-empty">${iconSvg('chat')}<p>${msg}</p></div>`;
       }
     } catch {
       if (request !== pending || !current()) return;
       if (fresh) clearList();
-      note.textContent = 'Could not read your conversations. Refresh to try again.';
+      note.textContent = t('Could not read your conversations. Refresh to try again.');
     }
     more.hidden = !cursor;
     request = null;
@@ -172,7 +174,7 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
   async function continueHere(row) {
     cancel();
     busy(true);
-    note.textContent = 'Opening…';
+    note.textContent = t('Opening…');
     try {
       const { channel, agent } = await api('/api/past-sessions/continue', { method: 'POST', body: JSON.stringify({ key: row.key, workspace_id: scope }) });
       dialog.close();
@@ -187,8 +189,8 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
 
   const choose = (next) => {
     filter = next;
-    search.placeholder = filter === 'apps' ? 'Search titles and what was said' : 'Search messages, @agents or #rooms';
-    search.setAttribute('aria-label', filter === 'apps' ? 'Search conversations from your other apps' : 'Search threads');
+    search.placeholder = filter === 'apps' ? t('Search titles and what was said') : t('Search messages, @agents or #rooms');
+    search.setAttribute('aria-label', filter === 'apps' ? t('Search conversations from your other apps') : t('Search threads'));
     for (const btn of filters) btn.setAttribute('aria-pressed', String(btn.dataset.threadFilter === filter));
     refresh();
   };
@@ -236,7 +238,7 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
     if (!current()) return;
     if (filter === 'saved') return refresh();
     const saved = savedIds();
-    for (const item of entries.values()) setSaveAttr(list.querySelector(`[data-save="${item.seq}"]`), saved.has(item.id), 'Save on this browser');
+    for (const item of entries.values()) setSaveAttr(list.querySelector(`[data-save="${item.seq}"]`), saved.has(item.id), t('Save on this browser'));
   });
   on(dialog, 'close', () => { if (!dialog.open) { cancel(); busy(false); clearList(); search.value = ''; } });
   on(list, 'click', async (e) => {
@@ -250,7 +252,7 @@ export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName
       try {
         const thread = await api(`/api/messages/${row.seq}/thread`);
         if (current() && !list.inert && b.isConnected && thread.root.id === row.id) review(thread);
-      } catch { if (current() && !list.inert && b.isConnected) note.textContent = 'Could not open this comparison. Refresh to try again.'; }
+      } catch { if (current() && !list.inert && b.isConnected) note.textContent = t('Could not open this comparison. Refresh to try again.'); }
       return;
     }
     dialog.close();

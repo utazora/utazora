@@ -1,4 +1,6 @@
 // Opt-in desktop notifications (off by default; never includes message body text).
+import { t } from './i18n.js';
+
 const STORAGE_KEY = 'ahub_desktop_notify';
 
 export const isDesktopNotifyEnabled = () => { try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch { return false; } };
@@ -10,22 +12,24 @@ const seqPart = (p) => { const s = Number(p.seq || 0); return [s ? ` (#${s})` : 
 const FORMATTERS = {
   owner_mention: (p) => {
     const [tail, id] = seqPart(p);
-    return ['You were mentioned', `@${p.sender || 'agent'} mentioned you in #${p.channel || 'general'}${tail}`, `owner-mention-${id}`];
+    return [t('You were mentioned'), t('@{agent} mentioned you in #{room}', { agent: p.sender || 'agent', room: `${p.channel || 'general'}${tail}` }), `owner-mention-${id}`];
   },
-  approval: (p) => ['Approval needed', `@${p.agent_id || 'agent'} is waiting to run ${p.tool_name || 'tool'}`, `approval-${p.id || Date.now()}`],
-  desktop_approval: (p) => ['Desktop approval needed', `@${p.agent} is waiting to use your desktop (${p.action})`, `desktop-approval-${p.id}`],
-  relay: (p) => ['Relay waiting for approval', `@${p.from_agent} → @${p.target_agent} in #${p.channel}`, `relay-${p.id}`],
-  paused: (p) => ['Agent paused', `@${p.target} is on hold in #${p.channel} after ${p.maxHops} agent-to-agent messages in a row`, `paused-${p.channel}-${p.target}`],
+  approval: (p) => [t('Approval needed'), t('@{agent} is waiting to run {tool}', { agent: p.agent_id || 'agent', tool: p.tool_name || 'tool' }), `approval-${p.id || Date.now()}`],
+  desktop_approval: (p) => [t('Desktop approval needed'), t('@{agent} is waiting to use your desktop ({action})', { agent: p.agent, action: p.action }), `desktop-approval-${p.id}`],
+  relay: (p) => [t('Relay waiting for approval'), t('@{from} → @{to} in #{room}', { from: p.from_agent, to: p.target_agent, room: p.channel }), `relay-${p.id}`],
+  paused: (p) => [t('Agent paused'), t('@{agent} is on hold in #{room} after {n} agent-to-agent messages in a row', { agent: p.target, room: p.channel, n: p.maxHops }), `paused-${p.channel}-${p.target}`],
   proposal: (p) => {
     const [tail, id] = seqPart(p);
-    return ['Proposal waiting for you', `@${p.sender || 'agent'} asks for a decision in #${p.channel || 'general'}${tail}`, `proposal-${id}`];
+    return [t('Proposal waiting for you'), t('@{agent} asks for a decision in #{room}', { agent: p.sender || 'agent', room: `${p.channel || 'general'}${tail}` }), `proposal-${id}`];
   },
   budget: (p) => {
     const agent = String(p.agent_id || p.agent || 'agent');
     const cap = Number(p.max_budget_usd ?? p.maxBudgetUsd ?? 0);
-    return ['Agent paused', `@${agent} reached its spending cap${cap > 0 ? ` ($${cap.toFixed(2)})` : ''}`, `budget-${agent}-${Date.now()}`];
+    return [t('Agent paused'), cap > 0
+      ? t('@{agent} reached its spending cap ({cap})', { agent, cap: `$${cap.toFixed(2)}` })
+      : t('@{agent} reached its spending cap', { agent }), `budget-${agent}-${Date.now()}`];
   },
-  run_error: (p) => ['Agent run failed', `@${p.agent || 'agent'} ended with an error`, `run-error-${p.run_id || Date.now()}`],
+  run_error: (p) => [t('Agent run failed'), t('@{agent} ended with an error', { agent: p.agent || 'agent' }), `run-error-${p.run_id || Date.now()}`],
 };
 
 export function formatDesktopNotification(kind, payload = {}) {
@@ -52,10 +56,10 @@ export function sendDesktopNotification(kind, payload, onClick = null) {
 }
 
 export async function toggleDesktopNotifications() {
-  if (typeof Notification === 'undefined') return { enabled: false, message: 'Desktop notifications are not supported in this browser.' };
-  if (isDesktopNotifyEnabled()) { setDesktopNotifyEnabled(false); return { enabled: false, message: 'Desktop notifications are off' }; }
+  if (typeof Notification === 'undefined') return { enabled: false, message: t('Desktop notifications are not supported in this browser.') };
+  if (isDesktopNotifyEnabled()) { setDesktopNotifyEnabled(false); return { enabled: false, message: t('Desktop notifications are off') }; }
   const perm = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
   const enabled = perm === 'granted';
   setDesktopNotifyEnabled(enabled);
-  return { enabled, message: enabled ? 'Desktop notifications are on' : 'This browser did not allow notifications.' };
+  return { enabled, message: enabled ? t('Desktop notifications are on') : t('This browser did not allow notifications.') };
 }

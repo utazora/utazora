@@ -1,9 +1,10 @@
+import { t } from './i18n.js';
 import { redactSecrets } from './redact.js';
 
 const ISSUE_URL = 'https://github.com/ichikuruma22-star/agent-hub/issues/new';
 const KIND_COPY = {
-  bug: ['What went wrong?', 'What happened?', 'Which steps led to the problem? What did you see?', 'What did you expect? (optional)'],
-  idea: ['What would help?', 'What slows you down?', 'Describe a task that is hard to complete today.', 'How could it work? (optional)'],
+  bug: [t('What went wrong?'), t('What happened?'), t('Which steps led to the problem? What did you see?'), t('What did you expect? (optional)')],
+  idea: [t('What would help?'), t('What slows you down?'), t('Describe a task that is hard to complete today.'), t('How could it work? (optional)')],
 };
 
 // Best effort for user-pasted text. Review is mandatory even when nothing matches.
@@ -25,6 +26,7 @@ export function feedbackEnvironment({ version, node, platform, arch } = {}) {
   ].filter(Boolean).join(' · ');
 }
 
+/** The draft is read by the makers on GitHub, so its own words stay English. */
 export function buildFeedbackDraft({ kind, summary, details, outcome = '', environment }, info) {
   const bug = kind === 'bug', env = environment && feedbackEnvironment(info);
   const rawTitle = `${bug ? '[Bug]' : '[Feature]'} ${summary.trim().replace(/\s+/g, ' ')}`;
@@ -48,7 +50,7 @@ export function openFeedback(info) {
   const preview = review.querySelector('pre'), status = review.querySelector('[role="status"]'), link = review.querySelector('[data-open-issue]');
   const kindBtns = [...form.querySelectorAll('[data-kind-choice]')], env = feedbackEnvironment(info);
   fields.environment.parentElement.classList.toggle('hidden', !env);
-  form.querySelector('[data-environment]').textContent = `Include ${env}`;
+  form.querySelector('[data-environment]').textContent = t('Include {versions}', { versions: env });
 
   let kind = 'bug';
   const clearPreview = () => { preview.textContent = ''; link.removeAttribute('href'); };
@@ -76,24 +78,24 @@ export function openFeedback(info) {
     const draft = buildFeedbackDraft({ kind, ...Object.fromEntries(new FormData(form)) }, info);
     preview.textContent = draft.markdown;
     link.href = draft.url;
-    link.firstChild.textContent = draft.copyOnly ? 'Open blank issue ' : 'Open on GitHub ';
-    status.textContent = draft.redacted ? 'Some private details were removed. Check the text for anything else you want to omit.' : '';
+    link.firstChild.textContent = `${draft.copyOnly ? t('Open blank issue') : t('Open on GitHub')} `;
+    status.textContent = draft.redacted ? t('Some private details were removed. Check the text for anything else you want to omit.') : '';
     review.querySelector('[data-destination]').textContent = draft.copyOnly
-      ? 'This draft is too long for a link. Copy the Markdown, open a blank issue and paste it into GitHub for review.'
-      : 'Opening GitHub sends this draft to GitHub in the URL. It may appear in browser history. Only you can submit the public issue.';
+      ? t('This draft is too long for a link. Copy the Markdown, open a blank issue and paste it into GitHub for review.')
+      : t('Opening GitHub sends this draft to GitHub in the URL. It may appear in browser history. Only you can submit the public issue.');
     form.classList.add('hidden');
     review.classList.remove('hidden');
     preview.focus();
     preview.scrollTop = 0;
   };
   review.querySelector('[data-copy]').onclick = async () => {
-    try { await navigator.clipboard.writeText(preview.textContent); status.textContent = 'Markdown copied.'; }
+    try { await navigator.clipboard.writeText(preview.textContent); status.textContent = t('Markdown copied.'); }
     catch {
       const range = document.createRange(), sel = window.getSelection();
       range.selectNodeContents(preview);
       sel.removeAllRanges();
       sel.addRange(range);
-      status.textContent = 'Clipboard unavailable. Copy the selected text manually.';
+      status.textContent = t('Clipboard unavailable. Copy the selected text manually.');
     }
   };
   dialog.onclose = () => { form.reset(); clearPreview(); };

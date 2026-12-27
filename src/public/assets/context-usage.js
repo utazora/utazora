@@ -1,3 +1,7 @@
+import { language, t, tn } from './i18n.js';
+
+const count = (n) => n.toLocaleString(language === 'en' ? undefined : language);
+
 // Keep the unrounded ratio for thresholds. A rounded label must not imply
 // that a non-empty window is empty, or that a partial window is full.
 function percent(value) {
@@ -13,34 +17,38 @@ function positiveCount(n) {
 export function contextReading(record) {
   if (!record) return null;
   const data = record.usage_live ?? record;
-  const count = data.contextUsed ?? data.context_used ?? record.context_used;
-  const kind = data.contextKind === 'window' ? 'Context used' : 'Last input';
-  if (count == null) {
+  const usedNow = data.contextUsed ?? data.context_used ?? record.context_used;
+  const kind = data.contextKind === 'window' ? t('Context used') : t('Last input');
+  if (usedNow == null) {
     const raw = data.contextPct ?? data.pct ?? data.context_pct;
     if ((typeof raw !== 'number' && typeof raw !== 'string') || !String(raw).trim()) return null;
     const pct = Number(raw);
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) return null;
-    return { kind: 'Context', label: `≈${percent(pct)}`, pct, tone: '', detail: 'Estimated usage. Token counts unavailable.' };
+    return { kind: t('Context'), label: `≈${percent(pct)}`, pct, tone: '', detail: t('Estimated usage. Token counts unavailable.') };
   }
 
-  if (!positiveCount(count)) return null;
-  const used = Number(count);
+  if (!positiveCount(usedNow)) return null;
+  const used = Number(usedNow);
   const limit = data.contextWindow ?? data.context_window ?? record.context_window;
   const capacity = Number(limit);
   const source = data.contextWindowSource;
   if (!positiveCount(limit) || source === 'estimate' || used > capacity) {
-    const label = `${used.toLocaleString()} tokens`;
-    const reason = positiveCount(limit) && used > capacity
-      ? 'Usage exceeds the expected capacity. The percentage is unavailable.'
-      : 'The provider has not confirmed the window size.';
-    return { kind, label, detail: `${kind} · ${label}. ${reason}`, pct: null, tone: '' };
+    const label = tn(used, '{n} token', '{n} tokens', { n: count(used) });
+    const usage = `${kind} · ${label}`;
+    const detail = positiveCount(limit) && used > capacity
+      ? t('{usage}. Usage exceeds the expected capacity. The percentage is unavailable.', { usage })
+      : t('{usage}. The provider has not confirmed the window size.', { usage });
+    return { kind, label, detail, pct: null, tone: '' };
   }
 
   const pct = used * 100 / capacity;
   const confirmed = source === 'provider';
   const label = `${confirmed ? '' : '≈'}${percent(pct)}`;
-  const origin = confirmed ? 'Capacity reported by provider' : source === 'configured' ? 'Configured limit' : 'Estimated limit';
-  const detail = `${kind} · ${used.toLocaleString()} of ${capacity.toLocaleString()} tokens · ${(capacity - used).toLocaleString()} estimated remaining · ${origin}`;
+  const origin = confirmed ? t('Capacity reported by provider') : source === 'configured' ? t('Configured limit') : t('Estimated limit');
+  const detail = [
+    kind, t('{used} of {total} tokens', { used: count(used), total: count(capacity) }),
+    t('{n} estimated remaining', { n: count(capacity - used) }), origin,
+  ].join(' · ');
   const tone = !confirmed ? '' : pct >= 95 ? 'is-exceeded' : pct >= 85 ? 'is-high' : pct >= 70 ? 'is-warn' : '';
   return { kind, label, detail, pct, tone, used, capacity, origin };
 }

@@ -1,11 +1,115 @@
 // Workflows: ready-made teams of agents, your own versions of them, and the dialog that starts one.
 import { api, showToast } from './api.js';
+import { t } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml as esc } from './markdown.js';
 import { APPROVAL_LABELS, PROVIDER_NAMES } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_AGENTS = 6;
+
+// The ready-made workflows and patterns come from the hub in English, and the hub runs them. These are their words on screen.
+// test/workflows.test.mjs checks that the English here is the English there.
+export const TEMPLATE_WORDS = {
+  'plan-build-review': {
+    name: t('Plan, Build, Review'), tagline: t('One agent plans, one builds, one reviews.'),
+    howItWorks: t('The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.'),
+    whenToUse: t('Features that touch several files, or code you do not know well.'),
+    kickoffPlaceholder: t('What should be built or changed?'),
+    roles: {
+      architect: [t('Architect'), t('Reads the code and writes the plan')],
+      builder: [t('Builder'), t('Makes the change and runs the tests')],
+      reviewer: [t('Reviewer'), t('Checks the diff for bugs and missing tests')],
+    },
+  },
+  'builder-reviewer': {
+    name: t('Build and Review'), tagline: t('One agent makes the change, a second one checks it.'),
+    howItWorks: t('The builder makes the change, runs the tests and asks for a review. The reviewer reads the diff without editing, then sends problems back to the builder or tells you it is ready.'),
+    whenToUse: t('Everyday fixes and small features that deserve a second look.'),
+    kickoffPlaceholder: t('What should be built or fixed?'),
+    roles: {
+      builder: [t('Builder'), t('Makes the change and runs the tests')],
+      reviewer: [t('Reviewer'), t('Checks the diff for bugs and weak tests')],
+    },
+  },
+  'parallel-squad': {
+    name: t('Split the Work'), tagline: t('A lead splits a big task between two agents that work at the same time.'),
+    howItWorks: t('The lead reads the code and splits the task into two parts that do not share files. Each worker does its part in its own git worktree and reports back with test results. The lead then tells you how to merge them.'),
+    whenToUse: t('Bigger features or migrations with two parts that can be done side by side.'),
+    kickoffPlaceholder: t('What should be built? Mention the parts that can be done separately.'),
+    roles: {
+      lead: [t('Lead'), t('Splits the task and sums up the result')],
+      workerA: [t('Worker A'), t('Does part A in its own worktree')],
+      workerB: [t('Worker B'), t('Does part B in its own worktree')],
+    },
+  },
+  'blind-council': {
+    name: t('Blind Round'), tagline: t('Two models answer the same question without seeing each other.'),
+    howItWorks: t('Both agents get your question at the same time and read the code without editing. Their answers stay hidden until both are in, then you compare them.'),
+    whenToUse: t('Design decisions, hard bugs, or comparing two models on the same question.'),
+    kickoffPlaceholder: t('Ask one question, such as: should the job queue use SQLite or Postgres?'),
+    roles: {
+      solverA: [t('Solver A'), t('Answers on its own, without editing files')],
+      solverB: [t('Solver B'), t('Answers on its own, without editing files')],
+    },
+  },
+  'bug-triage-fix': {
+    name: t('Find and Fix a Bug'), tagline: t('One agent finds the cause, the other fixes it.'),
+    howItWorks: t('The investigator reads the code and logs without editing, and writes down the cause and how to trigger the bug. The fixer writes a test that fails because of it, makes the smallest fix and runs the tests again.'),
+    whenToUse: t('Flaky tests, regressions, and bugs where the cause is not clear yet.'),
+    kickoffPlaceholder: t('Paste the error or the failing test, or describe what goes wrong.'),
+    roles: {
+      investigator: [t('Investigator'), t('Finds the cause, without editing files')],
+      fixer: [t('Fixer'), t('Writes a test for the bug and fixes it')],
+    },
+  },
+  'security-red-blue': {
+    name: t('Security Check'), tagline: t('One agent looks for security holes, the other closes them.'),
+    howItWorks: t('The red team agent looks for flaws that can really be exploited and lists them with file and line. The blue team agent checks each one, fixes the real ones and adds a test for every fix.'),
+    whenToUse: t('Before a release, or after changes to sign-in, permissions, payments or an API.'),
+    kickoffPlaceholder: t('Which files, endpoints or rules should be checked?'),
+    roles: {
+      redTeam: [t('Red Team'), t('Looks for flaws, without editing files')],
+      blueTeam: [t('Blue Team'), t('Checks each finding, fixes it and adds a test')],
+    },
+  },
+};
+export const PATTERN_WORDS = {
+  sequential: {
+    name: t('One After Another'), tagline: t('Each agent does its part and hands over to the next. The last one reports to you.'),
+    bestFor: t('Features, migrations, or any task with clear steps.'),
+    roles: {
+      planner: [t('Planner'), t('Reads the code and writes the plan')],
+      builder: [t('Builder'), t('Makes the change, runs the tests and reports to you')],
+    },
+  },
+  'review-loop': {
+    name: t('Build and Review'), tagline: t('One agent makes the change, a second one checks it.'),
+    bestFor: t('Bug fixes, refactors, or any change that deserves a second look.'),
+    roles: {
+      builder: [t('Builder'), t('Makes the change, adds tests and asks for a review')],
+      reviewer: [t('Reviewer'), t('Checks the diff for bugs and missing tests')],
+    },
+  },
+  'parallel-worktree': {
+    name: t('Split the Work'), tagline: t('A lead splits the task between agents that work at the same time, each in its own git worktree.'),
+    bestFor: t('Bigger features with parts that do not share files.'),
+    roles: {
+      lead: [t('Lead'), t('Splits the task and sums up the result')],
+      workerA: [t('Worker A'), t('Does part A in its own worktree')],
+      workerB: [t('Worker B'), t('Does part B in its own worktree')],
+    },
+  },
+  'blind-council': {
+    name: t('Blind Round'), tagline: t('Two or more agents answer without seeing each other. You get the answers together.'),
+    bestFor: t('Design decisions, hard bugs, or comparing models.'),
+    roles: {
+      analystA: [t('Analyst A'), t('Answers on its own, without editing files')],
+      analystB: [t('Analyst B'), t('Answers on its own, without editing files')],
+    },
+  },
+};
+const EFFORT_WORDS = { '': t('Default'), minimal: t('Minimal'), low: t('Low'), medium: t('Medium'), high: t('High'), xhigh: t('Xhigh'), max: t('Max'), ultra: t('Ultra') };
 
 const wf = {
   ctx: null,
@@ -33,6 +137,12 @@ const wf = {
 
 const building = () => wf.mode === 'builder' && Boolean(wf.builder);
 const selected = () => wf.templates.find((t) => t.id === wf.selectedId) || wf.templates[0] || null;
+
+/** What the screen says. The hub, the agents and your own workflows keep the text as it was written. */
+const textOf = (tpl, name) => (tpl.custom ? null : TEMPLATE_WORDS[tpl.id]?.[name]) || tpl[name] || '';
+const patternText = (pat, name) => PATTERN_WORDS[pat?.id]?.[name] || pat?.[name] || '';
+const roleTexts = (words, r) => words?.roles[r.key] || [r.label, r.roleHint];
+const agentTexts = (agent) => roleTexts(building() || selected().custom ? null : TEMPLATE_WORDS[selected().id], agent);
 
 /**
  * One agent, in the shape both views edit. `edited` holds instructions changed before a
@@ -173,7 +283,7 @@ const sessionId = () => wf.ctx?.currentWorkspaceId?.() || 'default';
 const roomLabel = (name) => wf.ctx?.roomLabel?.(name) || name;
 const roomName = () => (wf.roomMode === 'new' ? wf.channelName.trim() || selected()?.defaultChannel || '' : roomLabel(currentRoom()));
 
-const folderNote = () => { const folder = wf.cwd.split(/[\\/]/).filter(Boolean).pop(); return folder ? `in ${folder}` : ''; };
+const folderNote = () => { const folder = wf.cwd.split(/[\\/]/).filter(Boolean).pop(); return folder ? t('in {folder}', { folder }) : ''; };
 
 /** What the agent will be told, with handles and room filled in. The builder shows the placeholders. */
 function instructionsOf(agent) {
@@ -237,13 +347,38 @@ function checkDraft(delay = 250) {
   }, delay);
 }
 
+/** The words for one check of analyzeWorkflowHealth(). How many agents, and which, is in its title. */
+export function adviceWords(check, nameOf = (label) => label) {
+  const n = Number.parseInt(check.title, 10);
+  const names = (known) => check.title.replace(known, '').split(', ').map(nameOf).join(', ');
+  const words = {
+    'too-few-roles': () => [t('Add at least 2 agents.'), t('A workflow needs 2 to 4 agents. To run just one, open Agents.')],
+    'role-count-bloat': () => [t('{n} agents is a lot for one workflow.', { n }), t('2 to 4 agents finish faster and use fewer tokens.')],
+    'multi-writer-collision': () => [t('{n} agents can edit the same files at once.', { n }), t('They could overwrite each other. Give each its own git worktree, or let only one edit.'), t('Use worktrees')],
+    'blind-council-writes': () => [t('Agents in a blind round should be read-only.'), t('They work at the same time without seeing each other, so their edits could clash.'), t('Make read-only')],
+    'reviewer-has-write': () => [t('{names} can edit files.', { names: names(/ can edit files$/) }), t('An agent that plans or reviews should leave the edits to the others.'), t('Make read-only')],
+    'missing-handoff-exit': () => [
+      check.title.startsWith('Nobody') ? t('Nobody hands over to {names}.', { names: names(/^Nobody hands over to /) }) : t('No agent is told when to stop.'),
+      t('Tell each agent who to @mention when it is done, and the last one to stop and report to you.'), t('Add the missing lines'),
+    ],
+    'weak-instructions': () => [t('Short instructions for {names}.', { names: names(/^Short instructions for /) }), t('Say what the agent should do, what it may change and who comes next.')],
+    'single-model-echo': () => [t('Every agent uses the same model.'), t('Different models catch different mistakes.'), t('Mix models')],
+  }[check.id];
+  const [title, detail, fixLabel] = words ? words() : [`${check.title}.`, check.detail, check.fixLabel];
+  return { title, detail, fixLabel };
+}
+
 function renderAdvice() {
   if (!wf.advice.length) return '';
   const urgent = wf.advice.some((c) => c.severity === 'error');
-  const items = wf.advice.map((c) => `<li><span><strong>${esc(c.title)}.</strong> ${esc(c.detail)}</span>`
-    + (c.fixId ? `<button type="button" class="btn-secondary btn-xs" data-wf-fix="${esc(c.fixId)}">${esc(c.fixLabel || 'Fix')}</button>` : '')
-    + '</li>').join('');
-  return `<section id="wfAdvice" class="wf-advice${urgent ? ' is-urgent' : ''}"><h4>${urgent ? 'Fix this first' : 'Suggestions'}</h4><ul>${items}</ul></section>`;
+  const nameOf = (label) => { const agent = agentsNow().find((a) => a.label === label); return agent ? agentTexts(agent)[0] : label; };
+  const items = wf.advice.map((c) => {
+    const { title, detail, fixLabel } = adviceWords(c, nameOf);
+    return `<li><span><strong>${esc(title)}</strong> ${esc(detail)}</span>`
+      + (c.fixId ? `<button type="button" class="btn-secondary btn-xs" data-wf-fix="${esc(c.fixId)}">${esc(fixLabel || t('Fix'))}</button>` : '')
+      + '</li>';
+  }).join('');
+  return `<section id="wfAdvice" class="wf-advice${urgent ? ' is-urgent' : ''}"><h4>${urgent ? t('Fix this first') : t('Suggestions')}</h4><ul>${items}</ul></section>`;
 }
 
 function applyFix(fixId) {
@@ -264,7 +399,7 @@ function applyFix(fixId) {
   checkDraft(0);
 }
 
-/** Add who comes next, or when to stop, to the instructions that leave it out. */
+/** Add who comes next, or when to stop, to the instructions that leave it out. An AI reads them, so they stay English. */
 function addHandoffLines(agents) {
   const inBuilder = building();
   const parallel = (inBuilder ? wf.builder : selected()).pattern === 'parallel-worktree';
@@ -308,17 +443,17 @@ function repaint(host, html, view = '') {
 function renderList() {
   const list = $('workflowsList');
   if (!list) return;
-  const row = (t) => {
-    const active = !building() && t.id === selected()?.id;
-    return `<button type="button" class="wf-tpl-card${active ? ' active' : ''}" data-wf-select="${esc(t.id)}" aria-pressed="${active}">`
-      + `<span class="wf-tpl-name">${esc(t.name)}</span><span class="wf-tpl-tagline">${esc(t.tagline)}</span></button>`;
+  const row = (tpl) => {
+    const active = !building() && tpl.id === selected()?.id;
+    return `<button type="button" class="wf-tpl-card${active ? ' active' : ''}" data-wf-select="${esc(tpl.id)}" aria-pressed="${active}">`
+      + `<span class="wf-tpl-name">${esc(textOf(tpl, 'name'))}</span><span class="wf-tpl-tagline">${esc(textOf(tpl, 'tagline'))}</span></button>`;
   };
   const group = (label, items) => (items.length ? `<h3 class="wf-group-label">${label}</h3>${items.map(row).join('')}` : '');
   const mine = wf.templates.filter((t) => t.custom);
   const builtIn = wf.templates.filter((t) => !t.custom);
   const resume = !building() && wf.builder?.touched;
-  repaint(list, `<button type="button" id="wfNewCustomBtn" class="btn-secondary btn-sm full-width wf-new-btn" aria-pressed="${building()}">${iconSvg(resume ? 'edit' : 'plus')}<span>${resume ? 'Continue Your Draft' : 'New Workflow'}</span></button>`
-    + (mine.length ? group('Yours', mine) + group('Built In', builtIn) : builtIn.map(row).join('')));
+  repaint(list, `<button type="button" id="wfNewCustomBtn" class="btn-secondary btn-sm full-width wf-new-btn" aria-pressed="${building()}">${iconSvg(resume ? 'edit' : 'plus')}<span>${resume ? t('Continue Your Draft') : t('New Workflow')}</span></button>`
+    + (mine.length ? group(t('Yours'), mine) + group(t('Built In'), builtIn) : builtIn.map(row).join('')));
 }
 
 /** You → @builder → @reviewer → You. */
@@ -339,9 +474,11 @@ function renderFlow() {
   return steps.map((raw) => {
     // Workflows saved by older versions use other words for the same steps.
     const step = String(raw).replaceAll(' || ', ' + ').replace('(sealed)', '(blind)').replace(' (worktrees)', '').replace('You pick winner', 'You compare');
-    if (/^You\b/.test(step)) return `<span class="wf-flow-node wf-flow-human">${esc(step)}</span>`;
-    const text = step.replace(/[\w-]+/g, (name) => names.get(name) || name);
-    return `<span class="wf-flow-node">${esc(text.includes('@') ? text : `@${text}`)}</span>`;
+    if (/^You\b/.test(step)) return `<span class="wf-flow-node wf-flow-human">${esc(step === 'You' ? t('You') : step === 'You compare' ? t('You compare') : step)}</span>`;
+    const blind = step.endsWith(' (blind)');
+    const text = (blind ? step.slice(0, -8) : step).replace(/[\w-]+/g, (name) => names.get(name) || name);
+    const who = text.includes('@') ? text : `@${text}`;
+    return `<span class="wf-flow-node">${esc(blind ? t('{agents} (blind)', { agents: who }) : who)}</span>`;
   }).join('<span class="wf-flow-arrow" aria-hidden="true">→</span>');
 }
 
@@ -353,11 +490,11 @@ function fieldOptions(agent) {
   if (agent.model && !models.some((m) => m.id === agent.model)) models.push({ id: agent.model, label: agent.model });
   return {
     provider: (p && !providers.includes(p) ? [...providers, p] : providers)
-      .map((pr) => option(pr.id, isInstalled(pr) ? pr.label : `${pr.label} (not installed)`, agent.provider)).join(''),
-    model: option('', "Tool's default", agent.model) + models.map((m) => option(m.id, m.label || m.id, agent.model)).join(''),
+      .map((pr) => option(pr.id, isInstalled(pr) ? pr.label : t('{name} (not installed)', { name: pr.label }), agent.provider)).join(''),
+    model: option('', t("Tool's default"), agent.model) + models.map((m) => option(m.id, m.label || m.id, agent.model)).join(''),
     approvalMode: (p?.approvalModes || ['ask']).filter((m) => m !== 'yolo').map((m) => option(m, APPROVAL_LABELS[m] || m, agent.approvalMode)).join(''),
     effort: p?.efforts?.length > 1
-      ? p.efforts.map((e) => option(e, e ? e.charAt(0).toUpperCase() + e.slice(1) : 'Default', agent.effort)).join('')
+      ? p.efforts.map((e) => option(e, EFFORT_WORDS[e] || e.charAt(0).toUpperCase() + e.slice(1), agent.effort)).join('')
       : '',
   };
 }
@@ -373,27 +510,28 @@ function renderAgent(agent, idx) {
   const write = (label, name, max) => field(label, `<input type="text" class="field-input compact" ${at(name)} value="${esc(agent[name])}" maxlength="${max}" autocomplete="off" />`);
   const model = modelsForProvider(agent.provider).find((m) => m.id === agent.model)?.label || agent.model;
   const tool = PROVIDER_NAMES[agent.provider] || p?.label || agent.provider;
-  const setup = [tool, model, APPROVAL_LABELS[agent.approvalMode], agent.worktree ? 'Own worktree' : ''].filter(Boolean).join(' · ');
-  const others = building() ? wf.builder.roles.filter((a) => a !== agent).map((a) => `<code>{{${esc(a.key)}}}</code>`).join(' or ') : '';
+  const setup = [tool, model, APPROVAL_LABELS[agent.approvalMode], agent.worktree ? t('Own worktree') : ''].filter(Boolean).join(' · ');
+  const others = building() ? wf.builder.roles.filter((a) => a !== agent).map((a) => `<code>{{${esc(a.key)}}}</code>`).reduce((a, b) => t('{a} or {b}', { a, b })) : '';
   const fold = `${building() ? 'new' : selected().id}:${agent.key}`;
+  const [label, hint] = agentTexts(agent);
   return `<details class="wf-role-card" data-wf-fold="${esc(fold)}" data-wf-agent="${idx}"${wf.open.has(fold) ? ' open' : ''}>`
-    + `<summary><span class="wf-role-who"><strong class="wf-role-title">${esc(agent.label)}</strong> <span class="wf-role-handle mono-meta">@${esc(agent.handle)}</span></span>`
-    + `<span class="wf-role-setup">${esc(setup)}${isInstalled(p) ? '' : ' <span class="wf-role-missing">Not installed</span>'}</span>${iconSvg('chevronDown')}`
-    + `<span class="wf-role-hint">${esc(agent.roleHint)}</span></summary>`
+    + `<summary><span class="wf-role-who"><strong class="wf-role-title">${esc(label)}</strong> <span class="wf-role-handle mono-meta">@${esc(agent.handle)}</span></span>`
+    + `<span class="wf-role-setup">${esc(setup)}${isInstalled(p) ? '' : ` <span class="wf-role-missing">${t('Not installed')}</span>`}</span>${iconSvg('chevronDown')}`
+    + `<span class="wf-role-hint">${esc(hint)}</span></summary>`
     + '<div class="wf-role-body">'
-    + (isInstalled(p) ? '' : `<p class="wf-role-missing">${esc(tool)} is not installed on this computer. Install it, or choose another provider.</p>`)
-    + `<div class="wf-role-grid">${building() ? write('Role', 'label', 48) : ''}${write('Handle', 'handle', 32)}${pick('Provider', 'provider')}${pick('Model', 'model')}${pick('Permissions', 'approvalMode')}${pick('Effort', 'effort')}${building() ? write('What it does', 'roleHint', 120) : ''}</div>`
-    + `<label class="check-row"><input type="checkbox" ${at('worktree')}${agent.worktree ? ' checked' : ''} /><span>Work in its own git worktree</span></label>`
-    + field('Instructions', `<textarea class="field-textarea wf-prompt-area" rows="6" ${at('instructions')}>${esc(instructionsOf(agent))}</textarea>`)
-    + (building() ? `<p class="field-hint">Write ${others} to mention another agent, and <code>#{{channel}}</code> for the room.</p>` : '')
-    + (building() && wf.builder.roles.length > 2 ? `<button type="button" class="btn-secondary btn-xs wf-remove" data-wf-remove-role="${idx}">Remove Agent</button>` : '')
+    + (isInstalled(p) ? '' : `<p class="wf-role-missing">${t('{name} is not installed on this computer. Install it, or choose another provider.', { name: esc(tool) })}</p>`)
+    + `<div class="wf-role-grid">${building() ? write(t('Role'), 'label', 48) : ''}${write(t('Handle'), 'handle', 32)}${pick(t('Provider'), 'provider')}${pick(t('Model'), 'model')}${pick(t('Permissions'), 'approvalMode')}${pick(t('Effort'), 'effort')}${building() ? write(t('What it does'), 'roleHint', 120) : ''}</div>`
+    + `<label class="check-row"><input type="checkbox" ${at('worktree')}${agent.worktree ? ' checked' : ''} /><span>${t('Work in its own git worktree')}</span></label>`
+    + field(t('Instructions'), `<textarea class="field-textarea wf-prompt-area" rows="6" ${at('instructions')}>${esc(instructionsOf(agent))}</textarea>`)
+    + (building() ? `<p class="field-hint">${t('Write {names} to mention another agent, and {room} for the room.', { names: others, room: '<code>#{{channel}}</code>' })}</p>` : '')
+    + (building() && wf.builder.roles.length > 2 ? `<button type="button" class="btn-secondary btn-xs wf-remove" data-wf-remove-role="${idx}">${t('Remove Agent')}</button>` : '')
     + '</div></details>';
 }
 
 const footer = (cancelId, okId, okLabel) => `<div class="wf-detail-footer"><span id="wfApplyError" class="form-error" role="alert"></span>`
-  + `<div class="wf-footer-actions"><button type="button" class="btn-secondary btn-sm" id="${cancelId}">Cancel</button>`
+  + `<div class="wf-footer-actions"><button type="button" class="btn-secondary btn-sm" id="${cancelId}">${t('Cancel')}</button>`
   + `<button type="button" class="btn-primary btn-sm" id="${okId}"${wf.busy ? ' disabled' : ''}>${okLabel}</button></div></div>`;
-const launchLabel = () => (wf.busy ? 'Starting…' : wf.taskPrompt.trim() ? 'Start' : 'Set Up Team');
+const launchLabel = () => (wf.busy ? t('Starting…') : wf.taskPrompt.trim() ? t('Start') : t('Set Up Team'));
 
 function adviceSlot() {
   wf.shownAdvice = renderAdvice();
@@ -404,45 +542,45 @@ function templateHtml(tpl) {
   const here = roomLabel(currentRoom());
   const inNew = wf.roomMode === 'new';
   const actions = tpl.custom
-    ? '<button type="button" class="btn-secondary btn-xs" id="wfEditCustomBtn">Edit</button><button type="button" class="btn-secondary btn-xs" id="wfDeleteCustomBtn">Delete</button>'
-    : '<button type="button" class="btn-secondary btn-xs" id="wfCloneCustomBtn" title="Change a copy of this workflow and save it as your own">Customize</button>';
+    ? `<button type="button" class="btn-secondary btn-xs" id="wfEditCustomBtn">${t('Edit')}</button><button type="button" class="btn-secondary btn-xs" id="wfDeleteCustomBtn">${t('Delete')}</button>`
+    : `<button type="button" class="btn-secondary btn-xs" id="wfCloneCustomBtn" title="${t('Change a copy of this workflow and save it as your own')}">${t('Customize')}</button>`;
   return '<div class="wf-detail-scroll">'
-    + `<div class="wf-detail-head"><h3 class="wf-detail-title">${esc(tpl.name)}</h3><div class="wf-detail-actions">${actions}</div></div>`
+    + `<div class="wf-detail-head"><h3 class="wf-detail-title">${esc(textOf(tpl, 'name'))}</h3><div class="wf-detail-actions">${actions}</div></div>`
     + `<p class="wf-flow-bar">${renderFlow()}</p>`
-    + `<dl class="wf-explain-grid"><div><dt>How it works</dt><dd>${esc(tpl.howItWorks)}</dd></div><div><dt>When to use it</dt><dd>${esc(tpl.whenToUse)}</dd></div></dl>`
-    + `<label class="wf-field wf-task"><span class="wf-section-label">Task</span><textarea id="wfTaskPrompt" class="field-textarea" rows="3" placeholder="${esc(tpl.kickoffPlaceholder)}">${esc(wf.taskPrompt)}</textarea></label>`
-    + '<p class="field-hint">Without a task the team is set up and waits for your first message in the room.</p>'
+    + `<dl class="wf-explain-grid"><div><dt>${t('How it works')}</dt><dd>${esc(textOf(tpl, 'howItWorks'))}</dd></div><div><dt>${t('When to use it')}</dt><dd>${esc(textOf(tpl, 'whenToUse'))}</dd></div></dl>`
+    + `<label class="wf-field wf-task"><span class="wf-section-label">${t('Task')}</span><textarea id="wfTaskPrompt" class="field-textarea" rows="3" placeholder="${esc(textOf(tpl, 'kickoffPlaceholder'))}">${esc(wf.taskPrompt)}</textarea></label>`
+    + `<p class="field-hint">${t('Without a task the team is set up and waits for your first message in the room.')}</p>`
     + adviceSlot()
-    + `<div class="wf-roles-head-row"><h4 class="wf-section-label">Agents</h4><button type="button" class="btn-secondary btn-xs${wf.changed.has(tpl.id) ? '' : ' hidden'}" id="wfResetBtn">Undo Changes</button></div>`
+    + `<div class="wf-roles-head-row"><h4 class="wf-section-label">${t('Agents')}</h4><button type="button" class="btn-secondary btn-xs${wf.changed.has(tpl.id) ? '' : ' hidden'}" id="wfResetBtn">${t('Undo Changes')}</button></div>`
     + `<div class="wf-roles-list">${agentsOf(tpl).map(renderAgent).join('')}</div>`
-    + `<h4 class="wf-section-label">Room</h4><div class="wf-roles-list"><details class="wf-role-card" data-wf-fold="room"${wf.open.has('room') ? ' open' : ''}>`
-    + `<summary><span class="wf-role-who">${inNew ? 'New room' : 'This room'} <span class="wf-room-now mono-meta">#${esc(roomName())}</span></span><span class="wf-role-setup wf-folder-now" title="${esc(wf.cwd)}">${esc(folderNote())}</span>${iconSvg('chevronDown')}</summary>`
+    + `<h4 class="wf-section-label">${t('Room')}</h4><div class="wf-roles-list"><details class="wf-role-card" data-wf-fold="room"${wf.open.has('room') ? ' open' : ''}>`
+    + `<summary><span class="wf-role-who">${inNew ? t('New room') : t('This room')} <span class="wf-room-now mono-meta">#${esc(roomName())}</span></span><span class="wf-role-setup wf-folder-now" title="${esc(wf.cwd)}">${esc(folderNote())}</span>${iconSvg('chevronDown')}</summary>`
     + '<div class="wf-role-body"><div class="wf-role-grid">'
-    + field('Room', `<select id="wfRoomMode" class="field-select compact"><option value="new"${inNew ? ' selected' : ''}>New room</option><option value="current"${inNew ? '' : ' selected'}>This room (#${esc(here)})</option></select>`)
-    + (inNew ? field('Room name', `<input id="wfChannelName" type="text" class="field-input compact" value="${esc(wf.channelName)}" placeholder="${esc(tpl.defaultChannel)}" maxlength="64" autocomplete="off" />`) : '')
+    + field(t('Room'), `<select id="wfRoomMode" class="field-select compact"><option value="new"${inNew ? ' selected' : ''}>${t('New room')}</option><option value="current"${inNew ? '' : ' selected'}>${t('This room (#{room})', { room: esc(here) })}</option></select>`)
+    + (inNew ? field(t('Room name'), `<input id="wfChannelName" type="text" class="field-input compact" value="${esc(wf.channelName)}" placeholder="${esc(tpl.defaultChannel)}" maxlength="64" autocomplete="off" />`) : '')
     + '</div>'
-    + field('Folder the agents work in', `<input id="wfCwdInput" type="text" class="field-input compact" value="${esc(wf.cwd)}" placeholder="The Utazora folder" autocomplete="off" />`)
+    + field(t('Folder the agents work in'), `<input id="wfCwdInput" type="text" class="field-input compact" value="${esc(wf.cwd)}" placeholder="${t('The Utazora folder')}" autocomplete="off" />`)
     + '</div></details></div>'
     + `</div>${footer('wfCancelBtn', 'wfLaunchBtn', launchLabel())}`;
 }
 
 function builderHtml(b) {
   const text = (label, name, id, max, hint = '') => field(label, `<input id="${id}" type="text" class="field-input compact" data-wf-text="${name}" value="${esc(b[name])}" maxlength="${max}" placeholder="${esc(hint)}" autocomplete="off" />`);
-  const patterns = wf.patterns.map((p) => `<button type="button" class="wf-pat-card${p.id === b.pattern ? ' active' : ''}" data-wf-pattern="${esc(p.id)}" aria-pressed="${p.id === b.pattern}"><strong>${esc(p.name)}</strong><span>${esc(p.tagline)}</span></button>`).join('');
+  const patterns = wf.patterns.map((p) => `<button type="button" class="wf-pat-card${p.id === b.pattern ? ' active' : ''}" data-wf-pattern="${esc(p.id)}" aria-pressed="${p.id === b.pattern}"><strong>${esc(patternText(p, 'name'))}</strong><span>${esc(patternText(p, 'tagline'))}</span></button>`).join('');
   return '<div class="wf-detail-scroll">'
-    + `<div class="wf-detail-head"><h3 class="wf-detail-title">${b.editingId ? 'Edit Workflow' : 'New Workflow'}</h3></div>`
-    + `<div class="wf-name-row">${text('Name', 'name', 'wfBName', 64, 'Release check')}${text('Room name', 'defaultChannel', 'wfBChannel', 48, 'Same as the workflow')}</div>`
-    + `<h4 class="wf-section-label">Pattern</h4><div class="wf-pattern-grid">${patterns}</div>`
-    + `<div class="wf-roles-head-row"><h4 class="wf-section-label">Agents</h4>${b.roles.length < MAX_AGENTS ? `<button type="button" class="btn-secondary btn-xs" id="wfAddRoleBtn">${iconSvg('plus')}<span>Add Agent</span></button>` : ''}</div>`
+    + `<div class="wf-detail-head"><h3 class="wf-detail-title">${b.editingId ? t('Edit Workflow') : t('New Workflow')}</h3></div>`
+    + `<div class="wf-name-row">${text(t('Name'), 'name', 'wfBName', 64, t('Release check'))}${text(t('Room name'), 'defaultChannel', 'wfBChannel', 48, t('Same as the workflow'))}</div>`
+    + `<h4 class="wf-section-label">${t('Pattern')}</h4><div class="wf-pattern-grid">${patterns}</div>`
+    + `<div class="wf-roles-head-row"><h4 class="wf-section-label">${t('Agents')}</h4>${b.roles.length < MAX_AGENTS ? `<button type="button" class="btn-secondary btn-xs" id="wfAddRoleBtn">${iconSvg('plus')}<span>${t('Add Agent')}</span></button>` : ''}</div>`
     + `<p class="wf-flow-bar">${renderFlow()}</p>`
     + adviceSlot()
     + `<div class="wf-roles-list">${b.roles.map(renderAgent).join('')}</div>`
-    + `<details class="advanced-drawer" data-wf-fold="about"${wf.open.has('about') ? ' open' : ''}><summary>Description (optional)</summary><div class="wf-role-body">`
-    + text('Short description, shown in the list', 'tagline', 'wfBTagline', 140)
-    + text('How it works', 'howItWorks', 'wfBHow', 1000)
-    + text('When to use it', 'whenToUse', 'wfBWhen', 300)
+    + `<details class="advanced-drawer" data-wf-fold="about"${wf.open.has('about') ? ' open' : ''}><summary>${t('Description (optional)')}</summary><div class="wf-role-body">`
+    + text(t('Short description, shown in the list'), 'tagline', 'wfBTagline', 140)
+    + text(t('How it works'), 'howItWorks', 'wfBHow', 1000)
+    + text(t('When to use it'), 'whenToUse', 'wfBWhen', 300)
     + '</div></details>'
-    + `</div>${footer('wfCancelBuilderBtn', 'wfSaveCustomBtn', wf.busy ? 'Saving…' : 'Save')}`;
+    + `</div>${footer('wfCancelBuilderBtn', 'wfSaveCustomBtn', wf.busy ? t('Saving…') : t('Save'))}`;
 }
 
 function renderDetail() {
@@ -465,9 +603,10 @@ function refreshTexts() {
   $('wfResetBtn')?.classList.toggle('hidden', !wf.changed.has(selected().id));
   agentsNow().forEach((agent, idx) => {
     const row = pane.querySelector(`[data-wf-agent="${idx}"]`);
-    row.querySelector('.wf-role-title').textContent = agent.label;
+    const [label, hint] = agentTexts(agent);
+    row.querySelector('.wf-role-title').textContent = label;
     row.querySelector('.wf-role-handle').textContent = `@${agent.handle}`;
-    row.querySelector('.wf-role-hint').textContent = agent.roleHint;
+    row.querySelector('.wf-role-hint').textContent = hint;
     const text = row.querySelector('textarea');
     if (text !== document.activeElement) text.value = instructionsOf(agent);
   });
@@ -478,7 +617,7 @@ function setBusy(busy) {
   const start = $('wfLaunchBtn');
   const save = $('wfSaveCustomBtn');
   if (start) { start.disabled = busy; start.textContent = launchLabel(); }
-  if (save) { save.disabled = busy; save.textContent = busy ? 'Saving…' : 'Save'; }
+  if (save) { save.disabled = busy; save.textContent = busy ? t('Saving…') : t('Save'); }
 }
 function showError(text) {
   const el = $('wfApplyError');
@@ -521,7 +660,7 @@ function showBuilder() {
 function mayDropDraft(btn) {
   if (!wf.builder?.touched || wf.ctx?.confirmFirst?.(btn) !== false) return true;
   const name = wf.builder.name.trim();
-  showToast(`This discards your draft${name ? ` "${name}"` : ''}.`, 'info', 3500);
+  showToast(name ? t('This discards your draft "{name}".', { name }) : t('This discards your draft.'), 'info', 3500);
   return false;
 }
 
@@ -534,11 +673,12 @@ function fromPattern(id) {
     name: '',
     defaultChannel: '',
     tagline: '',
-    howItWorks: pat.tagline,
-    whenToUse: pat.bestFor,
+    howItWorks: patternText(pat, 'tagline'),
+    whenToUse: patternText(pat, 'bestFor'),
     kickoffPlaceholder: '',
     roles: pat.starterRoles.map((r, idx) => {
-      const agent = toAgent(r);
+      const [label, roleHint] = roleTexts(PATTERN_WORDS[pat.id], r);
+      const agent = toAgent({ ...r, label, roleHint });
       setProvider(agent, providerForNewAgent(idx, agent.tier));
       return agent;
     }),
@@ -552,18 +692,19 @@ function fromTemplate(tpl, { copy = false } = {}) {
     pattern: tpl.pattern,
     category: tpl.category,
     blindKickoff: tpl.blindKickoff,
-    name: copy ? `My ${tpl.name}`.slice(0, 64) : tpl.name,
+    name: copy ? t('My {name}', { name: textOf(tpl, 'name') }).slice(0, 64) : tpl.name,
     defaultChannel: tpl.defaultChannel,
-    tagline: tpl.tagline || '',
-    howItWorks: tpl.howItWorks || '',
-    whenToUse: tpl.whenToUse || '',
-    kickoffPlaceholder: tpl.kickoffPlaceholder || '',
+    tagline: textOf(tpl, 'tagline'),
+    howItWorks: textOf(tpl, 'howItWorks'),
+    whenToUse: textOf(tpl, 'whenToUse'),
+    kickoffPlaceholder: textOf(tpl, 'kickoffPlaceholder'),
     from: agentsOf(tpl).map((a) => ({ ...a })), // what the start page showed when this was made
     roles: agentsOf(tpl).map((a) => {
       const role = tpl.roles.find((r) => r.key === a.key);
       // The hub may have numbered the handle (builder-2) because it is taken today. That is not part of the workflow.
       const handle = a.handle === role.suggestedHandle ? role.defaultHandle : a.handle;
-      return { ...a, handle, promptTemplate: a.edited ?? a.promptTemplate, edited: null };
+      const [label, roleHint] = roleTexts(tpl.custom ? null : TEMPLATE_WORDS[tpl.id], a);
+      return { ...a, label, roleHint, handle, promptTemplate: a.edited ?? a.promptTemplate, edited: null };
     }),
   };
 }
@@ -587,7 +728,7 @@ function addAgent() {
   while (b.roles.some((a) => a.key === `agent${n}` || a.handle === `agent-${n}`)) n++;
   const agent = toAgent({
     key: `agent${n}`,
-    label: `Agent ${n}`,
+    label: t('Agent {n}', { n }),
     defaultHandle: `agent-${n}`,
     tier: b.blindKickoff ? 'reasoning' : 'coder',
     approvalMode: b.blindKickoff ? 'read-only' : 'auto_safe',
@@ -629,11 +770,12 @@ async function saveBuilder() {
   const b = wf.builder;
   if (!b || wf.busy) return;
   if (b.name.trim().length < 2) {
-    showError('Give the workflow a name first.');
+    showError(t('Give the workflow a name first.'));
     $('wfBName')?.focus();
     return;
   }
   const said = (text) => text.trim() || undefined;
+  const pattern = wf.patterns.find((p) => p.id === b.pattern);
   showError('');
   setBusy(true);
   try {
@@ -645,10 +787,10 @@ async function saveBuilder() {
         category: b.category,
         blindKickoff: b.blindKickoff,
         defaultChannel: said(b.defaultChannel),
-        tagline: said(b.tagline),
-        howItWorks: said(b.howItWorks),
-        whenToUse: said(b.whenToUse),
-        kickoffPlaceholder: said(b.kickoffPlaceholder),
+        tagline: said(b.tagline) || patternText(pattern, 'tagline'),
+        howItWorks: said(b.howItWorks) || patternText(pattern, 'tagline'),
+        whenToUse: said(b.whenToUse) || patternText(pattern, 'bestFor'),
+        kickoffPlaceholder: said(b.kickoffPlaceholder) || t('What should this team do?'),
         roles: b.roles.map((a) => ({
           key: a.key,
           label: a.label.trim(),
@@ -670,9 +812,9 @@ async function saveBuilder() {
     if (b.editingId) keepChanges(b.editingId, b.from, wf.templates.find((t) => t.id === b.editingId).roles.map(toAgent));
     setBusy(false);
     await loadWorkflows(res.workflow.id);
-    showToast(`Saved "${res.workflow.name}"`, 'success');
+    showToast(t('Saved "{name}"', { name: res.workflow.name }), 'success');
   } catch (err) {
-    showError(err?.message || 'The workflow was not saved.');
+    showError(err?.message || t('The workflow was not saved.'));
   } finally {
     setBusy(false);
   }
@@ -684,9 +826,9 @@ async function deleteSelected() {
   try {
     await api(`/api/runner/workflows/${encodeURIComponent(tpl.id)}`, { method: 'DELETE' });
     await loadWorkflows();
-    showToast(`Deleted "${tpl.name}"`, 'success');
+    showToast(t('Deleted "{name}"', { name: tpl.name }), 'success');
   } catch (err) {
-    showError(err?.message || 'The workflow was not deleted.');
+    showError(err?.message || t('The workflow was not deleted.'));
   }
 }
 
@@ -727,10 +869,10 @@ async function startSelected() {
     $('workflowsDialog')?.close();
     await wf.ctx?.onWorkflowApplied?.(res);
     showToast(res.kickoff_seq
-      ? `Started ${tpl.name} in #${roomLabel(res.channel)}`
-      : `The team is ready in #${roomLabel(res.channel)}. Write the task and send it.`, 'success', 4000);
+      ? t('Started {name} in #{room}', { name: textOf(tpl, 'name'), room: roomLabel(res.channel) })
+      : t('The team is ready in #{room}. Write the task and send it.', { room: roomLabel(res.channel) }), 'success', 4000);
   } catch (err) {
-    showError(err?.message || 'The workflow did not start.');
+    showError(err?.message || t('The workflow did not start.'));
   } finally {
     setBusy(false);
   }
@@ -829,17 +971,17 @@ export function initWorkflows(ctx) {
 export async function openWorkflowsDialog() {
   const dlg = $('workflowsDialog');
   if (!dlg) return;
-  if (wf.ctx?.isTeammate?.()) { showToast('Only the owner can start workflows.', 'info'); return; }
-  if (!wf.ctx?.runnersEnabled?.()) { showToast('Built-in agents are off here, so workflows cannot run.', 'info'); return; }
+  if (wf.ctx?.isTeammate?.()) { showToast(t('Only the owner can start workflows.'), 'info'); return; }
+  if (!wf.ctx?.runnersEnabled?.()) { showToast(t('Built-in agents are off here, so workflows cannot run.'), 'info'); return; }
   // Everything typed is still here, so closing the dialog by accident costs nothing.
   if (!wf.builder?.touched) { wf.builder = null; wf.mode = 'browse'; }
   wf.cwd = wf.folders.get(sessionId()) ?? (wf.ctx?.currentWorkspaceCwd?.() || '');
-  $('workflowsList').innerHTML = '<p class="wf-loading">Loading…</p>';
+  $('workflowsList').innerHTML = `<p class="wf-loading">${t('Loading…')}</p>`;
   $('workflowsDetail').innerHTML = '';
   dlg.showModal();
   try {
     await loadWorkflows();
   } catch (err) {
-    $('workflowsList').innerHTML = `<p class="form-error">${esc(err?.message || 'The workflows did not load.')}</p>`;
+    $('workflowsList').innerHTML = `<p class="form-error">${esc(err?.message || t('The workflows did not load.'))}</p>`;
   }
 }

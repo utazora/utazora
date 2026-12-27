@@ -1,4 +1,5 @@
 // "Will notify" preview: mirrors server delivery (extractMentions + RunnerManager.onMessage + AutoWakeEngine).
+import { t } from './i18n.js';
 import { escHtml } from './markdown.js';
 import { mentionPattern, mentionText } from './mentions.js';
 import { getAgentChannelMembership, hearsWhen, HEARS_TEXT, normalizeChannelRoster } from './ux.js';
@@ -7,9 +8,9 @@ import { PROVIDER_NAMES } from './views.js';
 const REACH_STATES = new Set(['listening', 'push', 'auto_wake', 'manual']);
 const BROADCAST_NAMES = new Set(['all', 'everyone', 'team']);
 const REACH_META = {
-  listening: ['listening', 'listening', 'Gets @mentions right away.'],
-  push: ['push', 'listening', 'Gets @mentions right away, in its open window.'],
-  auto_wake: ['auto_wake', 'auto-wake', 'Idle. An @mention starts it.'],
+  listening: ['listening', t('listening'), t('Gets @mentions right away.')],
+  push: ['push', t('listening'), t('Gets @mentions right away, in its open window.')],
+  auto_wake: ['auto_wake', t('auto-wake'), t('Idle. An @mention starts it.')],
 };
 const lower = (v) => String(v || '').toLowerCase();
 const isRemoved = (a) => Boolean(a?.metadata?.removed_at || a?.metadata?.retired_at);
@@ -41,10 +42,10 @@ export function describeParticipant(agent) {
   if (!agent) return { kind: 'unknown', label: '' };
   if (agent.metadata?.managed) {
     const provKey = agent.metadata.preset || agent.metadata.provider || '';
-    const provLabel = PROVIDER_NAMES[provKey] || PROVIDER_NAMES[agent.metadata.provider] || provKey || 'Agent';
+    const provLabel = PROVIDER_NAMES[provKey] || PROVIDER_NAMES[agent.metadata.provider] || provKey || t('Agent');
     return { kind: 'managed', label: provLabel };
   }
-  return { kind: 'external', label: agent.client || 'External app' };
+  return { kind: 'external', label: agent.client || t('External app') };
 }
 
 export function resolveRecipients(
@@ -89,12 +90,12 @@ export function resolveRecipients(
   const chList = (m) => m.config.channels.map((c) => `#${c}`).join(', ');
   const reasonFor = (m, forRole = false) => {
     const id = m.config.id;
-    const inbox = 'reaches its inbox, will not start a run';
-    if (blockedReasonFor(id)) return forRole ? `@${id} is not in #${displayChannel}` : `not in #${displayChannel}: will not start a run here`;
-    if (!m.config.enabled) return forRole ? `@${id} is disabled` : `disabled: ${inbox}`;
-    if (m.config.noChannels) return forRole ? `@${id} listens in no room` : `listens in no room: ${inbox}`;
-    if (forRole && id === sender) return `@${id} sent this message`;
-    if (forRole || !listensHere(m)) return forRole ? `@${id} only listens in ${chList(m)}` : `only listens in ${chList(m)}: ${inbox} here`;
+    if (blockedReasonFor(id)) return forRole ? t('@{id} is not in #{room}', { id, room: displayChannel }) : t('not in #{room}: will not start a run here', { room: displayChannel });
+    if (!m.config.enabled) return forRole ? t('@{id} is disabled', { id }) : t('disabled: reaches its inbox, will not start a run');
+    if (m.config.noChannels) return forRole ? t('@{id} listens in no room', { id }) : t('listens in no room: reaches its inbox, will not start a run');
+    if (forRole && id === sender) return t('@{id} sent this message', { id });
+    if (forRole) return t('@{id} only listens in {rooms}', { id, rooms: chList(m) });
+    if (!listensHere(m)) return t('only listens in {rooms}: reaches its inbox, will not start a run here', { rooms: chList(m) });
     return '';
   };
 
@@ -117,7 +118,7 @@ export function resolveRecipients(
     const d = a
       ? describeParticipant(a)
       : reach
-        ? { kind: reach.cli_id ? 'auto_wake' : 'external', label: reach.label || reach.cli_id || 'Local CLI' }
+        ? { kind: reach.cli_id ? 'auto_wake' : 'external', label: reach.label || reach.cli_id || t('Local CLI') }
         : { kind: 'unknown', label: '' };
     const m = managed[canonicalId] || managed[low] || null;
     const blockedInChannel = blockedReasonFor(canonicalId);
@@ -126,9 +127,9 @@ export function resolveRecipients(
     const isRunnersPaused = Boolean(runnersPaused && m);
     const isBusy = Boolean(liveByAgent.has(low) || m?.state?.status === 'running' || m?.state?.status === 'awaiting_approval');
     const modeVal = deliveryMode === 'queue' ? 'queue' : 'steer';
-    const pauseNote = isRunnersPaused ? 'agents paused: waits until you resume them'
-      : budgetPaused ? 'spending cap reached: raise it in Agents'
-      : authPaused ? 'needs sign-in: sign in to its CLI or check its API key, then ask it again' : '';
+    const pauseNote = isRunnersPaused ? t('agents paused: waits until you resume them')
+      : budgetPaused ? t('spending cap reached: raise it in Agents')
+      : authPaused ? t('needs sign-in: sign in to its CLI or check its API key, then ask it again') : '';
     const run = m ? (blockedInChannel || pauseNote ? false : (runHint !== undefined ? runHint : eligible(m))) : null;
     const canHear = m && run === true && isBusy
       ? hearsWhen(liveByAgent.get(low), { ...draft, channel, isOwner: !teammate && senderLower === humanLower }) : '';
@@ -161,7 +162,9 @@ export function resolveRecipients(
     const all = rolesAll.get(role) || [];
     const fix = all.length === 1 ? `@${all[0].config.id}` : null;
     const reasons = all.map((m) => reasonFor(m, true)).join('; ');
-    pushProblem(token, `${token} starts no run here (${reasons})${fix ? '; mentioning the instance reaches its inbox only' : ''}`, fix);
+    pushProblem(token, fix
+      ? t('{mention} starts no run here ({reasons}); mentioning the instance reaches its inbox only', { mention: token, reasons })
+      : t('{mention} starts no run here ({reasons})', { mention: token, reasons }), fix);
   };
 
   let sawAnyMention = false;
@@ -176,12 +179,13 @@ export function resolveRecipients(
       const token = `@${name}#${match[2]}`;
       if (target && (role === name || target === name)) add(target, token);
       else if (target) {
-        const desc = role ? `in role @${role}` : 'not a managed instance';
-        pushProblem(token, `@${target} exists but is ${desc}, not @${name}, so ${token} would reach nobody`, `@${target}`);
+        pushProblem(token, role
+          ? t('@{id} exists but is in role @{role}, not @{name}, so {mention} would reach nobody', { id: target, role, name, mention: token })
+          : t('@{id} exists but is not a managed instance, not @{name}, so {mention} would reach nobody', { id: target, name, mention: token }), `@${target}`);
       } else {
         const pool = (rolesAll.get(name) || []).map((x) => x.config.id);
         const fix = closest(qual, pool) || (pool.length === 1 ? pool[0] : null);
-        pushProblem(token, `${token} matches no agent with role @${name}, so it would reach nobody`, fix ? `@${fix}` : null);
+        pushProblem(token, t('{mention} matches no agent with role @{name}, so it would reach nobody', { mention: token, name }), fix ? `@${fix}` : null);
       }
       continue;
     }
@@ -198,7 +202,7 @@ export function resolveRecipients(
     } else if (rolesAll.has(name)) {
       const pool = rolesAll.get(name).filter(eligible);
       const pick = pool.slice().sort((a, b) => (a.state.run_id ? 1 : 0) - (b.state.run_id ? 1 : 0) || a.state.queue - b.state.queue)[0];
-      if (pick) add(pick.config.id, `role @${name} → least busy of ${pool.length}`, true);
+      if (pick) add(pick.config.id, t('role @{name} → least busy of {n}', { name, n: pool.length }), true);
       else roleProblem(`@${name}`, name);
     } else if (reachById.has(resolved)) {
       add(reachById.get(resolved).id);
@@ -211,7 +215,7 @@ export function resolveRecipients(
       ]);
       candidateIds.delete('system');
       const fix = closest(name, [...candidateIds]);
-      pushProblem(`@${match[1]}${star ? '*' : ''}`, `@${match[1]} isn't anyone here, so it notifies nobody`, fix ? `@${fix}` : null);
+      pushProblem(`@${match[1]}${star ? '*' : ''}`, t("@{name} isn't anyone here, so it notifies nobody", { name: match[1] }), fix ? `@${fix}` : null);
     }
   }
 
@@ -255,7 +259,7 @@ export function resolveRecipients(
   const directRecipients = [...recipients.values()];
   if (sender === defaultHuman || teammate) {
     for (const inst of Object.values(managed)) {
-      if (inst.config.trigger === 'channel' && eligible(inst)) add(inst.config.id, `listens in #${channel}`, true);
+      if (inst.config.trigger === 'channel' && eligible(inst)) add(inst.config.id, t('listens in #{room}', { room: channel }), true);
     }
   }
   if (sender === defaultHuman) {
@@ -267,7 +271,7 @@ export function resolveRecipients(
       problems.length === 0 &&
       !/^\s*\//.test(String(text || ''))
     ) {
-      for (const target of collectRoomAudience()) add(target.id, 'auto-notify');
+      for (const target of collectRoomAudience()) add(target.id, t('auto-notify'));
     }
   }
 
@@ -292,34 +296,37 @@ export function blindDraftPlan(result, defaultHuman = 'human') {
   const requested = [...result.directRecipients, ...result.everyoneTargets];
   const ids = [...new Set(requested.filter((r) => !r.blockedInChannel && r.id && r.id !== defaultHuman).map((r) => r.id))];
   const hint = requested.some((r) => r.blockedInChannel)
-    ? 'Add the missing AI to this room or remove its mention.'
-    : ids.length < 2 ? (ids.length ? 'Mention one more AI to compare answers.' : 'Mention two AIs to compare answers.') : '';
+    ? t('Add the missing AI to this room or remove its mention.')
+    : ids.length < 2 ? (ids.length ? t('Mention one more AI to compare answers.') : t('Mention two AIs to compare answers.')) : '';
   return { ids, hint };
 }
 
 function reachabilityPresentation(r) {
   const mk = (dot, text, tip) => ({ dot, text, tip });
-  if (r.authPaused) return mk('failed', 'needs sign-in', 'It is not signed in. Sign in to its CLI, or check its API key in Agents, then ask it again.');
-  if (r.budgetPaused) return mk('failed', 'budget paused', 'It reached its spending cap. Raise or clear the cap in Agents.');
-  if (r.runnersPaused) return mk('manual', 'agents paused', 'All agents are paused. The message waits until you resume them.');
-  if (r.hears) return mk(r.hears === 'now' ? 'listening' : 'manual', HEARS_TEXT[r.hears], 'Working now');
-  if (r.inboxOnly) return mk('manual', 'inbox', r.reachDetail || 'It sees this when it next checks Utazora.');
+  if (r.authPaused) return mk('failed', t('needs sign-in'), t('It is not signed in. Sign in to its CLI, or check its API key in Agents, then ask it again.'));
+  if (r.budgetPaused) return mk('failed', t('budget paused'), t('It reached its spending cap. Raise or clear the cap in Agents.'));
+  if (r.runnersPaused) return mk('manual', t('agents paused'), t('All agents are paused. The message waits until you resume them.'));
+  if (r.hears) return mk(r.hears === 'now' ? 'listening' : 'manual', HEARS_TEXT[r.hears], t('Working now'));
+  if (r.inboxOnly) return mk('manual', t('inbox'), r.reachDetail || t('It sees this when it next checks Utazora.'));
   const known = REACH_META[r.reachState];
   if (known) return mk(known[0], known[1], r.reachState === 'auto_wake' ? known[2] : r.reachDetail || known[2]);
   if (r.reachState !== 'manual') return null;
-  if (r.circuitOpen) return mk('failed', 'wake paused', r.reachDetail || 'Its last wakes failed, so Auto-Wake stopped trying. Click Wake to retry.');
+  if (r.circuitOpen) return mk('failed', t('wake paused'), r.reachDetail || t('Its last wakes failed, so Auto-Wake stopped trying. Click Wake to retry.'));
   if (r.cliId && r.autoWake === false) {
-    return mk('manual', 'manual', r.reachDetail || 'Auto-Wake is off for this AI. Click Wake after sending.');
+    return mk('manual', t('manual'), r.reachDetail || t('Auto-Wake is off for this AI. Click Wake after sending.'));
   }
-  return mk('manual', 'offline', r.reachDetail || 'Its app is not connected. It sees this when it next checks Utazora.');
+  return mk('manual', t('offline'), r.reachDetail || t('Its app is not connected. It sees this when it next checks Utazora.'));
 }
 
 /** Now or later, for the AIs that are working and could hear the message now. */
 export function renderHearSwitch(result, later = false) {
   const ids = [...new Set([...result.recipients, ...result.everyoneTargets].filter((r) => r.canHear && r.canHear !== 'after').map((r) => r.id))];
   if (!ids.length) return '';
-  const who = ids.length > 1 ? 'them' : `@${escHtml(ids[0])}`;
-  return `<button type="button" class="notify-later" data-toggle-later="1">${later ? `Tell ${who} now` : `Let ${who} finish first`}</button>`;
+  const several = ids.length > 1, name = escHtml(ids[0]);
+  const text = later
+    ? several ? t('Tell them now') : t('Tell @{name} now', { name })
+    : several ? t('Let them finish first') : t('Let @{name} finish first', { name });
+  return `<button type="button" class="notify-later" data-toggle-later="1">${text}</button>`;
 }
 
 export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) {
@@ -327,17 +334,17 @@ export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) 
   if (!recipients.length && !problems.length && !everyone && !unheard) return '';
   const chDisplay = channelLabel || channel || 'general';
   const isSimple = uiMode === 'simple';
-  const emptyRoom = `<span class="notify-empty-room" role="status">No AIs in #${escHtml(chDisplay)} yet` +
-    `${owner ? ' <button type="button" class="notify-manage-link is-cta" data-open-room-roster="add">Add AI</button>' : ''}</span>`;
+  const emptyRoom = `<span class="notify-empty-room" role="status">${t('No AIs in #{room} yet', { room: escHtml(chDisplay) })}` +
+    `${owner ? ` <button type="button" class="notify-manage-link is-cta" data-open-room-roster="add">${t('Add AI')}</button>` : ''}</span>`;
 
   if (unheard) {
     const nobody = (text, attr, label) => `<span class="notify-empty-room" role="status">${text} ` +
       `<button type="button" class="notify-manage-link is-cta" data-owner-only="1" ${attr}>${label}</button></span>`;
-    if (result.unable === 'paused') return nobody('Agents paused', 'data-resume-agents="1"', 'Resume all');
-    if (result.unable) return nobody(`No AI in #${escHtml(chDisplay)} can answer right now`, 'data-open-room-roster="add"', 'Add AI');
+    if (result.unable === 'paused') return nobody(t('Agents paused'), 'data-resume-agents="1"', t('Resume all'));
+    if (result.unable) return nobody(t('No AI in #{room} can answer right now', { room: escHtml(chDisplay) }), 'data-open-room-roster="add"', t('Add AI'));
     return askable.length
-      ? `<span class="notify-label">Mention an AI to get a reply:</span>${askable.slice(0, 4).map((id) =>
-        `<button type="button" class="notify-chip notify-ask" data-insert-mention="${escHtml(id)}" title="Add @${escHtml(id)} to this message">@${escHtml(id)}</button>`).join('')}`
+      ? `<span class="notify-label">${t('Mention an AI to get a reply:')}</span>${askable.slice(0, 4).map((id) =>
+        `<button type="button" class="notify-chip notify-ask" data-insert-mention="${escHtml(id)}" title="${t('Add @{name} to this message', { name: escHtml(id) })}">@${escHtml(id)}</button>`).join('')}`
       : emptyRoom;
   }
 
@@ -353,11 +360,11 @@ export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) 
       const targetCh = r.blockedChannel || channel || 'general';
       const targetChLabel = r.blockedChannelLabel || chDisplay;
       const tip = r.blockedInChannel === 'kicked'
-        ? `@${r.id} was removed from #${targetChLabel}`
-        : `Only AIs ${owner ? 'you' : 'the owner'} added can answer in #${targetChLabel}`;
+        ? t('@{name} was removed from #{room}', { name: r.id, room: targetChLabel })
+        : owner ? t('Only AIs you added can answer in #{room}', { room: targetChLabel }) : t('Only AIs the owner added can answer in #{room}', { room: targetChLabel });
       const btn = !owner ? '' : ` <button type="button" class="btn-secondary btn-xs notify-inline-add-btn"` +
-        ` data-add-agent="${escHtml(r.id)}" data-add-channel="${escHtml(targetCh)}">+ Add</button>`;
-      return reachChip('notify-blocked', 'blocked', r.id, `not in #${targetChLabel}`, tip, btn);
+        ` data-add-agent="${escHtml(r.id)}" data-add-channel="${escHtml(targetCh)}">${t('+ Add')}</button>`;
+      return reachChip('notify-blocked', 'blocked', r.id, t('not in #{room}', { room: targetChLabel }), tip, btn);
     }
     if (r.run !== false || r.authPaused || r.budgetPaused || r.runnersPaused) {
       const rp = reachabilityPresentation(r);
@@ -368,7 +375,7 @@ export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) 
       }
     }
     const cls = r.run === false ? 'notify-inbox' : `notify-${escHtml(r.kind)}`;
-    const outcome = r.run === true ? 'starts a run' : r.run === false ? 'inbox only' : '';
+    const outcome = r.run === true ? t('starts a run') : r.run === false ? t('inbox only') : '';
     const tip = [r.note, r.via, r.label].filter(Boolean).join(' · ');
     const tail = r.note ? `<span class="notify-note">${escHtml(r.note)}</span>` : r.via ? `<span class="notify-via">${escHtml(r.via)}</span>` : '';
     const kindText = escHtml([r.label, outcome].filter(Boolean).join(' · '));
@@ -380,19 +387,19 @@ export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) 
     const to = p.fix ? escHtml(p.fix) : '';
     return `<span class="notify-problem" role="alert">⚠ ${escHtml(p.message)} ` +
       `<button type="button" class="btn-secondary btn-xs" data-fix-token="${escHtml(p.token)}" data-fix-to="${to}">` +
-      `${p.fix ? `Use ${to}` : 'Remove'}</button></span>`;
+      `${p.fix ? t('Use {name}', { name: to }) : t('Remove')}</button></span>`;
   }).join('');
 
   if (everyone) {
-    const allIds = new Set(everyoneTargets.map((t) => lower(t.id)));
+    const allIds = new Set(everyoneTargets.map((r) => lower(r.id)));
     const extraChips = recipients.filter((r) => r.blockedInChannel || r.run === false || !allIds.has(lower(r.id))).map(renderChip).join('');
     if (everyoneTargets.length > 0) {
-      return `<span class="notify-label">Will notify (${everyoneTargets.length} in #${escHtml(chDisplay)}):</span>` +
+      return `<span class="notify-label">${t('Will notify ({n} in #{room}):', { n: everyoneTargets.length, room: escHtml(chDisplay) })}</span>` +
         `${everyoneTargets.map(renderChip).join('')}${extraChips}` +
-        `${owner ? '<button type="button" class="notify-manage-link" data-open-room-roster="1">Manage room</button>' : ''}${warn}`;
+        `${owner ? `<button type="button" class="notify-manage-link" data-open-room-roster="1">${t('Manage room')}</button>` : ''}${warn}`;
     }
     return `${emptyRoom}${extraChips}${warn}`;
   }
 
-  return `${recipients.length ? `<span class="notify-label">Will notify:</span>${recipients.map(renderChip).join('')}` : ''}${warn}`;
+  return `${recipients.length ? `<span class="notify-label">${t('Will notify:')}</span>${recipients.map(renderChip).join('')}` : ''}${warn}`;
 }

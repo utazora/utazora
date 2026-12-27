@@ -3271,7 +3271,7 @@ test('v3.4.0 API helpers, index.html markup, app.js wiring, strict CSP, CSS vars
   }
   assert.match(appJs, /openAnswerReview\(\{/);
   const reviewJs = fs.readFileSync(path.join(root, 'src/public/assets/answer-review.js'), 'utf8');
-  assert.match(reviewJs, /data-post-choice>Post to room/);
+  assert.match(reviewJs, /data-post-choice>\$\{t\('Post to room'\)\}/);
   assert.match(reviewJs, /querySelector\('\[data-post-choice\]'\)\.onclick = async[\s\S]+comparison_revision: thread\.comparison_revision/);
 
   // 4. Verify app.css zero undefined vars & all v3.4.0 font-sizes >= 11px

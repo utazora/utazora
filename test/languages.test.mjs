@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { renderSwarmGraph } from '../src/public/assets/graph.js';
 import { LANGUAGES, language, pickLanguage, t, tn, useWords } from '../src/public/assets/i18n.js';
+import { renderMcpInspector } from '../src/public/assets/inspector.js';
+import { MODE_WORDS } from '../src/public/assets/runners.js';
 import { plural } from '../src/public/assets/views.js';
+import { APPROVAL_MODES } from '../src/runners/schema.mjs';
 import { checkWords, everyText, readWords, textsInCode, textsInPage } from '../scripts/languages.mjs';
 
 afterEach(() => useWords('en', {}));
@@ -48,4 +52,29 @@ test('Every dictionary fits the app: nothing broken, and no value or tag lost', 
   for (const [code] of LANGUAGES.slice(1)) assert.deepEqual(checkWords(code, readWords(code), texts).broken, [], code);
   assert.deepEqual(checkWords('de', { 'Read {n}': 'Lies' }, ['Read {n}']).broken, ['Read {n}']);
   assert.match(checkWords('ru', { 'a|b': { one: 'x', other: 'y' } }, ['a|b']).broken[0], /few/);
+});
+
+test('The words for the permissions are the ones of the hub', () => {
+  assert.deepEqual(MODE_WORDS, APPROVAL_MODES);
+});
+
+/** Every text of ours gets marks, so what is left without them belongs to a person, an AI or a command. */
+const marked = new Proxy({}, { get: (_, key) => (key.includes('|') ? { other: `⟦${key.split('|')[1]}⟧` } : `⟦${key}⟧`) });
+
+test('A translated list of calls keeps the names of AIs, tools and errors as they are', () => {
+  useWords('ja', marked);
+  const html = renderMcpInspector([
+    { at: 'x', agent: 'gemini', transport: 'http', tool: 'hub_post', latency_ms: 12, ok: true, bytes: 300 },
+    { at: 'x', agent: 'time', transport: 'stdio', method: 'initialize', latency_ms: 400, error: 'No access' },
+  ]);
+  const left = html.replace(/⟦[^⟧]*⟧/g, '').replace(/<[^>]+>/g, '\n').split('\n').map((s) => s.trim()).filter((s) => /[a-z]{2}/i.test(s));
+  assert.deepEqual([...new Set(left)].sort(), ['12 ms', '400 ms', '@gemini', '@time', 'No access', 'http', 'hub_post', 'initialize', 'stdio']);
+});
+
+test('The badge on the radar has room for longer words', () => {
+  const claims = [{ scope_key: 'a', target: 'a', owner: 'ann', status: 'active' }];
+  const badge = () => Number(/radar-lock-pill"[^>]* width="(\d+)"/.exec(renderSwarmGraph({ agents: [{ id: 'ann' }, { id: 'bob' }], claims }))[1]);
+  assert.equal(badge(), 60);
+  useWords('de', { '{n} scope|{n} scopes': { one: '{n} Arbeitsbereich', other: '{n} Arbeitsbereiche' } });
+  assert.ok(badge() >= 6 * '1 Arbeitsbereich'.length, `${badge()}`);
 });

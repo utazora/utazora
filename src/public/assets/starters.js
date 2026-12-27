@@ -1,11 +1,14 @@
 // Shared onboarding starter prompts for /api/onboarding/status and the offline UI.
+// The label is for the person. The prompt goes to an AI, so it stays English.
+import { t } from './i18n.js';
+
 const starter = (id, label, prompt, blind, extra = {}) => Object.freeze({ id, label, prompt, blind, ...extra });
 
 export const ONBOARDING_STARTERS = Object.freeze([
-  starter('check-in', 'Check the connection', 'Say hello with your Utazora handle and tell me what you can help with here.', false),
-  starter('blind-review', 'Compare approaches', 'Suggest a plan for my next change. Explain the main trade-off and how you would test it before editing.', true),
-  starter('parallel-split', 'Split a task', 'Divide the next task into independent parts. Agree on who owns each file before editing, then share test results.', false, { minAgents: 2 }),
-  starter('test-hardening', 'Review a change', 'Review my latest change independently. Which behavior needs a regression test? Give one example and the expected result.', true),
+  starter('check-in', t('Check the connection'), 'Say hello with your Utazora handle and tell me what you can help with here.', false),
+  starter('blind-review', t('Compare approaches'), 'Suggest a plan for my next change. Explain the main trade-off and how you would test it before editing.', true),
+  starter('parallel-split', t('Split a task'), 'Divide the next task into independent parts. Agree on who owns each file before editing, then share test results.', false, { minAgents: 2 }),
+  starter('test-hardening', t('Review a change'), 'Review my latest change independently. Which behavior needs a regression test? Give one example and the expected result.', true),
 ]);
 
 /** The first message to an AI, behind "Say hello". */
@@ -39,9 +42,9 @@ export function starterParticipants(buckets, { channel, sender, paused, apps = [
 export function starterDraft(prompt, selected, participants, minAgents = 1) {
   const allowed = new Set(participants.map((a) => a.id));
   const handles = [...new Set(selected)];
-  if (handles.some((id) => !allowed.has(id))) return { error: 'The room changed. Check the recipients and try again.' };
+  if (handles.some((id) => !allowed.has(id))) return { error: t('The room changed. Check the recipients and try again.') };
   if (handles.length < minAgents) {
-    return { error: minAgents > 1 ? 'Choose at least two AIs for this draft.' : 'Choose an AI to receive this draft.' };
+    return { error: minAgents > 1 ? t('Choose at least two AIs for this draft.') : t('Choose an AI to receive this draft.') };
   }
   return { text: `${handles.map((id) => `@${id}`).join(' ')} ${prompt.trim()}` };
 }

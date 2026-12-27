@@ -1,4 +1,5 @@
 import { api, showToast } from './api.js';
+import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = 'ahub_recent_working_folders';
@@ -23,7 +24,7 @@ export function nextFolderHistory(stored, checked) {
 export async function refreshRecentFolders() {
   const version = ++renderVersion, select = $('acRecentFolders'), stored = storedFolders();
   select.classList.add('hidden');
-  select.replaceChildren(new Option('Recent folders…', ''));
+  select.replaceChildren(new Option(t('Recent folders…'), ''));
   if (!stored.length) return;
   let folders = null;
   try { folders = await checkFolders(stored); } catch { folders = null; }
@@ -37,7 +38,7 @@ export async function refreshRecentFolders() {
   }
   if (!next.show.length) return;
   for (const folder of next.show) select.add(new Option(folder, folder));
-  select.add(new Option('Clear recent folders', 'clear'));
+  select.add(new Option(t('Clear recent folders'), 'clear'));
   select.classList.remove('hidden');
 }
 
@@ -75,7 +76,7 @@ export function bindRecentFolders() {
       }
     } catch { /* revalidate on reopen */ }
     if (version !== renderVersion || request !== selection || input.value !== before) return;
-    showToast('That working folder is unavailable.', 'info');
+    showToast(t('That working folder is unavailable.'), 'info');
     await refreshRecentFolders();
   });
   window.addEventListener('storage', (e) => {
