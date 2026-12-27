@@ -869,14 +869,12 @@ function showAuthDialog() {
   state.diffPrDrafts.clear();
   for (const id of ['compareReviewDialog', 'threadsDialog', 'feedbackDialog', 'changesDialog', 'turnActionDialog', 'workflowsDialog']) $(id)?.close();
   const dlg = $('authDialog');
-  const desc = $('authOsDesc');
-  if (desc) {
-    const ua = String(navigator.userAgent || '').toLowerCase();
-    desc.innerHTML = ua.includes('windows')
-      ? 'Open the <strong>Utazora</strong> desktop app to sign in automatically, or sign in to this browser session using your local token file.'
-      : ua.includes('mac os') || ua.includes('macintosh')
-        ? 'Open <strong>Utazora.app</strong> to sign in automatically, or sign in to this browser session using your local token file.'
-        : 'Open the <strong>Utazora</strong> desktop app or run <code>agent-hub start --open</code> to sign in automatically, or choose your local token file below.';
+  const device = navigator.userAgent || '';
+  if (/android|iphone|ipad/i.test(device)) {
+    $('authOsDesc').textContent = 'On the computer, open Settings, then Connections, and scan the code there with this phone.';
+  } else if (!/windows|macintosh/i.test(device)) {
+    // On Linux most people start the room from a terminal.
+    $('authOsDesc').innerHTML = 'The <strong>Utazora</strong> app signs you in by itself, and so does <code>agent-hub start --open</code>.';
   }
   syncCompanionActions();
   if (!dlg.open) {
@@ -11719,7 +11717,12 @@ function bindEvents() {
       if (res.status === 401) throw new Error('That token does not unlock this room. Choose the file for this copy of Utazora, or reopen its desktop shortcut.');
       if (!res.ok) throw new Error('Utazora could not sign you in. Please try again.');
       $('tokenInput').value = '';
-      $('authDialog').close();
+      // The room wakes up: the sun lights and one ring leaves it.
+      const page = $('authDialog');
+      page.classList.add('is-in');
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise((done) => setTimeout(done, 650));
+      page.close();
+      page.classList.remove('is-in');
       await bootstrap();
     } catch (err) {
       setText('authErr', err instanceof TypeError ? 'Could not reach Utazora. Reopen the app and try again.' : err.message);

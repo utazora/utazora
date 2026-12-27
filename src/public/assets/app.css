@@ -8731,3 +8731,35 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
   .tty-keys button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--text-secondary); }
 }
 @media (prefers-reduced-motion: reduce) { .tty-ring.is-going { animation: none; } }
+
+/* === Signing in: the hall is dark until you do === */
+.auth-page {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  overflow: auto;
+  background: var(--bg-canvas);
+}
+.auth-page[open] {
+  display: grid;
+  grid-template-columns: min(46vw, 74vh, 620px) minmax(0, 380px);
+  align-content: center;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(28px, 6vw, 88px);
+  padding: 28px;
+}
+.auth-page .room-painting { width: 100%; }
+.auth-page .room-sun { border: 1.5px solid var(--border-strong); background: transparent; transition: background-color 260ms var(--ease), border-color 260ms var(--ease); }
+.auth-page .room-sun::after { animation: none; }
+.auth-page.is-in .room-sun { border-color: var(--accent); background: var(--accent); }
+.auth-page.is-in .room-sun::after { animation: echo 900ms cubic-bezier(0.16, 0.8, 0.3, 1) 120ms; }
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.auth-form h2 { margin: 0 0 2px; font-size: 24px; letter-spacing: -0.015em; }
+.auth-form .btn-primary { min-height: 42px; margin-top: 6px; }
+@media (max-width: 780px) {
+  .auth-page[open] { grid-template-columns: minmax(0, 420px); align-content: safe center; gap: 24px; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
+  .auth-page .room-painting { width: min(62vw, 32vh); justify-self: center; }
+}

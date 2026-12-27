@@ -1069,15 +1069,12 @@
   </aside>
 
   <!-- AUTH MODAL -->
-  <dialog id="authDialog" class="modal-dialog" aria-labelledby="authTitle">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2 id="authTitle">Sign in to Utazora</h2>
-      </div>
-      <p id="authOsDesc" class="modal-desc">
-        Open the <strong>Utazora</strong> desktop app to sign in automatically, or sign in to this browser session using your local token file.
-      </p>
-      <p class="modal-desc" id="authFileHelp">Choose <code>secret.token</code> from this room’s <code>data</code> folder.</p>
+  <dialog id="authDialog" class="modal-dialog auth-page" aria-labelledby="authTitle">
+    <div class="room-painting" aria-hidden="true"><span class="room-sun"></span></div>
+    <div class="auth-form">
+      <h2 id="authTitle">Sign in to Utazora</h2>
+      <p id="authOsDesc" class="modal-desc">The <strong>Utazora</strong> app signs you in by itself. Open it on this computer.</p>
+      <p class="modal-desc" id="authFileHelp">To stay in this browser, choose the file <code>secret.token</code> from the room’s <code>data</code> folder.</p>
       <button id="authChooseFile" type="button" class="btn-primary full-width" aria-describedby="authFileHelp">Choose sign-in file</button>
       <input id="authFile" type="file" accept=".token" hidden />
       <details class="auth-manual">

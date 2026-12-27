@@ -32,6 +32,7 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 - **Calmer windows**: The dragon sits in the middle of Radar, and its sun rings while an AI is on. Usage and RAM Guard show tables in place of number cards, and red now means your next step or trouble, never a healthy bar or the box you type in.
 - **One line over the message box**: Simple mode shows who hears you and which model on one line. An AI at work stands in the message column like everybody else.
 - **A first window with the dragon**: The painting stands beside the AIs you can install or connect.
+- **A new sign-in page**: The dragon waits with its sun dark, and it lights when you are in. The page says what to do on a computer, on Linux and on a phone.
 - **A greeting in the terminal**: `start` draws the dragon and says in three lines what to do next. `help` begins with the four commands you need.
 - **Connect Apps, sorted**: The apps you know by their logo come first, the rest are a plain list of names.
 - **Settings on one page**: The window keeps its size, sections are divided by a line instead of boxes, and red is kept for Send.
