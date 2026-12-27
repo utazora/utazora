@@ -2996,8 +2996,10 @@ function createOwnedHubServer(options, config, roomLock) {
           await sendNotice(res, 401, 'code');
           return true;
         }
+        // The desktop window sends you to the browser in the room you were in, ready to talk.
+        const room = encodeURIComponent((urlObj.searchParams.get('channel') || '').slice(0, 80).toWellFormed());
         res.writeHead(302, {
-          ...BASE_SECURITY_HEADERS, Location: '/',
+          ...BASE_SECURITY_HEADERS, Location: room ? `/?channel=${room}${urlObj.searchParams.get('talk') === '1' ? '&talk=1' : ''}` : '/',
           'Set-Cookie': sessionCookieHeader(req, ownerSessionId), 'Cache-Control': 'no-store',
         });
         res.end();
