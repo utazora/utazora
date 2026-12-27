@@ -233,7 +233,7 @@ test('POST /api/about/update in Git mode backs up SQLite, fast-forwards safely, 
   }
 });
 
-test('POST /api/about/update in bundled installer mode backs up SQLite, verifies SHA256SUMS.txt, and returns pinned download URL without writing network bytes to disk', async () => {
+test('a copy that cannot replace itself gets the release link after a backup', async () => {
   const tmp = mkTmp('ahub-inst-upd-');
   const dataDir = path.join(tmp, 'data');
   const token = 'ahub_installer_test_token_001';
@@ -276,6 +276,7 @@ test('POST /api/about/update in bundled installer mode backs up SQLite, verifies
     selfUpdateBundled: true,
     selfUpdatePlatform: 'win32',
     selfUpdateArch: 'x64',
+    installedAs: null,
   });
   const { url } = await hub.listen();
 
@@ -330,8 +331,6 @@ test('Settings Tools & Updates tab renders Utazora Update from GitHub card for o
     isOwner: true,
   });
   assert.ok(ownerHtml.includes('data-hub-check-update="1"'));
-  assert.ok(ownerHtml.includes('data-hub-apply-update="1"'));
-  assert.ok(ownerHtml.includes('Update from GitHub'));
   assert.ok(ownerHtml.includes('Git checkout (main @ cfeb88f)'));
   assert.ok(!/\son[a-z]+=/i.test(ownerHtml));
   assert.ok(!/\sstyle=/i.test(ownerHtml));

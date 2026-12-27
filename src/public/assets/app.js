@@ -102,7 +102,7 @@ import {
 } from './settings.js';
 import { renderLimitWait, renderPlanLines, renderPlanTable } from './plan-limits.js';
 import { isOwnerCommand, matchSlashCommands, parseSlashCommand } from './slash.js';
-import { isSoundEnabled, playCue, setSoundEnabled } from './sound.js';
+import { isSoundEnabled, playClap, playCue, setSoundEnabled } from './sound.js';
 import {
   applyVoicePostProcess,
   composeVoiceDraft,
@@ -258,6 +258,8 @@ import {
   saveWorkspaceMode,
   toggleMutedChannel,
   starAsk,
+  dailyUpdates,
+  isNewVersion,
 } from './ux.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2108,6 +2110,7 @@ function applyVersionBadge(version) {
   setText('versionBadge', label);
   $('versionBadge')?.setAttribute('title', `About Utazora ${label}`);
   setText('settingsAboutVersion', label);
+  if (isNewVersion(window.localStorage, clean) && !isTeammateSession()) showUpdateRow(`Updated to ${clean}. See what’s new`);
 }
 
 function renderAboutDialog(info) {
@@ -2117,22 +2120,17 @@ function renderAboutDialog(info) {
   const counts = info.counts || {};
   const links = info.links || {};
   const plat = info.platform && info.arch ? `${info.platform}/${info.arch}` : info.platform || '';
-  const secretsPart = counts.secrets != null ? ` · ${Number(counts.secrets)} secrets` : '';
   for (const [id, val] of [
-    ['aboutVersionPill', ver],
-    ['aboutLicenseBadge', info.license || 'MIT'],
-    ['aboutValVersion', ver],
+    ['aboutVersionPill', `Version ${ver.slice(1)}`],
     ['aboutValProtocols', `MCP ${proto.mcp || '2026-07-28'} · ${proto.mcp_apps || 'SEP-1865'} · A2A v${proto.a2a || '1.0'}`],
     ['aboutValRuntime', [info.node ? `Node ${info.node}` : '', plat].filter(Boolean).join(' · ') || '—'],
     ['aboutValUptime', formatUptime(info.uptime_sec)],
     ['aboutValUrl', info.bind && info.port ? `http://${info.bind}:${info.port}` : state.publicConfig.baseUrl || window.location.origin],
     ['aboutValDataDir', info.data_dir || '—'],
     ['aboutValEcosystem', `${Number(counts.setup_clients || 0)} apps · ${Number(counts.model_presets || 0)} model presets · ${Number(counts.mcp_tools || 0)} MCP tools`],
-    ['aboutValTotals', `${Number(counts.channels || 0)} rooms · ${Number(counts.messages || 0)} messages · ${Number(counts.agents || 0)} agents · ${Number(counts.claims || 0)} scopes · ${Number(counts.findings || 0)} ledger items${secretsPart} · Latest seq #${Number(counts.latest_seq ?? state.latestSeq ?? 0)}`],
+    ['aboutValTotals', `${Number(counts.channels || 0)} rooms · ${Number(counts.messages || 0)} messages · ${Number(counts.agents || 0)} agents`],
     ['aboutValSpend', formatCompactSpend(state.usageData)],
   ]) setText(id, val);
-  setHidden('aboutZeroDepsBadge', info.zero_dependencies === false);
-  setHidden('aboutZeroTelemetryBadge', info.zero_telemetry === false);
   $('aboutValEcosystem')?.setAttribute('title', `${Number(counts.setup_clients || 0)} setup apps, ${Number(counts.model_presets || 0)} model presets, ${Number(counts.acp_presets || 0)} ACP presets, ${Number(counts.cli_presets || 0)} CLI presets, ${Number(counts.mcp_tools || 0)} MCP tools`);
   const safeHref = (u, fb) => (typeof u === 'string' && /^https:\/\//i.test(u) ? u : fb);
   for (const [id, u, fb] of [
@@ -2140,7 +2138,6 @@ function renderAboutDialog(info) {
     ['aboutLinkReleases', links.releases, 'https://github.com/ichikuruma22-star/agent-hub/releases'],
     ['aboutLinkDocs', links.docs, 'https://ichikuruma22-star.github.io/agent-hub/'],
   ]) if ($(id)) $(id).href = safeHref(u, fb);
-  setHidden('applyUpdateBtn', isTeammateSession() || info.can_self_update === false);
 }
 
 async function loadAboutInfo({ allowHealthFallback = true } = {}) {
@@ -2177,7 +2174,7 @@ function openAboutDialog() {
   $('settingsDialog')?.close();
   if (!state.checkingUpdates) {
     const statusEl = $('aboutUpdateStatus');
-    if (statusEl) { statusEl.className = 'about-update-status'; statusEl.textContent = 'Utazora looks for updates only when you ask.'; }
+    if (statusEl && !state.hubUpdateState?.offer) { statusEl.className = 'about-update-status'; statusEl.textContent = ''; }
     setHidden('aboutUpdateLink', true);
   }
   if (state.aboutInfo) renderAboutDialog(state.aboutInfo);
@@ -2398,19 +2395,35 @@ function openUsageDialog() {
 
 function setHubUpdateUi(cls, text, patch = {}) {
   state.hubUpdateState = { ...(state.hubUpdateState || {}), ...patch, cls, text };
+  const { offer, latest } = state.hubUpdateState;
   const statusEl = $('aboutUpdateStatus');
   if (statusEl) {
     statusEl.className = `about-update-status${cls ? ` ${cls}` : ''}`;
     statusEl.textContent = text;
   }
   const busy = Boolean(state.checkingUpdates || state.updatingHub);
-  if ($('checkUpdatesBtn')) $('checkUpdatesBtn').disabled = busy;
-  if ($('applyUpdateBtn')) $('applyUpdateBtn').disabled = busy;
+  setHidden('checkUpdatesBtn', Boolean(offer));
+  setHidden('applyUpdateBtn', !offer || isTeammateSession());
+  setText('applyUpdateBtn', offer || 'Update');
+  for (const id of ['checkUpdatesBtn', 'applyUpdateBtn', 'updateReadyBtn']) if ($(id)) $(id).disabled = busy;
+  if (offer && !isTeammateSession()) showUpdateRow(state.updatingHub ? text : `Version ${latest || ''} is ready`.replace('  ', ' '), { button: !state.updatingHub });
   if ($('settingsDialog')?.open && state.settingsTab === 'tools') renderSettingsModal();
 }
 
-async function waitForHubRestartAndReload(expectedVersion) {
-  const deadline = Date.now() + 25_000;
+function showUpdateRow(text, { button = false } = {}) {
+  setText('updateReadyText', text);
+  setHidden('updateReadyBtn', !button);
+  setHidden('updateReady', state.updateRowClosed || false);
+}
+
+function lookForDailyUpdate() {
+  if (isTeammateSession() || !dailyUpdates(window.localStorage).due) return;
+  dailyUpdates(window.localStorage, { checked: true });
+  checkForAboutUpdates().catch(() => {});
+}
+
+async function waitForHubRestartAndReload(expectedVersion, waitMs = 25_000) {
+  const deadline = Date.now() + waitMs;
   await new Promise((r) => setTimeout(r, 1100));
   while (Date.now() < deadline) {
     try {
@@ -2428,7 +2441,7 @@ async function waitForHubRestartAndReload(expectedVersion) {
     }
     await new Promise((r) => setTimeout(r, 600));
   }
-  setHubUpdateUi('is-warn', 'Update pulled from GitHub. Reload the page once Utazora finishes restarting.', { updating: false });
+  setHubUpdateUi('is-warn', 'Utazora has not come back yet. Open it again, or reload this page.', { updating: false });
   return false;
 }
 
@@ -2436,7 +2449,7 @@ async function checkForAboutUpdates() {
   if (state.checkingUpdates || state.updatingHub) return;
   const linkEl = $('aboutUpdateLink');
   state.checkingUpdates = true;
-  setHubUpdateUi('', 'Checking GitHub for updates…', { checking: true });
+  setHubUpdateUi('', 'Looking…', { checking: true });
   setHidden(linkEl, true);
   try {
     const res = await api('/api/about/check-update');
@@ -2445,15 +2458,18 @@ async function checkForAboutUpdates() {
       install_mode: res?.install_mode || state.aboutInfo?.install_mode || '',
       git_branch: res?.git_branch || state.aboutInfo?.git_branch || '',
       git_head: res?.git_head || state.aboutInfo?.git_head || '',
+      latest: res?.release_update_available ? res.latest || '' : '',
+      offer: '',
     };
+    if (res?.can_self_update && (res.update_available || res.git_update_available)) metaPatch.offer = metaPatch.latest ? `Update to ${metaPatch.latest}` : 'Update';
     if (res?.ok && res.update_available) {
       const msg = res.release_update_available && res.latest
-        ? `Update available: v${res.latest}${res.git_update_available && res.git_remote_head ? ` (${res.git_branch || 'main'} @ ${res.git_remote_head})` : ''}`
+        ? ''
         : `New commits available on ${res.git_branch || 'main'} (${res.git_head || ''} → ${res.git_remote_head || 'latest'})`;
       setHubUpdateUi('is-update', msg, metaPatch);
       if (linkEl && res.latest) {
         linkEl.href = typeof res.release_url === 'string' && /^https:\/\/github\.com\//i.test(res.release_url) ? res.release_url : 'https://github.com/ichikuruma22-star/agent-hub/releases';
-        linkEl.textContent = `View v${res.latest} release`;
+        linkEl.textContent = 'What’s new';
         linkEl.classList.remove('hidden');
       }
     } else if (res?.ok) {
@@ -2476,14 +2492,15 @@ async function checkForAboutUpdates() {
 async function applyHubSelfUpdate() {
   if (state.updatingHub || state.checkingUpdates || isTeammateSession()) return;
   state.updatingHub = true;
-  setHubUpdateUi('', 'Backing up SQLite database and pulling update from GitHub…', { updating: true });
+  setHubUpdateUi('', 'Saving a copy of your rooms…', { updating: true });
   try {
     const res = await postJson('/api/about/update', { restart: true });
     if (res?.already_up_to_date) {
       const ver = res.to_version || state.serverVersion || '';
       const sha = res.to_sha ? ` @ ${res.to_sha}` : '';
       const msg = `Already up to date${ver ? ` (v${ver}${sha})` : ''}`;
-      setHubUpdateUi('is-ok', msg, { updating: false, git_head: res.to_sha || state.hubUpdateState?.git_head || '' });
+      setHubUpdateUi('is-ok', msg, { updating: false, offer: '', git_head: res.to_sha || state.hubUpdateState?.git_head || '' });
+      setHidden('updateReady', true);
       showToast(msg, 'success', 3500);
       return;
     }
@@ -2502,12 +2519,16 @@ async function applyHubSelfUpdate() {
       }
       return;
     }
+    if (res?.installing) {
+      setHubUpdateUi('is-ok', `Installing ${res.to_version}. Utazora opens again in a moment.`, { updating: true });
+      await waitForHubRestartAndReload(res.to_version, 180_000);
+      return;
+    }
     if (res?.mode === 'installer' && res.ready_to_download && typeof res.download_url === 'string') {
       const safeDl = /^https:\/\/github\.com\/ichikuruma22-star\/agent-hub\/releases\/download\/v[0-9]+\.[0-9]+\.[0-9]+/i.test(res.download_url)
         ? res.download_url
         : 'https://github.com/ichikuruma22-star/agent-hub/releases/latest';
-      const shaPreview = res.expected_sha256 ? ` (SHA-256 ${res.expected_sha256.slice(0, 12)}…)` : '';
-      const msg = `SQLite backup saved. Downloading Utazora v${res.to_version} (${res.asset_name || 'installer'})${shaPreview}.`;
+      const msg = `Your rooms are backed up. Install ${res.asset_name || `version ${res.to_version}`} from your browser's downloads.`;
       setHubUpdateUi('is-ok', msg, { updating: false });
       const linkEl = $('aboutUpdateLink');
       if (linkEl) {
@@ -6988,6 +7009,10 @@ function connectSSE() {
     if (rid != null) state.relayDrafts.delete(String(rid));
     loadNeedsYou().catch(() => {});
   });
+  es.addEventListener('update_progress', (ev) => {
+    const d = safeJson(ev);
+    if (d && state.updatingHub) setHubUpdateUi('', `Downloading ${d.version}: ${d.percent}%`, { updating: true });
+  });
   es.addEventListener('hop_ceiling', (ev) => {
     const d = safeJson(ev), who = d?.target || d?.agent || d?.from;
     if (!who || isTeammateSession()) return;
@@ -9608,6 +9633,7 @@ function renderSettingsModal() {
       hubVersion: state.serverVersion || '',
       aboutInfo: state.aboutInfo || null,
       hubUpdateState: state.hubUpdateState || null,
+      dailyUpdates: dailyUpdates(window.localStorage).on,
       isOwner: !isTeammateSession(),
     }),
     safety: () => renderSafetySettingsTab({
@@ -9861,6 +9887,7 @@ function bindSettingsDialog() {
     },
     '[data-hub-check-update]': () => checkForAboutUpdates(),
     '[data-hub-apply-update]': () => applyHubSelfUpdate(),
+    '[data-hub-daily-updates]': (el) => { dailyUpdates(window.localStorage, { on: el.checked }); lookForDailyUpdate(); },
     '[data-update-cli]': async (b) => {
       const pid = b.dataset.updateCli;
       state.updatingCliProvider = pid; renderSettingsModal();
@@ -10058,6 +10085,9 @@ function bindEvents() {
   onClick('settingsAboutBtn', () => openAboutDialog());
   onClick('checkUpdatesBtn', () => checkForAboutUpdates());
   onClick('applyUpdateBtn', () => applyHubSelfUpdate());
+  onClick('updateReadyBtn', () => applyHubSelfUpdate());
+  onClick('updateReadyClose', () => { state.updateRowClosed = true; setHidden('updateReady', true); });
+  setInterval(lookForDailyUpdate, 3_600_000);
   onClick('copyDiagBtn', async () => {
     const info = state.aboutInfo || (await loadAboutInfo({ allowHealthFallback: false })) || { version: state.serverVersion };
     await copyToClipboard(buildAboutDiagnosticsMarkdown(info), 'Sanitized diagnostics copied');
@@ -10091,6 +10121,12 @@ function bindEvents() {
   });
   bindDialog('shortcutsDialog', 'closeShortcutsBtn');
   bindDialog('aboutDialog', 'closeAboutBtn');
+  onClick('aboutClap', () => {
+    const sun = $('aboutClap');
+    sun.classList.remove('is-calling');
+    requestAnimationFrame(() => sun.classList.add('is-calling'));
+    playClap();
+  });
   bindDialog('usageDialog', 'closeUsageBtn');
   bindDialog('inspectorDialog', 'closeInspectorBtn');
   bindDialog('playbooksDialog', 'closePlaybooksBtn');
@@ -11658,6 +11694,7 @@ async function bootstrap(attempt = 1) {
     restoreChannelDraft(composerChannel());
     hydratePromptLinkFromUrl();
     loadAboutInfo();
+    lookForDailyUpdate();
     loadNeedsYou();
     loadUsageData();
     loadMcpTraces();

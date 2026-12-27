@@ -10,9 +10,9 @@
  *      - Optionally schedules a clean detached restart so the room reloads on the new code.
  *   2. Bundled Desktop / non-git install (`mode: 'installer'`):
  *      - Takes a verified online SQLite backup before updating.
- *      - Verifies the matching GitHub Release platform asset exists in `SHA256SUMS.txt`
- *        and returns the pinned release download URL + expected SHA-256 so the browser
- *        handles the download with OS Mark-of-the-Web / Gatekeeper protection intact.
+ *      - Finds the matching file of the GitHub release and its SHA-256 in `SHA256SUMS.txt`.
+ *      - The desktop app then downloads, checks and starts it (`installer-update.mjs`).
+ *        Every other copy gets the release link to open in the browser.
  */
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -57,10 +57,10 @@ export function runGitExec(args, { cwd, timeoutMs = 20_000 } = {}) {
   });
 }
 
-export function resolveInstallerAssetName(version, platform = process.platform, arch = process.arch) {
+export function resolveInstallerAssetName(version, platform = process.platform, arch = process.arch, kind = '') {
   const cleanVer = String(version || '').trim().replace(/^v/i, '');
   if (!VALID_SEMVER_RE.test(cleanVer)) return null;
-  if (platform === 'win32' && arch === 'x64') return `Utazora_${cleanVer}_x64-setup.exe`;
+  if (platform === 'win32' && arch === 'x64') return kind === 'msi' ? `Utazora_${cleanVer}_x64_en-US.msi` : `Utazora_${cleanVer}_x64-setup.exe`;
   if (platform === 'darwin') return `Utazora_${cleanVer}_universal.dmg`;
   if (platform === 'linux' && arch === 'x64') return `Utazora_${cleanVer}_amd64.AppImage`;
   return null;
@@ -301,13 +301,14 @@ export async function prepareInstallerSelfUpdate({
   arch = process.arch,
   fetchImpl = globalThis.fetch,
   downloadBaseUrl = RELEASE_DOWNLOAD_BASE,
+  kind = '',
   createBackup,
 } = {}) {
   const cleanVer = String(version || '').trim().replace(/^v/i, '');
   if (!VALID_SEMVER_RE.test(cleanVer)) {
     throw statusErr(400, 'Invalid target release version.');
   }
-  const assetName = resolveInstallerAssetName(cleanVer, platform, arch);
+  const assetName = resolveInstallerAssetName(cleanVer, platform, arch, kind);
   if (!assetName) {
     throw statusErr(400, `No automatic desktop installer is available for ${platform}/${arch}.`);
   }

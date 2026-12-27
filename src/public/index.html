@@ -107,6 +107,11 @@
       <div id="channelList" class="channel-list" role="navigation" aria-label="Rooms"></div>
 
       <div class="sidebar-footer">
+        <div id="updateReady" class="star-ask hidden">
+          <a id="updateReadyText" href="https://github.com/ichikuruma22-star/agent-hub/releases" target="_blank" rel="noopener noreferrer"></a>
+          <button type="button" id="updateReadyBtn" class="btn-primary btn-xs">Update</button>
+          <button type="button" id="updateReadyClose" class="ghost-icon-btn" aria-label="Hide"><span data-icon="close"></span></button>
+        </div>
         <div id="starAsk" class="star-ask hidden">
           <a id="starAskLink" href="https://github.com/ichikuruma22-star/agent-hub" target="_blank" rel="noopener noreferrer"><span data-icon="star"></span>Star Utazora on GitHub</a>
           <button type="button" id="starAskClose" class="ghost-icon-btn" aria-label="Don’t ask again"><span data-icon="close"></span></button>
@@ -2059,107 +2064,40 @@
     </div>
   </dialog>
 
-  <dialog id="aboutDialog" class="modal-dialog modal-wide" aria-labelledby="aboutTitle">
+  <dialog id="aboutDialog" class="modal-dialog" aria-labelledby="aboutTitle">
     <div class="modal-card about-card">
-      <div class="modal-head">
-        <div class="about-hero">
-          <img class="about-mark-svg" src="/favicon.svg" alt="" width="40" height="40" />
-          <div class="about-hero-copy">
-            <div class="about-title-row">
-              <h2 id="aboutTitle">About Utazora</h2>
-              <span id="aboutVersionPill" class="about-version-pill">v…</span>
-            </div>
-            <div class="about-badges" aria-label="License and privacy">
-              <span id="aboutLicenseBadge" class="about-badge">MIT</span>
-              <span id="aboutZeroDepsBadge" class="about-badge about-badge-ok">No dependencies</span>
-              <span id="aboutZeroTelemetryBadge" class="about-badge about-badge-ok">No telemetry</span>
-            </div>
-          </div>
-        </div>
-        <button type="button" id="closeAboutBtn" class="ghost-icon-btn" aria-label="Close about dialog">
-          <span data-icon="close"></span>
-        </button>
+      <button type="button" id="closeAboutBtn" class="ghost-icon-btn" aria-label="Close">
+        <span data-icon="close"></span>
+      </button>
+      <div class="room-painting"><button type="button" id="aboutClap" class="room-sun" aria-label="Clap"></button></div>
+      <h2 id="aboutTitle" class="about-name">Utazora</h2>
+      <p class="about-story">In 1605 Kanō Mitsunobu painted a dragon on a temple ceiling in Kyoto. Clap beneath it and the hall answers.</p>
+      <div class="about-version">
+        <span id="aboutVersionPill">…</span>
+        <button type="button" id="checkUpdatesBtn" class="btn-secondary btn-xs">Check for Updates</button>
+        <button type="button" id="applyUpdateBtn" class="btn-primary btn-xs hidden">Update</button>
       </div>
-
-      <dl id="aboutDiagGrid" class="about-diag-grid" aria-label="System diagnostics">
-        <div class="about-diag-item">
-          <dt>Version</dt>
-          <dd id="aboutValVersion" class="about-diag-val">…</dd>
-        </div>
-        <div class="about-diag-item">
-          <dt>Protocols</dt>
-          <dd id="aboutValProtocols" class="about-diag-val">…</dd>
-        </div>
-        <div class="about-diag-item">
-          <dt>Runtime</dt>
-          <dd id="aboutValRuntime" class="about-diag-val">…</dd>
-        </div>
-        <div class="about-diag-item">
-          <dt>Uptime</dt>
-          <dd id="aboutValUptime" class="about-diag-val">…</dd>
-        </div>
-        <div class="about-diag-item">
-          <dt>Server URL</dt>
-          <dd id="aboutValUrl" class="about-diag-val">…</dd>
-        </div>
-        <div class="about-diag-item">
-          <dt>Data folder</dt>
-          <dd id="aboutValDataDir" class="about-diag-val about-diag-path">…</dd>
-        </div>
-        <div class="about-diag-item">
-          <dt>Supports</dt>
-          <dd id="aboutValEcosystem" class="about-diag-val">…</dd>
-        </div>
-        <div class="about-diag-item">
-          <dt>Totals</dt>
-          <dd id="aboutValTotals" class="about-diag-val">…</dd>
-        </div>
-        <div class="about-diag-item about-diag-item-wide">
-          <dt>Usage</dt>
-          <dd class="about-diag-val about-spend-row">
-            <span id="aboutValSpend">$0.00 · 0 tok</span>
-            <button type="button" id="aboutOpenUsageBtn" class="btn-secondary btn-xs">Details</button>
-          </dd>
-        </div>
-      </dl>
-
-      <div class="about-update-bar">
-        <div class="about-update-copy">
-          <span id="aboutUpdateStatus" class="about-update-status" aria-live="polite">Utazora looks for updates only when you ask.</span>
-          <a id="aboutUpdateLink" class="about-update-link hidden" href="https://github.com/ichikuruma22-star/agent-hub/releases" target="_blank" rel="noopener noreferrer">View release</a>
-        </div>
-        <div class="about-update-actions">
-          <button type="button" id="checkUpdatesBtn" class="btn-secondary btn-xs">
-            <span data-icon="refresh"></span>
-            <span>Check for Updates</span>
-          </button>
-          <button type="button" id="applyUpdateBtn" class="btn-primary btn-xs">
-            <span data-icon="download"></span>
-            <span>Update from GitHub</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="about-footer">
-        <button type="button" id="copyDiagBtn" class="btn-primary btn-xs">
-          <span data-icon="copy"></span>
-          <span>Copy Diagnostics</span>
-        </button>
-        <div class="about-links" aria-label="Project links">
-          <button type="button" class="btn-secondary btn-xs" data-open-feedback>Give Feedback</button>
-          <a id="aboutLinkRepo" class="btn-secondary btn-xs about-ext-link" href="https://github.com/ichikuruma22-star/agent-hub" target="_blank" rel="noopener noreferrer">
-            <span>GitHub</span>
-            <span data-icon="externalLink"></span>
-          </a>
-          <a id="aboutLinkReleases" class="btn-secondary btn-xs about-ext-link" href="https://github.com/ichikuruma22-star/agent-hub/releases" target="_blank" rel="noopener noreferrer">
-            <span>Releases</span>
-            <span data-icon="externalLink"></span>
-          </a>
-          <a id="aboutLinkDocs" class="btn-secondary btn-xs about-ext-link" href="https://ichikuruma22-star.github.io/agent-hub/" target="_blank" rel="noopener noreferrer">
-            <span>Docs</span>
-            <span data-icon="externalLink"></span>
-          </a>
-        </div>
+      <p class="about-news"><span id="aboutUpdateStatus" class="about-update-status" aria-live="polite"></span>
+        <a id="aboutUpdateLink" class="about-update-link hidden" href="https://github.com/ichikuruma22-star/agent-hub/releases" target="_blank" rel="noopener noreferrer">What’s new</a></p>
+      <details class="about-details">
+        <summary>Details</summary>
+        <dl id="aboutDiagGrid">
+          <dt>Runs on</dt><dd id="aboutValRuntime">…</dd>
+          <dt>Address</dt><dd id="aboutValUrl">…</dd>
+          <dt>Data folder</dt><dd id="aboutValDataDir">…</dd>
+          <dt>Open for</dt><dd id="aboutValUptime">…</dd>
+          <dt>Works with</dt><dd id="aboutValEcosystem">…</dd>
+          <dt>In your rooms</dt><dd id="aboutValTotals">…</dd>
+          <dt>Protocols</dt><dd id="aboutValProtocols">…</dd>
+          <dt>Usage</dt><dd><button type="button" id="aboutOpenUsageBtn" class="about-link"><span id="aboutValSpend">$0.00 · 0 tok</span></button></dd>
+        </dl>
+        <button type="button" id="copyDiagBtn" class="btn-secondary btn-xs"><span data-icon="copy"></span><span>Copy for a bug report</span></button>
+      </details>
+      <div class="about-links">
+        <a id="aboutLinkRepo" class="about-link" href="https://github.com/ichikuruma22-star/agent-hub" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a id="aboutLinkReleases" class="about-link" href="https://github.com/ichikuruma22-star/agent-hub/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a id="aboutLinkDocs" class="about-link" href="https://ichikuruma22-star.github.io/agent-hub/" target="_blank" rel="noopener noreferrer">Docs</a>
+        <button type="button" class="about-link" data-open-feedback>Give Feedback</button>
       </div>
     </div>
   </dialog>

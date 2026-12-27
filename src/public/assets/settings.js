@@ -106,6 +106,7 @@ export function renderToolsSettingsTab({
   hubVersion = '',
   aboutInfo = null,
   hubUpdateState = null,
+  dailyUpdates = false,
   isOwner = true,
 } = {}) {
   const curVer = String(aboutInfo?.version || hubVersion || '').replace(/^v/i, '');
@@ -119,7 +120,7 @@ export function renderToolsSettingsTab({
       : 'Local install';
   const busyHub = Boolean(hubUpdateState?.checking || hubUpdateState?.updating);
   const hubDis = busyHub ? ' disabled' : '';
-  const statusText = hubUpdateState?.text || 'Updates come from GitHub. The database is backed up first.';
+  const statusText = hubUpdateState?.text || '';
   const statusCls = hubUpdateState?.cls ? ` ${hubUpdateState.cls}` : '';
   const hubCard = isOwner
     ? `<section class="settings-card">
@@ -130,11 +131,13 @@ export function renderToolsSettingsTab({
             <span class="tag-pill">${escHtml(modeLabel)}</span>
           </div>
           <div class="settings-tool-actions">
-            ${btn('btn-secondary btn-xs', hubUpdateState?.checking ? 'Checking…' : 'Check for Updates', `data-hub-check-update="1"${hubDis}`)}
-            ${btn('btn-primary btn-xs', hubUpdateState?.updating ? 'Updating…' : 'Update from GitHub', `data-hub-apply-update="1"${hubDis}`)}
+            ${hubUpdateState?.offer
+              ? btn('btn-primary btn-xs', hubUpdateState.updating ? 'Updating…' : escHtml(hubUpdateState.offer), `data-hub-apply-update="1"${hubDis}`)
+              : btn('btn-secondary btn-xs', hubUpdateState?.checking ? 'Checking…' : 'Check for Updates', `data-hub-check-update="1"${hubDis}`)}
           </div>
         </div>
         <p class="about-update-status${statusCls}" aria-live="polite">${escHtml(statusText)}</p>
+        <label class="settings-switch"><input type="checkbox" data-hub-daily-updates="1"${dailyUpdates ? ' checked' : ''} /><span>Look for updates each day</span></label>
       </section>`
     : '';
   if (!runnersEnabled) {

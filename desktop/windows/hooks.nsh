@@ -17,7 +17,24 @@
   Delete "$R8\uninstall.exe"
   RMDir "$R8"
   utazora_no_old_app:
+
+  ; An AI app that is open keeps this Node file in use, and Windows then refuses to replace it.
+  ; It may be renamed while in use, so the old one steps aside and goes once nobody uses it.
+  Delete "$INSTDIR\runtime\node\x64\node-old-*.exe"
+  IfFileExists "$INSTDIR\runtime\node\x64\node.exe" 0 utazora_node_aside
+  StrCpy $R9 0
+  utazora_next_name:
+  IntOp $R9 $R9 + 1
+  IntCmp $R9 50 utazora_node_aside 0 utazora_node_aside
+  IfFileExists "$INSTDIR\runtime\node\x64\node-old-$R9.exe" utazora_next_name
+  Rename "$INSTDIR\runtime\node\x64\node.exe" "$INSTDIR\runtime\node\x64\node-old-$R9.exe"
+  Delete "$INSTDIR\runtime\node\x64\node-old-$R9.exe"
+  utazora_node_aside:
   Pop $R9
   Pop $R8
   Pop $R7
+!macroend
+
+!macro NSIS_HOOK_PREUNINSTALL
+  Delete /REBOOTOK "$INSTDIR\runtime\node\x64\node-old-*.exe"
 !macroend

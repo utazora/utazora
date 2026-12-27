@@ -18,6 +18,8 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 - **Replies read well**: Code is coloured, long code folds, wide tables scroll, flow charts and sequence diagrams are drawn, and a file name opens the file. Pictures from other sites load only when you ask.
 - **Deciding is quicker**: A proposal shows Approve, Request changes, Reject and one note field. An approval gets a red seal with your name.
 - **Quieter messages**: A message that reached an AI shows only its ring. After a minute and a half without an answer you can call it again with one press.
+- **One press to update**: The desktop app downloads the new version, checks it against its checksum, installs it and opens again. It looks for updates when you ask, or once a day if you switch that on. An open AI app no longer blocks an update on Windows.
+- **A new About window**: The dragon, its story, and one update button. Press the red sun.
 - **Real logos**: Claude, Codex, Gemini, Cursor, OpenCode and Ollama show their own logo in the room, the message rings and Radar.
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.
 - **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.

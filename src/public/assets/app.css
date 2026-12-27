@@ -230,7 +230,7 @@ svg.icon {
   background: var(--blue-soft);
   color: var(--blue);
 }
-.about-version-pill, .needs-you-pill,
+.needs-you-pill,
 .browser-stage-icon, .browser-loading-bar {
   border: 1px solid var(--accent-border);
   background: var(--accent-soft);
@@ -258,7 +258,7 @@ svg.icon {
 }
 .ws-starter-section, .entry-row, .thread-item, .kitchen-specs, .compare-col, .pwa-companion-box,
 .settings-card, .settings-tool-card, .board-agent-tile, .kanban-card, .playbook-card,
-.about-diag-item, .spend-table-wrap, .gh-item-card, .onboarding-step {
+.spend-table-wrap, .gh-item-card, .onboarding-step {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -274,7 +274,7 @@ svg.icon {
 .search-input, .tag-pill, .reply-quote, .file-chip, .reaction-pill, .notify-bar,
 .preset-region, .kitchen-pill, .settings-stat, .terms-disclosure,
 .connect-setup-bar, .radar-popover-stat, .radar-popover-lease-row, .radar-popover-preview,
-.radar-mobile-arrow, .settings-about-ver, .about-badge, .secret-value-bar, .channel-wt-tag,
+.radar-mobile-arrow, .settings-about-ver, .secret-value-bar, .channel-wt-tag,
 .mcp-health-item, .lease-ttl-pill, .gh-branch-pill,
 .compare-telemetry-pill, .remote-url-row, .remote-cmd-row, .browser-html-preview,
 .browser-console-row {
@@ -282,7 +282,7 @@ svg.icon {
   border-radius: var(--radius-sm);
   background: var(--bg-inset);
 }
-.code-panel, .provider-strip, .mcp-trace-table-wrap, .about-update-bar {
+.code-panel, .provider-strip, .mcp-trace-table-wrap {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-inset);
@@ -354,8 +354,8 @@ svg.icon {
   gap: 6px;
 }
 .pane-toolbar, .entry-foot, .byo-head, .kitchen-bar, .pwa-companion-head, .settings-log-list li,
-.settings-rules-list li, .connect-empty-state, .connect-byo-cta, .about-update-bar, .about-footer,
-.secret-value-bar, .about-spend-row, .spend-budget-head, .snapshot-row, .connect-action-bar,
+.settings-rules-list li, .connect-empty-state, .connect-byo-cta,
+.secret-value-bar, .spend-budget-head, .snapshot-row, .connect-action-bar,
 .blind-round-bar, .blind-feed-bar, .msg-blind-sealed-card, .relay-gate-head, .relay-gate-actions,
 .invite-link-head, .remote-block-head, .remote-url-row, .remote-cmd-row,
 .remote-audit-row, .browser-drawer-head, .computer-use-audit-bar {
@@ -391,7 +391,7 @@ svg.icon {
 .msg-footer, .screenshot-draft, .toolbar-group, .run-main .msg-head, .approval-head, .byo-actions,
 .memory-form-row, .board-tile-head, .board-pins, .scoped-token-form, .scoped-token-main,
 .board-job-head, .settings-action-row, .connect-setup-bar, .ack-receipt-bar, .radar-locks-strip,
-.mcp-inspector-toolbar, .empty-state-actions, .about-title-row, .about-update-copy, .about-update-actions,
+.mcp-inspector-toolbar, .empty-state-actions,
 .snapshot-meta, .detected-clients-meta, .memory-profile-foot, .connect-chatgpt-controls,
 .remote-action-row, .browser-drawer-head-right, .onboarding-footer, .computer-use-title-row,
 .visual-modal-head-group {
@@ -405,7 +405,7 @@ svg.icon {
 .recovery-banner li, .ch-dlg-actions, .key-row, .kitchen-run-top, .board-toolbar-actions,
 .board-tile-actions, .board-pins-list, .handoff-card-bar, .board-job-actions, .settings-tool-head > div:first-child,
 .roster-empty-actions, .kitchen-excluded-bar, .provider-strip,
-.radar-popover-stats, .radar-popover-actions, .radar-locks-list, .diff-chips-bar, .about-badges,
+.radar-popover-stats, .radar-popover-actions, .radar-locks-list, .diff-chips-bar,
 .about-links, .connect-action-btns, .diff-branch-row, .diff-scope-row, .diff-checkpoint-row,
 .diff-commit-row, .diff-pr-actions, .term-drawer-actions, .msg-wake-strip, .failed-run-actions,
 .relay-gate-route, .gh-item-actions, .invite-row-ident, .browser-toolbar, .browser-target-row,
@@ -468,7 +468,7 @@ svg.icon {
 .msg-actions, .palette-search-row, .mobile-overflow-item, .channel-row, .preset-search-shell,
 .kitchen-hero, .thread-finder, .thread-filters, .thread-meta, .thread-library-foot,
 .unread-divider, .settings-nav-btn, .board-jobs-compact, .connect-search-shell, .kanban-collapsed-rail,
-.about-hero, .window-connection, .mcp-health-item, .compare-sealed-card, .visual-reply-title-group {
+.window-connection, .mcp-health-item, .compare-sealed-card, .visual-reply-title-group {
   display: flex;
   align-items: center;
 }
@@ -502,7 +502,7 @@ svg.icon {
 .kitchen-section, .kitchen-tool-list, .kitchen-list, .detected-clients-bar, #changesCheckouts,
 .compare-col, .minted-token-box, .scoped-token-list, .settings-log-list, .settings-rules-list,
 .settings-path-list, .board-agent-tile, .swimlane-list, .kanban-card, .diff-comment-popover,
-.about-hero-copy, .snapshot-list, .prompt-queue-strip, .turn-timeline-block, .turn-tool-io,
+.snapshot-list, .prompt-queue-strip, .turn-timeline-block, .turn-tool-io,
 .qa-question-item, .diff-pr-form, .connect-chatgpt-cmds, .remote-url-list,
 .remote-cmd-list, .browser-ann-list, .onboarding-starter-card {
   display: flex;
@@ -512,7 +512,7 @@ svg.icon {
 .workspace-bar, .field-label, .msg-rail, .managed-agent-list, .recovery-banner ul,
 .run-activity-wrap, .terms-box, .kitchen-hero-meta, .usage-agent-row, .board-job-main,
 .settings-nav, .terms-disclosure-body, .connect-paths-grid, .radar-popover-lease-row,
-.about-diag-item, .spend-budget-cell, .queue-strip-list, .turn-tools-list, .turn-tool-card,
+.spend-budget-cell, .queue-strip-list, .turn-tools-list, .turn-tool-card,
 .memory-profile-budget, .mcp-health-list, .browser-ann-main,
 .browser-console-list, .onboarding-result-box {
   display: flex;
@@ -609,7 +609,7 @@ svg.icon {
 }
 .msg-act-btn, .palette-item-left, .palette-item-icon, .toast-icon, .byo-head-title,
 .thread-actions, .roster-toggle-all, .segmented-toggle,
-.trace-agent-pill, .about-ext-link, .webhook-token-label,
+.trace-agent-pill, .webhook-token-label,
 .snapshot-download-link, .channel-wt-tag, .kitchen-bar-simple, .queue-item-actions,
 .file-attach-chip, .diff-scope-tabs, .routine-state, .routine-trigger, .toggle-pill-wrap,
 .msg-wake-now-btn, .notify-empty-room, .blind-reveal-btn,
@@ -644,7 +644,7 @@ svg.icon {
 .channel-muted-tag, .unread-divider, .shortcuts-list kbd, .connect-cat-count,
 .radar-lock-text,
 .radar-popover-avatar, .radar-popover-handle, .radar-popover-stat, .scope-path-chip,
-.diff-chips-head, .about-badge, .connect-step-num, .ws-git-dirty, .kitchen-ctx-pill,
+.diff-chips-head, .connect-step-num, .ws-git-dirty, .kitchen-ctx-pill,
 .turn-tool-target, .diff-ci-pill, .term-preset-chip,
 .participant-offline-badge, .kitchen-mcp-pill, .blind-sealed-pill,
 .gh-branch-pill, .gh-ci-fail-badge,
@@ -657,7 +657,7 @@ svg.icon {
 .kitchen-select, .kitchen-spec-val, .kitchen-tool-list li, .shortcuts-list dt,
 .connect-setup-cmd, .connect-path-val, .ack-summary, .radar-node-label, .radar-mobile-lock-badge,
 .radar-mobile-arrow, .radar-lock-item, .swimlane-agent-btn, .swimlane-arrow, .trace-agent-pill,
-.diff-comment-ref, .diff-chip-ref, .settings-about-ver, .about-version-pill, .ws-git-branch,
+.diff-comment-ref, .diff-chip-ref, .settings-about-ver, .ws-git-branch,
 .diff-file-name, .diff-drawer-code, .diff-split-table, .auto-run-output, .failed-run-error,
 .mcp-health-name, .blind-target-chip, .blind-independent-badge, .notify-blind-pill,
 .notify-blind-toggle, .teammate-pill, .browser-loading-bar,
@@ -667,7 +667,7 @@ svg.icon {
 }
 .channel-prefix, .seq-ref-btn, .entry-ext-id,
 .snippet-pre, .approval-sum, .minted-token-code, .mention-tag, .radar-node-glyph,
-.radar-mobile-avatar, .radar-mobile-meta, .trace-method, .about-diag-val, .term-drawer-output,
+.radar-mobile-avatar, .radar-mobile-meta, .trace-method, .term-drawer-output,
 .relay-gate-agents, .gh-item-num, .invite-link-code, .remote-url-code, .remote-cmd-code,
 .voice-live-text {
   font-family: var(--font-mono);
@@ -781,7 +781,7 @@ svg.icon {
   min-width: 0;
 }
 .kitchen-spec-val, .kitchen-term-code, #changesCheckouts button, .board-card-title,
-.connect-setup-cmd, .connect-path-val, .scope-path-chip, .kanban-card-title, .about-diag-val,
+.connect-setup-cmd, .connect-path-val, .scope-path-chip, .kanban-card-title,
 .secret-name-code, .secret-reveal-val, .review-preview, .failed-run-error, .relay-gate-agents,
 .gh-item-title, .invite-link-code, .remote-url-code,
 .remote-cmd-code, .browser-selector-pill, .browser-console-text {
@@ -836,7 +836,7 @@ svg.icon {
   border-color: var(--amber-border);
 }
 .jump-bottom-pill, .mention-tag, .segmented-btn, .swimlane-agent-btn,
-.trace-agent-pill, .ledger-subtab, .about-version-pill, .ui-mode-btn, .turn-tool-badge,
+.trace-agent-pill, .ledger-subtab, .ui-mode-btn, .turn-tool-badge,
 .blind-independent-badge, .blind-sealed-pill, .teammate-pill, .scope-wt-pill,
 .browser-loading-bar, .onboarding-progress {
   border-radius: var(--radius-sm);
@@ -919,7 +919,7 @@ svg.icon {
   color: var(--text-secondary);
   margin: 0;
 }
-.ws-starter-chip:has(input:checked), .hub-tools-pill, .scope-ready-badge, .about-badge-ok,
+.ws-starter-chip:has(input:checked), .hub-tools-pill, .scope-ready-badge,
 .tag-blind-revealed {
   background: var(--green-soft);
   border-color: var(--green-border);
@@ -936,7 +936,7 @@ svg.icon {
   border-color: var(--accent-border);
 }
 .msg-row, .mention-option.mention-agent, .form-grid, .run-card, .board-team-grid,
-.settings-tool-grid, .swimlane-row, .playbook-grid, .about-diag-grid, .connect-steps,
+.settings-tool-grid, .swimlane-row, .playbook-grid, .connect-steps,
 .handoff-options, .invite-form-grid {
   display: grid;
   gap: 10px;
@@ -972,7 +972,7 @@ svg.icon {
   font-weight: 600;
 }
 .board-section-head h3, .shortcuts-group h3, .provider-strip-label,
-.playbook-strip-head h3, .about-diag-item dt, .mention-group-label {
+.playbook-strip-head h3, .mention-group-label {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1002,7 +1002,7 @@ svg.icon {
   border-radius: var(--radius-sm);
 }
 .tag-kind-alert, .handoff-source-link, .tag-kind-proposal,
-.about-diag-item dt, .gh-pr-approved, .gh-pr-changes, .gh-pr-review, .invite-status-active,
+.gh-pr-approved, .gh-pr-changes, .gh-pr-review, .invite-status-active,
 .invite-status-expired {
   font-size: 11px;
   font-weight: 600;
@@ -1488,7 +1488,7 @@ svg.icon {
 .topbar-titles, .msg-content, .mention-who, .palette-item-label, .run-main,
 .managed-row-main, .kitchen-hero-meta, .kitchen-diff-head-row, .scoped-token-main,
 .connect-app-name, .radar-popover-ident, .mcp-inspector,
-.diff-comment-input, .about-hero-copy, .worktree-card, .worktree-card .entry-body,
+.diff-comment-input, .worktree-card, .worktree-card .entry-body,
 .usage-dialog-body, .spend-section, .detected-clients-meta, #viewAutomations .field-label,
 #viewAutomations .field-label > :is(input, select, textarea),
 .relay-gate-route, .diff-gh-list,
@@ -2699,7 +2699,7 @@ svg.icon {
   overflow-y: auto;
   padding: 12px;
 }
-.kitchen-hero, .thread-library-foot, .connect-toolbar, .agents-head-title-row, .about-spend-row,
+.kitchen-hero, .thread-library-foot, .connect-toolbar, .agents-head-title-row,
 .snapshot-row, .connect-hooks-controls {
   gap: 10px;
 }
@@ -2746,7 +2746,7 @@ svg.icon {
 }
 .kitchen-mem-form, .thread-tools { display: flex; gap: 5px; }
 .kitchen-mem-form .field-input, .thread-summary, .board-job-main, .radar-mobile-ident, .radar-locks-list,
-.diff-chips-list, .about-update-copy, .snapshot-meta, .ws-git-branch, .queue-item-text,
+.diff-chips-list, .snapshot-meta, .ws-git-branch, .queue-item-text,
 .queue-edit-form, .diff-file-filter, .diff-file-name, .room-policy-row {
   flex: 1;
   min-width: 0;
@@ -2929,7 +2929,7 @@ svg.icon {
   min-height: 240px;
 }
 #changesCheckouts { max-height: 60dvh; overflow: auto; }
-#changesCheckouts:empty + .changes-content, .about-diag-item-wide { grid-column: 1 / -1; }
+#changesCheckouts:empty + .changes-content { grid-column: 1 / -1; }
 #changesCheckouts button {
   text-align: left;
   display: grid;
@@ -3295,7 +3295,7 @@ svg.icon {
   font-size: 12.5px;
 }
 .settings-kv dt, .connect-search-input::placeholder, .connect-cat-count,
-.ack-summary, .radar-popover-handle, .swimlane-arrow, .about-diag-item dt, .ansi-black,
+.ack-summary, .radar-popover-handle, .swimlane-arrow, .ansi-black,
 .ansi-fg-black, .ansi-bright-black, .ansi-fg-bright-black, .notify-reach-sep {
   color: var(--text-muted);
 }
@@ -3309,7 +3309,7 @@ svg.icon {
   padding: 1px 6px;
 }
 .roster-empty-cta { padding: 12px 11px; border: 1px dashed var(--border-strong); }
-.roster-empty-copy, .about-diag-val { margin: 0; line-height: 1.4; }
+.roster-empty-copy { margin: 0; line-height: 1.4; }
 .agent-card {
   display: flex;
   align-items: center;
@@ -4196,36 +4196,41 @@ svg.icon {
   transition: background 120ms var(--ease), color 120ms var(--ease), border-color 120ms var(--ease);
 }
 .settings-about-ver { padding: 1px 6px; margin-left: 6px; }
-.about-card { gap: 16px; }
-.about-hero { gap: 12px; min-width: 0; }
-.about-mark-svg {
-  width: 40px;
+.about-card { position: relative; align-items: center; gap: 0; padding: 26px 32px 22px; text-align: center; }
+.about-card > .ghost-icon-btn { position: absolute; top: 14px; right: 14px; z-index: 1; }
+.about-card .room-painting { width: min(270px, 34vh); }
+button.room-sun { min-width: 0; min-height: 0; padding: 0; border: 0; cursor: pointer; transition: transform 140ms var(--ease); }
+button.room-sun:hover { transform: scale(1.06); }
+button.room-sun:active { transform: scale(0.94); }
+.about-name {
+  width: 190px;
   height: 40px;
-  border-radius: var(--radius-md);
-  flex-shrink: 0;
-  display: block;
+  margin: 18px 0 0;
+  overflow: hidden;
+  color: transparent;
+  text-indent: 600px;
+  white-space: nowrap;
+  background: var(--text-primary);
+  -webkit-mask: url("wordmark.svg") center / contain no-repeat;
+  mask: url("wordmark.svg") center / contain no-repeat;
 }
-[data-theme="light"] .about-mark-svg { box-shadow: var(--shadow-sm); }
-.about-version-pill { padding: 2px 8px; line-height: 1.2; }
-.about-badge {
-  font-weight: 500;
-  padding: 2px 7px;
-  color: var(--text-secondary);
-  line-height: 1.2;
-}
-.about-badge-ok, .ansi-green, .ansi-fg-green, .ansi-bright-green, .ansi-fg-bright-green,
+.about-story { max-width: 40ch; margin: 14px 0 0; color: var(--text-secondary); line-height: 1.5; text-wrap: balance; }
+.about-version { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; font-weight: 600; }
+.about-news { min-height: 20px; margin: 8px 0 0; }
+.about-details { width: 100%; margin-top: 6px; border-top: 1px solid var(--border); text-align: left; }
+.about-details summary { padding: 12px 0; color: var(--text-secondary); cursor: pointer; }
+.about-details dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 7px 14px; margin: 0 0 14px; font-size: 13px; }
+.about-details dt { color: var(--text-muted); }
+.about-details dd { margin: 0; overflow-wrap: anywhere; }
+.about-details[open] { padding-bottom: 16px; }
+.about-links { justify-content: center; gap: 4px 20px; width: 100%; padding-top: 14px; border-top: 1px solid var(--border); }
+.about-link { padding: 4px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; text-decoration: none; cursor: pointer; }
+.about-link:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.ansi-green, .ansi-fg-green, .ansi-bright-green, .ansi-fg-bright-green,
 .routine-state.is-active, .connect-hooks-feedback.is-ok,
 .onboarding-result-head {
   color: var(--green);
 }
-.about-diag-grid { margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.about-diag-item { padding: 10px 12px; min-width: 0; }
-.about-diag-path {
-  word-break: break-all;
-  font-size: 11.5px;
-  color: var(--text-secondary);
-}
-.about-update-bar { gap: 12px; padding: 10px 12px; }
 .about-update-status.is-ok { color: var(--green); font-weight: 600; }
 .about-update-status.is-update { color: var(--accent-text); font-weight: 600; }
 .about-update-status.is-warn, .presence-budget_paused, .spend-limit-status.is-warn, .ansi-yellow,
@@ -4239,12 +4244,6 @@ svg.icon {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.about-footer {
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-.about-ext-link { text-decoration: none; gap: 5px; }
 .claims-toolbar-right { margin-left: auto; flex-wrap: wrap; }
 .secret-key-icon, .channel-pin-mark { color: var(--accent-text); flex-shrink: 0; }
 .secret-name-code {
@@ -5425,12 +5424,10 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
   .connect-app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .connect-path-item { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .preset-search-shell { max-width: none; flex-basis: 100%; }
-  .about-diag-grid { grid-template-columns: minmax(0, 1fr); }
-  .about-update-bar, .about-footer, .secret-value-bar, .snapshot-row {
+  .secret-value-bar, .snapshot-row {
     flex-direction: column;
     align-items: stretch;
   }
-  .about-links { justify-content: flex-start; }
   .snapshot-download-link { justify-content: center; }
   .connect-steps { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .connect-action-bar { align-items: flex-start; }

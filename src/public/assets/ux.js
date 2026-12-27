@@ -14,6 +14,7 @@ export const SPLIT_MODE_STORAGE_KEY = 'ahub_split_mode_v1';
 export const DESKTOP_SHELL_SESSION_KEY = 'ahub_desktop_shell_v1';
 
 const STAR_ASK_STORAGE_KEY = 'ahub_star_ask_v1';
+const UPDATES_STORAGE_KEY = 'ahub_updates_v1';
 const STAR_ASK_ANSWERS = 30;
 const STAR_ASK_AGE_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -45,6 +46,19 @@ export function starAsk(storage, { answered = false, close = false, now = Date.n
   if (seen.done) return false;
   if (close || answered) writeJson(storage, STAR_ASK_STORAGE_KEY, close ? { done: true } : { ...seen, answers: Math.min(seen.answers + 1, STAR_ASK_ANSWERS) });
   return !close && seen.answers + (answered ? 1 : 0) >= STAR_ASK_ANSWERS && now - seen.since >= STAR_ASK_AGE_MS;
+}
+/** The daily look for a new version, off until somebody switches it on. `due` tells whether a day has passed. */
+export function dailyUpdates(storage, { on, checked = false, now = Date.now() } = {}) {
+  const saved = readPlainObj(storage, UPDATES_STORAGE_KEY) || {};
+  const next = { ...saved, ...(on === undefined ? {} : { on }), ...(checked ? { at: now } : {}) };
+  if (on !== undefined || checked) writeJson(storage, UPDATES_STORAGE_KEY, next);
+  return { on: Boolean(next.on), due: Boolean(next.on) && !(now - (next.at || 0) < 86_400_000) };
+}
+/** Whether this version runs here for the first time after another one. */
+export function isNewVersion(storage, version) {
+  const saved = readPlainObj(storage, UPDATES_STORAGE_KEY) || {};
+  if (saved.version !== version) writeJson(storage, UPDATES_STORAGE_KEY, { ...saved, version });
+  return Boolean(saved.version && saved.version !== version);
 }
 const putCapped = (obj, k, v, max) => {
   delete obj[k];

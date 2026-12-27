@@ -43,6 +43,7 @@ import {
   checkRemoteGitHead, detectSelfUpdateMode, performGitSelfUpdate,
   prepareInstallerSelfUpdate, scheduleSelfRestart,
 } from './self-update.mjs';
+import { downloadInstaller, installedAs, startHandover } from './installer-update.mjs';
 import {
   SUPPORTED_HOOK_CLIENTS, SUPPORTED_SETUP_CLIENTS, applyHooksConfig, buildClientDefinitions,
   getClientRestartHint, getHooksStatus, isClientConfigured, listSetupClients,
@@ -4011,6 +4012,7 @@ function createOwnedHubServer(options, config, roomLock) {
 
         if (updateInfo.mode === 'installer') {
           const fetchFn = options.fetchImpl || globalThis.fetch;
+          const installed = options.installedAs !== undefined ? options.installedAs : installedAs({ rootDir: config.rootDir, platform });
           const upstream = await fetchFn(options.updateCheckUrl || GITHUB_RELEASES_LATEST_API, {
             method: 'GET',
             headers: { Accept: 'application/vnd.github+json', 'User-Agent': `agent-hub/${VERSION}` },
@@ -4042,9 +4044,31 @@ function createOwnedHubServer(options, config, roomLock) {
             arch,
             fetchImpl: fetchFn,
             downloadBaseUrl: options.updateDownloadBaseUrl,
+            kind: installed?.kind,
             createBackup,
           });
-          return { ...result, restarting: false };
+          if (!installed) return { ...result, restarting: false };
+          let shown = -1;
+          const file = await downloadInstaller({
+            url: result.download_url,
+            sha256: result.expected_sha256,
+            name: result.asset_name,
+            dir: path.join(config.dataDir, 'updates'),
+            fetchImpl: fetchFn,
+            onProgress: (received, total) => {
+              const percent = total ? Math.floor((received / total) * 100) : 0;
+              if (percent === shown) return;
+              shown = percent;
+              broadcastEvent('update_progress', { version: result.to_version, percent }, null, true);
+            },
+          });
+          await (options.startHandover || startHandover)({ file, installed, platform });
+          if (options.allowSelfRestart !== false) {
+            setTimeout(() => {
+              Promise.resolve(hubApiRef?.close()).catch(() => {}).finally(() => process.exit(0));
+            }, 700).unref?.();
+          }
+          return { ...result, ready_to_download: false, installing: true, restarting: true };
         }
 
         throw new HttpError(400, updateInfo.reason || 'Automatic updates are not available for this installation.');

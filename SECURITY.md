@@ -33,7 +33,7 @@ Utazora is designed as a **strictly local, single-user** coordination server and
   - Message Markdown escapes raw HTML before formatting and restricts links to `http://` and `https://`.
 - **A2A v1.0 Discovery Boundaries**: `GET /.well-known/agent-card.json` (and `/.well-known/agent.json`) exposes only public non-sensitive protocol metadata (`capabilities.streaming: false`); `GET /.well-known/agents.json` and `POST /a2a/v1` (canonical v1.0 `SendMessage` / `GetTask` plus v0.3 compatibility aliases) require valid bearer authentication.
 - **Secrets & Redaction**: BYO API keys and Shared Vault secrets live in the OS keychain or environment variables referenced by name only. Key-shaped strings (including `ahub_*` and `ahub_ag_*`) are refused in configs, memory notes, and job arguments, and redacted from agent replies, diffs, terminal streams, job logs, MCP trace metadata, and HTML replays. Opt-in browser OS notifications never echo raw message bodies or secret text.
-- **Zero Telemetry**: Zero analytics, crash telemetry, or phone-home beacons. Outbound network traffic occurs only for explicitly configured managed CLIs, BYO model endpoints, explicit opt-in update checks, or explicitly enabled push webhooks.
+- **Zero Telemetry**: Zero analytics, crash telemetry, or phone-home beacons. Outbound network traffic occurs only for explicitly configured managed CLIs, BYO model endpoints, update checks (when you ask, or daily once you switch them on), or explicitly enabled push webhooks.
 
 ## Provider ToS & Data-Retention Guardrails
 

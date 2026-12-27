@@ -71,3 +71,27 @@ export function playCue(kind = 'mention', { storage = globalThis.localStorage, f
     return true;
   } catch { return false; }
 }
+
+/** One clap under the dragon, then the sound running between floor and ceiling. */
+export function playClap() {
+  const ctx = getAudioContext();
+  if (typeof ctx?.createBufferSource !== 'function') return false;
+  const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.ceil(rate * 2.2), rate), out = buffer.getChannelData(0);
+  const hit = new Float32Array(Math.ceil(rate * 0.014));
+  let low = 0;
+  for (let i = 0; i < hit.length; i++) {
+    low += (Math.random() * 2 - 1 - low) * 0.42;
+    hit[i] = low * Math.exp(-i / (rate * 0.0032));
+  }
+  for (let n = 0; n * 0.046 < 2.1; n++) {
+    const start = Math.round(n * 0.046 * rate), loud = n ? 0.5 * Math.exp(-n * 0.115) : 1, dull = 1 / (1 + n * 0.09);
+    let soft = 0;
+    for (let i = 0; i < hit.length && start + i < out.length; i++) { soft += (hit[i] - soft) * dull; out[start + i] += soft * loud; }
+  }
+  const source = ctx.createBufferSource(), volume = ctx.createGain();
+  source.buffer = buffer;
+  volume.gain.value = 0.7;
+  source.connect(volume).connect(ctx.destination);
+  source.start();
+  return true;
+}
