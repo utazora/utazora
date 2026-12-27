@@ -3,6 +3,8 @@
 
 const OWNER_LISTS = new Set(['approvals', 'runner_approvals', 'computer_approvals', 'recent_logs']);
 const OWNER_EVENTS = new Set(['approval_requested', 'approval_resolved', 'mcp_trace']);
+/** How much of the owner's plan is left is nobody else's business. */
+const OWNER_FIELDS = new Set(['plan_limits']);
 const ROOM_LINKS = new Set(['parent_channel', 'merged_into']);
 
 const isObj = (v) => Boolean(v) && typeof v === 'object';
@@ -30,6 +32,7 @@ export const isOwnerEvent = (event) => OWNER_EVENTS.has(event);
 export function teammateView(data, { closed, closedRooms, roomExists, roomOfRun }) {
   const isClosed = (v) => isObj(v) && !Array.isArray(v) && closed.has(roomName(v.channel));
   const walk = (value, key) => {
+    if (OWNER_FIELDS.has(key)) return null;
     if (!isObj(value)) return ROOM_LINKS.has(key) && closed.has(value) ? '' : value;
     if (Array.isArray(value)) {
       const kept = (OWNER_LISTS.has(key) ? [] : value)

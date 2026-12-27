@@ -1607,7 +1607,7 @@ function createOwnedHubServer(options, config, roomLock) {
       getBaseUrl: () => `http://${localHost}:${serverPort}`,
       maxHops: config.runners.maxHops,
       sessionFactory: options.runnerSessionFactory || null,
-      checkSignIn: options.runnerCheckSignIn, signInPollMs: options.runnerSignInPollMs,
+      checkSignIn: options.runnerCheckSignIn, signInPollMs: options.runnerSignInPollMs, limitClock: options.runnerLimitClock,
       env: runnerEnv,
       keychain: secretKeychain, // shared OS keychain (or test in-memory keychain)
       resolveWorktreeCwd: async ({ channel }) => {

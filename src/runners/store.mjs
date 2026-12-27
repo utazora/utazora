@@ -20,6 +20,7 @@ const RUN_PATCH_COLS = [
   'input_tokens', 'output_tokens', 'cached_tokens', 'context_used', 'context_window', 'timeline_json',
   'checkpoint_before', 'checkpoint_after', 'model', 'error_kind', 'cwd',
 ];
+const WAIT_PATCH_COLS = ['notice_seq', 'account', 'label', 'opens_at', 'start_at', 'status', 'attempts', 'run_id', 'carry_json'];
 const JOB_PATCH_COLS = [
   'name', 'command', 'args_json', 'cwd', 'restart_policy', 'interval_sec', 'auto_start', 'status',
   'pid', 'last_exit_code', 'restart_count', 'logs_json', 'last_started_at', 'last_stopped_at',
@@ -96,6 +97,16 @@ const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS runner_workflows (
     id TEXT PRIMARY KEY, spec_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS runner_plan_limits (
+    account TEXT PRIMARY KEY, reading_json TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS runner_limit_waits (
+    id TEXT PRIMARY KEY, agent_id TEXT NOT NULL, instance_uid TEXT NOT NULL, channel TEXT NOT NULL,
+    trigger_seq INTEGER NOT NULL, notice_seq INTEGER, hop INTEGER NOT NULL DEFAULT 0, account TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '', opens_at TEXT, start_at TEXT, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+    run_id TEXT NOT NULL DEFAULT '', carry_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_runner_limit_waits_open ON runner_limit_waits(status, instance_uid);
 `;
 
 const clamp = (val, min, max, fallback) => Math.max(min, Math.min(Number(val) || fallback, max));
@@ -209,7 +220,10 @@ export class RunnerStore {
   }
 
   deleteAgentConfig(id, uid = '') {
-    if (uid) this.#run('DELETE FROM runner_sessions WHERE instance_uid = ?', uid);
+    if (uid) {
+      this.#run('DELETE FROM runner_sessions WHERE instance_uid = ?', uid);
+      this.#run('DELETE FROM runner_limit_waits WHERE instance_uid = ?', uid);
+    }
     return this.#deleteBy('runner_agents', 'id', id);
   }
 
@@ -299,12 +313,41 @@ export class RunnerStore {
   renameSessionChannel(fromChannel, toChannel) {
     if (fromChannel && toChannel && fromChannel !== toChannel) {
       this.#run('UPDATE OR REPLACE runner_sessions SET channel_id = ?, updated_at = ?, context_revision = lower(hex(randomblob(16))) WHERE channel_id = ?', String(toChannel), nowIso(), String(fromChannel));
+      this.#run('UPDATE runner_limit_waits SET channel = ? WHERE channel = ?', String(toChannel), String(fromChannel));
     }
   }
 
   deleteSessionChannel(channel) {
-    if (channel) this.#run('DELETE FROM runner_sessions WHERE channel_id = ?', String(channel));
+    if (!channel) return;
+    this.#run('DELETE FROM runner_sessions WHERE channel_id = ?', String(channel));
+    this.#run('DELETE FROM runner_limit_waits WHERE channel = ?', String(channel));
   }
+
+  // ---------------- Plan limits, and turns that wait for one to reset ----------------
+
+  listPlanLimits() { return this.#all('SELECT account, reading_json FROM runner_plan_limits').map((r) => [r.account, parse(r.reading_json, null)]); }
+  savePlanLimits(account, reading) {
+    if (!reading) return this.#deleteBy('runner_plan_limits', 'account', account);
+    return this.#insert('runner_plan_limits', { account, reading_json: JSON.stringify(reading), updated_at: nowIso() }, { conflict: 'account', update: ['reading_json', 'updated_at'] });
+  }
+
+  addLimitWait(row) {
+    const id = `wait_${crypto.randomUUID().slice(0, 12)}`;
+    const ts = nowIso();
+    this.#insert('runner_limit_waits', { id, ...row, created_at: ts, updated_at: ts });
+    return this.getLimitWait(id);
+  }
+
+  getLimitWait(id) { return this.#get('SELECT * FROM runner_limit_waits WHERE id = ?', id) || null; }
+  updateLimitWait(id, patch) { this.#patchRow('runner_limit_waits', id, WAIT_PATCH_COLS, patch, { touchUpdatedAt: true }); }
+  /** Rows with one of these states, oldest first, of one agent or of all. */
+  limitWaits(statuses, uid = null) {
+    return this.#all(`SELECT * FROM runner_limit_waits WHERE status IN (${statuses.map(() => '?').join(', ')}) AND (? IS NULL OR instance_uid = ?) ORDER BY rowid`, ...statuses, uid, uid);
+  }
+
+  /** One caller gets the row, however many ask. */
+  claimLimitWait(id) { return this.#run("UPDATE runner_limit_waits SET status = 'started', updated_at = ? WHERE id = ? AND status = 'waiting'", nowIso(), id).changes === 1; }
+  forgetLimitWaits(before) { this.#run("DELETE FROM runner_limit_waits WHERE status != 'waiting' AND updated_at < ?", before); }
 
   // ---------------- Runs & telemetry ----------------
 

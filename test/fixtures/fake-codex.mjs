@@ -10,11 +10,18 @@
 //   EDIT_FILE: <path>     -> sends item/fileChange/requestApproval + turn/diff/updated
 // While the file FAKE_SIGNED_OUT_FILE names `codex`, it behaves as Codex 0.177.4 does after its login
 // was revoked: `login status` still says it is logged in, `account/read` and every turn say it is not.
+// FAKE_LIMITS_FILE is JSON, read again each time: { codex: { <CODEX_HOME folder or 'default'>: { read: the answer to
+//   account/rateLimits/read, updated: the params of account/rateLimits/updated, refuse: true (the turn ends at the limit) } } }
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline';
 
 const argv = process.argv.slice(2);
+const account = process.env.CODEX_HOME ? path.basename(process.env.CODEX_HOME) : 'default';
+const limits = () => {
+  try { return JSON.parse(fs.readFileSync(process.env.FAKE_LIMITS_FILE, 'utf8')).codex?.[account] || {}; } catch { return {}; }
+};
 const signedOut = () => {
   try { return fs.readFileSync(process.env.FAKE_SIGNED_OUT_FILE, 'utf8').includes('codex'); } catch { return false; }
 };
@@ -76,6 +83,12 @@ if (argv[0] === 'app-server') {
 
     if (msg.method === 'account/read') {
       out({ id: msg.id, result: { account: signedOut() ? null : { type: 'chatgpt', email: null, planType: 'plus' }, requiresOpenaiAuth: true } });
+      return;
+    }
+
+    if (msg.method === 'account/rateLimits/read') {
+      const { read } = limits();
+      out(read ? { id: msg.id, result: read } : { id: msg.id, error: { code: -32600, message: 'usage is unavailable for this account' } });
       return;
     }
 
@@ -141,6 +154,13 @@ if (argv[0] === 'app-server') {
       if (signedOut()) {
         const message = 'Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.';
         out({ method: 'turn/completed', params: { threadId, turn: { id: turnId, items: [], status: 'failed', error: { message, codexErrorInfo: 'unauthorized' } } } });
+        return;
+      }
+
+      const { updated, refuse } = limits();
+      if (updated) out({ method: 'account/rateLimits/updated', params: updated });
+      if (refuse) {
+        out({ method: 'turn/completed', params: { threadId, turn: { id: turnId, items: [], status: 'failed', error: { message: "You've hit your usage limit. Try again later.", codexErrorInfo: 'usageLimitExceeded', additionalDetails: null } } } });
         return;
       }
 
