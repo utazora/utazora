@@ -8,11 +8,8 @@
 </head>
 <body>
   <main class="startup-card" data-phase="checking">
-    <header class="startup-heading">
-      <img class="startup-mark" alt="" src="mark.svg" width="40" height="40" />
-      <h1><img class="wordmark" src="wordmark.svg" alt="Utazora" width="112" height="23" /></h1>
-      <span id="versionLabel" class="startup-version">Desktop</span>
-    </header>
+    <div class="painting" aria-hidden="true"><span class="sun"></span></div>
+    <h1><img class="wordmark" src="wordmark.svg" alt="Utazora" width="176" height="36" /></h1>
 
     <div class="startup-live" role="status" aria-live="polite" aria-atomic="true">
       <p id="status" class="startup-status">Opening your room…</p>
@@ -51,6 +48,7 @@
         <p id="configPath" class="config-path"></p>
       </details>
     </form>
+    <span id="versionLabel" class="startup-version">Desktop</span>
   </main>
   <script src="startup.js"></script>
 </body>

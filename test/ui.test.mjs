@@ -50,6 +50,8 @@ import {
   renderMessageFeed,
   renderMessageHtml,
   renderMessageWakeStrip,
+  renderCallRings,
+  calledAgents,
   renderMissionCard,
   renderNeedsYouDrawer,
   renderOnboardingWizard,
@@ -1978,16 +1980,18 @@ test('v2.5.0 Everyday Starters, Mission Card mode toggle, and renderPlaybookCard
   assert.doesNotMatch(fullCards, /\son[a-z]+=/i);
 
   const missionSimple = renderMissionCard({ runnersEnabled: true, playbooksOpen: false, uiMode: 'simple' });
-  assert.match(missionSimple, /Welcome to your AI room/);
-  assert.match(missionSimple, /Simple view/);
-  assert.match(missionSimple, /Switch to Full developer tools/);
+  assert.match(missionSimple, /You call\. They answer\./);
+  assert.match(missionSimple, /Connect your AIs/, 'with nobody to call, the one big button connects an AI');
+  assert.match(missionSimple, /Show developer tools/);
   assert.match(missionSimple, /data-mission-action="toggle-ui-mode"/);
   assert.doesNotMatch(missionSimple, /\sstyle=/i);
   assert.doesNotMatch(missionSimple, /\son[a-z]+=/i);
 
   const missionFull = renderMissionCard({ runnersEnabled: true, playbooksOpen: true, uiMode: 'full' });
-  assert.match(missionFull, /Full view/);
-  assert.match(missionFull, /Switch to Simple view/);
+  assert.match(missionFull, /Hide developer tools/);
+  const missionCall = renderMissionCard({ agents: [agent('human'), agent('codex', { status: 'offline', display_name: 'Codex' }), agent('claude', { status: 'online', display_name: 'Claude <b>' })], human: 'human' });
+  assert.deepEqual([...missionCall.matchAll(/data-insert-mention="([^"]+)"/g)].map((m) => m[1]), ['claude', 'codex'], 'you can call each AI, the ones that are here first, and never yourself');
+  assert.match(missionCall, /Claude &lt;b&gt;/);
 
   // Warm empty state in Right Panel + plain status in Simple mode
   const emptyRoster = renderRosterList([], {}, 'human', { uiMode: 'simple' });
@@ -3792,7 +3796,7 @@ test('v3.6.0 Settings Remote Access, Tailscale, ChatGPT Origins & Audit Log sect
       cloudflared: 'cloudflared tunnel --url http://127.0.0.1:18790',
     },
   });
-  assert.match(absentHtml, /Right now this hub only answers on this computer\./);
+  assert.match(absentHtml, /Right now Utazora only answers on this computer\./);
   assert.match(absentHtml, /<strong>Tailscale<\/strong> was not found\./);
   assert.doesNotMatch(absentHtml, /data-remote-pair-qr|remote-url-row/, 'no address and no sign-in code before a phone can reach the hub');
   assert.match(absentHtml, /data-toggle-chatgpt-origins="enable"[^>]*>[\s\S]*?<span>Allow chatgpt\.com<\/span>/);
@@ -3821,7 +3825,7 @@ test('v3.6.0 Settings Remote Access, Tailscale, ChatGPT Origins & Audit Log sect
   }
 
   // 5. The same-network advice keeps 127.0.0.1 working, and the desktop app, which sets its own address, does not get it
-  const sameNetwork = /Same network: restart the hub with AGENT_HUB_HOST=0\.0\.0\.0 and AGENT_HUB_ALLOWED_ORIGINS=http:\/\/192\.168\.1\.42:18790 \./;
+  const sameNetwork = /Same network: restart Utazora with AGENT_HUB_HOST=0\.0\.0\.0 and AGENT_HUB_ALLOWED_ORIGINS=http:\/\/192\.168\.1\.42:18790 \./;
   assert.match(visibleText(renderRemoteAccessSection(access([]))), sameNetwork);
   globalThis.window = { __TAURI__: {} };
   try {
@@ -3853,10 +3857,22 @@ test('v3.6.0 Blocked wake chip for external_app_protected says why in plain word
     ]),
   };
   const chipHtml = renderMessageWakeStrip(msg, blockedState);
-  assert.match(chipHtml, /<strong>@grok<\/strong> runs in its own app, so the hub did not start it/);
+  assert.match(chipHtml, /<strong>grok<\/strong> runs in its own app and answers when it checks this room/);
   assert.doesNotMatch(chipHtml.replace(/<[^>]+>/g, ' '), /external_app_protected/, 'raw machine code must not be shown');
-  assert.match(chipHtml, /class="btn-secondary btn-xs msg-wake-btn" data-enable-auto-wake-agent="grok" data-wake-seq="412" data-wake-channel="general">Enable Auto-Wake<\/button>/);
-  assert.match(chipHtml, /class="btn-secondary btn-xs msg-wake-btn" data-wake-agent="grok" data-wake-seq="412" data-wake-channel="general">Start its CLI as a second agent<\/button>/);
+  assert.match(chipHtml, /data-enable-auto-wake-agent="grok" data-wake-seq="412" data-wake-channel="general"[^>]*>Always do this<\/button>/);
+  assert.match(chipHtml, /data-wake-agent="grok" data-wake-seq="412" data-wake-channel="general"[^>]*>Start grok here<\/button>/);
+  // Several of them share one line, and the line goes once an AI has answered.
+  const two = { ...msg, body: '@grok @codex', mentions: ['grok', 'codex'] };
+  const blocked = (id) => [id, { agent: id, channel: 'general', seq: 412, phase: 'blocked', reason: 'external_app_protected' }];
+  const twoState = { ...blockedState, agents: [agent('human'), agent('grok'), agent('codex')], messages: [two], wakeStatusBySeq: new Map([[412, new Map([blocked('grok'), blocked('codex')])]]) };
+  const twoHtml = renderMessageWakeStrip(two, twoState);
+  assert.equal(twoHtml.match(/msg-own-app"/g).length, 1);
+  assert.match(twoHtml, /data-enable-auto-wake-agent="grok,codex"/);
+  const reply = { seq: 413, channel: 'general', sender: 'grok', kind: 'chat', body: 'Done.' };
+  const afterOne = renderMessageWakeStrip(two, { ...twoState, messages: [two, reply] });
+  assert.doesNotMatch(afterOne, /grok/);
+  assert.match(afterOne, /codex/);
+  assert.equal(renderMessageWakeStrip(two, { ...twoState, messages: [two, reply, { ...reply, seq: 414, sender: 'codex' }] }), '');
   assert.doesNotMatch(chipHtml, /\sstyle=/i);
   assert.doesNotMatch(chipHtml, /\son[a-z]+=/i);
 
@@ -3890,10 +3906,28 @@ test('v3.6.0 Blocked wake chip for external_app_protected says why in plain word
     ]),
   };
   const delivHtml = renderMessageWakeStrip(msg, deliveryState);
-  assert.match(delivHtml, /runs in its own app, so the hub did not start it/);
+  assert.match(delivHtml, /runs in its own app and answers when it checks this room/);
   assert.match(delivHtml, /data-enable-auto-wake-agent="grok"/);
   assert.match(delivHtml, /data-wake-agent="grok"/);
   assert.doesNotMatch(delivHtml, /\sstyle=/i);
+});
+
+test('Each AI you call gets a ring that fills when it answers this message', () => {
+  const ask = { seq: 10, channel: 'general', sender: 'human', kind: 'chat', body: '@claude @codex @sam hi', mentions: ['claude', 'codex', 'sam', 'all'] };
+  const base = { channel: 'general', agents: [agent('human'), agent('claude', { display_name: 'Claude' }), agent('codex', { display_name: 'Codex' }), agent('sam', { metadata: { teammate: true } })], publicConfig: { defaultHuman: 'human' }, messages: [ask] };
+  const status = (messages, extra = {}) => calledAgents(ask, { ...base, messages: [ask, ...messages], ...extra }).map((c) => `${c.id}:${c.status}`);
+  const say = (seq, sender, x = {}) => ({ seq, channel: 'general', sender, kind: 'chat', body: 'ok', ...x });
+  assert.deepEqual(status([]), ['claude:waiting', 'codex:waiting'], 'people and @all get no ring');
+  assert.deepEqual(status([], { liveRuns: [{ agent: 'codex', channel: 'general' }, { agent: 'claude', channel: 'other' }] }), ['claude:waiting', 'codex:working']);
+  assert.deepEqual(status([say(11, 'claude')]), ['claude:answered', 'codex:waiting']);
+  assert.deepEqual(status([say(11, 'claude', { channel: 'other' }), say(12, 'codex', { kind: 'status' }), say(13, 'codex', { deleted_at: 'x' })]), ['claude:waiting', 'codex:waiting'], 'another room, a status line or a deleted message is no answer');
+  assert.deepEqual(status([say(11, 'human'), say(12, 'claude', { reply_to: 11 })]), ['claude:waiting', 'codex:waiting'], 'an answer to your next message is not an answer to this one');
+  const html = renderCallRings(ask, { ...base, messages: [ask, say(11, 'claude')] });
+  assert.match(html, /<button[^>]*is-answered[^>]*data-jump-seq="11"/);
+  assert.match(html, /Waiting for Codex/);
+  assert.doesNotMatch(html, /\sstyle=/i);
+  assert.match(renderCallRings(ask, { ...base, messages: [ask, say(11, 'claude'), say(12, 'codex')] }), /Both answered/);
+  assert.equal(renderCallRings({ ...ask, sender: 'claude' }, base), '', 'only your own calls');
 });
 
 test('v3.6.0 API helpers, app.js Ctrl+K Jump Anywhere + teammate gating + audit export + auto-wake wiring, & CSS integrity', async () => {
@@ -3962,7 +3996,7 @@ test('v3.6.0 API helpers, app.js Ctrl+K Jump Anywhere + teammate gating + audit 
   assert.match(v360Section, /\.remote-access-card\b/);
   assert.match(v360Section, /\.remote-url-row\.is-tailscale\b/);
   assert.match(v360Section, /\.remote-audit-btn\b/);
-  assert.match(v360Section, /\.msg-wake-chip\.is-external-protected\b/);
+  assert.match(v360Section, /\.msg-own-app\b/);
   for (const fm of v360Section.matchAll(/font-size:\s*([0-9.]+)px/gi)) {
     assert.ok(Number(fm[1]) >= 11, `v3.6.0 CSS font-size ${fm[1]}px must be >= 11px`);
   }

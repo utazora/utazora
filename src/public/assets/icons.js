@@ -83,3 +83,20 @@ export function hydrateIcons(root = document) {
     if (name && PATHS[name]) el.innerHTML = iconSvg(name);
   });
 }
+
+/** The symbol each AI carries everywhere: chat, rings and Radar. */
+const EMBLEMS = new Map(Object.entries({
+  claude: 'sun', codex: 'terminal', antigravity: 'prism', gemini: 'prism', deepseek: 'wave',
+  qwen: 'cloud', 'qwen-cn': 'cloud', moonshot: 'moon', kimi: 'moon', 'kimi-cn': 'moon',
+  zhipu: 'prism', glm: 'prism', 'glm-cn': 'prism', minimax: 'sparkles', 'minimax-cn': 'sparkles',
+  doubao: 'cloud', 'doubao-intl': 'cloud', stepfun: 'wave', siliconflow: 'grid', 'siliconflow-cn': 'grid',
+  xai: 'zap', grok: 'zap', 'meta-llama': 'sparkles', mistral: 'zap', vibe: 'zap',
+  cohere: 'prism', openrouter: 'grid', groq: 'zap', together: 'users', fireworks: 'sparkles',
+  lmstudio: 'bot', ollama: 'bot', llamacpp: 'bot', openai: 'terminal',
+}));
+
+export const emblemFor = (agent, provider = agent.metadata?.provider) =>
+  EMBLEMS.get(provider) ||
+  EMBLEMS.get(String(agent.client || '').toLowerCase().split(/[- ]/)[0]) ||
+  EMBLEMS.get(String(agent.id || '').toLowerCase().split(/[-_ \d]/)[0]) ||
+  (agent.client ? 'plug' : '');

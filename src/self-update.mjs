@@ -60,9 +60,9 @@ export function runGitExec(args, { cwd, timeoutMs = 20_000 } = {}) {
 export function resolveInstallerAssetName(version, platform = process.platform, arch = process.arch) {
   const cleanVer = String(version || '').trim().replace(/^v/i, '');
   if (!VALID_SEMVER_RE.test(cleanVer)) return null;
-  if (platform === 'win32' && arch === 'x64') return `Agent.Hub_${cleanVer}_x64-setup.exe`;
-  if (platform === 'darwin') return `Agent.Hub_${cleanVer}_universal.dmg`;
-  if (platform === 'linux' && arch === 'x64') return `Agent.Hub_${cleanVer}_amd64.AppImage`;
+  if (platform === 'win32' && arch === 'x64') return `Utazora_${cleanVer}_x64-setup.exe`;
+  if (platform === 'darwin') return `Utazora_${cleanVer}_universal.dmg`;
+  if (platform === 'linux' && arch === 'x64') return `Utazora_${cleanVer}_amd64.AppImage`;
   return null;
 }
 

@@ -47,7 +47,7 @@ Short and plain, for someone who has never seen a terminal. Speak to users of ev
 
 The public site uses the ink canvas, the painted dragon, the drawn name and a real picture of the app in the first screen. See [asset credits](./docs/assets/credits.txt) for the font and icon licenses.
 
-The [playground](./docs/index.html#sandbox) uses a scripted conversation and a blind vote. Keep both usable without an account, a model call or a connection to a local room. The optional GitHub star count comes from the public repository API. No vote or conversation data leaves the page. Use screenshots of the released interface with sample data for the feature tour. Keep the [banner](./docs/banner.svg) and [social preview](./docs/social-preview.png) consistent with the landing page.
+The [demo room](./docs/index.html#sandbox) is part of the first screen and plays a [short script](./docs/room.js): press a name, the sun rings, that AI answers. It needs no account and sends nothing. The GitHub star count comes from the public repository API. Headings are brush lettering saved as SVG, with the same words as text for screen readers. The Kyoto section makes its clap in the browser, without a sound file. Pictures of the app are real, with sample data. Keep the [banner](./docs/banner-dark.webp) and [social preview](./docs/social-preview.png) in step with the first screen.
 
 ## Interface Architecture
 
@@ -60,7 +60,7 @@ The [playground](./docs/index.html#sandbox) uses a scripted conversation and a b
 7. **Needs You Inbox & Live MCP Protocol Inspector (`src/public/assets/views.js`, `inspector.js`)**: One drawer for everything that asks for the owner, in the order *Waiting on you*, *Ready to review*, *Notices*. The topbar count covers only the first group. The `Mod+Shift+L` MCP trace inspector is separate.
 8. **Inline Diff Review Chips (`src/public/assets/kitchen.js`)**: Click-to-comment diff lines inside Kitchen Inspector attach `file:L<n>` review chips directly above the composer.
 9. **Opt-In Procedural Audio & Keyboard Cockpit (`src/public/assets/sound.js`, `keys.js`)**: Synthesized Web Audio micro-chimes with topbar mute toggle and cross-OS keyboard shortcuts (`Mod+1..6`, `Mod+K`, `Mod+Shift+L`, `Mod+Alt+M`, `/`, `c`, `?`).
-10. **Self-contained session replay** in `src/db.mjs` uses a standalone HTML player with speed controls, a timeline, synchronized radar and theme toggle. SHA-256 CSP hashes protect the embedded scripts and styles. The website uses a separate [demo script](./docs/replay-demo.js).
+10. **Self-contained session replay** in `src/db.mjs` uses a standalone HTML player with speed controls, a timeline, synchronized radar and theme toggle. SHA-256 CSP hashes protect the embedded scripts and styles.
 
 ## Keeping It Simple
 

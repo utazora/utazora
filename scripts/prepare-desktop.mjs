@@ -32,4 +32,4 @@ icnsHeader.writeUInt32BE(totalLength, 4);
 fs.writeFileSync(path.join(icons, 'icon.icns'), Buffer.concat([icnsHeader, ...chunks]));
 
 fs.copyFileSync(path.join(root, 'src/public/favicon.svg'), path.join(desktop, 'welcome/mark.svg'));
-fs.copyFileSync(path.join(root, 'src/public/assets/wordmark.svg'), path.join(desktop, 'welcome/wordmark.svg'));
+for (const file of ['wordmark.svg', 'dragon-dark.webp', 'dragon-light.webp']) fs.copyFileSync(path.join(root, 'src/public/assets', file), path.join(desktop, 'welcome', file));

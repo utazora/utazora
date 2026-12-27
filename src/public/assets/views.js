@@ -1,5 +1,5 @@
 import { contextReading } from './context-usage.js';
-import { iconSvg } from './icons.js';
+import { emblemFor, iconSvg } from './icons.js';
 import { MAX_SCREENSHOTS, screenshotUrl } from './chat-images.js';
 import { escHtml, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
@@ -369,22 +369,10 @@ export function renderTidyChannelsBody(channels = [], workspaceId = 'default') {
     <p class="modal-desc tight tidy-footnote">Nothing is deleted. Archived rooms stay searchable.</p>`;
 }
 
-const EMBLEMS = new Map(Object.entries({
-  claude: 'sun', codex: 'terminal', antigravity: 'prism', gemini: 'prism', deepseek: 'wave',
-  qwen: 'cloud', 'qwen-cn': 'cloud', moonshot: 'moon', kimi: 'moon', 'kimi-cn': 'moon',
-  zhipu: 'prism', glm: 'prism', 'glm-cn': 'prism', minimax: 'sparkles', 'minimax-cn': 'sparkles',
-  doubao: 'cloud', 'doubao-intl': 'cloud', stepfun: 'wave', siliconflow: 'grid', 'siliconflow-cn': 'grid',
-  xai: 'zap', grok: 'zap', 'meta-llama': 'sparkles', mistral: 'zap', vibe: 'zap',
-  cohere: 'prism', openrouter: 'grid', groq: 'zap', together: 'users', fireworks: 'sparkles',
-  lmstudio: 'bot', ollama: 'bot', llamacpp: 'bot', openai: 'terminal',
-}));
-
 export function avatar(agent, config, status, human) {
   const provider = config?.provider || agent.metadata?.provider;
   const emblem = agent.id === human || agent.metadata?.teammate ? 'person'
-    : EMBLEMS.get(provider === 'openai-compat' ? config?.preset : provider) ||
-      EMBLEMS.get(String(agent.client || '').toLowerCase().split(/[- ]/)[0]) ||
-      (agent.client ? 'plug' : '');
+    : emblemFor(agent, provider === 'openai-compat' ? config?.preset : provider);
   return `<span class="agent-badge avatar-ring state-${escHtml(status)}" aria-hidden="true">${emblem ? iconSvg(emblem) : escHtml(agent.id.slice(0, 2))}</span>`;
 }
 
@@ -1004,7 +992,7 @@ export function renderRosterList(
 }
 
 const NOT_WOKEN_REASONS = {
-  agent_removed: 'it was removed from the hub',
+  agent_removed: 'it was removed from Utazora',
   auth_paused: 'it is not signed in',
   auto_wake_disabled: 'Auto-Wake is off for it',
   blind_sealed: 'that answer is still sealed',
@@ -1070,20 +1058,57 @@ function computeMessageWakeState(m, state) {
 const wakeChip = (cls, dot, textHtml, attrs = '', btns = '') =>
   `<div class="msg-wake-chip ${cls}"${attrs}>${dot ? `<span class="reach-dot reach-dot-${dot}" aria-hidden="true"></span>` : ''}${textHtml ? `<span class="msg-wake-text">${textHtml}</span>` : ''}${btns}</div>`;
 
-const externalProtectedChip = (agentId, seq, ch, cls, attrs, owner) => {
-  const ea = escHtml(agentId);
-  const ec = escHtml(ch);
-  return wakeChip(
-    `${cls} is-external-protected`,
-    'blocked',
-    `<strong>@${ea}</strong> runs in its own app, so the hub did not start it`,
-    `${attrs} data-wake-reason="external_app_protected"`,
-    owner
-      ? btn('btn-secondary btn-xs msg-wake-btn', `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${ec}"`, 'Start its CLI as a second agent') +
-        btn('btn-secondary btn-xs msg-wake-btn', `data-enable-auto-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${ec}"`, 'Enable Auto-Wake')
-      : '',
-  );
+const nameList = (names) => names.map((n) => `<strong>${escHtml(n)}</strong>`).join(', ').replace(/, (<strong>[^,]*)$/, ' and $1');
+
+/** One calm line for every AI that runs in its own app, whatever number of them you called. */
+const ownAppLine = (ids, seq, ch, state, owner) => {
+  const many = ids.length > 1;
+  const nameOf = (id) => (state.agents || []).find((a) => a.id === id)?.display_name || id;
+  const at = `data-wake-seq="${seq}" data-wake-channel="${escHtml(ch)}"`;
+  const actions = owner
+    ? ids.map((id) => btn('msg-own-app-btn', `data-wake-agent="${escHtml(id)}" ${at} title="Start a second ${escHtml(nameOf(id))} in this room"`, `Start ${escHtml(nameOf(id))} here`)).join('') +
+      btn('msg-own-app-btn', `data-enable-auto-wake-agent="${escHtml(ids.join(','))}" ${at} title="From now on, start ${many ? 'them' : 'it'} here whenever you call"`, 'Always do this')
+    : '';
+  return `<div class="msg-own-app" data-wake-reason="external_app_protected"><span>${nameList(ids.map(nameOf))} ${many ? 'run in their own apps and answer' : 'runs in its own app and answers'} when ${many ? 'they check' : 'it checks'} this room.</span>${actions}</div>`;
 };
+
+/** Who you called in a message, and who has answered: [{ id, name, status: 'waiting'|'working'|'answered', seq }]. */
+export function calledAgents(m, state) {
+  const human = state.publicConfig?.defaultHuman || 'human';
+  const me = state.currentSender || human;
+  if (!m || m.deleted_at || (m.sender !== me && m.sender !== human) || getBlindRound(m) || getCompareTargets(m).length >= 2) return [];
+  const seq = Number(m.seq);
+  const later = (state.messages || []).filter((o) => o && !o.deleted_at && o.channel === m.channel && Number(o.seq) > seq && o.kind !== 'status');
+  const live = new Set((state.liveRuns || []).filter((r) => r?.agent && (!r.channel || r.channel === m.channel)).map((r) => String(r.agent).toLowerCase()));
+  const byId = new Map((state.agents || []).map((a) => [String(a.id).toLowerCase(), a]));
+  return [...new Set([...(m.mentions || []), ...(m.to || [])].map((id) => String(id).toLowerCase()))]
+    .map((id) => byId.get(id))
+    .filter((a) => a && a.id !== human && a.id !== me && !isTeammateAgent(a))
+    .map((a) => {
+      const from = later.filter((o) => o.sender === a.id);
+      // An answer to a later message of yours is not an answer to this one.
+      const answer = from.find((o) => Number(o.reply_to) === seq) || from.find((o) => !o.reply_to || Number(o.reply_to) < seq || later.some((x) => x.seq === o.reply_to && x.sender !== me && x.sender !== human));
+      return { id: a.id, name: a.display_name || a.id, status: answer ? 'answered' : live.has(a.id.toLowerCase()) ? 'working' : 'waiting', seq: answer?.seq || 0 };
+    });
+}
+
+/** One ring for each AI you called. It fills when that AI has answered; press it to go to the answer. */
+export function renderCallRings(m, state) {
+  const called = calledAgents(m, state);
+  const answered = called.filter((c) => c.status === 'answered').length;
+  if (!called.length || (called.length === 1 && answered)) return '';
+  const label = { answered: 'answered', working: 'is working', waiting: 'has not answered yet' };
+  const rings = called.map((c) => {
+    const text = `${escHtml(c.name)} ${label[c.status]}`;
+    const cls = `call-ring is-${c.status} ${agentHueClass(c.id)}`;
+    return c.seq
+      ? btn(cls, `data-jump-seq="${Number(c.seq)}" data-jump-ch="${escHtml(m.channel)}" title="${text}" aria-label="${text}. Show the answer"`, '')
+      : `<span class="${cls}" role="img" title="${text}" aria-label="${text}"></span>`;
+  }).join('');
+  const waiting = called.filter((c) => c.status !== 'answered');
+  const line = waiting.length ? `Waiting for ${waiting.map((c) => escHtml(c.name)).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : called.length === 2 ? 'Both answered' : `All ${called.length} answered`;
+  return `<div class="msg-calls" role="group" aria-label="Who you called">${rings}<span class="msg-calls-text">${line}</span></div>`;
+}
 
 export function renderMessageWakeStrip(m, state) {
   const { entries, nudgeTargets } = computeMessageWakeState(m, state);
@@ -1093,11 +1118,15 @@ export function renderMessageWakeStrip(m, state) {
   const ch = m.channel || '';
   const seq = Number(m.seq);
   const chips = [];
-  const shownAgents = new Set();
+  const ownApp = [];
+  // Once an AI has answered, why it was slow to start no longer matters.
+  const answered = calledAgents(m, state).filter((c) => c.status === 'answered').map((c) => c.id.toLowerCase());
+  const shownAgents = new Set(answered);
 
   for (const entry of entries) {
     const phase = String(entry.phase || '').toLowerCase();
     const agentId = String(entry.agent || '');
+    if (answered.includes(agentId.toLowerCase())) continue;
     const ea = escHtml(agentId);
     const targetCh = entry.channel || ch;
     const baseAttr = ` data-wake-phase="${phase}" data-wake-chip-agent="${ea}"`;
@@ -1110,7 +1139,7 @@ export function renderMessageWakeStrip(m, state) {
     } else if (phase === 'blocked') {
       const rawReason = String(entry.reason || '').trim();
       if (rawReason === 'external_app_protected') {
-        chips.push(externalProtectedChip(agentId, seq, targetCh, 'is-blocked', baseAttr, owner));
+        ownApp.push(agentId);
       } else {
         chips.push(wakeChip('is-blocked', 'blocked', notWoken(agentId, rawReason), baseAttr));
       }
@@ -1127,9 +1156,8 @@ export function renderMessageWakeStrip(m, state) {
       shownAgents.add(aid.toLowerCase());
       const reason = String(u?.reason || '').trim();
       const attr = ` data-delivery-agent="${escHtml(aid)}"`;
-      chips.push(reason === 'external_app_protected'
-        ? externalProtectedChip(aid, seq, ch, 'msg-delivery-chip is-warn', attr, owner)
-        : wakeChip('msg-delivery-chip is-warn', 'blocked', notWoken(aid, reason), attr));
+      if (reason === 'external_app_protected') ownApp.push(aid);
+      else chips.push(wakeChip('msg-delivery-chip is-warn', 'blocked', notWoken(aid, reason), attr));
     }
     const receipts = new Map();
     for (const entry of delivery.delivered.filter((d) => d?.agent && !shownAgents.has(String(d.agent).toLowerCase()))) {
@@ -1158,6 +1186,7 @@ export function renderMessageWakeStrip(m, state) {
     );
     chips.push(wakeChip('is-nudge', '', '', ` data-wake-phase="nudge" data-wake-chip-agent="${ea}"`, nudgeBtn));
   }
+  if (ownApp.length) chips.push(ownAppLine(ownApp, seq, ch, state, owner));
   return chips.length ? `<div class="msg-wake-strip" data-wake-strip-seq="${seq}" role="status" aria-live="polite">${chips.join('')}</div>` : '';
 }
 
@@ -1274,6 +1303,7 @@ export function renderMessageHtml(
       </div>`
     : '';
   const wakeStripHtml = !m.deleted_at ? renderMessageWakeStrip(m, state) : '';
+  const callRingsHtml = renderCallRings(m, state);
 
   const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderMarkdown(m.body, knownAgents)}</div>`;
   const bodyBlock = state.editingSeq === m.seq
@@ -1326,7 +1356,7 @@ export function renderMessageHtml(
           ${readAloudBtn}${ackActBtn}${copyMsgBtn}${moreBtn}
         </div>
       </div>
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${wakeStripHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}
       ${reactionsHtml ? `<div class="msg-footer">${reactionsHtml}</div>` : ''}
     </article>`;
   }
@@ -1366,7 +1396,7 @@ export function renderMessageHtml(
     <div class="msg-avatar-col">${grouped ? '<span class="agent-swatch-bar" aria-hidden="true"></span>' : avatar(author, null, 'message', state.publicConfig.defaultHuman)}</div>
     <div class="msg-content">
       ${replyQuote}${msgHeadHtml}
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${wakeStripHtml}${footerHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
     </div>
     <div class="msg-actions" role="toolbar" aria-label="Message actions">${feedActions}</div>
   </article>`;
@@ -2157,31 +2187,27 @@ export function renderPlaybookCards({ mode = 'full' } = {}) {
   </div>`;
 }
 
-export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple' } = {}) {
+/** An empty room: the painting, the line it stands for, and the AIs you can call by name. */
+export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple', agents = [], human = 'human' } = {}) {
   const isSimple = uiMode !== 'full';
-  const rows = [
-    ['connect', 'plug', 'Connect an AI app', 'Keep using an app you already have.', 'Connect →', ' data-owner-only="1"'],
-    ...(runnersEnabled ? [['agents', 'bot', 'Add a built-in AI', 'Run a local or cloud model directly in this room.', 'Add AI →', ' data-owner-only="1"']] : []),
-    ['playbooks', 'sparkles', 'Try a starter prompt', 'Review a draft or fix a bug.', playbooksOpen ? 'Showing ↓' : 'Prompts →', ` aria-expanded="${playbooksOpen ? 'true' : 'false'}"`],
-  ];
-  return `<section class="mission-card" aria-label="Quick start">
-    <div class="mission-card-head">
-      <h2 class="mission-title">Welcome to your AI room</h2>
-      <p class="mission-sub">${isSimple ? 'Type @ to ask a specific AI.' : 'Mention one AI with @ or ask two to compare their answers.'}</p>
-    </div>
-    <div class="mission-action-list">${rows
-      .map(([act, ic, title, sub, cue, extra]) => btn(
-        `mission-action-row${act === 'playbooks' && playbooksOpen ? ' is-active' : ''}`,
-        `data-mission-action="${act}"${extra}`,
-        `<span class="mission-action-icon">${iconSvg(ic)}</span>` +
-        `<span class="mission-action-copy"><strong>${title}</strong><span>${sub}</span></span>` +
-        `<span class="mission-action-cue mono-meta">${cue}</span>`,
-      ))
-      .join('')}</div>
-    <div class="mission-mode-foot">
-      <span class="mono-meta">${isSimple ? 'Simple view' : 'Full view'}</span>
-      <span class="mono-meta" aria-hidden="true">·</span>
-      <button type="button" class="mission-mode-link" data-mission-action="toggle-ui-mode">${isSimple ? 'Switch to Full developer tools' : 'Switch to Simple view'}</button>
+  const callable = agents.filter((a) => a?.id && a.id !== human && a.id !== 'system' && !isTeammateAgent(a));
+  const rank = (a) => (String(a.status || '').toLowerCase() === 'offline' ? 1 : 0);
+  const chips = callable.sort((a, b) => rank(a) - rank(b)).slice(0, 5).map((a) => btn(
+    `call-chip ${agentHueClass(a.id)}`,
+    `data-insert-mention="${escHtml(a.id)}" aria-label="Call ${escHtml(a.display_name || a.id)}"`,
+    `${avatar(a, a.config, 'idle', human)}<span>${escHtml(a.display_name || a.id)}</span>`,
+  )).join('');
+  const link = (act, label, extra = '') => btn('mission-link', `data-mission-action="${act}"${extra}`, label);
+  return `<section class="mission-card" aria-label="Start here">
+    <div class="room-painting" aria-hidden="true"><span class="room-sun"></span></div>
+    <h2 class="mission-title">You call. They answer.</h2>
+    <p class="mission-sub">${chips ? 'Pick who you want, or type @ and a name.' : 'Connect an AI you already use, then call it by name.'}</p>
+    ${chips ? `<div class="call-chips">${chips}</div>` : `<div class="call-chips">${btn('btn-primary', 'data-mission-action="connect" data-owner-only="1"', 'Connect your AIs')}</div>`}
+    <div class="mission-links">
+      ${chips ? link('connect', 'Connect another AI', ' data-owner-only="1"') : ''}
+      ${runnersEnabled && !isSimple ? link('agents', 'Add a built-in AI', ' data-owner-only="1"') : ''}
+      ${link('playbooks', playbooksOpen ? 'Hide ideas' : 'Ideas to start with', ` aria-expanded="${playbooksOpen ? 'true' : 'false'}"`)}
+      ${link('toggle-ui-mode', isSimple ? 'Show developer tools' : 'Hide developer tools')}
     </div>
   </section>`;
 }
@@ -2852,7 +2878,7 @@ export function renderConnectDetails(
         <strong>Connect ChatGPT</strong>
         <span class="tag-pill ${enabled ? 'st-active' : ''} remote-origin-pill">${enabled ? 'chatgpt.com allowed' : 'Not allowed yet'}</span>
       </div>
-      <p class="connect-chatgpt-desc">ChatGPT runs in the cloud, so it needs a public HTTPS address for this hub. In Settings, Connections, start a Quick Tunnel, or run the command below and allow your Tailscale address there. Allow chatgpt.com here, then create the connector in ChatGPT with the address and token below.</p>
+      <p class="connect-chatgpt-desc">ChatGPT runs in the cloud, so it needs a public HTTPS address for Utazora. In Settings, Connections, start a Quick Tunnel, or run the command below and allow your Tailscale address there. Allow chatgpt.com here, then create the connector in ChatGPT with the address and token below.</p>
       ${tsHttps ? connectCopyBar('Tailscale URL', `${tsHttps}/mcp?agent=${cleanAgent}`, { copyLabel: 'ChatGPT MCP URL copied', btnText: 'Copy URL' }) : ''}
       <div class="connect-chatgpt-cmds">
         ${connectCopyBar('Tailscale Funnel', tsFunnel, { copyLabel: 'Tunnel command copied' })}

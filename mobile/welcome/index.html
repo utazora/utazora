@@ -8,11 +8,8 @@
 </head>
 <body>
   <main class="card">
-    <header class="heading">
-      <img class="mark" src="mark.svg" alt="" width="38" height="38" />
-      <h1><img class="wordmark" src="wordmark.svg" alt="Utazora" width="112" height="23" /></h1>
-      <span id="versionLabel" class="version">Mobile</span>
-    </header>
+    <div class="painting" aria-hidden="true"><span class="sun"></span></div>
+    <h1><img class="wordmark" src="wordmark.svg" alt="Utazora" width="150" height="31" /></h1>
 
     <section id="autoConnectPanel" class="autoconnect" hidden>
       <h2 id="autoStatus" class="auto-status" role="status">Opening saved room…</h2>
@@ -56,10 +53,11 @@
       <details class="hint">
         <summary>How do I get my room URL?</summary>
         <p>Use the address of your computer on Tailscale, WireGuard or your home network. Keep port 18790 private.</p>
-        <p>With Tailscale, run this on the computer hosting Utazora. Add the HTTPS address it prints to <code>allowedOrigins</code> in the Hub configuration, then restart the Hub.</p>
+        <p>With Tailscale, run this on the computer hosting Utazora. Add the HTTPS address it prints to <code>allowedOrigins</code> in the Utazora settings file, then restart Utazora.</p>
         <code>tailscale serve --bg http://127.0.0.1:18790</code>
       </details>
     </section>
+    <span id="versionLabel" class="version">Mobile</span>
   </main>
   <script type="module" src="app.js"></script>
 </body>

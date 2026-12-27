@@ -14,6 +14,7 @@
     "url": "https://github.com/ichikuruma22-star/agent-hub/issues"
   },
   "bin": {
+    "utazora": "./cli.mjs",
     "agent-hub": "./cli.mjs",
     "agent-hub-mcp": "./mcp-stdio.mjs",
     "agent-hub-server": "./src/server.mjs"

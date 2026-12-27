@@ -5,6 +5,7 @@ import { escHtml } from './markdown.js';
 import { agentHueClass, formatRelativeTime, formatTime, plural, presence, statusBadge } from './views.js';
 import { agentContext } from './mentions.js';
 import { isActiveClaim } from './ux.js';
+import { emblemFor, iconSvg } from './icons.js';
 
 const G = { w: 880, h: 404, cx: 440, cy: 202, rx: 310, ry: 132, r: 22, hubR: 56, haloR: 65 };
 const STATUS_ALIAS = { running: 'working', busy: 'working', waiting: 'listening' };
@@ -51,7 +52,7 @@ const kindLabel = (kind) => (kind === 'chat' ? '' : kind);
 const chip = (txt) => `<code class="scope-path-chip">${escHtml(txt)}</code>`;
 const statusPill = (cls, n) => `<span class="${cls}"><span class="radar-dot node-${escHtml(n.status)}" aria-hidden="true"></span><span>${escHtml(n.statusLabel)}</span></span>`;
 const agentHeaderHtml = (n, p, grpCls, subCls) =>
-  `<span class="${p}-avatar ${n.hue}" aria-hidden="true">${escHtml(n.glyph)}</span>` +
+  `<span class="${p}-avatar ${n.hue}" aria-hidden="true">${n.emblem ? iconSvg(n.emblem) : escHtml(n.glyph)}</span>` +
   `<div class="${p}-${grpCls}"><div class="${p}-name">@${escHtml(n.id)}</div>` +
   `${n.about ? `<div class="${p}-${subCls} mono-meta">${escHtml(n.about)}</div>` : ''}</div>` +
   statusPill(`${p}-status`, n);
@@ -211,7 +212,8 @@ function renderRadarSvg(nodes, edges, nodeMap, latestEdgeSeq, activeFilter, hubS
       class: `radar-node ${n.hue} node-${n.status}${isSelected ? ' is-selected' : ''}${isDimmed ? ' is-dimmed' : ''}`,
       'data-radar-agent': n.id, role: 'button', tabindex: 0, 'aria-pressed': String(isSelected), 'aria-label': aria,
     }, svgCircle('radar-node-halo', n.x, n.y, 29) + svgCircle('radar-node-core', n.x, n.y, G.r) +
-      svgText('radar-node-glyph', n.x, n.y + 4, escHtml(n.glyph)) + svgCircle('radar-node-dot', n.x + 15, n.y + 15, '4.5') +
+      (n.emblem ? svgEl('g', { class: 'radar-node-emblem', transform: `translate(${fc(n.x - 12)} ${fc(n.y - 12)})` }, iconSvg(n.emblem).replace('<svg ', '<svg width="24" height="24" '))
+        : svgText('radar-node-glyph', n.x, n.y + 4, escHtml(n.glyph))) + svgCircle('radar-node-dot', n.x + 15, n.y + 15, '4.5') +
       svgText('radar-node-label', n.x, labelY, `@${escHtml(n.id)}`) + svgText('radar-node-sub', n.x, labelY + 15, escHtml(n.statusLabel)) +
       lockBadge + svgEl('title', {}, escHtml(aria)));
   }).join('');
@@ -319,7 +321,7 @@ export function renderSwarmGraph(state = {}) {
     const about = idLower === defaultHuman ? [] : m || a.metadata?.managed || a.metadata?.teammate ? [agentContext({ ...a, focus: '' })] : [a.client, a.model];
     const placed = {
       id, idLower, person, self: idLower === viewer, status, statusLabel, x: G.cx + Math.cos(angle) * G.rx, y: G.cy + Math.sin(angle) * G.ry, angle,
-      glyph: nodeGlyph(a), hue: agentHueClass(id),
+      glyph: nodeGlyph(a), emblem: person ? 'person' : emblemFor(a), hue: agentHueClass(id),
       focus: idLower === defaultHuman ? '' : String(a.focus || m?.state?.focus || m?.state?.activity?.[0]?.summary || '').trim(),
       about: [...new Set([low(name) === idLower ? '' : name, ...about.map((s) => String(s || '').trim())].filter(Boolean))].join(' · '),
       locks: claimsByOwner.get(idLower) || [],
@@ -408,7 +410,7 @@ function openPopover(container, type, target) {
     const idLower = low(target);
     if (!idLower || idLower === 'all') return updatePopover(container, null);
     const node = getRenderSnapshot(container)?.nodes?.get(idLower) || {
-      id: target, idLower, about: '', glyph: nodeGlyph({ id: target }),
+      id: target, idLower, about: '', glyph: nodeGlyph({ id: target }), emblem: emblemFor({ id: target }),
       hue: agentHueClass(target), status: 'offline', statusLabel: 'Offline', focus: '', locks: [],
     };
     return updatePopover(container, { type, key: idLower, hue: node.hue, label: `Details of @${node.id}`, html: renderNodePopoverInner(node) });

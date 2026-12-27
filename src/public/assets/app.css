@@ -299,9 +299,9 @@ svg.icon {
   background: var(--bg-rail);
 }
 .reply-banner, .notify-chip, .preset-search-input, .preset-tile, .acp-preset-chip,
-.board-pin-chip, .connect-cat-pill, .diff-chip, .mission-action-icon, .kitchen-plan-pill,
-.qa-opt-chip, .term-preset-chip, .blind-target-chip, .notify-blind-pill, .notify-blind-toggle,
-.browser-canvas, .project-script-chip {
+.board-pin-chip, .connect-cat-pill, .diff-chip, .kitchen-plan-pill, .qa-opt-chip,
+.term-preset-chip, .blind-target-chip, .notify-blind-pill, .notify-blind-toggle, .browser-canvas,
+.project-script-chip {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
@@ -392,18 +392,15 @@ svg.icon {
   flex-wrap: wrap;
   gap: 8px;
 }
-.folder-shortcuts, .msg-head, .composer-controls,
-.screenshot-draft > span:first-child, .screenshot-gallery, .entry-badges, .entry-actions,
-.approval-actions, .composer-options .composer-controls, .notify-bar, .recovery-banner li,
-.ch-dlg-actions, .key-row, .kitchen-run-top, .board-toolbar-actions, .board-tile-actions,
-.board-pins-list, .handoff-card-bar, .board-job-actions, .settings-tool-head > div:first-child,
-.roster-empty-actions, .kitchen-excluded-bar, .provider-strip, .proposal-decide-row,
-.proposal-actions, .radar-popover-stats, .radar-popover-actions, .radar-locks-list,
-.diff-chips-bar, .about-badges, .about-links, .mission-mode-foot, .connect-action-btns,
-.diff-branch-row, .diff-scope-row, .diff-checkpoint-row, .diff-commit-row, .diff-pr-actions,
-.term-drawer-actions, .msg-wake-strip, .failed-run-actions,
-.relay-gate-route, .gh-item-actions, .invite-row-ident,
-.browser-toolbar, .browser-target-row,
+.folder-shortcuts, .msg-head, .composer-controls, .screenshot-draft > span:first-child, .screenshot-gallery,
+.entry-badges, .entry-actions, .approval-actions, .composer-options .composer-controls, .notify-bar,
+.recovery-banner li, .ch-dlg-actions, .key-row, .kitchen-run-top, .board-toolbar-actions,
+.board-tile-actions, .board-pins-list, .handoff-card-bar, .board-job-actions, .settings-tool-head > div:first-child,
+.roster-empty-actions, .kitchen-excluded-bar, .provider-strip, .proposal-decide-row, .proposal-actions,
+.radar-popover-stats, .radar-popover-actions, .radar-locks-list, .diff-chips-bar, .about-badges,
+.about-links, .connect-action-btns, .diff-branch-row, .diff-scope-row, .diff-checkpoint-row,
+.diff-commit-row, .diff-pr-actions, .term-drawer-actions, .msg-wake-strip, .failed-run-actions,
+.relay-gate-route, .gh-item-actions, .invite-row-ident, .browser-toolbar, .browser-target-row,
 .computer-use-audit-meta, .project-scripts-list {
   display: flex;
   align-items: center;
@@ -459,17 +456,16 @@ svg.icon {
   align-items: center;
   gap: 4px;
 }
-.channel-name-wrap, .topbar-right, .search-shell, .date-divider, .msg-avatar-col, .msg-actions,
-.palette-search-row, .mobile-overflow-item, .channel-row, .preset-search-shell, .kitchen-hero,
-.thread-finder, .thread-filters, .thread-meta, .thread-library-foot,
-.unread-divider, .settings-nav-btn, .board-jobs-compact, .connect-search-shell,
-.kanban-collapsed-rail, .mission-action-row, .about-hero, .window-connection, .mcp-health-item,
-.compare-sealed-card, .visual-reply-title-group {
+.channel-name-wrap, .topbar-right, .search-shell, .date-divider, .msg-avatar-col,
+.msg-actions, .palette-search-row, .mobile-overflow-item, .channel-row, .preset-search-shell,
+.kitchen-hero, .thread-finder, .thread-filters, .thread-meta, .thread-library-foot,
+.unread-divider, .settings-nav-btn, .board-jobs-compact, .connect-search-shell, .kanban-collapsed-rail,
+.about-hero, .window-connection, .mcp-health-item, .compare-sealed-card, .visual-reply-title-group {
   display: flex;
   align-items: center;
 }
-.create-panel, .memory-list, .kitchen-inspector, .settings-pane, .mcp-inspector, .mission-card,
-.usage-dialog-body, .turn-action-form, .diff-gh-pane, .onboarding-wizard {
+.create-panel, .memory-list, .kitchen-inspector, .settings-pane, .mcp-inspector, .usage-dialog-body,
+.turn-action-form, .diff-gh-pane, .onboarding-wizard {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -515,26 +511,24 @@ svg.icon {
   flex-direction: column;
   gap: 4px;
 }
-.view-nav, .mobile-overflow-menu, .usage-kpi, .settings-stat, .mission-action-copy,
-.msg-blind-sealed-copy, .browser-console-body, .onboarding-lock-copy {
+.view-nav, .mobile-overflow-menu, .usage-kpi, .settings-stat, .msg-blind-sealed-copy,
+.browser-console-body, .onboarding-lock-copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.sidebar, .inline-popover, .workspace, .right-panel, .right-panel-body, .roster-list,
-.thread-composer, .modal-card, .run-activity, .managed-row-main, .acp-preset-group,
-.memory-group ul, .kitchen-specs, .kitchen-item-main, .board-tile-id, .kitchen-diff-head,
-.shortcuts-list, .settings-card-shell, .board-card, .agent-config-form,
-.proposal-decision-meta, .radar-shell, .radar-canvas-card, .radar-popover,
-.radar-popover-title-group, .radar-popover-leases, .radar-mobile-card, .radar-mobile-ident,
-.inspector-card-shell, .inspector-body, .mission-card-head, .mission-action-list,
+.sidebar, .inline-popover, .workspace, .right-panel, .right-panel-body,
+.roster-list, .thread-composer, .modal-card, .run-activity, .managed-row-main,
+.acp-preset-group, .memory-group ul, .kitchen-specs, .kitchen-item-main, .board-tile-id,
+.kitchen-diff-head, .shortcuts-list, .settings-card-shell, .board-card, .agent-config-form,
+.proposal-decision-meta, .radar-shell, .radar-canvas-card, .radar-popover, .radar-popover-title-group,
+.radar-popover-leases, .radar-mobile-card, .radar-mobile-ident, .inspector-card-shell, .inspector-body,
 .spend-breakdown, .playbook-sections, .connect-preview-box, .split-pane, .split-pane-body,
 .diff-mode-body, .diff-drawer-shell, .diff-drawer-body, .diff-file-pane, .diff-viewer-pane,
-.terminal-drawer, .term-drawer-inner, .room-roster-bar, .room-policy-copy,
-.relay-gate-card, .diff-gh-section, .gh-item-card, .invite-row-main, .remote-audit-copy,
-.browser-drawer, .browser-inspect-pane, .browser-annotate-pane, .browser-interact-pane,
-.browser-console-pane, .browser-send-footer, .browser-console-section, .onboarding-card,
-.visual-modal-card, .channel-group-list {
+.terminal-drawer, .term-drawer-inner, .room-roster-bar, .room-policy-copy, .relay-gate-card,
+.diff-gh-section, .gh-item-card, .invite-row-main, .remote-audit-copy, .browser-drawer,
+.browser-inspect-pane, .browser-annotate-pane, .browser-interact-pane, .browser-console-pane, .browser-send-footer,
+.browser-console-section, .onboarding-card, .visual-modal-card, .channel-group-list {
   display: flex;
   flex-direction: column;
 }
@@ -734,11 +728,10 @@ svg.icon {
   border-color: var(--accent-border);
   color: var(--accent-text);
 }
-.brand-ver-btn, .search-clear, .seq-link, .seq-ref-btn, .thread-pill, .msg-act-btn,
-.mention-option, .palette-item, .toast-close, .mobile-overflow-item, .kanban-collapsed-rail,
-.diff-chip-ref, .diff-chip-remove, .mission-action-row, .mission-mode-link,
-.kitchen-simple-change, .run-meta-diff-link, .diff-file-btn,
-.notify-manage-link {
+.brand-ver-btn, .search-clear, .seq-link, .seq-ref-btn, .thread-pill,
+.msg-act-btn, .mention-option, .palette-item, .toast-close, .mobile-overflow-item,
+.kanban-collapsed-rail, .diff-chip-ref, .diff-chip-remove, .kitchen-simple-change, .run-meta-diff-link,
+.diff-file-btn, .notify-manage-link {
   background: transparent;
   border: none;
   cursor: pointer;
@@ -746,7 +739,7 @@ svg.icon {
 .tag-kind-handoff, .tag-kind-decision, .tag-kind-status, .tag-kind-bus-import, .tag-kind-pinned,
 .tag-kind-alert, .code-block-wrap pre code, .presence-pill, .modal-dialog, .palette-input,
 .agent-card, .connect-detail-card, .connect-special-note, .connect-byo-cta, .tag-kind-proposal,
-.tag-delivery-queue, .proposal-card, .ack-receipt-bar, .mission-action-list, .onboarding-modal {
+.tag-delivery-queue, .proposal-card, .ack-receipt-bar, .onboarding-modal {
   background: transparent;
   border: none;
 }
@@ -956,7 +949,7 @@ svg.icon {
 }
 .channel-list, .feed-pane, .pane, .roster-list, .thread-messages { min-height: 0; overflow-y: auto; }
 .channel-btn, .channel-context-menu button, .mention-option, .palette-item, .mobile-overflow-item,
-.thread-open, .settings-nav-btn, .mission-action-row, .ws-git-pill {
+.thread-open, .settings-nav-btn, .ws-git-pill {
   text-align: left;
   width: 100%;
 }
@@ -979,8 +972,8 @@ svg.icon {
   color: var(--text-primary);
   min-width: 0;
 }
-.board-card-title, .proposal-title, .radar-popover-lease-target, .wt-branch-pill code,
-.mission-mode-link, .kitchen-simple-change, .room-policy-label {
+.board-card-title, .proposal-title, .radar-popover-lease-target, .wt-branch-pill code, .kitchen-simple-change,
+.room-policy-label {
   font-size: 12px;
   font-weight: 600;
 }
@@ -1081,12 +1074,11 @@ svg.icon {
   font-size: 12px;
   width: 100%;
 }
-.thread-room, .diff-comment-ref, .mission-action-cue, .run-meta-diff-link {
+.thread-room, .diff-comment-ref, .run-meta-diff-link {
   color: var(--accent-text);
   font-weight: 600;
 }
-.ui-mode-btn, .mission-mode-link, .run-meta-diff-link,
-.notify-manage-link {
+.ui-mode-btn, .run-meta-diff-link, .notify-manage-link {
   appearance: none;
   font-family: var(--font-sans);
 }
@@ -1127,12 +1119,11 @@ svg.icon {
   border-radius: var(--radius-sm);
   gap: 10px;
 }
-.create-panel, .modal-card, .palette-card, .radar-canvas-card, .mission-card {
+.create-panel, .modal-card, .palette-card, .radar-canvas-card {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
 }
-.entry-foot, .mission-mode-foot, .connect-advanced-details, .browser-send-footer,
-.computer-use-audit-bar {
+.entry-foot, .connect-advanced-details, .browser-send-footer, .computer-use-audit-bar {
   border-top: 1px solid var(--border);
   padding-top: 8px;
 }
@@ -1174,7 +1165,7 @@ svg.icon {
   flex: 1;
 }
 .msg-row, .diff-drawer-shell { border: none; border-radius: 0; }
-.agent-badge, .radar-popover-avatar, .radar-mobile-avatar, .mission-action-icon {
+.agent-badge, .radar-popover-avatar, .radar-mobile-avatar {
   display: grid;
   place-items: center;
 }
@@ -1524,9 +1515,8 @@ svg.icon {
 }
 .kitchen-detect-list::-webkit-scrollbar { display: none; }
 .topbar-right > *, .p-dot, .palette-item-right, #changesHeading, .thread-library-foot button,
-.scoped-token-meta, .board-job-actions,
-.proposal-actions, .radar-mobile-status, .col-dot, .mission-action-cue, .connect-app-right,
-.reach-dot, .mcp-status-dot, .invite-row-actions, .remote-cmd-label,
+.scoped-token-meta, .board-job-actions, .proposal-actions, .radar-mobile-status, .col-dot,
+.connect-app-right, .reach-dot, .mcp-status-dot, .invite-row-actions, .remote-cmd-label,
 .visual-reply-actions, .find-thread-count {
   flex-shrink: 0;
 }
@@ -1741,6 +1731,34 @@ svg.icon {
 .msg-files, .channel-archived, .kitchen-excluded-bar, .wt-diff-panel, .failed-run-actions { margin-top: 8px; }
 .file-chip, .kitchen-pill, .diff-file-pill, .kitchen-mcp-pill, .blind-sealed-pill { padding: 2px 7px; }
 .msg-footer, .msg-wake-strip, .mcp-health-actions { margin-top: 7px; }
+/* A ring for each AI you called. It fills with that AI's colour when the answer is there. */
+.msg-calls { display: flex; align-items: center; gap: 4px; margin-top: 7px; color: var(--text-muted); font-size: 12px; }
+.msg-calls-text { margin-left: 4px; }
+.call-ring {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.call-ring::before, .call-ring::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1.5px solid var(--agent-hue);
+  border-radius: 50%;
+}
+.call-ring::after { opacity: 0; }
+.call-ring.is-answered { cursor: pointer; }
+.call-ring.is-answered::before { background: var(--agent-hue); }
+.call-ring.is-answered:hover::before { inset: 2.5px; }
+.call-ring.is-working::after { animation: ring-out 1600ms cubic-bezier(0.16, 0.8, 0.3, 1) infinite; }
+.call-ring.just-answered::before { animation: sun-rise 320ms var(--ease); }
+.call-ring.just-answered::after { animation: ring-out 900ms cubic-bezier(0.16, 0.8, 0.3, 1); }
+@keyframes ring-out { from { opacity: 0.8; transform: none; } to { opacity: 0; transform: scale(2.4); } }
 .reaction-pill {
   font-size: 11px;
   padding: 2px 7px;
@@ -2071,13 +2089,26 @@ svg.icon {
 .preset-search-input::placeholder, .board-pins-label {
   color: var(--text-muted);
 }
-.empty-state {
-  max-width: 440px;
-  margin: 48px auto;
-  text-align: center;
-  padding: 24px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
+/* Nothing here yet: the empty circle, one brush stroke with the sun in its mouth. */
+.empty-state { position: relative; max-width: 440px; margin: 44px auto; padding: 24px; text-align: center; }
+.empty-state:not(.compact) { padding-top: 104px; }
+.empty-state:not(.compact)::before, .empty-state:not(.compact)::after { content: ""; position: absolute; left: 50%; }
+.empty-state:not(.compact)::before {
+  top: 14px;
+  width: 72px;
+  height: 72px;
+  margin-left: -36px;
+  background: var(--text-muted);
+  -webkit-mask: url("coil.svg") center / contain no-repeat;
+  mask: url("coil.svg") center / contain no-repeat;
+}
+.empty-state:not(.compact)::after {
+  top: 46px;
+  width: 15px;
+  height: 15px;
+  margin-left: -17px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 .empty-state h3 { margin: 0 0 6px; font-size: 15px; }
 .empty-state p { margin: 0 0 14px; }
@@ -2126,7 +2157,7 @@ svg.icon {
   flex: 0 0 auto;
   max-width: 100%;
 }
-.roster-handle:hover strong, .roster-handle:focus-visible strong, .mission-mode-link:hover {
+.roster-handle:hover strong, .roster-handle:focus-visible strong {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -2443,7 +2474,7 @@ svg.icon {
 .channel-group-summary::-webkit-details-marker {
   display: none;
 }
-.msg-edited-detail > summary:focus-visible, .mission-mode-link:focus-visible {
+.msg-edited-detail > summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
@@ -2747,10 +2778,9 @@ svg.icon {
   overflow-wrap: anywhere;
 }
 .kitchen-mem-form, .thread-tools { display: flex; gap: 5px; }
-.kitchen-mem-form .field-input, .thread-summary, .board-job-main, .radar-mobile-ident,
-.radar-locks-list, .diff-chips-list, .mission-action-copy, .about-update-copy, .snapshot-meta,
-.ws-git-branch, .queue-item-text, .queue-edit-form, .diff-file-filter, .diff-file-name,
-.room-policy-row {
+.kitchen-mem-form .field-input, .thread-summary, .board-job-main, .radar-mobile-ident, .radar-locks-list,
+.diff-chips-list, .about-update-copy, .snapshot-meta, .ws-git-branch, .queue-item-text,
+.queue-edit-form, .diff-file-filter, .diff-file-name, .room-policy-row {
   flex: 1;
   min-width: 0;
 }
@@ -3004,9 +3034,8 @@ svg.icon {
 }
 #threadResults[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
 .thread-entry { border-bottom: 1px solid var(--border); padding-right: 6px; }
-.thread-entry:hover, .thread-entry:focus-within, .mcp-trace-row:hover td,
-.mission-action-row:hover, .mission-action-row:focus-visible, .mission-action-row.is-active,
-.qa-opt-chip:hover, .ansi-bg-white, .ansi-bg-bright-white, .voice-btn:hover:not(:disabled) {
+.thread-entry:hover, .thread-entry:focus-within, .mcp-trace-row:hover td, .qa-opt-chip:hover, .ansi-bg-white,
+.ansi-bg-bright-white, .voice-btn:hover:not(:disabled) {
   background: var(--bg-surface-hover);
 }
 .thread-summary [data-mask] { margin: -5px 8px 13px; color: var(--accent-text); }
@@ -3097,8 +3126,7 @@ svg.icon {
   border-radius: var(--radius-sm);
   padding: 10px 12px;
 }
-.minted-token-head, .settings-log-list li, .settings-rules-list li, .radar-popover-body,
-.mission-mode-foot, .diff-branch-chip {
+.minted-token-head, .settings-log-list li, .settings-rules-list li, .radar-popover-body, .diff-branch-chip {
   font-size: 12px;
 }
 .minted-token-code {
@@ -3472,8 +3500,7 @@ svg.icon {
   letter-spacing: 0.03em;
   background: var(--bg-inset);
 }
-.settings-perm-table tr:last-child td, .mcp-trace-table tr:last-child td,
-.mission-action-row:last-child {
+.settings-perm-table tr:last-child td, .mcp-trace-table tr:last-child td {
   border-bottom: none;
 }
 .segmented-toggle { padding: 2px; gap: 2px; }
@@ -3682,7 +3709,7 @@ svg.icon {
   min-width: 0;
   background: var(--bg-inset);
 }
-.proposal-decision-meta, .mission-card-head { gap: 3px; }
+.proposal-decision-meta { gap: 3px; }
 .ack-receipt-bar { margin-top: 6px; padding: 0; }
 .ack-action-btn, .scope-path-chip { padding: 1px 6px; }
 .radar-shell {
@@ -3808,6 +3835,8 @@ svg.icon {
   stroke-dasharray: 3 3;
   opacity: 0.72;
 }
+.radar-node-emblem { color: var(--agent-hue, var(--text-primary)); pointer-events: none; }
+.radar-node.node-offline .radar-node-emblem { color: var(--text-muted); }
 .radar-node-glyph {
   fill: var(--agent-hue, var(--text-primary));
   font-weight: 700;
@@ -4128,48 +4157,106 @@ svg.icon {
 }
 .playbook-card-foot { padding-top: 4px; }
 .playbook-launch-btn:hover { background: var(--accent-soft); }
+/* An empty room is the temple hall: the dragon paints itself once, then waits to be called. */
+@property --stroke { syntax: "<angle>"; inherits: false; initial-value: 400deg; }
+@keyframes paint-stroke { from { --stroke: 0deg; } to { --stroke: 400deg; } }
+@keyframes settle-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .mission-card {
   width: 100%;
   max-width: 600px;
-  margin: clamp(10px, 7vh, 72px) auto 0;
-  background: var(--bg-surface);
-  padding: 16px;
+  margin: clamp(4px, 4vh, 44px) auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
+.room-painting {
+  position: relative;
+  width: min(360px, 46vh);
+  aspect-ratio: 880 / 852;
+}
+.room-painting::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("dragon-dark.webp") center / contain no-repeat;
+  -webkit-mask: conic-gradient(from 326deg at 50% 54%, transparent 0 calc(360deg - var(--stroke)), #000 calc(384deg - var(--stroke)));
+  mask: conic-gradient(from 326deg at 50% 54%, transparent 0 calc(360deg - var(--stroke)), #000 calc(384deg - var(--stroke)));
+  animation: paint-stroke 1400ms cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+[data-theme="light"] .room-painting::before { background-image: url("dragon-light.webp"); }
+/* The sun comes last. One ring leaves it, like the echo in the hall, and again each time you call someone. */
+.room-sun, .room-sun::after {
+  position: absolute;
+  border-radius: 50%;
+}
+.room-sun {
+  left: 19.4%;
+  top: 50.5%;
+  width: 17.9%;
+  aspect-ratio: 1;
+  background: var(--accent);
+  animation: sun-rise 420ms var(--ease) 1150ms both;
+}
+.room-sun::after {
+  content: "";
+  inset: 0;
+  border: 1.5px solid var(--accent);
+  opacity: 0;
+  animation: echo 1100ms cubic-bezier(0.16, 0.8, 0.3, 1) 1400ms;
+}
+.room-sun.is-calling::after { animation: echo-again 1100ms cubic-bezier(0.16, 0.8, 0.3, 1); }
+@keyframes sun-rise { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes echo { from { opacity: 0.9; transform: none; } to { opacity: 0; transform: scale(3.4); } }
+@keyframes echo-again { from { opacity: 0.9; transform: none; } to { opacity: 0; transform: scale(3.4); } }
 .mission-title {
-  margin: 0;
-  font-size: 19px;
-  letter-spacing: -0.015em;
+  width: min(330px, 80vw);
+  height: 30px;
+  margin: 20px 0 0;
+  overflow: hidden;
+  color: transparent;
+  text-indent: 600px;
+  white-space: nowrap;
+  background: var(--text-primary);
+  -webkit-mask: url("you-call.svg") center / contain no-repeat;
+  mask: url("you-call.svg") center / contain no-repeat;
 }
-.mission-action-list {
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  overflow: visible;
-}
-.mission-action-row {
-  gap: 12px;
-  padding: 11px 8px;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
+.mission-sub { margin: 10px 0 0; }
+.call-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.call-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 14px 4px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-surface);
   color: var(--text-primary);
-  transition: background 120ms var(--ease);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease), background 140ms var(--ease), transform 140ms var(--ease);
 }
-.mission-action-icon {
-  width: 32px;
-  height: 32px;
-  color: var(--accent-text);
-  flex-shrink: 0;
-}
-.mission-action-icon .icon { width: 16px; height: 16px; }
-.mission-action-copy strong {
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--text-primary);
-}
-.mission-action-copy span {
-  font-size: 12px;
+.call-chip .agent-badge { width: 28px; height: 28px; border-radius: 50%; }
+.call-chip:hover { border-color: var(--agent-hue); background: var(--agent-hue-bg); }
+.call-chip:active { transform: scale(0.97); }
+.mission-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; margin-top: 20px; }
+.mission-link {
+  padding: 6px 9px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
   color: var(--text-secondary);
-  line-height: 1.4;
+  font-size: 12.5px;
+  cursor: pointer;
 }
+.mission-link:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+.mission-title, .mission-sub, .call-chips, .mission-links { animation: settle-in 420ms var(--ease) 900ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .room-painting::before, .room-sun, .room-sun::after, .mission-card > *, .call-ring::before, .call-ring::after { animation: none !important; }
+}
+[data-painted] .room-painting::before, [data-painted] .room-sun, [data-painted] .room-sun:not(.is-calling)::after, [data-painted] .mission-card > * { animation: none; }
+.workspace:has(#playbookStrip:not(.hidden)) #roomParticipants { display: none; }
 .empty-state-actions { margin-top: 10px; justify-content: center; }
 .ledger-subtabs {
   padding-bottom: 10px;
@@ -4373,7 +4460,7 @@ svg.icon {
 [data-ui-mode="simple"] #browserDrawerBtn, [data-ui-mode="simple"] #browserDrawer {
   display: none;
 }
-.mission-mode-link { padding: 0; color: var(--accent-text); }
+
 .playbook-section-title {
   margin: 0;
   font-weight: 650;
@@ -5405,7 +5492,6 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
   #changesPreview .diff-code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 @media (max-width: 640px) {
-  .mission-action-cue { display: none; }
   #connectDialog.modal-wide { max-width: calc(100vw - 16px); }
   #connectDialog .modal-card { padding: 12px 12px; }
   .connect-toolbar {
@@ -5907,7 +5993,10 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
 }
 .remote-audit-row { gap: 10px 12px; min-width: 0; }
 .remote-audit-copy { flex: 1 1 240px; }
-.msg-wake-chip.is-external-protected { gap: 6px 8px; max-width: 100%; }
+.msg-own-app { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; color: var(--text-secondary); font-size: 12.5px; line-height: 1.5; }
+.msg-own-app strong { color: var(--text-primary); font-weight: 600; }
+.msg-own-app-btn { padding: 2px 0; border: 0; background: none; color: var(--accent-text); font-size: 12.5px; cursor: pointer; }
+.msg-own-app-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* === v3.7.0: Browser Preview, Design Mode & Screenshot Annotator === */
 .browser-err-badge {
@@ -6974,7 +7063,6 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
   .mobile-overflow-menu [data-mobile-proxy="splitViewBtn"], .relay-mode-pill {
     display: none;
   }
-  .mission-card { margin-top: 0; }
   .needs-you-pill { padding: 3px 7px; font-size: 11px; }
   .ny-item { grid-template-columns: minmax(0, 1fr); }
   .invite-row-actions { justify-content: flex-end; }
@@ -7018,12 +7106,10 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
 }
 @media (max-width: 600px) {
   .playbook-strip { margin-top: 0; }
-  .mission-card { padding: 12px; gap: 6px; }
-  .mission-title { font-size: 18px; }
-  .mission-action-row { padding: 8px 0; gap: 9px; }
-  .mission-mode-foot { padding-top: 4px; }
-  .mission-mode-foot .mono-meta { display: none; }
-  .mission-mode-link { min-height: 36px; text-align: left; }
+  .room-painting { width: min(66vw, 33vh); }
+  .mission-title { margin-top: 12px; }
+  .call-chips, .mission-links { margin-top: 12px; }
+  .mission-link { min-height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2455,7 +2455,7 @@ test('v2.2 Registry & Docker Manifests: server.json, gemini-extension.json, Dock
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'README.zh-CN.md')), true);
 
   // Regression: Docker volume mounts match Dockerfile AGENT_HUB_DATA_DIR=/data (never :/app/data)
-  for (const rel of ['README.md', 'README.zh-CN.md', 'docs/replay-demo.js']) {
+  for (const rel of ['README.md', 'README.zh-CN.md', 'docs/index.html']) {
     const content = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
     assert.ok(content.includes('agent-hub-data:/data'), `${rel} must mount Docker volume at :/data`);
     assert.equal(content.includes(':/app/data'), false, `${rel} must not use stale :/app/data mount`);

@@ -66,17 +66,17 @@ function makeLocalGitPair(tmpRoot) {
 }
 
 test('self-update helpers resolve platform installer names and parse SHA256SUMS.txt', () => {
-  assert.equal(resolveInstallerAssetName('4.3.0', 'win32', 'x64'), 'Agent.Hub_4.3.0_x64-setup.exe');
-  assert.equal(resolveInstallerAssetName('v4.3.0', 'darwin', 'arm64'), 'Agent.Hub_4.3.0_universal.dmg');
-  assert.equal(resolveInstallerAssetName('4.3.0', 'linux', 'x64'), 'Agent.Hub_4.3.0_amd64.AppImage');
+  assert.equal(resolveInstallerAssetName('4.3.0', 'win32', 'x64'), 'Utazora_4.3.0_x64-setup.exe');
+  assert.equal(resolveInstallerAssetName('v4.3.0', 'darwin', 'arm64'), 'Utazora_4.3.0_universal.dmg');
+  assert.equal(resolveInstallerAssetName('4.3.0', 'linux', 'x64'), 'Utazora_4.3.0_amd64.AppImage');
   assert.equal(resolveInstallerAssetName('bad-ver', 'win32', 'x64'), null);
   assert.equal(resolveInstallerAssetName('4.3.0', 'freebsd', 'x64'), null);
 
   const hashA = 'a'.repeat(64);
   const hashB = 'b'.repeat(64);
-  const sums = parseSha256Sums(`# comment\n${hashA}  Agent.Hub_4.3.0_x64-setup.exe\n${hashB} *Agent.Hub_4.3.0_universal.dmg\ninvalid line\n`);
-  assert.equal(sums.get('Agent.Hub_4.3.0_x64-setup.exe'), hashA);
-  assert.equal(sums.get('Agent.Hub_4.3.0_universal.dmg'), hashB);
+  const sums = parseSha256Sums(`# comment\n${hashA}  Utazora_4.3.0_x64-setup.exe\n${hashB} *Utazora_4.3.0_universal.dmg\ninvalid line\n`);
+  assert.equal(sums.get('Utazora_4.3.0_x64-setup.exe'), hashA);
+  assert.equal(sums.get('Utazora_4.3.0_universal.dmg'), hashB);
   assert.equal(sums.size, 2);
 });
 
@@ -258,7 +258,7 @@ test('POST /api/about/update in bundled installer mode backs up SQLite, verifies
       return {
         ok: true,
         status: 200,
-        text: async () => (omitFromSums ? '# empty sums\n' : `${goodSha}  Agent.Hub_9.9.9_x64-setup.exe\n`),
+        text: async () => (omitFromSums ? '# empty sums\n' : `${goodSha}  Utazora_9.9.9_x64-setup.exe\n`),
       };
     }
     return { ok: false, status: 404, text: async () => 'not found' };
@@ -312,8 +312,8 @@ test('POST /api/about/update in bundled installer mode backs up SQLite, verifies
     assert.equal(body.mode, 'installer');
     assert.equal(body.ready_to_download, true);
     assert.equal(body.to_version, '9.9.9');
-    assert.equal(body.asset_name, 'Agent.Hub_9.9.9_x64-setup.exe');
-    assert.equal(body.download_url, 'https://github.com/ichikuruma22-star/agent-hub/releases/download/v9.9.9/Agent.Hub_9.9.9_x64-setup.exe');
+    assert.equal(body.asset_name, 'Utazora_9.9.9_x64-setup.exe');
+    assert.equal(body.download_url, 'https://github.com/ichikuruma22-star/agent-hub/releases/download/v9.9.9/Utazora_9.9.9_x64-setup.exe');
     assert.equal(body.expected_sha256, goodSha);
     assert.equal(body.backup?.integrity, 'ok');
   } finally {
