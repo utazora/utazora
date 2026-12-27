@@ -2534,14 +2534,10 @@ export function renderSpendBreakdown(usage, periods = null) {
   const byAgent = Array.isArray(usage.by_agent) ? usage.by_agent : [];
   const byModel = Array.isArray(usage.by_model) ? usage.by_model : [];
 
-  const kpisHtml = `<div class="usage-kpis spend-kpis">${[
-    ['Total spend', escHtml(fmtSpendUsd(totalUsd)), plural(turns, 'turn')],
-    ['Total tokens', escHtml(fmtSpendTok(inTok + outTok)), `${escHtml(fmtSpendTok(inTok))} in · ${escHtml(fmtSpendTok(outTok))} out`],
-    ['Agents with turns', String(byAgent.filter((a) => Number(a.turns ?? a.runs) > 0).length), plural(byModel.length, 'model')],
-  ].map(([lbl, val, sub]) => `<div class="usage-kpi"><span class="mono-meta">${lbl}</span><strong>${val}</strong><span class="mono-meta">${sub}</span></div>`).join('')}</div>`;
+  const kpisHtml = `<p class="usage-total"><strong>${escHtml(fmtSpendUsd(totalUsd))}</strong> ${escHtml(fmtSpendTok(inTok + outTok))} tokens (${escHtml(fmtSpendTok(inTok))} in, ${escHtml(fmtSpendTok(outTok))} out) in ${plural(turns, 'turn')}</p>`;
 
   if (!byAgent.length && !byModel.length && turns === 0 && totalUsd === 0) {
-    return `${kpisHtml}<div class="empty-state compact"><p class="mono-meta">No turns recorded in this session yet. Usage appears here after an agent finishes a turn.</p></div>`;
+    return emptyBox('Nothing used yet', 'This fills in once an AI finishes a turn in this session.');
   }
 
   const periodTable = periods
@@ -3247,8 +3243,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
     + nyGroup('Notices', [...usage, ...blockedScopes, ...leases]);
   const inUse = listOf('unmerged_worktrees').filter((wt) => wt.in_progress).map((wt) => `<code>${escHtml(String(wt.branch || wt.id))}</code>`);
   return (groups || emptyBox('All clear', 'No agent is waiting on you, and there is no finished work to review.', {
-    cls: 'compact ny-all-clear',
-    icon: `<div class="ny-clear-icon" aria-hidden="true">${iconSvg('checkCircle')}</div>`,
+    cls: 'ny-all-clear',
   })) + (inUse.length ? `<p class="ny-in-use">Still being worked on: ${inUse.join(', ')}</p>` : '');
 }
 
@@ -3873,45 +3868,22 @@ export function renderRamGuardBody(snap, lastFree = null) {
   const actions = Array.isArray(snap.recent_actions) ? snap.recent_actions : [];
 
   const levelLabel = lvl === 'critical' ? 'Critical' : lvl === 'high' ? 'High pressure' : lvl === 'elevated' ? 'Elevated' : 'Healthy';
-  const metricCard = (title, value, sub, badgeCls = '') =>
-    `<div class="ram-stat-card${badgeCls ? ` is-${escHtml(badgeCls)}` : ''}">
-      <div class="ram-stat-label">${escHtml(title)}</div>
-      <div class="ram-stat-val">${escHtml(value)}</div>
-      <div class="ram-stat-sub">${escHtml(sub)}</div>
-    </div>`;
+  const memRow = (title, pct, text) => {
+    const cls = pct >= 90 ? ' is-exceeded' : pct >= 80 ? ' is-warn' : '';
+    return `<tr><th scope="row">${escHtml(title)}</th><td>${pct === null ? '' : `<progress class="usage-meter${cls}" value="${pct}" max="100" aria-label="${escHtml(title)} in use"></progress>`}</td><td>${escHtml(text)}</td></tr>`;
+  };
+  const freeOf = (m, total) => `${formatBytesCompact(m.available_bytes)} free of ${formatBytesCompact(total)}`;
 
-  const cards = [
-    metricCard(
-      'Physical memory',
-      phys ? `${phys.used_pct}% used` : 'n/a',
-      phys ? `${formatBytesCompact(phys.available_bytes)} free of ${formatBytesCompact(phys.total_bytes)}` : 'Unavailable',
-      phys && phys.used_pct >= 90 ? 'crit' : phys && phys.used_pct >= 80 ? 'warn' : '',
-    ),
+  const memRows = [
+    phys ? memRow('This computer', phys.used_pct, freeOf(phys, phys.total_bytes)) : memRow('This computer', null, 'Not available'),
     commit
-      ? metricCard(
-          commit.enforced ? 'Windows Commit' : 'Committed memory',
-          `${commit.used_pct}% used`,
-          `${formatBytesCompact(commit.available_bytes)} free of ${formatBytesCompact(commit.total_bytes)}`,
-          commit.enforced && commit.used_pct >= 90 ? 'crit' : commit.enforced && commit.used_pct >= 80 ? 'warn' : '',
-        )
+      ? memRow(commit.enforced ? 'With the page file' : 'Committed', commit.used_pct, freeOf(commit, commit.total_bytes))
       : cgroup
-        ? metricCard(
-            'Container limit',
-            `${cgroup.used_pct}% used`,
-            `${formatBytesCompact(cgroup.available_bytes)} free of ${formatBytesCompact(cgroup.limit_bytes)}`,
-            cgroup.used_pct >= 90 ? 'crit' : cgroup.used_pct >= 80 ? 'warn' : '',
-          )
-        : metricCard('Memory pressure', `${pct}%`, levelLabel, lvl === 'critical' || lvl === 'high' ? 'crit' : lvl === 'elevated' ? 'warn' : ''),
-    metricCard(
-      'Utazora',
-      formatBytesCompact(hub.rss_bytes || 0),
-      `Heap ${formatBytesCompact(hub.heap_used_bytes || 0)} · PID ${hub.pid || '—'}`,
-    ),
-    metricCard(
-      'Agents and browser',
-      formatBytesCompact((snap.totals?.managed_rss_bytes || 0) + (browser.rss_bytes || 0)),
-      `${plural(Number(snap.totals?.managed_sessions || 0), 'session')} (${snap.totals?.hibernatable_sessions || 0} idle) · Browser ${browser.running ? (browser.busy ? 'busy' : 'idle') : 'off'}`,
-    ),
+        ? memRow('Container', cgroup.used_pct, freeOf(cgroup, cgroup.limit_bytes))
+        : memRow('Pressure', pct, levelLabel),
+    memRow('Utazora', null, formatBytesCompact(hub.rss_bytes || 0)),
+    memRow(`AIs, ${plural(Number(snap.totals?.managed_sessions || 0), 'open session')}`, null, formatBytesCompact(snap.totals?.managed_rss_bytes || 0)),
+    browser.running ? memRow('Browser', null, formatBytesCompact(browser.rss_bytes || 0)) : '',
   ].join('');
 
   const policyBanner = policy.memory_paused
@@ -3982,21 +3954,21 @@ export function renderRamGuardBody(snap, lastFree = null) {
     ? `<label class="ram-keep-awake-row" for="ramKeepAwakeToggle">
         <span class="ram-keep-awake-copy">
           <strong>Keep computer awake while agents run</strong>
-          <span class="mono-meta">It can sleep again when they finish.</span>
+          <span class="panel-sub">It can sleep again when they finish.</span>
         </span>
         <span class="ram-keep-awake-ctrl">
           ${kaBadge}
-          <input id="ramKeepAwakeToggle" type="checkbox" data-keep-awake-toggle="1"${ka.enabled ? ' checked' : ''}${ka.supported === false ? ' disabled' : ''} />
+          <input id="ramKeepAwakeToggle" type="checkbox" class="switch" data-keep-awake-toggle="1"${ka.enabled ? ' checked' : ''}${ka.supported === false ? ' disabled' : ''} />
         </span>
       </label>`
     : '';
 
   return `<div class="ram-summary-head">
       <span class="ram-level-pill is-${escHtml(lvl)}">${escHtml(levelLabel)} · ${pct}%</span>
-      <span class="mono-meta">Closed to save memory: ${plural(Number(policy.auto_hibernated_total || 0), 'session')}, ${plural(Number(policy.auto_browser_closed_total || 0), 'browser')}</span>
+      ${policy.auto_hibernated_total || policy.auto_browser_closed_total ? `<span class="panel-sub">Closed to save memory: ${plural(Number(policy.auto_hibernated_total || 0), 'session')}, ${plural(Number(policy.auto_browser_closed_total || 0), 'browser')}</span>` : ''}
     </div>
     ${policyBanner}${freeBanner}
-    <div class="ram-stats-grid">${cards}</div>
+    <table class="ram-table"><tbody>${memRows}</tbody></table>
     ${keepAwakeHtml}
     ${sessionRows}${actionsHtml}${warningsHtml}`;
 }

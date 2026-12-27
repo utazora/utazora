@@ -91,11 +91,7 @@ export function renderUsagePanel(usage, { paused = false } = {}) {
   const totalIn = Number(t.input_tokens || 0);
   const totalOut = Number(t.output_tokens || 0);
 
-  const kpisHtml = `<div class="usage-kpis">${[
-    ['Today', fmtUsdVal(t.today_usd), plural(t.today_runs, 'run')],
-    [`Last ${days} days`, fmtUsdVal(t.spent_usd), plural(t.runs, 'run')],
-    ['Tokens', fmtTokCompact(totalIn + totalOut), `${fmtTokCompact(totalIn)} in · ${fmtTokCompact(totalOut)} out`],
-  ].map(([lbl, val, sub]) => `<div class="usage-kpi"><span class="mono-meta">${lbl}</span><strong>${escHtml(val)}</strong><span class="mono-meta">${escHtml(sub)}</span></div>`).join('')}</div>`;
+  const kpisHtml = `<p class="usage-total"><strong>${escHtml(fmtUsdVal(t.today_usd))}</strong> today, ${escHtml(fmtUsdVal(t.spent_usd))} in the last ${days} days. ${escHtml(fmtTokCompact(totalIn + totalOut))} tokens in ${plural(t.runs, 'run')}.</p>`;
 
   const agentRows = agents.length
     ? agents.slice(0, 8).map((a) => {
@@ -373,9 +369,9 @@ export function renderBoardView(model, {
         ${btn('btn-secondary btn-xs', 'data-board-action="refresh"', `${iconSvg('refresh')} Refresh`)}
       </div>
     </div>
-    <section class="board-columns" aria-label="Coordination board">${columns
+    ${columns.every(([, items]) => !items.length) ? '<div class="empty-state"><h3>Nobody is working right now</h3><p>Mention an AI in a room, and its work shows up here.</p></div>' : `<section class="board-columns" aria-label="Coordination board">${columns
       .map(([t, items, empty]) => `<div class="board-col"><div class="board-col-head"><h4>${t}</h4><span class="mono-meta">${items.length}</span></div><div class="board-col-body">${capColumnItems(items, `<p class="board-col-empty">${empty}</p>`, 4)}</div></div>`)
-      .join('')}</section>
+      .join('')}</section>`}
     ${model.pinnedMessages.length ? `<section class="board-pins" aria-label="Pinned decisions"><span class="board-pins-label">Pinned</span><div class="board-pins-list">${pinnedHtml}</div></section>` : ''}
     <section class="board-section" aria-label="Agents">
       <div class="board-section-head"><h3>Agents</h3><span class="mono-meta">${activeTeam.length}</span></div>

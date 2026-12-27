@@ -7,7 +7,7 @@ import { agentContext } from './mentions.js';
 import { isActiveClaim } from './ux.js';
 import { emblemFor, iconSvg } from './icons.js';
 
-const G = { w: 880, h: 404, cx: 440, cy: 202, rx: 310, ry: 132, r: 22, hubR: 56, haloR: 65 };
+const G = { w: 880, h: 404, cx: 440, cy: 202, rx: 310, ry: 132, r: 22, hubR: 72 };
 const STATUS_ALIAS = { running: 'working', busy: 'working', waiting: 'listening' };
 /** What waits on you comes first, as on the Board. */
 const STATUS_RANK = {
@@ -149,7 +149,7 @@ function renderEdgePopoverInner(edge) {
   );
 }
 
-function renderRadarSvg(nodes, edges, nodeMap, latestEdgeSeq, activeFilter, hubShort, hubSub) {
+function renderRadarSvg(nodes, edges, nodeMap, latestEdgeSeq, activeFilter, hubSub) {
   const markers = MARKER_DEFS.map(([id, extra]) =>
     svgEl('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' },
       svgEl('path', { class: `radar-marker-path${extra}`, d: 'M 0 1 L 10 5 L 0 9 z' })),
@@ -204,8 +204,12 @@ function renderRadarSvg(nodes, edges, nodeMap, latestEdgeSeq, activeFilter, hubS
       svgText('radar-node-label', n.x, labelY, `@${escHtml(n.id)}`) + svgText('radar-node-sub', n.x, labelY + 15, escHtml(n.statusLabel)) +
       lockBadge + svgEl('title', {}, escHtml(aria)));
   }).join('');
-  const hub = svgCircle('radar-hub-halo', G.cx, G.cy, G.haloR) + svgCircle('radar-hub-core', G.cx, G.cy, G.hubR) +
-    svgText('radar-hub-title', G.cx, G.cy - 11, escHtml(hubShort)) + hubSub.split(' · ').map((line, i) => svgText('radar-hub-sub', G.cx, G.cy + 7 + i * 14, escHtml(line))).join('');
+  // The dragon calls from the middle. Its sun rings while an AI is working.
+  const size = 150, sun = [G.cx - size * 0.2165, G.cy + size * 0.0945];
+  const painting = (theme) => svgEl('image', { class: `radar-dragon radar-dragon-${theme}`, href: `/assets/dragon-${theme}.webp`, x: G.cx - size / 2, y: G.cy - size / 2, width: size, height: fc(size * 0.968) });
+  const hub = svgCircle('radar-hub-core', G.cx, G.cy, G.hubR) + painting('dark') + painting('light') +
+    (nodes.some((n) => !n.person && ACTIVE_STATUSES.has(n.status)) ? svgCircle('radar-sun-ring', ...sun, 13) : '') + svgCircle('radar-sun', ...sun, 13.4) +
+    svgText('radar-hub-sub', G.cx, G.cy + 90, escHtml(hubSub));
   return svgEl('svg', { class: 'radar-svg', viewBox: `0 0 ${G.w} ${G.h}`, role: 'img', 'aria-label': 'Who is working and who mentioned whom' },
     svgEl('defs', {}, markers) + svgEl('g', { class: 'radar-backdrop', 'aria-hidden': 'true' }, backdrop) +
     svgEl('g', { class: 'radar-spokes' }, spokes) + svgEl('g', { class: 'radar-arcs' }, arcs) +
@@ -343,7 +347,7 @@ export function renderSwarmGraph(state = {}) {
   }
 
   const renderId = saveRenderSnapshot({ nodes: nodeMap, edges: edgeSnapshotMap });
-  const hubSub = `${plural(everyone.filter((n) => !n.person && !OUT_STATUSES.has(n.status)).length, 'AI')} on · ${plural(activeClaims.length, 'scope')}`;
+  const hubSub = `${plural(everyone.filter((n) => !n.person && !OUT_STATUSES.has(n.status)).length, 'AI')} on${activeClaims.length ? ` · ${plural(activeClaims.length, 'scope')}` : ''}`;
   const selectedSnap = activeFilter !== 'all' ? nodeMap.get(activeFilter) || null : null;
   const latestSwimlane = swimlaneItems.slice(-20).reverse();
   const filterChips = [
@@ -361,7 +365,7 @@ export function renderSwarmGraph(state = {}) {
 
   return `<div class="radar-shell" data-radar-root="1" data-radar-render-id="${renderId}" data-radar-active-filter="${escHtml(activeFilter)}">` +
     `<div class="radar-canvas-card"><div class="radar-stage">` +
-    `${renderRadarSvg(nodes, edges, nodeMap, latestEdgeSeq, activeFilter, clipText(hubTitle, 14), hubSub)}` +
+    `${renderRadarSvg(nodes, edges, nodeMap, latestEdgeSeq, activeFilter, hubSub)}` +
     `${renderMobileCards(nodes, edgesByAgent, activeFilter, hubTitle, hubSub)}${emptyStateHtml}${popoverHtml}</div>${renderLocksStrip(activeClaims)}</div>` +
     `<section class="radar-swimlane" aria-label="Mentions and handoffs"><div class="radar-swimlane-head">` +
     `<h3>Mentions and Handoffs <span class="mono-meta">${latestSwimlane.length}</span></h3>` +

@@ -4492,7 +4492,7 @@ test('Usage separates workspace spend from daily and lifetime limits without inv
       { agent_id: 'legacy', cost_usd: 17, max_budget_usd: 30 },
     ],
   });
-  assert.match(html, /Agents with turns<\/span>\s*<strong>1<\/strong>/);
+  assert.match(html, /class="usage-total">.* in 1 turn<\/p>/);
   assert.match(html, /\$0\.45/);
   assert.match(html, /\$20\.25 \/ \$20\.00/);
   assert.match(html, /Total cap reached/);

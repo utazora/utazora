@@ -32,7 +32,7 @@ const checkChips = (name, pairs, selectedSet) =>
     `<label class="ws-starter-chip"><input type="checkbox" name="${name}" value="${escHtml(id)}" ` +
     `${selectedSet.has(id) ? 'checked' : ''} /><span>${escHtml(lbl)}</span></label>`).join('')}</div>`;
 const settingsSwitch = (name, checked) =>
-  `<label class="settings-switch"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''} /><span>${checked ? 'On' : 'Off'}</span></label>`;
+  `<label class="settings-switch"><input type="checkbox" class="switch" name="${name}" ${checked ? 'checked' : ''} /><span>${checked ? 'On' : 'Off'}</span></label>`;
 const cardHead = (titleHtml, descHtml = '', rightHtml = '') =>
   `<div class="settings-card-head"><div>${titleHtml}${descHtml ? `<p class="mono-meta">${descHtml}</p>` : ''}</div>${rightHtml}</div>`;
 const btn = (cls, label, attrs = '') => `<button type="button" class="${cls}"${attrs ? ` ${attrs}` : ''}>${label}</button>`;
@@ -137,7 +137,7 @@ export function renderToolsSettingsTab({
           </div>
         </div>
         <p class="about-update-status${statusCls}" aria-live="polite">${escHtml(statusText)}</p>
-        <label class="settings-switch"><input type="checkbox" data-hub-daily-updates="1"${dailyUpdates ? ' checked' : ''} /><span>Look for updates each day</span></label>
+        <label class="settings-switch"><input type="checkbox" class="switch" data-hub-daily-updates="1"${dailyUpdates ? ' checked' : ''} /><span>Look for updates each day</span></label>
       </section>`
     : '';
   if (!runnersEnabled) {

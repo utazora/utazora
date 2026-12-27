@@ -1740,7 +1740,8 @@ async function loadMemoryList() {
           <span class="mono-meta">#${Number(n.id)} · ${escHtml(formatRelativeTime(n.created_at))}${n.last_used_at && n.last_used_at !== n.created_at ? ` · used ${escHtml(formatRelativeTime(n.last_used_at))}` : ''}${n.source ? ` · ${escHtml(memoryAuthor(n.source))}` : ''}</span>
           <button type="button" class="btn-secondary btn-xs" data-owner-only="1" data-archive-note="${n.id}" data-archived="${n.archived ? '1' : '0'}">${n.archived ? 'Restore' : 'Archive'}</button>
           <button type="button" class="ghost-icon-btn" data-owner-only="1" data-del-note="${n.id}" aria-label="Delete note">${iconSvg('trash')}</button></li>`).join('')}</ul></section>`).join('')
-      : `<p class="mono-meta">${q ? 'No matching notes.' : nothingSaved ? 'No notes yet.' : 'No notes for this selection.'}</p>`;
+      : nothingSaved ? '<div class="empty-state"><h3>No notes yet</h3><p>AIs save what they learn here, and look it up the next time.</p></div>'
+        : `<p class="panel-sub">${q ? 'No matching notes.' : 'No notes for this selection.'}</p>`;
   } catch (err) {
     if (request === memoryListRequest) $('memoryList').innerHTML = `<p class="form-error">${escHtml(err.message)}</p>`;
   }
