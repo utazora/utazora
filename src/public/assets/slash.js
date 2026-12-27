@@ -40,7 +40,7 @@ export const SLASH_COMMANDS = [
   cmd('claim', '<target>', 'Claim a file or task', 'd'),
   cmd('memory', '[note]', 'Save a note for this room, or open Memory'),
   cmd('keys', '', 'Show keyboard shortcuts', 'z'),
-  cmd('about', '', 'About Agent Hub and this system', 'z'),
+  cmd('about', '', 'About Utazora and this system', 'z'),
   cmd('feedback', '', 'Report a bug or suggest a feature', 'z'),
   cmd('version', '', 'Same as /about', 'za'),
   cmd('help', '', 'List all commands', 'z'),

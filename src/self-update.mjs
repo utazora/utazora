@@ -1,5 +1,5 @@
 /**
- * Zero-dependency 1-click self-update engine for Agent Hub.
+ * Zero-dependency 1-click self-update engine for Utazora.
  *
  * Supports two installation modes cleanly:
  *   1. Git checkout (`mode: 'git'`):

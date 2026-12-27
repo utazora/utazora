@@ -1,14 +1,15 @@
-/* Agent Hub Mobile PWA Service Worker
+/* Utazora Mobile PWA Service Worker
  * Security & freshness contract:
  *   - Caches ONLY public static shell assets (/assets/*, /manifest.webmanifest, /favicon.svg).
  *   - NEVER caches /api/*, /events, /mcp, /health, or any non-GET / credentialed dynamic response.
  *   - Uses network-first so server upgrades take effect immediately without sticky stale bundles.
  */
-const CACHE_NAME = 'ahub-shell-v4';
+const CACHE_NAME = 'ahub-shell-v5';
 const SHELL_ASSETS = [
   '/manifest.webmanifest',
   '/favicon.svg',
   '/assets/app.css',
+  '/assets/wordmark.svg',
   '/assets/app-icon-192.png',
   '/assets/app-icon-512.png',
 ];
@@ -18,20 +19,20 @@ const OFFLINE_HTML = `<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d0e11" />
-  <title>Agent Hub · Offline</title>
+  <meta name="theme-color" content="#0d0c10" />
+  <title>Utazora · Offline</title>
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d0e11; color: #f2f3f5; font-family: system-ui, -apple-system, sans-serif; padding: 24px; }
-    main { max-width: 380px; background: #191c22; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 24px; text-align: center; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d0c10; color: #f4efe6; font-family: system-ui, -apple-system, sans-serif; padding: 24px; }
+    main { max-width: 380px; background: #1a181e; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 24px; text-align: center; }
     h1 { margin: 0 0 8px; font-size: 18px; }
-    p { margin: 0 0 16px; color: #a5acb8; font-size: 14px; line-height: 1.5; }
-    a { display: inline-block; padding: 10px 18px; border-radius: 8px; background: #bd4322; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; }
+    p { margin: 0 0 16px; color: #b9b1a8; font-size: 14px; line-height: 1.5; }
+    a { display: inline-block; padding: 10px 18px; border-radius: 8px; background: #d2301f; color: #fff8ee; text-decoration: none; font-weight: 600; font-size: 14px; }
   </style>
 </head>
 <body>
   <main>
-    <h1>Agent Hub is unreachable</h1>
-    <p>Make sure your local Agent Hub server is running and your LAN or Tailscale connection is active, then reload.</p>
+    <h1>Utazora is unreachable</h1>
+    <p>Make sure your local Utazora server is running and your LAN or Tailscale connection is active, then reload.</p>
     <a href="/">Reconnect</a>
   </main>
 </body>
@@ -117,7 +118,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Agent Hub', body: 'An agent needs your attention.', tag: 'agent-hub', url: '/' };
+  let payload = { title: 'Utazora', body: 'An agent needs your attention.', tag: 'agent-hub', url: '/' };
   if (event.data) {
     try {
       const parsed = event.data.json();
@@ -131,7 +132,7 @@ self.addEventListener('push', (event) => {
   }
   const targetUrl = typeof payload.url === 'string' && payload.url.startsWith('/') ? payload.url : '/';
   event.waitUntil(
-    self.registration.showNotification(String(payload.title || 'Agent Hub'), {
+    self.registration.showNotification(String(payload.title || 'Utazora'), {
       body: String(payload.body || ''),
       icon: '/assets/app-icon-192.png',
       badge: '/assets/app-icon-192.png',

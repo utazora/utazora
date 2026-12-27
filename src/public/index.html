@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#0d0e11" />
+  <meta name="theme-color" content="#0d0c10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Agent Hub" />
-  <title>Agent Hub</title>
+  <meta name="apple-mobile-web-app-title" content="Utazora" />
+  <title>Utazora</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/app-icon-192.png" />
@@ -24,10 +24,10 @@
       <div class="brand-bar">
         <div class="brand-mark">
           <img class="brand-mark-svg" src="/favicon.svg" alt="" width="24" height="24" />
-          <span id="hubNameEl" class="brand-title">Agent Hub</span>
+          <span id="hubNameEl" class="brand-title is-wordmark">Utazora</span>
           <span id="connIndicator" class="conn-indicator conn-connecting" title="Connecting…" aria-label="Connection status"><span class="conn-dot" aria-hidden="true"></span><span id="connStatusText" class="conn-label">Syncing</span></span>
         </div>
-        <button type="button" id="versionBadge" class="brand-ver-btn" title="About Agent Hub" aria-label="About Agent Hub">v…</button>
+        <button type="button" id="versionBadge" class="brand-ver-btn" title="About Utazora" aria-label="About Utazora">v…</button>
       </div>
 
       <div id="workspaceBar" class="workspace-bar" aria-label="Project session switcher">
@@ -115,7 +115,7 @@
           <span data-icon="sparkles"></span>
           <span>Workflows</span>
         </button>
-        <button type="button" id="agentsBtn" data-owner-only="1" class="btn-secondary btn-sm full-width agents-btn hidden" title="Run AI assistants inside Agent Hub">
+        <button type="button" id="agentsBtn" data-owner-only="1" class="btn-secondary btn-sm full-width agents-btn hidden" title="Run AI assistants inside Utazora">
           <span data-icon="bot"></span>
           <span id="agentsBtnLabel">Agents</span>
           <span id="agentsBtnStatus" class="agents-btn-status hidden"></span>
@@ -167,7 +167,7 @@
 
           <span id="teammateBadge" class="teammate-pill hidden" title="Signed in via teammate invite"></span>
 
-          <button type="button" id="updateAvailableBtn" class="update-pill hidden" title="Agent Hub was updated; click to reload">
+          <button type="button" id="updateAvailableBtn" class="update-pill hidden" title="Utazora was updated; click to reload">
             <span id="updateAvailableText">Update ready · Reload</span>
           </button>
 
@@ -355,7 +355,7 @@
 
       <!-- RECONNECT RESILIENCE BANNER -->
       <div id="reconnectBanner" class="reconnect-banner hidden" role="status" aria-live="polite">
-        <span id="reconnectBannerText">Reconnecting to local Agent Hub…</span>
+        <span id="reconnectBannerText">Reconnecting to local Utazora…</span>
         <button type="button" id="reconnectNowBtn" class="btn-secondary btn-xs">Reconnect now</button>
       </div>
 
@@ -1060,12 +1060,12 @@
   <dialog id="authDialog" class="modal-dialog" aria-labelledby="authTitle">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="authTitle">Sign in to Agent Hub</h2>
+        <h2 id="authTitle">Sign in to Utazora</h2>
       </div>
       <p id="authOsDesc" class="modal-desc">
-        Open the <strong>Agent Hub</strong> desktop app to sign in automatically, or sign in to this browser session using your local token file.
+        Open the <strong>Utazora</strong> desktop app to sign in automatically, or sign in to this browser session using your local token file.
       </p>
-      <p class="modal-desc" id="authFileHelp">Choose <code>secret.token</code> from this Hub’s <code>data</code> folder.</p>
+      <p class="modal-desc" id="authFileHelp">Choose <code>secret.token</code> from this room’s <code>data</code> folder.</p>
       <button id="authChooseFile" type="button" class="btn-primary full-width" aria-describedby="authFileHelp">Choose sign-in file</button>
       <input id="authFile" type="file" accept=".token" hidden />
       <details class="auth-manual">
@@ -1097,11 +1097,11 @@
         <div class="settings-body">
           <section id="settingsTabGeneral" class="settings-pane">
             <form id="settingsGeneralForm" class="settings-card">
-              <h3>This Hub</h3>
+              <h3>This Room</h3>
               <div class="form-grid two-col">
                 <label class="field-label">
-                  <span>Hub name</span>
-                  <input id="setHubName" class="field-input" type="text" maxlength="64" placeholder="Agent Hub" />
+                  <span>Name</span>
+                  <input id="setHubName" class="field-input" type="text" maxlength="64" placeholder="Utazora" />
                 </label>
                 <label class="field-label">
                   <span>Your handle</span>
@@ -1159,7 +1159,7 @@
               <h3>About</h3>
               <div class="settings-row-item">
                 <div>
-                  <strong>Agent Hub <span id="settingsAboutVersion" class="settings-about-ver">v…</span></strong>
+                  <strong>Utazora <span id="settingsAboutVersion" class="settings-about-ver">v…</span></strong>
                   <p class="mono-meta">Runs on this computer. MIT license, no telemetry.</p>
                 </div>
                 <button type="button" id="settingsAboutBtn" class="btn-secondary btn-xs">System Info</button>
@@ -1204,7 +1204,7 @@
         <input id="wsDescInput" class="field-input" type="text" maxlength="240" placeholder="What this session works on…" />
       </label>
       <div id="wsStarterSection" class="ws-starter-section hidden">
-        <span class="field-label-text">Add agents to this session (they run inside Agent Hub)</span>
+        <span class="field-label-text">Add agents to this session (they run inside Utazora)</span>
         <div id="wsStarterProviders" class="ws-starter-list"></div>
       </div>
       <div id="wsDlgErr" class="form-error" role="alert"></div>
@@ -1374,7 +1374,7 @@
       <div class="modal-head">
         <div>
           <h2 id="connectTitle">Connect Your AI Apps</h2>
-          <p class="modal-desc tight">Pick an app you already use and click Connect. Agent Hub edits its settings file and keeps a backup.</p>
+          <p class="modal-desc tight">Pick an app you already use and click Connect. Utazora edits its settings file and keeps a backup.</p>
         </div>
         <button type="button" id="closeConnectBtn" class="ghost-icon-btn" aria-label="Close dialog">
           <span data-icon="close"></span>
@@ -1441,7 +1441,7 @@
               </div>
             </div>
             <code id="mintedTokenValue" class="minted-token-code"></code>
-            <p class="field-hint">Agent Hub keeps only a hash of it. The setup text above includes this token until you close this dialog.</p>
+            <p class="field-hint">Utazora keeps only a hash of it. The setup text above includes this token until you close this dialog.</p>
           </div>
           <div id="scopedTokenList" class="scoped-token-list"></div>
         </section>
@@ -1457,7 +1457,7 @@
         </div>
       </section>
 
-      <p class="connect-footnote mono-meta">Agent Hub runs on this computer. Your accounts stay in their own apps, and nothing is sent to us.</p>
+      <p class="connect-footnote mono-meta">Utazora runs on this computer. Your accounts stay in their own apps, and nothing is sent to us.</p>
     </div>
   </dialog>
 
@@ -1473,7 +1473,7 @@
               <span id="agentsSpendText">$0.00 · 0 tok</span>
             </button>
           </div>
-          <p class="modal-desc tight">These run inside Agent Hub. @mention one in a room to start it.</p>
+          <p class="modal-desc tight">These run inside Utazora. @mention one in a room to start it.</p>
         </div>
         <button type="button" id="closeAgentsBtn" class="ghost-icon-btn" aria-label="Close dialog">
           <span data-icon="close"></span>
@@ -1539,8 +1539,8 @@
             <div class="field-label" id="acCwdWrap">
               <label for="acCwd">Working folder</label>
               <div class="model-input-row">
-                <input id="acCwd" class="field-input mono-input flex-1" type="text" placeholder="The Agent Hub folder" />
-                <button id="acHubFolder" type="button" class="btn-secondary btn-xs">Hub folder</button>
+                <input id="acCwd" class="field-input mono-input flex-1" type="text" placeholder="The Utazora folder" />
+                <button id="acHubFolder" type="button" class="btn-secondary btn-xs">Utazora folder</button>
               </div>
               <div class="folder-shortcuts">
                 <select id="acRecentFolders" class="field-select hidden" aria-label="Recent working folders"></select>
@@ -1574,7 +1574,7 @@
             <div class="byo-head">
               <div class="byo-head-title">
                 <span class="field-label-text">Model provider</span>
-                <span id="acByoCapBadge" class="tag-pill hub-tools-pill" title="Can use the Agent Hub tools: read and post in rooms, scopes, ledger and memory">Hub tools</span>
+                <span id="acByoCapBadge" class="tag-pill hub-tools-pill" title="Can use the Utazora tools: read and post in rooms, scopes, ledger and memory">Room tools</span>
               </div>
               <div class="preset-search-shell">
                 <span class="search-icon" data-icon="search"></span>
@@ -1693,7 +1693,7 @@
             <div class="check-grid">
               <label class="check-row" id="acHubToolsWrap">
                 <input id="acHubTools" type="checkbox" checked />
-                <span>Give it Agent Hub tools (notes, claims, room history)</span>
+                <span>Give it Utazora tools (notes, claims, room history)</span>
               </label>
               <label class="check-row" id="acUserMcpWrap">
                 <input id="acUserMcp" type="checkbox" />
@@ -2052,7 +2052,7 @@
           <img class="about-mark-svg" src="/favicon.svg" alt="" width="40" height="40" />
           <div class="about-hero-copy">
             <div class="about-title-row">
-              <h2 id="aboutTitle">About Agent Hub</h2>
+              <h2 id="aboutTitle">About Utazora</h2>
               <span id="aboutVersionPill" class="about-version-pill">v…</span>
             </div>
             <div class="about-badges" aria-label="License and privacy">
@@ -2111,7 +2111,7 @@
 
       <div class="about-update-bar">
         <div class="about-update-copy">
-          <span id="aboutUpdateStatus" class="about-update-status" aria-live="polite">Agent Hub looks for updates only when you ask.</span>
+          <span id="aboutUpdateStatus" class="about-update-status" aria-live="polite">Utazora looks for updates only when you ask.</span>
           <a id="aboutUpdateLink" class="about-update-link hidden" href="https://github.com/ichikuruma22-star/agent-hub/releases" target="_blank" rel="noopener noreferrer">View release</a>
         </div>
         <div class="about-update-actions">
@@ -2156,7 +2156,7 @@
       <div class="modal-head">
         <div>
           <h2 id="usageDialogTitle">Usage and Spending Limits</h2>
-          <p class="modal-desc tight">Turns recorded in this session. Agent limits apply across all sessions. Provider quotas and activity outside Agent Hub aren’t included.</p>
+          <p class="modal-desc tight">Turns recorded in this session. Agent limits apply across all sessions. Provider quotas and activity outside Utazora aren’t included.</p>
         </div>
         <div class="panel-head-actions">
           <button type="button" id="refreshUsageBtn" class="btn-secondary btn-xs" title="Refresh usage">

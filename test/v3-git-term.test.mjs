@@ -81,7 +81,7 @@ async function initTempRepo(prefix = 'ahub-v3-git-') {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
   await runGit(['init', '-b', 'main'], dir);
   await runGit(['config', 'user.email', 'tester@agent-hub.local'], dir);
-  await runGit(['config', 'user.name', 'Agent Hub Tester'], dir);
+  await runGit(['config', 'user.name', 'Utazora Tester'], dir);
   await runGit(['config', 'commit.gpgsign', 'false'], dir);
   await runGit(['config', 'core.autocrlf', 'false'], dir);
   await fs.writeFile(path.join(dir, 'README.md'), '# Test Repo\nline 2\n', 'utf8');

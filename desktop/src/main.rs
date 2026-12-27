@@ -141,9 +141,9 @@ fn resolve_welcome_url(state: &DesktopState, switch_mode: bool) -> tauri::Url {
 
 fn format_window_title(document_title: &str, sandbox: bool) -> String {
     let fallback = if sandbox {
-        "Agent Hub — Sandbox"
+        "Utazora — Sandbox"
     } else {
-        "Agent Hub"
+        "Utazora"
     };
     let cleaned: String = document_title
         .chars()
@@ -583,9 +583,9 @@ fn main() {
             });
 
             let label = if sandbox {
-                "Agent Hub — Sandbox"
+                "Utazora — Sandbox"
             } else {
-                "Agent Hub"
+                "Utazora"
             };
             let nav_port = current_port.clone();
             let new_win_port = current_port.clone();
@@ -615,7 +615,7 @@ fn main() {
                             let target = url.as_str().to_owned();
                             std::thread::spawn(move || {
                                 if let Err(err) = tray::open_url_in_browser(&target) {
-                                    eprintln!("Agent Hub could not open external link: {err}");
+                                    eprintln!("Utazora could not open external link: {err}");
                                 }
                             });
                         }
@@ -628,7 +628,7 @@ fn main() {
                             let target = url.as_str().to_owned();
                             std::thread::spawn(move || {
                                 if let Err(err) = tray::open_url_in_browser(&target) {
-                                    eprintln!("Agent Hub could not open link in browser: {err}");
+                                    eprintln!("Utazora could not open link in browser: {err}");
                                 }
                             });
                         }
@@ -777,7 +777,7 @@ fn main() {
                 offscreen,
                 handle_tray_action,
             ) {
-                eprintln!("Agent Hub notification area unavailable: {error}");
+                eprintln!("Utazora notification area unavailable: {error}");
             } else {
                 app.state::<DesktopState>()
                     .tray_available
@@ -786,7 +786,7 @@ fn main() {
             Ok(())
         })
         .run(context)
-        .expect("Agent Hub could not open its window");
+        .expect("Utazora could not open its window");
 }
 
 #[cfg(test)]
@@ -795,21 +795,21 @@ mod tests {
 
     #[test]
     fn formats_unread_document_titles_for_window_and_sandbox() {
-        assert_eq!(format_window_title("(3) Agent Hub", false), "(3) Agent Hub");
-        assert_eq!(format_window_title("Agent Hub", false), "Agent Hub");
+        assert_eq!(format_window_title("(3) Utazora", false), "(3) Utazora");
+        assert_eq!(format_window_title("Utazora", false), "Utazora");
         assert_eq!(
-            format_window_title("(3) Agent Hub", true),
-            "(3) Agent Hub — Sandbox"
+            format_window_title("(3) Utazora", true),
+            "(3) Utazora — Sandbox"
         );
         assert_eq!(
-            format_window_title("Agent Hub — Sandbox", true),
-            "Agent Hub — Sandbox"
+            format_window_title("Utazora — Sandbox", true),
+            "Utazora — Sandbox"
         );
-        assert_eq!(format_window_title("  \n\t ", false), "Agent Hub");
-        assert_eq!(format_window_title("", true), "Agent Hub — Sandbox");
+        assert_eq!(format_window_title("  \n\t ", false), "Utazora");
+        assert_eq!(format_window_title("", true), "Utazora — Sandbox");
         assert_eq!(
             format_window_title("(2)\nAgent\tHub", false),
-            "(2) Agent Hub"
+            "(2) Utazora"
         );
         let long = format!("(9) {}", "a".repeat(200));
         assert_eq!(format_window_title(&long, false).chars().count(), 120);

@@ -51,7 +51,7 @@ function makeLocalGitPair(tmpRoot) {
   gitSync(['init', '--bare', '-b', 'main'], remoteDir);
   gitSync(['init', '-b', 'main'], seedDir);
   gitSync(['config', 'user.email', 'test@agent-hub.local'], seedDir);
-  gitSync(['config', 'user.name', 'Agent Hub Test'], seedDir);
+  gitSync(['config', 'user.name', 'Utazora Test'], seedDir);
   fs.writeFileSync(path.join(seedDir, 'package.json'), JSON.stringify({ name: 'agent-hub', version: '4.3.0' }, null, 2));
   fs.writeFileSync(path.join(seedDir, 'README.md'), '# Initial\n', 'utf8');
   gitSync(['add', '.'], seedDir);
@@ -61,7 +61,7 @@ function makeLocalGitPair(tmpRoot) {
 
   gitSync(['clone', remoteDir, cloneDir], tmpRoot);
   gitSync(['config', 'user.email', 'test@agent-hub.local'], cloneDir);
-  gitSync(['config', 'user.name', 'Agent Hub Test'], cloneDir);
+  gitSync(['config', 'user.name', 'Utazora Test'], cloneDir);
   return { remoteDir, seedDir, cloneDir };
 }
 
@@ -322,7 +322,7 @@ test('POST /api/about/update in bundled installer mode backs up SQLite, verifies
   }
 });
 
-test('Settings Tools & Updates tab renders Agent Hub Update from GitHub card for owner only and preserves strict CSP', async () => {
+test('Settings Tools & Updates tab renders Utazora Update from GitHub card for owner only and preserves strict CSP', async () => {
   const ownerHtml = renderToolsSettingsTab({
     runnersEnabled: false,
     hubVersion: '4.3.0',

@@ -2,7 +2,7 @@ import { contextReading } from './context-usage.js';
 import { iconSvg } from './icons.js';
 import { MAX_SCREENSHOTS, screenshotUrl } from './chat-images.js';
 import { escHtml, renderMarkdown } from './markdown.js';
-import { agentContext } from './mentions.js';
+import { agentContext, agentHueClass } from './mentions.js';
 import { ONBOARDING_STARTERS } from './starters.js';
 import {
   findUnansweredWakeTargets,
@@ -49,13 +49,7 @@ const reachMapOf = (reachability) =>
   new Map((Array.isArray(reachability?.agents) ? reachability.agents : []).filter((r) => r?.id).map((r) => [String(r.id).toLowerCase(), r]));
 const mapGet = (m, k) => (m instanceof Map ? m.get(k) : m?.[k]);
 
-export function agentHueClass(agentId) {
-  const id = String(agentId || 'system').toLowerCase();
-  if (id === 'system') return 'hue-system';
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = ((h << 5) - h + id.charCodeAt(i)) | 0;
-  return `hue-${Math.abs(h) % 8}`;
-}
+export { agentHueClass };
 
 /** When an unanswered request gets turned down, with the weekday if that is not today. */
 export function approvalDeadline(expiresAt, nowMs = Date.now()) {
@@ -456,11 +450,11 @@ export const APPROVAL_LABELS = {
 export const HUB_TOOLS_TIP = 'Can read and post in rooms and use scopes, the ledger and memory.';
 export const CHAT_ONLY_TIP = 'Can only answer in chat. It cannot use scopes, the ledger or memory.';
 const BADGE_TIPS = {
-  Managed: 'Runs inside Agent Hub',
+  Managed: 'Runs inside Utazora',
   External: 'Runs in its own app and connects over MCP',
-  'Hub tools': HUB_TOOLS_TIP,
+  'Room tools': HUB_TOOLS_TIP,
   'Chat only': CHAT_ONLY_TIP,
-  Tools: 'Has its own tools and can use Agent Hub',
+  Tools: 'Has its own tools and can use Utazora',
 };
 
 export function agentBadges(agent, config, human) {
@@ -475,13 +469,13 @@ export function agentBadges(agent, config, human) {
     try {
       if (['localhost', '127.0.0.1', '[::1]'].includes(new URL(config?.baseUrl).hostname)) origin = 'Local';
     } catch { /* Unconfigured endpoints have no verified host. */ }
-    capability = config?.hubTools === true ? 'Hub tools' : 'Chat only';
+    capability = config?.hubTools === true ? 'Room tools' : 'Chat only';
   } else if (origin === 'Managed' && provider) {
     capability = 'Tools';
   }
   return [origin, capability]
     .filter(Boolean)
-    .map((s) => `<span class="${s === 'Hub tools' ? 'tag-pill tag-hub-tools' : 'tag-pill'}"${BADGE_TIPS[s] ? ` title="${BADGE_TIPS[s]}"` : ''}>${s}</span>`)
+    .map((s) => `<span class="${s === 'Room tools' ? 'tag-pill tag-hub-tools' : 'tag-pill'}"${BADGE_TIPS[s] ? ` title="${BADGE_TIPS[s]}"` : ''}>${s}</span>`)
     .join('');
 }
 
@@ -570,7 +564,7 @@ export function reachBadgeInfo(reach, { authPaused = false } = {}) {
     return {
       cls: 'manual',
       label: reach.budget_paused ? 'Budget paused' : reach.agents_paused && (!reach.external_app || reach.auto_wake) ? 'Paused' : reach.circuit_open ? 'Wake paused' : 'Manual',
-      tip: reach.detail || (reach.circuit_open ? 'Its last wakes failed, so Auto-Wake stopped trying. Click Wake to retry.' : 'Its app is not connected. It sees messages when it next checks Agent Hub.'),
+      tip: reach.detail || (reach.circuit_open ? 'Its last wakes failed, so Auto-Wake stopped trying. Click Wake to retry.' : 'Its app is not connected. It sees messages when it next checks Utazora.'),
     };
   }
   return null;
@@ -783,7 +777,7 @@ export function renderRosterMenu(entry, { roomLabel = '', autoWakeOff = false, u
   ].join('');
   const remove = [
     kick,
-    menuItem(agent && !managedAgent && !gone, `data-remove-agent="${eid}"`, 'Remove from Agent Hub', 'danger'),
+    menuItem(agent && !managedAgent && !gone, `data-remove-agent="${eid}"`, 'Remove from Utazora', 'danger'),
     menuItem(agent && managedAgent && !gone, `data-delete-runner="${eid}"`, `Delete @${eid}`, 'danger'),
   ].join('');
   return [use, remove].filter(Boolean).join(MENU_SEP);
@@ -891,9 +885,9 @@ export function renderRosterList(
       status: pillHtml,
       detail: `${detailOf(a, managedAgent)}${excluded.length ? ` · not in ${plural(excluded.length, 'room')}` : ''}`,
       seen: live || wake === 'wake' || a.id === viewer ? '' : formatRelativeTime(a.last_seen),
-      tip: person || a.id === 'system' ? '' : managedAgent ? 'Runs inside Agent Hub' : `Runs in its own app${a.client ? ` · ${a.client}` : ''}`,
+      tip: person || a.id === 'system' ? '' : managedAgent ? 'Runs inside Utazora' : `Runs in its own app${a.client ? ` · ${a.client}` : ''}`,
       actions: !owner || a.id === defaultHuman || a.id === 'system' ? ''
-        : removed && !managedAgent ? btn('btn-secondary btn-xs', `data-restore-agent="${eid}" title="Restore @${eid} to Agent Hub"`, 'Restore')
+        : removed && !managedAgent ? btn('btn-secondary btn-xs', `data-restore-agent="${eid}" title="Restore @${eid} to Utazora"`, 'Restore')
         : retired || removed ? ''
         : `${wake === 'wake' ? wakeBtn(eid, authPaused ? AUTH_PAUSED_TIP : `Wake @${a.id} now`) : ''}${moreBtn(eid, entry)}`,
     });
@@ -957,7 +951,7 @@ export function renderRosterList(
     : owner ? `<details class="roster-collapsed"><summary class="roster-group">${othersTitle}</summary>${others.map((a) => card(a)).join('')}</details>`
     : `<h3 class="roster-group">Owner</h3>${others.map((a) => card(a)).join('')}`;
   const isStaleExternal = (a) => Boolean(a && a.id !== defaultHuman && a.id !== 'system' && !isManaged(a) && !isRemovedAgent(a) && !isRetiredAgent(a));
-  const forgetBtn = (n) => btn('btn-secondary btn-xs', `data-cleanup-ghosts="1" title="Remove ${plural(n, 'offline external agent')} from Agent Hub. You can restore them later."`, `Remove from hub (${n})`);
+  const forgetBtn = (n) => btn('btn-secondary btn-xs', `data-cleanup-ghosts="1" title="Remove ${plural(n, 'offline external agent')} from Utazora. You can restore them later."`, `Remove from hub (${n})`);
 
   if (buckets.roomScoped) {
     if (buckets.activeInRoomCount + buckets.offlineCount + buckets.notInRoomCount === 0) return emptyCtaHtml + othersBlock;
@@ -1752,7 +1746,7 @@ function senderIdentity(id, state) {
   const a = (state.agents || []).find((x) => x.id === id);
   const name = a?.display_name && a.display_name !== id ? `<span class="msg-display">${escHtml(a.display_name)}</span>` : '';
   let originTip = '';
-  if (a?.metadata?.managed) originTip = 'Runs inside Agent Hub';
+  if (a?.metadata?.managed) originTip = 'Runs inside Utazora';
   else if (a && id !== 'system' && id !== (state.publicConfig?.defaultHuman || 'human')) originTip = `Runs in its own app${a.client ? ` (${a.client})` : ''}`;
   const detail = originTip ? [originTip, agentContext(a)].filter(Boolean).join(' · ') : '';
   return `${name}<span class="msg-sender"${detail ? ` title="${escHtml(detail)}"` : ''}>@${escHtml(id)}</span>`;
@@ -2409,7 +2403,7 @@ export function renderWorktreesList({
       footRight: !isMain
         ? btn('btn-secondary btn-xs', `data-wt-diff="${eid}"`, diffOpen ? 'Hide Diff' : 'View Diff') +
           (ahead > 0 ? btn('btn-primary btn-xs', `data-wt-merge="${eid}"`, `${iconSvg('gitMerge')}<span>Merge</span>`) : '') +
-          (isManaged ? btn('btn-danger btn-xs', `data-wt-remove="${eid}"`, 'Remove') : '<span class="mono-meta">Created outside Agent Hub</span>')
+          (isManaged ? btn('btn-danger btn-xs', `data-wt-remove="${eid}"`, 'Remove') : '<span class="mono-meta">Created outside Utazora</span>')
         : '',
     });
   }).join('');
@@ -2597,7 +2591,7 @@ export const CONNECT_APPS = [
   mkApp('warp', 'Warp Terminal', 'Warp', 'Warp', ['cli'], 'JSON', true, 'warp terminal oz agent cli'),
   mkApp('openhands', 'OpenHands', 'OpenHands', 'All Hands AI', ['cli'], 'JSON', true, 'openhands opendevin agent cli'),
   mkApp('http', 'HTTP / SSE MCP', 'HTTP / SSE', 'MCP 2026-07-28', ['protocol'], 'HTTP', false, 'http sse streamable mcp remote bearer token curl'),
-  mkApp('cli', 'CLI & Auto-Setup', 'CLI', 'Agent Hub', ['protocol'], 'CLI', false, 'cli setup wizard post wait claim replay'),
+  mkApp('cli', 'CLI & Auto-Setup', 'CLI', 'Utazora', ['protocol'], 'CLI', false, 'cli setup wizard post wait claim replay'),
   mkApp('agents-md', 'AGENTS.md / Rules', 'AGENTS.md', 'Universal', ['protocol'], 'Markdown', false, 'agents.md claude.md gemini.md qwen.md codebuddy.md rules init-rules'),
   mkApp('a2a', 'A2A v1.0', 'A2A v1.0', 'Protocol', ['protocol'], 'HTTP', false, 'a2a agent2agent agent-card well-known json-rpc'),
   mkApp('model-apis', 'Model APIs (28+)', 'Model APIs', 'OpenAI-Compat', ['protocol'], 'API', false, 'models api grok llama deepseek qwen kimi glm zhipu minimax doubao mistral cohere openrouter groq together fireworks ollama lmstudio vllm llamacpp stepfun siliconflow'),
@@ -2695,7 +2689,7 @@ export const HOOK_APPS = {
   cursor: { app: 'Cursor', feature: 'file protection', does: 'Stops Cursor from editing files that another AI has claimed.' },
   antigravity: {
     app: 'Antigravity', feature: 'live @mentions',
-    does: 'Shows new @mentions in your open Antigravity window, so you do not have to ask it to check Agent Hub.',
+    does: 'Shows new @mentions in your open Antigravity window, so you do not have to ask it to check Utazora.',
   },
 };
 
@@ -2775,7 +2769,7 @@ export function renderConnectDetails(
   const setupHtml = snippet.setupCmd ? connectCopyBar('CLI command', snippet.setupCmd, { title: 'Copy the setup command', btnText: 'Copy' }) : '';
   const noteHtml = snippet.specialNote ? `<div class="connect-special-note" role="note">${iconSvg('info')}<span>${escHtml(snippet.specialNote)}</span></div>` : '';
   const byoCtaHtml = snippet.id === 'model-apis' && runnersEnabled
-    ? '<div class="connect-byo-cta"><span>API and local models run inside Agent Hub. Add them in Agents.</span>' +
+    ? '<div class="connect-byo-cta"><span>API and local models run inside Utazora. Add them in Agents.</span>' +
       '<button type="button" class="btn-primary btn-xs" data-open-byo-models="1">Open Agents</button></div>'
     : '';
 
@@ -2790,7 +2784,7 @@ export function renderConnectDetails(
     const actionBarHtml = !localSetupAvailable
       ? `<div class="connect-action-bar is-remote">
           ${btn('btn-primary btn-sm', 'disabled', `${iconSvg('plug')}<span>Connect Automatically</span>`)}
-          <span class="connect-action-note">Automatic setup is available only on the computer running Agent Hub. Use Manual config below.</span>
+          <span class="connect-action-note">Automatic setup is available only on the computer running Utazora. Use Manual config below.</span>
         </div>`
       : isConfigured
         ? `<div class="connect-action-bar is-connected">
@@ -2903,7 +2897,7 @@ const CONNECT_SNIPPET_SPECS = {
   claude: { meta: '~/.claude.json -> mcpServers', paths: homePaths('.claude.json', '.mcp.json'), code: (c) => JSON.stringify({ 'agent-hub': { type: 'stdio', command: 'node', args: c.stdArgs, ...c.envObj } }, null, 2) },
   codex: { meta: '~/.codex/config.toml', paths: homePaths('.codex/config.toml'), code: (c) => c.tomlTable() },
   antigravity: { meta: '~/.gemini/config/mcp_config.json or .agents/mcp_config.json', paths: homePaths('.gemini/config/mcp_config.json', '.agents/mcp_config.json'), specialNote: 'Legacy Antigravity installs also read ~/.gemini/antigravity/mcp_config.json.' },
-  'gemini-cli': { meta: '~/.gemini/settings.json (or: gemini extensions install)', paths: homePaths('.gemini/settings.json', '.gemini/settings.json'), specialNote: 'Also supports native Gemini CLI extension install and ACP mode (gemini --acp) inside Agent Hub.', code: (c) => `# Recommended — 1-command native Gemini CLI Extension:\ngemini extensions install https://github.com/ichikuruma22-star/agent-hub\n\n# Or add to ~/.gemini/settings.json (or project .gemini/settings.json):\n${c.stdMcp()}` },
+  'gemini-cli': { meta: '~/.gemini/settings.json (or: gemini extensions install)', paths: homePaths('.gemini/settings.json', '.gemini/settings.json'), specialNote: 'Also supports native Gemini CLI extension install and ACP mode (gemini --acp) inside Utazora.', code: (c) => `# Recommended — 1-command native Gemini CLI Extension:\ngemini extensions install https://github.com/ichikuruma22-star/agent-hub\n\n# Or add to ~/.gemini/settings.json (or project .gemini/settings.json):\n${c.stdMcp()}` },
   cursor: { meta: '~/.cursor/mcp.json or .cursor/mcp.json -> mcpServers', paths: homePaths('.cursor/mcp.json', '.cursor/mcp.json') },
   windsurf: { meta: '~/.codeium/windsurf/mcp_config.json -> mcpServers', paths: homePaths('.codeium/windsurf/mcp_config.json') },
   vscode: { meta: '.vscode/mcp.json or User mcp.json -> servers', paths: appDataPaths('Code/User/mcp.json', { project: '.vscode/mcp.json' }), specialNote: 'VS Code / GitHub Copilot uses the top-level "servers" key (not "mcpServers").', code: (c) => JSON.stringify({ servers: { 'agent-hub': { type: 'stdio', command: 'node', args: c.stdArgs, ...c.envObj } } }, null, 2) },
@@ -2918,23 +2912,23 @@ const CONNECT_SNIPPET_SPECS = {
   qoder: { meta: '~/.qoder/settings.json -> mcpServers', paths: homePaths('.qoder/settings.json', '.qoder/settings.json'), specialNote: 'Alibaba Qoder IDE & qodercli (Tongyi Lingma renamed to Qoder CN). IDE also reads ~/.qoder/shared_client/mcp.json; override with QODER_CONFIG_DIR.' },
   codebuddy: { meta: '~/.codebuddy/.mcp.json or .mcp.json -> mcpServers', paths: homePaths('.codebuddy/.mcp.json', '.mcp.json'), specialNote: 'Tencent CodeBuddy IDE & CLI (@tencent-ai/codebuddy-code) reads ~/.codebuddy/.mcp.json (user) and .mcp.json (project); legacy ~/.codebuddy/mcp.json is deprecated. Rules live in CODEBUDDY.md.' },
   comate: { meta: '~/.comate/mcp.json -> mcpServers', paths: homePaths('.comate/mcp.json', '.comate/mcp.json'), specialNote: 'Baidu Comate (文心快码) CLI (`comatecli`) and IDE plugin (also checks .baidu-comate/mcp.json).' },
-  cline: { meta: 'cline_mcp_settings.json -> mcpServers', paths: appDataPaths('Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json', { cli: '~/.cline/data/settings/cline_mcp_settings.json' }), specialNote: 'Supports both Cline VS Code extension and Cline CLI (`cline --acp` works inside Agent Hub ACP runners).', extra: { disabled: false, autoApprove: [] } },
+  cline: { meta: 'cline_mcp_settings.json -> mcpServers', paths: appDataPaths('Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json', { cli: '~/.cline/data/settings/cline_mcp_settings.json' }), specialNote: 'Supports both Cline VS Code extension and Cline CLI (`cline --acp` works inside Utazora ACP runners).', extra: { disabled: false, autoApprove: [] } },
   'roo-code': { meta: 'Roo Code mcp_settings.json or .roo/mcp.json -> mcpServers', paths: appDataPaths('Code/User/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json', { project: '.roo/mcp.json' }), specialNote: 'Project-scoped .roo/mcp.json overrides global VS Code settings. Use "alwaysAllow" for trusted read-only Hub tools.', extra: { disabled: false, alwaysAllow: [] } },
   'kilo-code': { meta: '~/.config/kilo/kilo.jsonc -> mcp', paths: homePaths('.config/kilo/kilo.jsonc', './kilo.jsonc'), specialNote: 'Kilo Code uses OpenCode-style JSONC under "mcp" (legacy VS Code extension read globalStorage/kilocode.kilo-code/settings/mcp_settings.json).', code: (c) => c.opencodeJson({ enabled: true }) },
   zed: { meta: 'Zed settings.json -> context_servers (flat 2026 schema)', paths: xdgAppPaths('Zed\\settings.json', 'zed/settings.json', '.zed/settings.json'), specialNote: 'Zed uses the top-level "context_servers" key (flat 2026 schema: command, args, env) instead of "mcpServers".', code: (c) => JSON.stringify({ context_servers: { 'agent-hub': { command: 'node', args: c.stdArgs, env: c.tok ? { AGENT_HUB_TOKEN: c.tok } : {} } } }, null, 2) },
   kiro: { meta: '~/.kiro/settings/mcp.json -> mcpServers', paths: homePaths('.kiro/settings/mcp.json', '.kiro/settings/mcp.json'), specialNote: 'AWS Kiro auto-migrates legacy Amazon Q configs and supports native ACP (`kiro-cli acp`).', extra: { disabled: false, autoApprove: [] } },
   amazonq: { meta: '~/.aws/amazonq/mcp.json -> mcpServers', paths: homePaths('.aws/amazonq/mcp.json', '.amazonq/mcp.json'), specialNote: 'Legacy Amazon Q CLI (`q` / `qchat`). New installs are migrating to AWS Kiro (`kiro-cli`).' },
   amp: { meta: '~/.config/amp/settings.json (%APPDATA%\\amp\\settings.json on Win) -> "amp.mcpServers"', paths: xdgAppPaths('amp\\settings.json', 'amp/settings.json', '.amp/settings.json'), specialNote: 'Sourcegraph Amp expects the dotted top-level key "amp.mcpServers" inside settings.json (override with AMP_SETTINGS_FILE).', code: (c) => JSON.stringify({ 'amp.mcpServers': { 'agent-hub': { command: 'node', args: c.stdArgs, ...c.envObj } } }, null, 2) },
-  goose: { meta: 'Goose config.yaml -> extensions (YAML)', paths: xdgAppPaths('Block\\goose\\config\\config.yaml', 'goose/config.yaml'), specialNote: 'Block Goose uses YAML under `extensions:` with `cmd` (not `command`). Also speaks native ACP via `goose acp`.', code: (c) => `extensions:\n  agent-hub:\n    name: "Agent Hub"\n    type: stdio\n    enabled: true\n    cmd: "node"\n    args:\n${c.yamlArgs}${c.tok ? `\n    envs:\n      AGENT_HUB_TOKEN: "${c.tok}"` : ''}` },
-  hermes: { meta: '~/.hermes/config.yaml -> mcp_servers (YAML)', paths: homePaths('.hermes/config.yaml'), specialNote: 'Also works with `hermes mcp add`. Agent Hub can read the skills in ~/.hermes/skills/.', code: (c) => `mcp_servers:\n  agent_hub:\n    command: "node"\n    args:\n${c.yamlArgs}${c.tok ? `\n    env:\n      AGENT_HUB_TOKEN: "${c.tok}"` : ''}\n    enabled: true\n    timeout: 300\n    connect_timeout: 60` },
-  droid: { meta: '~/.factory/mcp.json -> mcpServers', paths: homePaths('.factory/mcp.json', '.factory/mcp.json'), specialNote: 'Factory Droid supports `droid mcp add` and native ACP (`droid exec --output-format acp`) inside Agent Hub.' },
+  goose: { meta: 'Goose config.yaml -> extensions (YAML)', paths: xdgAppPaths('Block\\goose\\config\\config.yaml', 'goose/config.yaml'), specialNote: 'Block Goose uses YAML under `extensions:` with `cmd` (not `command`). Also speaks native ACP via `goose acp`.', code: (c) => `extensions:\n  agent-hub:\n    name: "Utazora"\n    type: stdio\n    enabled: true\n    cmd: "node"\n    args:\n${c.yamlArgs}${c.tok ? `\n    envs:\n      AGENT_HUB_TOKEN: "${c.tok}"` : ''}` },
+  hermes: { meta: '~/.hermes/config.yaml -> mcp_servers (YAML)', paths: homePaths('.hermes/config.yaml'), specialNote: 'Also works with `hermes mcp add`. Utazora can read the skills in ~/.hermes/skills/.', code: (c) => `mcp_servers:\n  agent_hub:\n    command: "node"\n    args:\n${c.yamlArgs}${c.tok ? `\n    env:\n      AGENT_HUB_TOKEN: "${c.tok}"` : ''}\n    enabled: true\n    timeout: 300\n    connect_timeout: 60` },
+  droid: { meta: '~/.factory/mcp.json -> mcpServers', paths: homePaths('.factory/mcp.json', '.factory/mcp.json'), specialNote: 'Factory Droid supports `droid mcp add` and native ACP (`droid exec --output-format acp`) inside Utazora.' },
   auggie: { meta: '~/.augment/settings.json -> mcpServers', paths: homePaths('.augment/settings.json'), specialNote: 'Augment Code CLI (`auggie`) supports `--mcp-config` and native ACP (`auggie --acp`).', extra: { type: 'stdio' } },
   'copilot-cli': { meta: '~/.copilot/mcp-config.json -> mcpServers', paths: homePaths('.copilot/mcp-config.json', '.github/mcp.json'), specialNote: 'Standalone GitHub Copilot CLI (`copilot`) uses "mcpServers" with "type": "local" and "tools": ["*"], plus native ACP (`copilot --acp --stdio`).', extra: { type: 'local', tools: ['*'] } },
-  continue: { meta: '.continue/mcpServers/agent-hub.yaml (standalone YAML)', paths: homePaths('.continue/mcpServers/agent-hub.yaml', '.continue/mcpServers/agent-hub.yaml'), specialNote: 'Continue.dev loads standalone YAML files inside .continue/mcpServers/ so your main config.yaml is not changed.', code: (c) => `name: Agent Hub\nversion: 0.0.1\nschema: v1\nmcpServers:\n  - name: agent-hub\n    command: node\n    args:\n${c.yamlArgs}${c.tok ? `\n    env:\n      AGENT_HUB_TOKEN: "${c.tok}"` : ''}` },
+  continue: { meta: '.continue/mcpServers/agent-hub.yaml (standalone YAML)', paths: homePaths('.continue/mcpServers/agent-hub.yaml', '.continue/mcpServers/agent-hub.yaml'), specialNote: 'Continue.dev loads standalone YAML files inside .continue/mcpServers/ so your main config.yaml is not changed.', code: (c) => `name: Utazora\nversion: 0.0.1\nschema: v1\nmcpServers:\n  - name: agent-hub\n    command: node\n    args:\n${c.yamlArgs}${c.tok ? `\n    env:\n      AGENT_HUB_TOKEN: "${c.tok}"` : ''}` },
   junie: { meta: '~/.junie/mcp/mcp.json -> mcpServers', paths: homePaths('.junie/mcp/mcp.json', '.junie/mcp/mcp.json'), specialNote: 'JetBrains Junie reads ~/.junie/mcp/mcp.json (JetBrains AI Assistant reads .idea/mcp.json or IDE Settings → AI Assistant → MCP).' },
   warp: { meta: '~/.warp/.mcp.json -> mcpServers', paths: homePaths('.warp/.mcp.json', '.warp/.mcp.json') },
   openhands: { meta: '~/.openhands/mcp.json -> mcpServers', paths: homePaths('.openhands/mcp.json'), specialNote: 'Supports `openhands mcp add agent-hub --transport stdio ...` and headless `--headless --json`.' },
-  lmstudio: { meta: '~/.lmstudio/mcp.json -> mcpServers', paths: homePaths('.lmstudio/mcp.json'), specialNote: 'LM Studio works BOTH as a native MCP Host (via ~/.lmstudio/mcp.json) AND as a local model server (http://127.0.0.1:1234/v1) in Agent Hub.' },
+  lmstudio: { meta: '~/.lmstudio/mcp.json -> mcpServers', paths: homePaths('.lmstudio/mcp.json'), specialNote: 'LM Studio works BOTH as a native MCP Host (via ~/.lmstudio/mcp.json) AND as a local model server (http://127.0.0.1:1234/v1) in Utazora.' },
   chatgpt: {
     meta: 'ChatGPT Settings -> Apps & Connectors -> Create Custom MCP Connector',
     code: (c) => {
@@ -2946,11 +2940,11 @@ const CONNECT_SNIPPET_SPECS = {
       const tsHttps = ra?.tailscale?.running && ra?.tailscale?.httpsUrl ? String(ra.tailscale.httpsUrl).replace(/\/+$/, '') : 'https://<your-https-tunnel>';
       return [
         '# 1. Get a public HTTPS address (pick one):',
-        '#    Agent Hub: Settings, Connections, Start Quick Tunnel',
+        '#    Utazora: Settings, Connections, Start Quick Tunnel',
         `#    Tailscale: ${ra?.tunnelCommands?.tailscaleFunnel || `tailscale funnel ${port}`}, then Allow Tailscale Address in the same place`,
         '',
         '# 2. In ChatGPT (Web or Desktop) -> Settings -> Connectors -> Create:',
-        'Connector Name:  Agent Hub',
+        'Connector Name:  Utazora',
         `MCP Server URL:  ${tsHttps}/mcp?agent=${c.cleanAgent}`,
         `Auth Header:     Authorization: Bearer ${c.tok || '<contents of data/secret.token>'}`,
       ].join('\n');
@@ -2969,12 +2963,12 @@ const CONNECT_SNIPPET_SPECS = {
   'model-apis': {
     meta: 'Model APIs and local servers that speak the OpenAI API',
     specialNote: 'Keys for the China and international sites are not interchangeable, and neither are Coding Plan keys (such as sk-sp-*) and pay-as-you-go keys. Agents saves a key in this computer’s keychain.',
-    code: () => '# Add these in Agents. They run inside Agent Hub and can use its tools\n# (hub_read, hub_claim, hub_propose, hub_finding_log).\n#\n# Global:           xAI Grok (api.x.ai/v1) · Meta Llama 4 (api.llama.com/compat/v1)\n#                   Mistral AI (api.mistral.ai/v1) · Cohere · OpenAI · Gemini API\n# China:            DeepSeek V4 (api.deepseek.com/v1) · Alibaba Qwen3-Coder / Qwen4-Max (DashScope Global/CN)\n#                   Moonshot Kimi K3.1 (moonshot.ai / .cn) · Zhipu GLM-5.3 (z.ai / bigmodel.cn)\n#                   MiniMax M3.1 (minimax.io / minimaxi.com) · ByteDance Doubao (Ark CN / BytePlus)\n#                   StepFun · SiliconFlow (Global/CN)\n# Routers:          OpenRouter (openrouter/auto-code) · Groq · Together AI · Fireworks AI\n# Local:            Ollama (127.0.0.1:11434/v1) · LM Studio (127.0.0.1:1234/v1) · llama.cpp / vLLM',
+    code: () => '# Add these in Agents. They run inside Utazora and can use its tools\n# (hub_read, hub_claim, hub_propose, hub_finding_log).\n#\n# Global:           xAI Grok (api.x.ai/v1) · Meta Llama 4 (api.llama.com/compat/v1)\n#                   Mistral AI (api.mistral.ai/v1) · Cohere · OpenAI · Gemini API\n# China:            DeepSeek V4 (api.deepseek.com/v1) · Alibaba Qwen3-Coder / Qwen4-Max (DashScope Global/CN)\n#                   Moonshot Kimi K3.1 (moonshot.ai / .cn) · Zhipu GLM-5.3 (z.ai / bigmodel.cn)\n#                   MiniMax M3.1 (minimax.io / minimaxi.com) · ByteDance Doubao (Ark CN / BytePlus)\n#                   StepFun · SiliconFlow (Global/CN)\n# Routers:          OpenRouter (openrouter/auto-code) · Groq · Together AI · Fireworks AI\n# Local:            Ollama (127.0.0.1:11434/v1) · LM Studio (127.0.0.1:1234/v1) · llama.cpp / vLLM',
   },
   'agents-md': {
     meta: 'AGENTS.md / CLAUDE.md / GEMINI.md / QWEN.md / CODEBUDDY.md universal rules',
     specialNote: 'Run `node cli.mjs init-rules` in any repository to append these coordination rules automatically.',
-    code: () => `## Agent Hub Multi-Agent Coordination Rules\n\n> ${TOS_SAFE_LOCAL_NOTE}\n\n1. **Bootstrap first**: Call \`hub_session_start\` when entering a task to fetch unread mentions, active scopes, ready tasks, and pinned decisions in one call.\n2. **Claim before editing**: Call \`hub_claim\` with \`paths\` globs (and \`depends_on\` if blocked by an upstream scope) so parallel peers never collide on the same files.\n3. **Coordinate via @mentions**: Post concise updates, handoffs, and \`file:line\` references via \`hub_post\`. Use \`hub_propose\` (\`wait: true\`) before risky or cross-cutting changes that need human sign-off.\n4. **Zero-polling wakeups**: Wait for peer replies with \`hub_wait\` instead of tight sleep loops.\n5. **Close cleanly**: Log verified decisions/bugs in \`hub_finding_log\` and call \`hub_release\` when your scope finishes.\n6. **Privacy guardrail**: Messages posted to Agent Hub enter connected agents’ context windows — never paste secrets or PII if any peer runs on an unpaid/telemetry-enabled tier.`,
+    code: () => `## Utazora Multi-Agent Coordination Rules\n\n> ${TOS_SAFE_LOCAL_NOTE}\n\n1. **Bootstrap first**: Call \`hub_session_start\` when entering a task to fetch unread mentions, active scopes, ready tasks, and pinned decisions in one call.\n2. **Claim before editing**: Call \`hub_claim\` with \`paths\` globs (and \`depends_on\` if blocked by an upstream scope) so parallel peers never collide on the same files.\n3. **Coordinate via @mentions**: Post concise updates, handoffs, and \`file:line\` references via \`hub_post\`. Use \`hub_propose\` (\`wait: true\`) before risky or cross-cutting changes that need human sign-off.\n4. **Zero-polling wakeups**: Wait for peer replies with \`hub_wait\` instead of tight sleep loops.\n5. **Close cleanly**: Log verified decisions/bugs in \`hub_finding_log\` and call \`hub_release\` when your scope finishes.\n6. **Privacy guardrail**: Messages posted to Utazora enter connected agents’ context windows — never paste secrets or PII if any peer runs on an unpaid/telemetry-enabled tier.`,
   },
 };
 
@@ -3018,7 +3012,7 @@ export function buildConnectSnippet(client, agentName, publicConfig = {}, scoped
 
   const envPrefix = tok ? `AGENT_HUB_TOKEN="${tok}" ` : '';
   return {
-    id: 'cli', label: 'CLI & Auto-Setup', vendor: 'Agent Hub', format: 'CLI', setupCmd: '', note: TOS_SAFE_LOCAL_NOTE,
+    id: 'cli', label: 'CLI & Auto-Setup', vendor: 'Utazora', format: 'CLI', setupCmd: '', note: TOS_SAFE_LOCAL_NOTE,
     meta: 'Set up any of the 36 supported apps from a terminal',
     specialNote: '`--list` shows the supported apps, `--dry-run` shows what would change. A .bak copy is saved before a file is changed.',
     code: `# List all 36 supported apps & detected install status:\nnode "${cliPath}" setup --list\n\n# Auto-detect and configure installed AI clients (with .bak backups):\nnode "${cliPath}" setup --dry-run\n\n# Post in #general and wake @codex:\n${envPrefix}node "${cliPath}" post general --from ${cleanAgent} "@codex ready for review"\n\n# Wait until mentioned:\n${envPrefix}node "${cliPath}" wait ${cleanAgent} --timeout 60\n\n# Claim files before editing them:\n${envPrefix}node "${cliPath}" claim auth-rotation --paths "src/auth/**" --owner ${cleanAgent} --project app\n\n# Save a replay as one HTML file:\n${envPrefix}node "${cliPath}" export --format replay --out replay.html`,
@@ -3553,14 +3547,14 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
 
   let resultBoxHtml = '';
   if (connecting) {
-    resultBoxHtml = '<div class="onboarding-progress" role="status" aria-live="polite"><span>Adding Agent Hub to the apps…</span></div>';
+    resultBoxHtml = '<div class="onboarding-progress" role="status" aria-live="polite"><span>Adding Utazora to the apps…</span></div>';
   } else if (connectResult) {
     if (connectResult.ok !== false && !connectResult.error) {
       const conn = Array.isArray(connectResult.connected) ? connectResult.connected : [];
       const hooks = Array.isArray(connectResult.hooksInstalled) ? connectResult.hooksInstalled : [];
       const baks = Array.isArray(connectResult.backups) ? connectResult.backups : [];
       const unguarded = (Array.isArray(connectResult.skipped) ? connectResult.skipped : []).filter((s) => s?.client === 'claude-code' || s?.client === 'cursor');
-      const summary = String(connectResult.summary || '').trim() || `Added Agent Hub to ${plural(conn.length, 'app')}${hooks.length ? ' and turned on file protection' : ''}.`;
+      const summary = String(connectResult.summary || '').trim() || `Added Utazora to ${plural(conn.length, 'app')}${hooks.length ? ' and turned on file protection' : ''}.`;
       resultBoxHtml = `<div class="onboarding-result-box is-success" role="status" aria-live="polite">
         <div class="onboarding-result-head">${iconSvg('checkCircle')}<strong>${escHtml(summary)}</strong></div>
         ${unguarded.map((s) => `<span>File protection is not on in ${escHtml(HOOK_APPS[s.client].app)}: ${escHtml(s.reason)}</span>`).join('')}
@@ -3602,7 +3596,7 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
     <section class="onboarding-step" aria-label="Apps on this computer">
       ${appsHtml}
       ${lockCheckHtml}
-      ${canConnect ? '<p class="onboarding-step-sub">Connect all adds Agent Hub to the settings of these apps and backs up each file first.</p>' : ''}
+      ${canConnect ? '<p class="onboarding-step-sub">Connect all adds Utazora to the settings of these apps and backs up each file first.</p>' : ''}
       ${resultBoxHtml}
     </section>
     <footer class="onboarding-footer">
@@ -3816,7 +3810,7 @@ export function renderRamGuardBody(snap, lastFree = null) {
           )
         : metricCard('Memory pressure', `${pct}%`, levelLabel, lvl === 'critical' || lvl === 'high' ? 'crit' : lvl === 'elevated' ? 'warn' : ''),
     metricCard(
-      'Agent Hub',
+      'Utazora',
       formatBytesCompact(hub.rss_bytes || 0),
       `Heap ${formatBytesCompact(hub.heap_used_bytes || 0)} · PID ${hub.pid || '—'}`,
     ),

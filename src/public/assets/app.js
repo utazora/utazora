@@ -272,6 +272,11 @@ const setText = (t, txt) => {
   const node = el(t);
   if (node) node.textContent = txt;
 };
+/** The drawn wordmark, unless the owner gave this room a name of its own. */
+function showHubName(name) {
+  setText('hubNameEl', name || 'Utazora');
+  $('hubNameEl')?.classList.toggle('is-wordmark', !name || name === 'Utazora');
+}
 const lastHtmlCache = new WeakMap();
 function patchHtml(t, html) {
   const node = el(t);
@@ -408,7 +413,7 @@ const state = {
   mutedChannels: loadMutedChannels(window.localStorage),
   unreadDividerSeq: null,
   publicConfig: {
-    hubName: 'Agent Hub',
+    hubName: 'Utazora',
     preset: 'general',
     labels: {},
     defaultHuman: 'human',
@@ -698,7 +703,7 @@ function applyTheme(theme) {
   const next = theme === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   lsSet('ahub_theme', next);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'light' ? '#f5f7fa' : '#0d0e11');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'light' ? '#fbf8f0' : '#0d0c10');
   patchHtml('themeIcon', iconSvg(next === 'dark' ? 'sun' : 'moon'));
   setText('themeLabelText', next === 'dark' ? 'Switch to Light' : 'Switch to Dark');
   if (state.findInThread?.open) applyFindInThreadHighlights({ scroll: false });
@@ -854,10 +859,10 @@ function showAuthDialog() {
   if (desc) {
     const ua = String(navigator.userAgent || '').toLowerCase();
     desc.innerHTML = ua.includes('windows')
-      ? 'Open the <strong>Agent Hub</strong> desktop app to sign in automatically, or sign in to this browser session using your local token file.'
+      ? 'Open the <strong>Utazora</strong> desktop app to sign in automatically, or sign in to this browser session using your local token file.'
       : ua.includes('mac os') || ua.includes('macintosh')
-        ? 'Open <strong>Agent Hub.app</strong> to sign in automatically, or sign in to this browser session using your local token file.'
-        : 'Open the <strong>Agent Hub</strong> desktop app or run <code>agent-hub start --open</code> to sign in automatically, or choose your local token file below.';
+        ? 'Open <strong>Utazora.app</strong> to sign in automatically, or sign in to this browser session using your local token file.'
+        : 'Open the <strong>Utazora</strong> desktop app or run <code>agent-hub start --open</code> to sign in automatically, or choose your local token file below.';
   }
   syncCompanionActions();
   if (!dlg.open) {
@@ -1860,7 +1865,7 @@ function updateDocumentTitle() {
   const wsNames = new Set(workspaceChannels().map((c) => c.name));
   const unreadChannels = Object.entries(state.unreadByChannel || {}).reduce(
     (sum, [ch, n]) => (!wsNames.has(ch) || isChannelMuted(state.mutedChannels, ch, state.workspaceId) ? sum : sum + (Number(n) || 0)), 0);
-  const hubBase = state.publicConfig.hubName || 'Agent Hub';
+  const hubBase = state.publicConfig.hubName || 'Utazora';
   const nextTitle = formatWindowTitle({
     hubName: state.workspaceId !== 'default' ? `${currentWorkspace().name} · ${hubBase}` : hubBase,
     approvals: state.needsYou?.counts?.blocked ?? runnerSnapshot().approvals.length,
@@ -2087,7 +2092,7 @@ function applyVersionBadge(version) {
   state.serverVersion = clean;
   const label = `v${clean}`;
   setText('versionBadge', label);
-  $('versionBadge')?.setAttribute('title', `About Agent Hub ${label}`);
+  $('versionBadge')?.setAttribute('title', `About Utazora ${label}`);
   setText('settingsAboutVersion', label);
 }
 
@@ -2158,7 +2163,7 @@ function openAboutDialog() {
   $('settingsDialog')?.close();
   if (!state.checkingUpdates) {
     const statusEl = $('aboutUpdateStatus');
-    if (statusEl) { statusEl.className = 'about-update-status'; statusEl.textContent = 'Agent Hub looks for updates only when you ask.'; }
+    if (statusEl) { statusEl.className = 'about-update-status'; statusEl.textContent = 'Utazora looks for updates only when you ask.'; }
     setHidden('aboutUpdateLink', true);
   }
   if (state.aboutInfo) renderAboutDialog(state.aboutInfo);
@@ -2381,7 +2386,7 @@ async function waitForHubRestartAndReload(expectedVersion) {
       if (res.ok) {
         const h = await res.json().catch(() => null);
         if (h?.ok) {
-          setHubUpdateUi('is-ok', `Agent Hub restarted (${h.version ? `v${h.version}` : expectedVersion || 'ready'}) — reloading…`, { updating: false });
+          setHubUpdateUi('is-ok', `Utazora restarted (${h.version ? `v${h.version}` : expectedVersion || 'ready'}) — reloading…`, { updating: false });
           setTimeout(() => window.location.reload(), 300);
           return true;
         }
@@ -2391,7 +2396,7 @@ async function waitForHubRestartAndReload(expectedVersion) {
     }
     await new Promise((r) => setTimeout(r, 600));
   }
-  setHubUpdateUi('is-warn', 'Update pulled from GitHub. Reload the page once Agent Hub finishes restarting.', { updating: false });
+  setHubUpdateUi('is-warn', 'Update pulled from GitHub. Reload the page once Utazora finishes restarting.', { updating: false });
   return false;
 }
 
@@ -2454,12 +2459,12 @@ async function applyHubSelfUpdate() {
       const count = res.commits_pulled ? `${res.commits_pulled} commit${res.commits_pulled === 1 ? '' : 's'}` : 'latest';
       const verLabel = res.to_version ? `v${res.to_version}` : 'latest';
       if (res.restarting) {
-        const msg = `Pulled ${count} (${verLabel} @ ${res.to_sha || ''}) with SQLite backup — restarting Agent Hub…`;
+        const msg = `Pulled ${count} (${verLabel} @ ${res.to_sha || ''}) with SQLite backup — restarting Utazora…`;
         setHubUpdateUi('is-ok', msg, { updating: true, git_head: res.to_sha || '' });
         showToast(msg, 'success', 5000);
         await waitForHubRestartAndReload(verLabel);
       } else {
-        const msg = `Updated to ${verLabel} (${res.to_sha || ''}). Restart Agent Hub to load the new version.`;
+        const msg = `Updated to ${verLabel} (${res.to_sha || ''}). Restart Utazora to load the new version.`;
         setHubUpdateUi('is-ok', msg, { updating: false, git_head: res.to_sha || '' });
         showToast(msg, 'success', 4500);
       }
@@ -2470,7 +2475,7 @@ async function applyHubSelfUpdate() {
         ? res.download_url
         : 'https://github.com/ichikuruma22-star/agent-hub/releases/latest';
       const shaPreview = res.expected_sha256 ? ` (SHA-256 ${res.expected_sha256.slice(0, 12)}…)` : '';
-      const msg = `SQLite backup saved. Downloading Agent Hub v${res.to_version} (${res.asset_name || 'installer'})${shaPreview}.`;
+      const msg = `SQLite backup saved. Downloading Utazora v${res.to_version} (${res.asset_name || 'installer'})${shaPreview}.`;
       setHubUpdateUi('is-ok', msg, { updating: false });
       const linkEl = $('aboutUpdateLink');
       if (linkEl) {
@@ -2484,7 +2489,7 @@ async function applyHubSelfUpdate() {
     }
     setHubUpdateUi('is-warn', res?.error || 'Update did not complete.', { updating: false });
   } catch (err) {
-    const msg = err?.message || 'Could not update Agent Hub from GitHub.';
+    const msg = err?.message || 'Could not update Utazora from GitHub.';
     setHubUpdateUi('is-warn', msg, { updating: false });
     showToast(msg, 'error', 5000);
   } finally {
@@ -3114,7 +3119,7 @@ function renderRoster() {
 function visibleFeedMessages() {
   const noFilters = !state.search.trim() && !state.pinnedOnly && !state.mentionsOnly && (!state.kindFilter || state.kindFilter === 'all');
   return state.messages.filter((m) => !(
-    noFilters && m.seq === 1 && m.sender === 'system' && m.subject === 'Welcome to Agent Hub' &&
+    noFilters && m.seq === 1 && m.sender === 'system' && m.subject === 'Welcome to Utazora' &&
     m.body?.startsWith('Your private room for chatting with your AI tools is ready.') &&
     !m.pinned && !m.edited_at && !m.reply_count
   ));
@@ -4808,7 +4813,7 @@ function drawBrowserPinBadge(ctx, cx, cy, num, scale = 1) {
   const x = Math.max(r + 2, Math.min(ctx.canvas.width - r - 2, cx));
   const y = Math.max(r + 2, Math.min(ctx.canvas.height - r - 2, cy));
   ctx.save();
-  Object.assign(ctx, { shadowColor: 'rgba(0, 0, 0, 0.45)', shadowBlur: 4 * scale, shadowOffsetY: 1.5 * scale, fillStyle: '#d9532f' });
+  Object.assign(ctx, { shadowColor: 'rgba(0, 0, 0, 0.45)', shadowBlur: 4 * scale, shadowOffsetY: 1.5 * scale, fillStyle: '#ff3b2f' });
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
@@ -4821,12 +4826,12 @@ function drawBrowserPinBadge(ctx, cx, cy, num, scale = 1) {
 
 function drawHighlightedBox(ctx, x, y, w, h, s, alpha = 0.14) {
   ctx.save();
-  ctx.fillStyle = `rgba(217, 83, 47, ${alpha})`;
+  ctx.fillStyle = `rgba(255, 59, 47, ${alpha})`;
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 4 * s;
   ctx.strokeRect(x, y, w, h);
-  ctx.strokeStyle = '#d9532f';
+  ctx.strokeStyle = '#ff3b2f';
   ctx.lineWidth = 2.25 * s;
   ctx.strokeRect(x, y, w, h);
   ctx.restore();
@@ -4860,7 +4865,7 @@ function drawBrowserCanvas() {
     const ly = ry >= boxH + 6 ? ry - boxH - 4 : Math.min(vh - boxH - 4, ry + 4);
     ctx.fillStyle = '#131519';
     ctx.fillRect(lx, ly, boxW, boxH);
-    ctx.strokeStyle = '#d9532f';
+    ctx.strokeStyle = '#ff3b2f';
     ctx.lineWidth = 1.25 * s;
     ctx.strokeRect(lx, ly, boxW, boxH);
     Object.assign(ctx, { fillStyle: '#ffffff', textAlign: 'left', textBaseline: 'middle' });
@@ -4878,10 +4883,10 @@ function drawBrowserCanvas() {
       const bx = Math.min(browserDragBox.startX, browserDragBox.curX), by = Math.min(browserDragBox.startY, browserDragBox.curY);
       const bw = Math.abs(browserDragBox.curX - browserDragBox.startX), bh = Math.abs(browserDragBox.curY - browserDragBox.startY);
       ctx.save();
-      ctx.fillStyle = 'rgba(217, 83, 47, 0.14)';
+      ctx.fillStyle = 'rgba(255, 59, 47, 0.14)';
       ctx.fillRect(bx, by, bw, bh);
       ctx.setLineDash([6 * s, 4 * s]);
-      ctx.strokeStyle = '#d9532f';
+      ctx.strokeStyle = '#ff3b2f';
       ctx.lineWidth = 2.25 * s;
       ctx.strokeRect(bx, by, bw, bh);
       ctx.restore();
@@ -6161,8 +6166,8 @@ function renderKitchenInspectorUI() {
   const managed = snap.agents.find((a) => a.config.id === agent.id) || null;
   const person = agent.metadata?.teammate ? 'Teammate' : agent.id === (state.publicConfig.defaultHuman || 'human') ? 'Owner' : '';
   setText('kitchenTitle', person || (state.uiMode === 'simple' ? 'AI' : 'Agent'));
-  setText('kitchenSub', person ? agent.display_name || '' : managed ? 'Runs inside Agent Hub'
-    : agent.metadata?.removed_at || agent.metadata?.retired_at ? 'Removed from Agent Hub' : 'Runs in its own app');
+  setText('kitchenSub', person ? agent.display_name || '' : managed ? 'Runs inside Utazora'
+    : agent.metadata?.removed_at || agent.metadata?.retired_at ? 'Removed from Utazora' : 'Runs in its own app');
   keepTyping($('kitchenBody'), () => patchHtml('kitchenBody', renderKitchenInspector({
     agent, managed, reach: state.reachability?.agents?.find((r) => r.id === agent.id) || null, providerInfo: snap.info,
     claims: state.boardClaims.length ? state.boardClaims : state.claims,
@@ -6188,11 +6193,11 @@ async function mutateExternalAgent(agentId, channel, reqFn, okMsgFn, variant) {
 }
 const removeExternalAgent = (id, channel = null) => mutateExternalAgent(
   id, channel, (ch) => delJson(`/api/agents/${encodeURIComponent(id)}${ch ? `?channel=${encodeURIComponent(ch)}` : ''}`),
-  (res) => res.mode === 'channel' ? `Removed @${id} from #${res.channel}` : `Removed @${id} from Hub${res.revoked_tokens ? ` (${res.revoked_tokens} token${res.revoked_tokens === 1 ? '' : 's'} revoked)` : ''}`, 'info',
+  (res) => res.mode === 'channel' ? `Removed @${id} from #${res.channel}` : `Removed @${id} from this room${res.revoked_tokens ? ` (${res.revoked_tokens} token${res.revoked_tokens === 1 ? '' : 's'} revoked)` : ''}`, 'info',
 );
 const restoreExternalAgent = (id, channel = null) => mutateExternalAgent(
   id, channel, (ch) => postJson(`/api/agents/${encodeURIComponent(id)}/restore`, ch ? { channel: ch } : {}),
-  (_res, ch) => (ch ? `Restored @${id} in #${ch}` : `Restored @${id} to Hub`), 'success',
+  (_res, ch) => (ch ? `Restored @${id} in #${ch}` : `Restored @${id} to this room`), 'success',
 );
 
 /** `refresh` loads new data into open details and leaves the other panels alone. */
@@ -6412,7 +6417,7 @@ async function loadPublicConfig() {
     if (cfg.version) applyVersionBadge(cfg.version);
     renderWorkspaceBar();
     updateDocumentTitle();
-    setText('hubNameEl', cfg.hubName || 'Agent Hub');
+    showHubName(cfg.hubName);
     const hasSaved = Boolean(window.localStorage.getItem(WORKSPACE_MODE_STORAGE_KEY));
     applyWorkspaceMode(loadWorkspaceMode(window.localStorage, { preset: state.publicConfig.preset }), { persist: !hasSaved, silent: true });
     setHidden('bridgeFooterRow', !cfg.bridgeEnabled);
@@ -6973,7 +6978,7 @@ function connectSSE() {
   });
   es.addEventListener('settings_updated', (ev) => {
     const d = safeJson(ev);
-    if (d?.effective) { state.publicConfig = { ...state.publicConfig, ...d.effective }; setText('hubNameEl', state.publicConfig.hubName || 'Agent Hub'); updateDocumentTitle(); }
+    if (d?.effective) { state.publicConfig = { ...state.publicConfig, ...d.effective }; showHubName(state.publicConfig.hubName); updateDocumentTitle(); }
     if (d?.settings && state.settingsData) {
       state.settingsData.settings = d.settings;
       if (d.effective) state.settingsData.effective = d.effective;
@@ -7160,7 +7165,7 @@ function connectSSE() {
     state.offlineGraceTimer = setTimeout(() => {
       if (!state.es || state.es.readyState !== EventSource.OPEN) {
         setConnectionState('offline', 'Reconnecting…');
-        setText('reconnectBannerText', 'Connection lost. Reconnecting to Agent Hub…');
+        setText('reconnectBannerText', 'Connection lost. Reconnecting to Utazora…');
         setHidden('reconnectBanner', false);
       }
     }, 2000);
@@ -8016,7 +8021,7 @@ async function applyConnectAllDetected() {
     const connected = results.filter((r) => ['created', 'updated', 'unchanged'].includes(r?.status));
     const failed = results.filter((r) => r?.error).map((r) => `${r.label || r.client}: ${r.error}`);
     const count = new Set(connected.map((r) => r.client)).size; // one result per settings file, and an app can have two
-    const summary = `Added Agent Hub to ${count} ${count === 1 ? 'app' : 'apps'}`;
+    const summary = `Added Utazora to ${count} ${count === 1 ? 'app' : 'apps'}`;
     if (failed.length) showToast(`${count ? `${summary}. ` : ''}Not set up: ${failed.join('; ')}`, 'error', 6000);
     else showToast(`${summary}${connected.some((r) => r.backup) ? ' (backups saved)' : ''}`, 'success', 3500);
     await loadSetupClients({ keepApplyResult: false });
@@ -8207,7 +8212,7 @@ async function handleWebPushAction(action) {
       } else {
         const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
         if (perm !== 'granted') {
-          state.webPushStatusMsg = 'This browser blocks notifications for Agent Hub. Allow them in its site settings.';
+          state.webPushStatusMsg = 'This browser blocks notifications for Utazora. Allow them in its site settings.';
           showToast(state.webPushStatusMsg, 'error', 4000);
         } else {
           const reg = await navigator.serviceWorker.ready;
@@ -9311,7 +9316,7 @@ function buildPaletteItems(query) {
     { group: 'Settings', icon: isDark ? 'sun' : 'moon', label: isDark ? 'Switch to light theme' : 'Switch to dark theme', keywords: 'dark light color appearance', run: () => applyTheme(isDark ? 'light' : 'dark') },
     { group: 'Settings', icon: 'zap', label: 'Keyboard shortcuts & slash commands', shortcut: '?', keywords: 'help keys', run: () => openShortcutsDialog() },
     { group: 'Settings', icon: 'chat', label: 'Give feedback', meta: '/feedback', keywords: 'report bug suggest feature issue github problem', run: openFeedbackDialog },
-    { group: 'Settings', icon: 'info', label: 'About Agent Hub', meta: state.serverVersion ? `v${state.serverVersion}` : '', keywords: 'version diagnostics updates license', run: () => openAboutDialog() },
+    { group: 'Settings', icon: 'info', label: 'About Utazora', meta: state.serverVersion ? `v${state.serverVersion}` : '', keywords: 'version diagnostics updates license', run: () => openAboutDialog() },
   ];
 
   if (seqJump != null) return rawItems.slice(0, 1).map((it) => ({ ...it, matchIndices: [] }));
@@ -9521,7 +9526,7 @@ function renderSettingsModal() {
   const data = state.settingsData || { settings: {}, effective: state.publicConfig, dbStats: {}, backups: [] };
   if (isGeneral) {
     // The default value shows only until somebody types, so an update from elsewhere does not overwrite that.
-    if ($('setHubName')) $('setHubName').defaultValue = data.settings?.hubName || data.effective?.hubName || state.publicConfig.hubName || 'Agent Hub';
+    if ($('setHubName')) $('setHubName').defaultValue = data.settings?.hubName || data.effective?.hubName || state.publicConfig.hubName || 'Utazora';
     if ($('setDefaultHuman')) $('setDefaultHuman').defaultValue = data.settings?.defaultHuman || data.effective?.defaultHuman || state.publicConfig.defaultHuman || 'human';
     if (state.serverVersion) setText('settingsAboutVersion', `v${state.serverVersion}`);
     return;
@@ -9677,7 +9682,7 @@ function bindSettingsDialog() {
       const res = await patchJson('/api/settings', { hubName: $('setHubName').value.trim(), defaultHuman: $('setDefaultHuman').value.trim() });
       if (state.settingsData) Object.assign(state.settingsData, { settings: res.settings, effective: res.effective });
       state.publicConfig = { ...state.publicConfig, ...res.effective };
-      setText('hubNameEl', state.publicConfig.hubName || 'Agent Hub');
+      showHubName(state.publicConfig.hubName);
       updateDocumentTitle();
       renderSettingsModal();
       $('settingsGeneralForm').reset();
@@ -10849,12 +10854,12 @@ function bindEvents() {
       });
       if (!ghosts.length) return showToast('No offline agents to remove.', 'info', 2200);
       const names = ghosts.slice(0, 6).map((a) => `@${a.id}`).join(', ') + (ghosts.length > 6 ? ` +${ghosts.length - 6} more` : '');
-      if (!window.confirm(`Remove ${plural(ghosts.length, 'offline agent')} from Agent Hub? ${names}\n\nYou can restore them from “You and retired agents”.`)) return;
+      if (!window.confirm(`Remove ${plural(ghosts.length, 'offline agent')} from Utazora? ${names}\n\nYou can restore them from “You and retired agents”.`)) return;
       await withBtnBusy(b, async () => {
         for (const g of ghosts) await delJson(`/api/agents/${encodeURIComponent(g.id)}`);
         await loadOverview();
         await loadReachability().catch(() => {});
-        showToast(`Removed ${plural(ghosts.length, 'offline agent')} from Agent Hub`, 'success', 2800);
+        showToast(`Removed ${plural(ghosts.length, 'offline agent')} from Utazora`, 'success', 2800);
       });
     },
     '[data-kick-agent]': (b) => setChannelMember(b.dataset.kickAgent, 'kick', composerChannel(), { triggerBtn: b }),
@@ -11344,13 +11349,13 @@ function bindEvents() {
     setText('authErr', '');
     try {
       const res = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok }) });
-      if (res.status === 401) throw new Error('That token does not unlock this Hub. Choose the file for this copy of Agent Hub, or reopen its desktop shortcut.');
-      if (!res.ok) throw new Error('Agent Hub could not sign you in. Please try again.');
+      if (res.status === 401) throw new Error('That token does not unlock this room. Choose the file for this copy of Utazora, or reopen its desktop shortcut.');
+      if (!res.ok) throw new Error('Utazora could not sign you in. Please try again.');
       $('tokenInput').value = '';
       $('authDialog').close();
       await bootstrap();
     } catch (err) {
-      setText('authErr', err instanceof TypeError ? 'Could not reach Agent Hub. Reopen the app and try again.' : err.message);
+      setText('authErr', err instanceof TypeError ? 'Could not reach Utazora. Reopen the app and try again.' : err.message);
     }
   }
   onClick('authChooseFile', () => $('authFile').click());
@@ -11358,7 +11363,7 @@ function bindEvents() {
     const file = $('authFile').files[0];
     $('authFile').value = '';
     if (!file) return;
-    if (file.name.toLowerCase() !== 'secret.token' || file.size > 4096) return setText('authErr', 'Choose the file named secret.token in this Hub’s data folder.');
+    if (file.name.toLowerCase() !== 'secret.token' || file.size > 4096) return setText('authErr', 'Choose the file named secret.token in this room’s data folder.');
     try { await signIn((await file.text()).trim()); } catch { setText('authErr', 'Could not read that file. Choose it again or paste your token.'); }
   });
   on('authForm', 'submit', (e) => { e.preventDefault(); signIn($('tokenInput').value.trim()); });
@@ -11570,10 +11575,10 @@ async function bootstrap(attempt = 1) {
       return;
     }
     if (attempt < 3) {
-      if (banner && bannerText) { bannerText.textContent = `Connecting to local Agent Hub (attempt ${attempt + 1}/3)…`; banner.classList.remove('hidden'); }
+      if (banner && bannerText) { bannerText.textContent = `Connecting to local Utazora (attempt ${attempt + 1}/3)…`; banner.classList.remove('hidden'); }
       setTimeout(() => bootstrap(attempt + 1), 400 * Math.pow(2, attempt - 1));
     } else if (banner && bannerText) {
-      bannerText.textContent = 'Could not reach local Agent Hub server. Make sure the server is running and retry.';
+      bannerText.textContent = 'Could not reach local Utazora server. Make sure the server is running and retry.';
       banner.classList.remove('hidden');
       setConnectionState('offline', 'Server unreachable');
     }
@@ -11586,7 +11591,7 @@ function initPwaSupport() {
   let deferredPrompt = null;
   const btn = $('installPwaBtn');
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; btn?.classList.remove('hidden'); });
-  window.addEventListener('appinstalled', () => { deferredPrompt = null; btn?.classList.add('hidden'); showToast('Agent Hub installed as a standalone app', 'success'); });
+  window.addEventListener('appinstalled', () => { deferredPrompt = null; btn?.classList.add('hidden'); showToast('Utazora installed as a standalone app', 'success'); });
   onClick(btn, async () => {
     if (!deferredPrompt) return;
     deferredPrompt.prompt();

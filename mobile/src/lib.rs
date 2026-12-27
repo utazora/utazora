@@ -25,7 +25,7 @@ pub struct RoomOrigin {
 impl RoomOrigin {
     pub fn from_url(url: &tauri::Url) -> Result<Self, &'static str> {
         if !matches!(url.scheme(), "http" | "https") {
-            return Err("Only http:// and https:// Agent Hub rooms are supported.");
+            return Err("Only http:// and https:// Utazora rooms are supported.");
         }
         let Some(host) = url.host_str() else {
             return Err("Room URL is missing a host.");
@@ -118,7 +118,7 @@ fn open_external_url(app: &AppHandle, url: &tauri::Url) {
     let target = url.as_str().to_owned();
     std::thread::spawn(move || {
         if app.opener().open_url(target, None::<&str>).is_err() {
-            eprintln!("Agent Hub Mobile could not open an external link");
+            eprintln!("Utazora Mobile could not open an external link");
         }
     });
 }
@@ -209,7 +209,7 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Agent Hub Mobile could not open its window");
+        .expect("Utazora Mobile could not open its window");
 }
 
 #[cfg(test)]

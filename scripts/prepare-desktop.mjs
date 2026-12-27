@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderIconPng } from './build-icons.mjs';
+import { iconPng } from './build-icons.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const desktop = path.join(root, 'desktop');
@@ -15,8 +15,8 @@ fs.copyFileSync(path.join(root, 'launcher/agent-hub.ico'), path.join(icons, 'ico
 
 // Pack native PNG representations into macOS ICNS: ic07 (128px), ic08 (256px), ic09 (512px).
 const icnsEntries = [
-  ['ic07', renderIconPng(128)],
-  ['ic08', renderIconPng(256)],
+  ['ic07', iconPng(128)],
+  ['ic08', iconPng(256)],
   ['ic09', png512],
 ];
 const chunks = icnsEntries.map(([type, data]) => {
@@ -32,3 +32,4 @@ icnsHeader.writeUInt32BE(totalLength, 4);
 fs.writeFileSync(path.join(icons, 'icon.icns'), Buffer.concat([icnsHeader, ...chunks]));
 
 fs.copyFileSync(path.join(root, 'src/public/favicon.svg'), path.join(desktop, 'welcome/mark.svg'));
+fs.copyFileSync(path.join(root, 'src/public/assets/wordmark.svg'), path.join(desktop, 'welcome/wordmark.svg'));

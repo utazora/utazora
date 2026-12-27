@@ -1,5 +1,5 @@
 /**
- * Agent Hub v3.0 — Wave 2 Slice A Verification Suite
+ * Utazora v3.0 — Wave 2 Slice A Verification Suite
  * Covers: Desktop 5ms HMAC proof + PID write race fix + EADDRINUSE exit 1,
  * backward-compatible SQLite migrations + workspace-scoped claims + run pruning,
  * Git inspector/write/PR/checkpoints/rewind, worktree bind/fork/compact,
@@ -57,7 +57,7 @@ function rmSafe(dir) {
 function initTempGitRepo(dir) {
   execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
   execFileSync('git', ['config', 'user.email', 'test@agent-hub.local'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Agent Hub Test'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Utazora Test'], { cwd: dir, stdio: 'ignore' });
   fs.writeFileSync(path.join(dir, 'README.md'), '# Test Repo\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'app.js'), 'export const version = 1;\n', 'utf8');
   fs.writeFileSync(

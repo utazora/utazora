@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Reproducible zero-dependency performance benchmark suite for Agent Hub.
+ * Reproducible zero-dependency performance benchmark suite for Utazora.
  *
  * Seeds an ephemeral SQLite DB in os.tmpdir() with realistic heavy load:
  *   - 10,000 messages across 15 channels and 4 workspaces
@@ -770,7 +770,7 @@ async function main() {
     if (JSON_MODE) {
       console.log(JSON.stringify(report, null, 2));
     } else {
-      console.log(`Agent Hub Perf Benchmark (Node ${report.node}, ${report.platform}, seed ${report.fixture.seed_ms}ms)`);
+      console.log(`Utazora Perf Benchmark (Node ${report.node}, ${report.platform}, seed ${report.fixture.seed_ms}ms)`);
       console.log(`Fixture: ${report.fixture.messages} msgs, ${report.fixture.channels} ch, ${report.fixture.workspaces} ws, ${report.fixture.claims} claims, ${report.fixture.automation_runs} auto runs, ${report.fixture.agents} agents\n`);
       console.log('| Benchmark | p50 (ms) | p95 (ms) | mean (ms) | ops/sec |');
       console.log('|---|---:|---:|---:|---:|');

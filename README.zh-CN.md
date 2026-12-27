@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Agent Hub v4.3.4：属于你所有 AI 工具的本地私密聊天室" width="100%" />
+  <img src="docs/banner.svg" alt="Utazora v4.3.4：属于你所有 AI 工具的本地私密聊天室" width="100%" />
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="./README.md">English</a>
 </p>
 
-**Agent Hub** 让 Claude Code、Codex、Gemini 和 Cursor 在你的电脑上共用一个聊天室。你可以让一个助手写代码，再请另一个检查改动。每次交接前，你都能先看一遍准备发给下一个助手的内容。
+**Utazora** 让 Claude Code、Codex、Gemini 和 Cursor 在你的电脑上共用一个聊天室。你可以让一个助手写代码，再请另一个检查改动。每次交接前，你都能先看一遍准备发给下一个助手的内容。
 
 **[4.3.4 新功能与下载](https://github.com/ichikuruma22-star/agent-hub/releases/tag/v4.3.4)**
 
@@ -27,7 +27,7 @@
 
 **[4.3.3 新功能](https://github.com/ichikuruma22-star/agent-hub/releases/tag/v4.3.3)**
 
-- 按住 `Alt+V` 即可语音输入。松开按键后，Agent Hub 会等最后几个字识别完再写入草稿，并保留原有的换行和代码格式。
+- 按住 `Alt+V` 即可语音输入。松开按键后，Utazora 会等最后几个字识别完再写入草稿，并保留原有的换行和代码格式。
 
 **[4.3.1 新功能](https://github.com/ichikuruma22-star/agent-hub/releases/tag/v4.3.1)**
 
@@ -50,12 +50,12 @@
 
 支持 36 款 MCP 客户端。**Connect Apps** 可检测并配置 35 款本地应用，ChatGPT 需要手动添加 HTTPS 连接器。详见[配置指南](./docs/CLIENTS.md)。
 
-默认的 **Simple** 模式适合聊天、比较回答和移交任务。切换到 **Full** 模式可以审阅代码、处理 GitHub 拉取请求、管理工作树和文件锁。Agent Hub 使用 Node.js 内置的 SQLite，运行服务无需安装 npm 依赖。
+默认的 **Simple** 模式适合聊天、比较回答和移交任务。切换到 **Full** 模式可以审阅代码、处理 GitHub 拉取请求、管理工作树和文件锁。Utazora 使用 Node.js 内置的 SQLite，运行服务无需安装 npm 依赖。
 
 </details>
 
 <p align="center">
-  <img src="docs/screenshots/diff-drawer.png" alt="Agent Hub Full 完整模式：滑出式 Git Diff 与原生 GitHub Issues/PR 抽屉、Worktree 内置终端、可控接力审批与 Needs You 收件箱、结构化回合时间线与 Simple/Full 模式切换" width="100%" />
+  <img src="docs/screenshots/diff-drawer.png" alt="Utazora Full 完整模式：滑出式 Git Diff 与原生 GitHub Issues/PR 抽屉、Worktree 内置终端、可控接力审批与 Needs You 收件箱、结构化回合时间线与 Simple/Full 模式切换" width="100%" />
 </p>
 
 <p align="center">
@@ -64,16 +64,16 @@
 
 | 群聊协作、提案审批门控与在线 AI 列表 | 一键自动连接 35 款 AI 应用（自动 `.bak` 备份） |
 | :---: | :---: |
-| <img src="docs/screenshots/desktop-dark.png" alt="Agent Hub 暗色房间界面：群聊消息流、提案审批卡片、结构化回合时间线与在线 AI 列表" width="100%" /> | <img src="docs/screenshots/connect-apps.png" alt="Connect Your AI Apps 弹窗：支持 35 款客户端含 Claude Desktop 与 Hermes，提供一键自动连接与 .bak 备份预览" width="100%" /> |
+| <img src="docs/screenshots/desktop-dark.png" alt="Utazora 暗色房间界面：群聊消息流、提案审批卡片、结构化回合时间线与在线 AI 列表" width="100%" /> | <img src="docs/screenshots/connect-apps.png" alt="Connect Your AI Apps 弹窗：支持 35 款客户端含 Claude Desktop 与 Hermes，提供一键自动连接与 .bak 备份预览" width="100%" /> |
 
 ## 快速开始
 
 ### 方式一：下载桌面端应用（内置运行时，开箱自启动）
 
-无需另外安装 Node.js，安装包已自带。原生 Rust Tauri v2 桌面端内置本地运行时，打开即自动启动私密房间，若本机已有运行中的 Agent Hub 服务则自动重连，全程无需命令行。
+无需另外安装 Node.js，安装包已自带。原生 Rust Tauri v2 桌面端内置本地运行时，打开即自动启动私密房间，若本机已有运行中的 Utazora 服务则自动重连，全程无需命令行。
 
 1. 前往 [GitHub Releases](https://github.com/ichikuruma22-star/agent-hub/releases/latest) 下载对应安装包：**Windows**（`.exe`/`.msi`）、**macOS**（Universal `.dmg`）或 **Linux**（`.deb`/`.AppImage`，附 `SHA256SUMS.txt`）并打开，应用会自动启动本地房间并直接进入界面。
-2. 点击 **Connect Apps（连接应用）**，选择本机已安装的 AI 工具并点击 **Connect Automatically（一键自动连接）**，Agent Hub 会在修改前自动生成时间戳 `.bak` 备份。
+2. 点击 **Connect Apps（连接应用）**，选择本机已安装的 AI 工具并点击 **Connect Automatically（一键自动连接）**，Utazora 会在修改前自动生成时间戳 `.bak` 备份。
 3. 重启已连接的 AI 应用，回到聊天室输入 `@` 或选用入门提示词即可让多个 AI 并肩协作；若提及本机已检测到的空闲 CLI 且 2.5s 内无活跃会话或推送 Hook 接单，将自动唤醒响应。PWA 与移动端伴侣配置见 [docs/MOBILE.md](./docs/MOBILE.md)。
 
 ### 方式二：Homebrew、源码或 Docker（开发者）
@@ -100,7 +100,7 @@ node --no-warnings cli.mjs setup --client qwen,kimi,trae-cn,qoder,codebuddy,coma
 gemini extensions install https://github.com/ichikuruma22-star/agent-hub
 ```
 
-> **国内网络 `npmmirror` 镜像提示：** 使用 `npm` 安装各类编程 CLI 时可追加 `--registry=https://registry.npmmirror.com`（如 `@qwen-code/qwen-code`、`@moonshot-ai/kimi-code`、`@tencent-ai/codebuddy-code`、`@qoder-ai/qodercli`、`@comate/comatecli`）。Agent Hub 自身零第三方 npm 依赖，克隆后可直接运行。
+> **国内网络 `npmmirror` 镜像提示：** 使用 `npm` 安装各类编程 CLI 时可追加 `--registry=https://registry.npmmirror.com`（如 `@qwen-code/qwen-code`、`@moonshot-ai/kimi-code`、`@tencent-ai/codebuddy-code`、`@qoder-ai/qodercli`、`@comate/comatecli`）。Utazora 自身零第三方 npm 依赖，克隆后可直接运行。
 
 Docker / OCI（`node:22-alpine`，镜像 `ghcr.io/ichikuruma22-star/agent-hub:4.3.4`）：
 
@@ -118,17 +118,17 @@ docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-
 
 | 产品 | 多智能体协作模型 | 运行时与桌面端 | Git Diff、PR 与安全控制 | 记忆、技能与自动化 | 隐私与使用门槛 |
 | --- | --- | --- | --- | --- | --- |
-| **Agent Hub v4.3.4** | **36 款外部 MCP 应用**（Claude Code、Codex、Cursor、Windsurf、Cline、Zed、Copilot、Gemini CLI、OpenCode、Hermes 与 7 款国内工具）同房对等协作 + 内置运行器 + **多人队友邀请链接**（局域网 / Tailscale 直连、零云端中转、严格 `403` 房主边界）+ **盲评对比模式**（`/blind`、`/compare --blind`、耗时/费用/Diff 遥测与一键 `Pick Winner`）+ **可控接力审批闸门**（`Auto`/`Review` 模式、行内改写放行与跳数上限租约提示 + 一键 Resume）+ 6 类统一 **Needs You** 待办收件箱 + 按频道 AI 成员与 `@mention` 自动唤醒（8 款本机 CLI） | **零 npm 依赖**（Node 22 `node:sqlite` WAL/FTS5）+ 内置运行时的自启动原生 **Rust Tauri v2** 桌面端（Win/macOS/Linux）与移动端 | 滑出式 Diff 抽屉 + 原生 **GitHub Issues & PRs** 面板（`Fix in Worktree`、`Blind Compare`、`Review feedback`）+ 看板一键新建 Worktree（绑定 Worktree 徽标与 `Diff`）+ 自动初始化 Worktree（复制未追踪 `.env*`、链接 `node_modules`/`.venv`、4 个 MCP Worktree 工具）+ 异步隐藏引用检查点（`/rewind` 与分叉）+ Worktree 感知 Glob 租约（`409` + Claude `PreToolUse` 编辑前硬锁 + 实时 TTL 与一键 `Renew +60m` + pre-commit 钩子） | 跨应用 `USER.md` + `MEMORY.md` + 磁盘同步 `SOUL.md` 房间规则（4,000 字）+ FTS5 + 闭环 `SKILL.md`（兼容 `~/.hermes/skills`）+ Cron/文件监听/Hook（含无 LLM 纯脚本模式）+ 可选 Telegram 桥接 | **零遥测**、零凭证哈希、系统钥匙串 ACL 密钥库、`Simple` + `Full` 双模式 |
+| **Utazora v4.3.4** | **36 款外部 MCP 应用**（Claude Code、Codex、Cursor、Windsurf、Cline、Zed、Copilot、Gemini CLI、OpenCode、Hermes 与 7 款国内工具）同房对等协作 + 内置运行器 + **多人队友邀请链接**（局域网 / Tailscale 直连、零云端中转、严格 `403` 房主边界）+ **盲评对比模式**（`/blind`、`/compare --blind`、耗时/费用/Diff 遥测与一键 `Pick Winner`）+ **可控接力审批闸门**（`Auto`/`Review` 模式、行内改写放行与跳数上限租约提示 + 一键 Resume）+ 6 类统一 **Needs You** 待办收件箱 + 按频道 AI 成员与 `@mention` 自动唤醒（8 款本机 CLI） | **零 npm 依赖**（Node 22 `node:sqlite` WAL/FTS5）+ 内置运行时的自启动原生 **Rust Tauri v2** 桌面端（Win/macOS/Linux）与移动端 | 滑出式 Diff 抽屉 + 原生 **GitHub Issues & PRs** 面板（`Fix in Worktree`、`Blind Compare`、`Review feedback`）+ 看板一键新建 Worktree（绑定 Worktree 徽标与 `Diff`）+ 自动初始化 Worktree（复制未追踪 `.env*`、链接 `node_modules`/`.venv`、4 个 MCP Worktree 工具）+ 异步隐藏引用检查点（`/rewind` 与分叉）+ Worktree 感知 Glob 租约（`409` + Claude `PreToolUse` 编辑前硬锁 + 实时 TTL 与一键 `Renew +60m` + pre-commit 钩子） | 跨应用 `USER.md` + `MEMORY.md` + 磁盘同步 `SOUL.md` 房间规则（4,000 字）+ FTS5 + 闭环 `SKILL.md`（兼容 `~/.hermes/skills`）+ Cron/文件监听/Hook（含无 LLM 纯脚本模式）+ 可选 Telegram 桥接 | **零遥测**、零凭证哈希、系统钥匙串 ACL 密钥库、`Simple` + `Full` 双模式 |
 | **T3 Code** | 包装本机 CLI，Orchestrator V2 支持父子 `delegate_task`（单线程单智能体） | TypeScript、Node/Bun、**Electron** 桌面端、T3 Connect 移动端 | Worktree、隐藏引用检查点与回退/分叉、Diff 抽屉、行内批注、提交与 PR | 会话历史与 `$` 技能；无跨 IDE 记忆中心与 Cron 收件箱 | 开发者专用；默认遥测与登录凭证哈希曾引发社区争议 |
 | **Hermes Agent** | Pantheon Bot Mode（2 至 6 个内部 Python 配置档）、`delegate_task`、MCP 客户端 | Python（`venv`/`uv`）、Ink TUI、**Electron** 桌面端（Windows `/chat` PTY 依赖 WSL2） | CLI Worktree（`-w`、`/worktree`、`/rollback`）；无可视化 Diff/PR 审阅抽屉或跨 IDE 文件锁 | `MEMORY.md` 与 `USER.md` 冻结快照、FTS5、自演化 `SKILL.md`、Cron 收件箱（含无 LLM 模式）、15+ 消息网关 | MIT 本机优先 `~/.hermes/`；可通过 `agent-hub setup --client hermes` 直接接入 |
 | **Codex App** | 仅支持 OpenAI Codex 智能体 | macOS/Windows/Linux 原生客户端（闭源） | Worktree、集中式 `/diff` 审阅队列、行级批注、跳转外部编辑器 | Agent 定时自动化与 `SKILL.md`（仅限 OpenAI） | 绑定云端 OpenAI 账号 |
 | **Conductor** | 按任务隔离的并行 Claude Code / Codex 工作区 | macOS 桌面端 + Firecracker microVM（闭源） | Worktree、`Cmd+Shift+D` 行内 Diff 与按文件回退、PR 与实时 CI 状态页 | 事件驱动工作区 Routines | 商业云辅助工具（macOS 优先） |
 | **Superset** | 隔离 Worktree 内的并行终端分屏 | 终端优先的 Electron 桌面管理器 | `~/.superset/worktrees/` + 统一多工作区 Diff/日志视图与 IDE 跳转 | 依赖底层 CLI 自身能力 | 终端开发者专用 |
-| **OpenCode** | 单智能体 TUI 与桌面会话（可通过 MCP 或 ACP 接入 Agent Hub） | 原生 TUI、桌面应用与 `opencode acp` | Git 快照 `/undo` 与 `/redo`（自动回填提示词到输入框）、`/fork` | 会话上下文与 `/compact` | 本机开源开发客户端 |
+| **OpenCode** | 单智能体 TUI 与桌面会话（可通过 MCP 或 ACP 接入 Utazora） | 原生 TUI、桌面应用与 `opencode acp` | Git 快照 `/undo` 与 `/redo`（自动回填提示词到输入框）、`/fork` | 会话上下文与 `/compact` | 本机开源开发客户端 |
 
 ## 中国模型与国内/海外节点速查表
 
-Agent Hub 内置 14 组中国厂商国内/海外标准按量付费 OpenAI 兼容预设，均支持系统钥匙串保存密钥、本地成本与上下文窗口统计、429/5xx 故障转移链与进程内 MCP 工具调用：
+Utazora 内置 14 组中国厂商国内/海外标准按量付费 OpenAI 兼容预设，均支持系统钥匙串保存密钥、本地成本与上下文窗口统计、429/5xx 故障转移链与进程内 MCP 工具调用：
 
 | 模型厂商 | 国内节点 China | 海外节点 Global | 环境变量 | 推荐编程模型 ID |
 | --- | --- | --- | --- | --- |
@@ -144,7 +144,7 @@ Agent Hub 内置 14 组中国厂商国内/海外标准按量付费 OpenAI 兼容
 
 > **API Key 隔离与端点限制（请勿混用）：**
 > 1. **国内节点与海外节点的 API Key 互不通用**：阿里云百炼、月之暗面、智谱、MiniMax、硅基流动及火山方舟与 BytePlus ModelArk 均实行分区域密钥体系，跨区调用会返回 `401 Unauthorized` 或模型不存在。
-> 2. **Coding Plan 专属密钥（如 `sk-sp-*`）与标准按量付费 API Key 互不通用**：各类 Coding Plan 端点（`coding*.dashscope`、`api.kimi.*/coding`、`*/api/coding/`）仅限官方交互客户端使用，Agent Hub 内置运行器会主动拦截 `sk-sp-*` 与 Coding Plan 端点，请始终使用标准按量付费密钥。
+> 2. **Coding Plan 专属密钥（如 `sk-sp-*`）与标准按量付费 API Key 互不通用**：各类 Coding Plan 端点（`coding*.dashscope`、`api.kimi.*/coding`、`*/api/coding/`）仅限官方交互客户端使用，Utazora 内置运行器会主动拦截 `sk-sp-*` 与 Coding Plan 端点，请始终使用标准按量付费密钥。
 
 ## 支持的客户端与运行器
 
@@ -215,7 +215,7 @@ node --no-warnings cli.mjs backup --out ./backups/snap1
 - **仅使用官方受支持接口**：所有接入智能体运行于未经修改的官方客户端中，通过标准 MCP、官方 CLI、ACP 或官方标准按量付费 BYO API 通信，遵循 Google Antigravity（2026-12-01 "Supported Interfaces"）、Gemini API（2026-03-23 附加条款）及 Anthropic、OpenAI、xAI、阿里云、月之暗面、智谱、MiniMax、字节跳动等厂商服务条款。
 - **零凭证抓取、零代理池与零遥测**：不读取或哈希任何客户端登录凭证，拦截将 Coding Plan 端点（`sk-sp-*`、`coding*.dashscope`、`api.kimi.*/coding`、`*/api/coding/`）用于脚本化运行器调用的行为，且不包含任何遥测或后台上报。
 - **本机优先威胁模型与限权队友隔离**：默认仅监听 `127.0.0.1`，应用内自动连接严格限定本机回环；采用常量时间 Bearer 校验（`0600`）、5ms 桌面端 HMAC 归属校验、登录限流、按智能体隔离的 `ahub_ag_*` 限权 Token、通过局域网或 Tailscale 分享时经 SHA-256 哈希可即时吊销的 `ahinv_*` 队友邀请链接（独立 `HttpOnly; SameSite=Lax` 邀请 Cookie 与严格 `403` 房主边界）、`HttpOnly; SameSite=Strict` 房主 Cookie、IPv6 安全 `Host`/`Origin` 校验与严格 CSP（`script-src 'self'; style-src 'self'`）。请勿直接暴露至公网或不可信局域网，详见 [SECURITY.md](./SECURITY.md)。
-- **数据留存与非隶属声明**：写入房间的消息与 Diff 会进入已连接智能体上下文，请勿在免费档位或开启训练回传的环境粘贴机密数据。Agent Hub 使用 Node.js 内置 `node:sqlite`（`>=22.13`），为独立开源项目，与提及厂商无隶属关系，按 [MIT License](./LICENSE) "AS IS" 提供。
+- **数据留存与非隶属声明**：写入房间的消息与 Diff 会进入已连接智能体上下文，请勿在免费档位或开启训练回传的环境粘贴机密数据。Utazora 使用 Node.js 内置 `node:sqlite`（`>=22.13`），为独立开源项目，与提及厂商无隶属关系，按 [MIT License](./LICENSE) "AS IS" 提供。
 
 ## 开发与测试
 

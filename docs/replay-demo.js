@@ -105,7 +105,7 @@
       $('#events').append(element('li', '', row[2]));
     });
     if (!log.childElementCount) {
-      const empty = names[filter] + ' hasn’t replied. Select Agent Hub to see the whole room.';
+      const empty = names[filter] + ' hasn’t replied. Select Utazora to see the whole room.';
       log.append(element('p', 'empty', empty));
       $('#events').append(element('li', '', empty));
     }
@@ -285,7 +285,7 @@
       select('[data-shot]', button);
       shot.href = 'screenshots/' + button.dataset.shot + '.png';
       shot.querySelector('img').src = shot.href;
-      shot.querySelector('img').alt = button.querySelector('span').textContent.trim() + ' in Agent Hub';
+      shot.querySelector('img').alt = button.querySelector('span').textContent.trim() + ' in Utazora';
     });
   }
 

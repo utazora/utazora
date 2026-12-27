@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Do-nothing stdio JSON-RPC MCP server used to shadow forbidden user Agent Hub MCP entries in Claude.
+// Do-nothing stdio JSON-RPC MCP server used to shadow forbidden user Utazora MCP entries in Claude.
 const shadowIdx = process.argv.indexOf('--shadow');
 const name = (shadowIdx >= 0 ? process.argv[shadowIdx + 1] : '') || 'shadowed';
 const onPipeErr = (err) => { if (err?.code === 'EPIPE') process.exit(0); };
@@ -23,7 +23,7 @@ process.stdin.on('data', (chunk) => {
         protocolVersion: msg.params?.protocolVersion || '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: `agent-hub-shadow:${name}`, version: '1' },
-        instructions: `The user's MCP server "${name}" is switched off for this managed agent by Agent Hub.`,
+        instructions: `The user's MCP server "${name}" is switched off for this managed agent by Utazora.`,
       };
     } else if (msg.method === 'tools/list') reply.result = { tools: [] };
     else if (msg.method === 'ping') reply.result = {};

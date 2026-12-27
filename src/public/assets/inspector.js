@@ -28,7 +28,7 @@ function normalizeTrace(raw) {
 
 export function renderMcpInspector(traces = [], filter = { query: '', agent: 'all' }) {
   const list = (Array.isArray(traces) ? traces : []).map(normalizeTrace);
-  if (!list.length) return '<div class="empty-state compact"><p>No calls yet. Every call a connected app makes to Agent Hub shows up here.</p></div>';
+  if (!list.length) return '<div class="empty-state compact"><p>No calls yet. Every call a connected app makes to Utazora shows up here.</p></div>';
   const activeAgent = String(filter?.agent || 'all'), activeLower = activeAgent.toLowerCase();
   const query = String(filter?.query || '').trim(), qLower = query.toLowerCase();
   const agents = [...new Set(list.map((t) => t.agent).filter(Boolean))].sort((a, b) => a.localeCompare(b));

@@ -704,7 +704,7 @@ export async function mergeWorktree(
 export async function removeWorktree(repoHint, rawId, { force = false, forceBranchDelete = false } = {}, { env = process.env, dataDir = '' } = {}) {
   const { id, listing, wt } = await resolveWorktree(repoHint, rawId, { env, dataDir });
   if (wt.is_main) throw statusError(400, 'Cannot delete the main worktree');
-  if (!wt.managed) throw statusError(403, `Only Agent Hub managed worktrees (${WORKTREE_DIR_NAME}/ or runner worktrees) can be removed`);
+  if (!wt.managed) throw statusError(403, `Only Utazora managed worktrees (${WORKTREE_DIR_NAME}/ or runner worktrees) can be removed`);
   if (wt.dirty_count > 0 && !force) throw statusError(409, `Worktree '${id}' has ${wt.dirty_count} uncommitted change(s); commit them or pass force=true`);
 
   // Detach bootstrap links (NTFS junctions / dir symlinks to the main checkout's node_modules,

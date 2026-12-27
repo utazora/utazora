@@ -1,5 +1,5 @@
 // Built-in cross-platform RAM Guard: monitors host physical RAM, Windows commit / Linux cgroup
-// headroom, Agent Hub RSS, headless browser CDP, and managed agent process trees. Automatically
+// headroom, Utazora RSS, headless browser CDP, and managed agent process trees. Automatically
 // hibernates idle resumable agent sessions and trims caches without losing context or killing active runs.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';

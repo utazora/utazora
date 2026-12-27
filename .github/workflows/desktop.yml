@@ -67,7 +67,7 @@ jobs:
             test -x "$nodes/x64/bin/node"
             "$nodes/arm64/bin/node" -e "$check"
           fi
-      - name: Stage Agent Hub installers and generate SHA-256 checksums
+      - name: Stage Utazora installers and generate SHA-256 checksums
         shell: bash
         run: |
           node -e "
@@ -135,5 +135,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-files/* --clobber
           else
-            gh release create "$TAG" release-files/* --title "Agent Hub $TAG" --generate-notes || gh release upload "$TAG" release-files/* --clobber
+            gh release create "$TAG" release-files/* --title "Utazora $TAG" --generate-notes || gh release upload "$TAG" release-files/* --clobber
           fi

@@ -1,5 +1,5 @@
 /**
- * Agent Hub v3.6.0 — Backend Test Suite:
+ * Utazora v3.6.0 — Backend Test Suite:
  *  1. Cursor native `preToolUse` hard pre-edit file-lock guard (`POST /api/hooks/cursor`, worktree-aware, CSRF-hardened)
  *  2. `cli.mjs hook-cursor-pretool` stdin -> HTTP -> stdout deny/allow & fail-open (`{}`)
  *  3. Cursor hooks installer (`applyHooksConfig`, `getHooksStatus`, `GET/POST /api/setup/hooks`, `cli.mjs install-hooks`)
@@ -495,7 +495,7 @@ test('v3.6.0 applyHooksConfig & getHooksStatus for cursor preserve version:1 and
     const installedJson = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
     assert.equal(installedJson.version, 1, 'must preserve version: 1');
     assert.equal(installedJson.hooks.afterFileEdit.length, 1, 'must preserve sibling event hooks');
-    assert.equal(installedJson.hooks.preToolUse.length, 2, 'must preserve user preToolUse hook + add Agent Hub hook');
+    assert.equal(installedJson.hooks.preToolUse.length, 2, 'must preserve user preToolUse hook + add Utazora hook');
     assert.equal(installedJson.hooks.preToolUse[0].command, 'echo user-pretool-hook');
     const hubEntry = installedJson.hooks.preToolUse[1];
     assert.match(hubEntry.command, /hook-cursor-pretool --url http:\/\/127\.0\.0\.1:18790 --agent cursor/);
@@ -514,7 +514,7 @@ test('v3.6.0 applyHooksConfig & getHooksStatus for cursor preserve version:1 and
     assert.equal(inst2.backup, null);
     assert.equal(JSON.parse(fs.readFileSync(hooksPath, 'utf8')).hooks.preToolUse.length, 2);
 
-    // Uninstall removes ONLY Agent Hub entry while preserving version: 1 and sibling hooks
+    // Uninstall removes ONLY Utazora entry while preserving version: 1 and sibling hooks
     const uninst = applyHooksConfig({
       client: 'cursor',
       action: 'uninstall',

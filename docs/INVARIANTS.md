@@ -1,6 +1,6 @@
-# Agent Hub Formal Invariants, Proofs, and Counterexample Catalog
+# Utazora Formal Invariants, Proofs, and Counterexample Catalog
 
-**Baseline audited:** Agent Hub `v4.2.0` (commit `165d6c8`)  
+**Baseline audited:** Utazora `v4.2.0` (commit `165d6c8`)  
 **Executable model checker:** [test/invariants-model.test.mjs](../test/invariants-model.test.mjs)  
 **Scope:** Concurrency & SQLite locking, cursor & delivery monotonicity, file-lease mutual exclusion & drift refusal, blind-compare information hiding & optimistic review concurrency, authentication/CSRF/scoped-token/teammate/channel security boundaries, multi-workspace isolation & skill storage, auto-wake delay bounds & termination, budget accounting, routine worktree isolation, file-watch timing liveness, board/upgrade safety, tamper-evident audit chains, Desktop connection queue state machine, and Mobile room-switch origin-pinning state machine.
 

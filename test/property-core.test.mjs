@@ -1,5 +1,5 @@
 /**
- * Core randomized property-based tests mined from Agent Hub's bug-fix history
+ * Core randomized property-based tests mined from Utazora's bug-fix history
  * (v1.0.0 through v4.2.0, PRs #1-#43).
  *
  * Run standalone:  node --no-warnings --test test/property-core.test.mjs
@@ -40,6 +40,7 @@ import {
   suggestWindowHandle,
 } from '../src/public/assets/mentions.js';
 import { renderMarkdown } from '../src/public/assets/markdown.js';
+import { agentHueClass } from '../src/public/assets/mentions.js';
 import { blindDraftPlan, resolveRecipients } from '../src/public/assets/recipients.js';
 
 describe('Property Harness: PRNG determinism & delta/binary shrinking', () => {
@@ -110,11 +111,11 @@ describe('Bug Class #1: Mention grammar, hyphenated handles, non-mention exclusi
 
         const html = renderMarkdown(text, known);
         assert.ok(
-          html.includes(`<span class="mention-tag">@${full}</span>`),
+          html.includes(`<span class="mention-tag ${agentHueClass(full)}">@${full}</span>`),
           `markdown must wrap whole @${full}: ${html}`,
         );
         assert.ok(
-          !html.includes(`<span class="mention-tag">@${prefix}</span>`),
+          !html.includes(`<span class="mention-tag ${agentHueClass(prefix)}">@${prefix}</span>`),
           `markdown must not split @${full} into @${prefix}: ${html}`,
         );
       },
@@ -557,7 +558,7 @@ describe('Bug Class #6, #7, #8, #9: Markdown XSS/ReDoS, blindDraftPlan, Windows 
         const url = `https://en.wikipedia.org/wiki/@${handle}_(foo)`;
         const md = renderMarkdown(`See ${url}.`, [handle]);
         assert.ok(md.includes(`href="${url}"`), `URL mangled: ${md}`);
-        assert.ok(!md.includes(`<span class="mention-tag">@${handle}</span>`), `URL mention mangled: ${md}`);
+        assert.ok(!md.includes(`<span class="mention-tag ${agentHueClass(handle)}">@${handle}</span>`), `URL mention mangled: ${md}`);
       },
       { name: 'markdown-xss-and-url-safety', trials: 150 },
     );

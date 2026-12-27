@@ -1,4 +1,4 @@
-// Bring-your-own OpenAI-compatible endpoint with streaming SSE, autonomous in-process Agent Hub MCP
+// Bring-your-own OpenAI-compatible endpoint with streaming SSE, autonomous in-process Utazora MCP
 // tool calling, model fallback chains, and automatic chat-only / stream_options fallbacks.
 import { EventEmitter } from 'node:events';
 import { estimateTurnCost, resolveContextWindow } from '../presets.mjs';
@@ -72,7 +72,7 @@ export function sanitizeJsonSchema(schema, isRoot = true) {
   return out;
 }
 
-/** Format curated Agent Hub MCP tools into OpenAI `tools` definitions. */
+/** Format curated Utazora MCP tools into OpenAI `tools` definitions. */
 export function buildOpenAiTools(mcpTools = [], allowedNames = CURATED_HUB_TOOL_NAMES) {
   const allow = new Set((allowedNames || CURATED_HUB_TOOL_NAMES).filter((n) => n && n !== 'hub_wait' && n !== 'hub_decide'));
   return (Array.isArray(mcpTools) ? mcpTools : [])

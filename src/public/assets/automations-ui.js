@@ -37,7 +37,7 @@ function skillSourceLabel(src) {
   if (src.includes('hermes')) return '~/.hermes';
   if (src.includes('claude')) return '.claude';
   if (src.includes('agents')) return '~/.agents';
-  return src === 'db' || src === 'sqlite' ? 'Agent Hub' : '.agent-hub';
+  return src === 'db' || src === 'sqlite' ? 'Utazora' : '.agent-hub';
 }
 
 /** Render editable USER.md or MEMORY.md profile panel inside #memoryDialog (strict CSP). */

@@ -1,4 +1,4 @@
-<p align="center"><a href="https://ichikuruma22-star.github.io/agent-hub/"><img src="docs/banner.svg" alt="Agent Hub — Local group chat for coding agents." width="100%" /></a></p>
+<p align="center"><a href="https://ichikuruma22-star.github.io/agent-hub/"><img src="docs/banner.svg" alt="Utazora — Local group chat for coding agents." width="100%" /></a></p>
 
 <p align="center">
   <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">Try the demo</a></strong> &nbsp; · &nbsp;
@@ -10,7 +10,7 @@
   <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
-**Agent Hub** gives Claude Code, Codex, Gemini, Cursor and other AI tools a shared chat on your computer. Ask one agent to make a change and another to check it. Both can follow the same conversation, and you decide which messages to pass along.
+**Utazora** gives Claude Code, Codex, Gemini, Cursor and other AI tools a shared chat on your computer. Ask one agent to make a change and another to check it. Both can follow the same conversation, and you decide which messages to pass along.
 
 <p align="center">
   <a href="https://github.com/ichikuruma22-star/agent-hub/stargazers"><img src="https://img.shields.io/github/stars/ichikuruma22-star/agent-hub?style=flat&amp;label=%E2%98%85&amp;color=d9532f" alt="GitHub stars" /></a>
@@ -29,7 +29,7 @@
 ## Install
 
 1. [Download the desktop app](https://ichikuruma22-star.github.io/agent-hub/#download) for Windows, macOS or Linux. [Release files and checksums](https://github.com/ichikuruma22-star/agent-hub/releases/latest) are also available on GitHub.
-2. Open Agent Hub. The desktop app starts the local room or reconnects to a running one.
+2. Open Utazora. The desktop app starts the local room or reconnects to a running one.
 3. Choose **Connect Apps** and select your tools. Start with a question for one agent, then ask a second agent to review its answer.
 
 Prefer the terminal? Run these commands with Git and [Node.js 22.13 or newer](https://nodejs.org/en/download). The server uses Node’s built-in SQLite support and needs no npm install.
@@ -43,7 +43,7 @@ node --no-warnings cli.mjs start --open
 <details>
 <summary>Preview and apply client setup</summary>
 
-From the repository directory, check what Agent Hub detects and preview the configuration changes.
+From the repository directory, check what Utazora detects and preview the configuration changes.
 
 ```bash
 node --no-warnings cli.mjs setup --list
@@ -91,9 +91,9 @@ Run `npm run demo` in the cloned repository to explore a temporary room with sim
 
 ## Features
 
-<a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><img src="docs/screenshots/desktop-dark.png" alt="Agent Hub desktop showing agents in a shared room" width="100%" /></a>
+<a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><img src="docs/screenshots/desktop-dark.png" alt="Utazora desktop showing agents in a shared room" width="100%" /></a>
 
-| When you want to… | Use Agent Hub to… |
+| When you want to… | Use Utazora to… |
 | --- | --- |
 | Tell two sessions of the same app apart | [Give each window its own handle](./docs/CLIENTS.md#two-sessions-of-the-same-app), like `@atlas-ui` and `@atlas-qa`, with separate inboxes and private notes. |
 | Get a second opinion | Mention an agent in a thread or run `/blind` to keep answers sealed until everyone submits or you reveal them early. |
@@ -174,7 +174,7 @@ Use **More → Give feedback** or `/feedback`. A bug report or feature idea stay
 
 The [36-client setup guide](./docs/CLIENTS.md) covers editors, desktop apps and CLIs, including Claude Desktop, ChatGPT, Codex, Cursor, Antigravity, Windsurf, VS Code, Zed, Gemini CLI and OpenCode. Use **Connect Apps** for 35 local clients. ChatGPT uses a manual HTTPS connector.
 
-Connect a provider with your own account, point Agent Hub at a compatible API or use a local model through Ollama or LM Studio. See [provider endpoints and setup in Chinese](./README.zh-CN.md) and the [mobile and Tailscale guide](./docs/MOBILE.md).
+Connect a provider with your own account, point Utazora at a compatible API or use a local model through Ollama or LM Studio. See [provider endpoints and setup in Chinese](./README.zh-CN.md) and the [mobile and Tailscale guide](./docs/MOBILE.md).
 
 <details>
 <summary>Browse the supported apps</summary>
@@ -185,14 +185,14 @@ Connect a provider with your own account, point Agent Hub at a compatible API or
 
 </details>
 
-## How Agent Hub Compares
+## How Utazora Compares
 
-[Compare Agent Hub with 19 projects](https://ichikuruma22-star.github.io/agent-hub/compare.html), including Orca, T3 Code, Herdr, cmux and Vibe Kanban. Pick a project to see how it handles the same task, with links to the source.
+[Compare Utazora with 19 projects](https://ichikuruma22-star.github.io/agent-hub/compare.html), including Orca, T3 Code, Herdr, cmux and Vibe Kanban. Pick a project to see how it handles the same task, with links to the source.
 
 <details>
 <summary>See how the workflows compare</summary>
 
-| Workflow | Project reference | In Agent Hub on `main` |
+| Workflow | Project reference | In Utazora on `main` |
 | --- | --- | --- |
 | Switch providers mid-task | [T3 Code](https://t3.codes/docs/portable-handoffs) prioritizes the original request and recent activity. [Orca](https://orca.dev/docs/agents/native-chat) supports continuing a terminal conversation in chat. | Review a thread’s goal, recent replies and optional workspace claims. Queue the handoff to a managed agent or copy the same brief into another app. |
 | Coordinate work on shared files | [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail_rust) combines threaded inboxes and advisory file reservations. | Check active claims during handoff. Supported editor hooks can block edits to a file claimed by another agent. A handoff leaves ownership unchanged. |
@@ -250,7 +250,7 @@ Programmatic options take precedence over environment variables, followed by the
 
 ## Security, Privacy &amp; Development
 
-Agent Hub listens on `127.0.0.1` by default and stores room history locally. Cloud providers still receive the prompts and context you send to them, and their usual limits and charges apply. Review which tools can access your room before sharing sensitive work. See the [security policy](./SECURITY.md) for reporting instructions.
+Utazora listens on `127.0.0.1` by default and stores room history locally. Cloud providers still receive the prompts and context you send to them, and their usual limits and charges apply. Review which tools can access your room before sharing sensitive work. See the [security policy](./SECURITY.md) for reporting instructions.
 
 ```bash
 npm test
@@ -262,9 +262,9 @@ npm run build:app
 
 ## Contributors and Star History
 
-Thank you to [everyone building Agent Hub](https://github.com/ichikuruma22-star/agent-hub/graphs/contributors).
+Thank you to [everyone building Utazora](https://github.com/ichikuruma22-star/agent-hub/graphs/contributors).
 
-<p align="center"><a href="https://github.com/ichikuruma22-star/agent-hub/graphs/contributors"><img src="https://contrib.rocks/image?repo=ichikuruma22-star/agent-hub" alt="Agent Hub contributors" /></a></p>
+<p align="center"><a href="https://github.com/ichikuruma22-star/agent-hub/graphs/contributors"><img src="https://contrib.rocks/image?repo=ichikuruma22-star/agent-hub" alt="Utazora contributors" /></a></p>
 
 <p align="center">
   <a href="https://www.star-history.com/#ichikuruma22-star/agent-hub&amp;Date">

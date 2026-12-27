@@ -1521,7 +1521,7 @@ test('v2 CLI & Packaging: zero ExperimentalWarning without --no-warnings, resolv
     assert.match(hookContent, /# agent-hub-git-guard/);
     assert.match(hookContent, /check-leases --staged --hook/);
 
-    // Uninstall removes Agent Hub hook cleanly; atomic 'wx' write verifies removal (fails with EEXIST if still present)
+    // Uninstall removes Utazora hook cleanly; atomic 'wx' write verifies removal (fails with EEXIST if still present)
     const unguard = installGitGuard({ dir: fakeProj, uninstall: true });
     assert.equal(unguard.status, 'removed');
 
@@ -1685,7 +1685,7 @@ test('v2 Live CLI lease guard blocks collisions, MCP SSE replays via Last-Event-
 
 test('v2 Frontend modules: Swarm Radar, MCP Inspector, Attention Inbox, Scopes Kanban, Playbooks, 12 Connect tabs, Diff lines, Sound & Keys comply with strict CSP', () => {
   const radarHtml = renderSwarmGraph({
-    publicConfig: { hubName: 'Agent Hub', defaultHuman: 'owner' },
+    publicConfig: { hubName: 'Utazora', defaultHuman: 'owner' },
     agents: [
       { id: 'claude', display_name: 'Claude', status: 'working', role: 'architect' },
       { id: 'codex', display_name: 'Codex <v2>', status: 'waiting', role: 'builder' },
@@ -3167,7 +3167,7 @@ test('v2.2.1 About API, opt-in update check (mocked, zero network), UI modal mar
     assert.equal(res.status, 200);
     const about = await res.json();
 
-    assert.equal(about.name, 'Agent Hub');
+    assert.equal(about.name, 'Utazora');
     assert.equal(about.version, VERSION);
     assert.equal(about.node, process.version);
     assert.equal(about.platform, process.platform);
@@ -3494,7 +3494,7 @@ test('v2.3.0 Git Worktrees: create, .git/info/exclude, diff, 409 conflict with c
     // Initialize isolated temp git repository on branch main
     git(['init', '-b', 'main']);
     git(['config', 'user.email', 'verifier@agent-hub.local']);
-    git(['config', 'user.name', 'Agent Hub Verifier']);
+    git(['config', 'user.name', 'Utazora Verifier']);
     git(['config', 'commit.gpgsign', 'false']);
     git(['config', 'core.autocrlf', 'false']);
     fs.writeFileSync(path.join(repoDir, 'README.md'), '# Temp Repo\n', 'utf8');
@@ -4083,16 +4083,16 @@ test('v2.3.0 Atomic Workspace Snapshots: POST /api/backups (VACUUM INTO), GET /a
 });
 
 // ---------------------------------------------------------------------------
-// 24. v2.4.0 Brand & Anti-Slop Integrity (Bridge H mark, concise README, Replay CSP)
+// 24. v2.4.0 Brand & Anti-Slop Integrity (one mark, concise README, Replay CSP)
 // ---------------------------------------------------------------------------
 
-test('v2.4.0 Brand & Anti-Slop Integrity: Bridge H parity, concise README hygiene, and replay HTML SVG + SHA-256 CSP', () => {
-  // 1. Bridge H favicon parity across Web, Desktop welcome, and Mobile welcome
+test('v2.4.0 Brand & Anti-Slop Integrity: one mark everywhere, concise README hygiene, and replay HTML SVG + SHA-256 CSP', () => {
+  // 1. The same mark across Web, Desktop welcome, and Mobile welcome
   const faviconBuf = fs.readFileSync(path.join(ROOT_DIR, 'src/public/favicon.svg'));
   const faviconSvg = faviconBuf.toString('utf8');
-  assert.ok(faviconSvg.includes('#d9532f'), 'src/public/favicon.svg must carry Bridge H vermilion crossbar (#d9532f)');
-  assert.ok(faviconSvg.includes('M6 10L10 6V26H6Z'), 'src/public/favicon.svg must carry Bridge H chamfered pillar path');
-  for (const rel of ['desktop/welcome/mark.svg', 'mobile/welcome/mark.svg']) {
+  assert.match(faviconSvg, /<circle[^>]*fill="#ff3b2f"/, 'the mark carries the red sun');
+  assert.doesNotMatch(faviconSvg, /<script|<style|\son\w+=|\sstyle=/i, 'the mark is plain shapes, so the replay page can embed it under its strict CSP');
+  for (const rel of ['desktop/welcome/mark.svg', 'mobile/welcome/mark.svg', 'docs/assets/mark.svg']) {
     const markBuf = fs.readFileSync(path.join(ROOT_DIR, rel));
     assert.equal(Buffer.compare(faviconBuf, markBuf), 0, `${rel} must be byte-identical to src/public/favicon.svg`);
   }
@@ -4123,23 +4123,22 @@ test('v2.4.0 Brand & Anti-Slop Integrity: Bridge H parity, concise README hygien
   assert.ok(readme.includes('./docs/CLIENTS.md'), 'README.md must preserve ./docs/CLIENTS.md link');
   assert.ok(readme.includes('agent-hub-data:/data'), 'README.md must preserve agent-hub-data:/data Docker volume');
 
-  // 3. exportReplayHtml() Bridge H favicon + header SVG + strict SHA-256 CSP + zero inline style=
+  // 3. exportReplayHtml() brand favicon + header SVG + strict SHA-256 CSP + zero inline style=
   const db = new HubDB(':memory:');
   try {
     db.ensureChannel('general');
-    db.postMessage({ channel: 'general', sender: 'human', body: 'Bridge H replay integrity check' });
-    const html = db.exportReplayHtml({ channel: 'general', hubName: 'Agent Hub' });
+    db.postMessage({ channel: 'general', sender: 'human', body: 'Brand replay integrity check' });
+    const html = db.exportReplayHtml({ channel: 'general', hubName: 'Utazora' });
 
     assert.match(
       html,
-      /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,[^"]*%23d9532f[^"]*">/i,
-      'exportReplayHtml() must embed Bridge H vermilion favicon',
+      /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,[^"]*%23ff3b2f[^"]*">/i,
+      'exportReplayHtml() must embed the brand favicon',
     );
-    assert.ok(html.includes("d='M6 10L10 6V26H6Z'"), 'exportReplayHtml() favicon must embed Bridge H pillar path');
     assert.match(
       html,
-      /<svg class="brand-mark"[\s\S]*?M6 10L10 6V26H6Z[\s\S]*?#d9532f[\s\S]*?<\/svg>/i,
-      'exportReplayHtml() must render Bridge H header SVG mark',
+      /<svg class="brand-mark"[\s\S]*?<circle[^>]*#ff3b2f[\s\S]*?<\/svg>/i,
+      'exportReplayHtml() must render the mark in its header',
     );
 
     const styleBodies = extractExactTagBodies(html, 'style');
@@ -4349,7 +4348,7 @@ test('v2.5.0 1-Click Auto-Connect Backend: setup-clients enrichment, /api/setup/
       assert.equal(xffRes.status, 403);
       assert.equal(
         (await xffRes.json()).error,
-        'Automatic app setup is only available directly on the computer running Agent Hub',
+        'Automatic app setup is only available directly on the computer running Utazora',
       );
       // Forwarded proxy header -> 403
       assert.equal(

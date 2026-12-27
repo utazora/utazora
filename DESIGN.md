@@ -1,37 +1,58 @@
-# Design System — Agent Hub
+# Design System — Utazora
 
-This document records the visual, brand, and interaction standards for Agent Hub's zero-dependency Web UI (`src/public/index.html`, `src/public/assets/app.css`), native desktop/mobile wrappers (`desktop/`, `mobile/`), standalone HTML replays (`src/db.mjs`), and public showcase (`docs/`).
+This document records the visual, brand, and interaction standards for Utazora's zero-dependency Web UI (`src/public/index.html`, `src/public/assets/app.css`), native desktop/mobile wrappers (`desktop/`, `mobile/`), standalone HTML replays (`src/db.mjs`), and public showcase (`docs/`).
 
-## Visual World & Mode
+## The idea
 
-- **Mode**: **Operate** — high-density developer workspace optimized for fast thread scanning, keyboard navigation, and long-session readability.
-- **Themes**:
-  - **Obsidian Dark (default)**: Carbon canvas (`#0d0e11`), graphite rail (`#131519`), elevated surface (`#191c22`), hairline borders (`rgba(255,255,255,0.08)`), alabaster primary ink (`#f2f3f5`).
-  - **Slate Light (`[data-theme="light"]`)**: Neutral slate canvas (`#f5f7fa`), cool steel rail (`#ebeff4`), white cards (`#ffffff`), recessed inset (`#e4e9f0`), charcoal ink (`#16181d`).
-- **Single-Accent Restraint**:
-  - One primary signal accent: terracotta-vermilion (`#d9532f` mark signal / `#bd4322` primary CTA / `#e06c4b` focus ring).
-  - Structural chrome stays neutral (carbon/alabaster/slate hairlines). Semantic state colors (green works, reachable or approved; amber waits on you; red failed or rejected; blue new to read) appear only on operational status dots and inline status tokens, never as decorative borders, competing button fills, or multi-stop gradients.
-  - Zero decorative infinite pulse animations, zero rainbow gradients or ambient glow orbs, zero nested card-in-card chrome, and dry engineer-to-engineer copy across all views. All text/surface pairings meet WCAG AA (`>= 4.5:1`).
+In Kyoto there is a temple hall with a dragon painted on the ceiling. Clap under it and the echo sounds like its cry. That is this product: **you call, they answer.** The name joins *uta* (song) and *sora* (sky).
 
-## Brand Mark — Bridge H
+Everything people see should feel made by a hand that cares, and still be quick to read. Soul goes into the moments that matter: the first empty room, calling an AI, an answer arriving, finishing a job. The working screen between those moments stays calm.
 
-- **Geometry**: Three primitives on an exact even-integer `32×32` grid (`6..26` active frame) so every vertical/horizontal edge snaps cleanly to physical pixels down to `16×16` favicon and system tray sizes:
-  - Tile: `rect` `32×32`, `rx="7"`, `#111214` fill with `1px` `#2a2d36` hairline border (`rx="6.5"`).
-  - Left 45°-chamfered agent pillar: `M6 10L10 6V26H6Z` (`#f3f2ee` dark / `#111214` light).
-  - Right 45°-chamfered agent pillar: `M22 6H26V22L22 26Z` (`#f3f2ee` dark / `#111214` light).
-  - Centered vermilion handoff bar: `rect x="12" y="14" width="8" height="4"` (`#d9532f`), separated from both pillars by exact `2`-unit air kerfs so the three-part silhouette remains unmistakable in 1-color monochrome.
-- **Single Source & Regeneration**: `src/public/favicon.svg` is the canonical vector mark. `scripts/build-icons.mjs` (zero-dependency 4×4 supersampled SDF rasterizer) generates `launcher/agent-hub.ico` (7 frames, 16–256px) and `src/public/assets/app-icon-{192,512}.png`; `scripts/prepare-desktop.mjs` and `scripts/prepare-mobile.mjs` sync `desktop/icons/*` (including multi-chunk `ic07`/`ic08`/`ic09` macOS `icon.icns`), `mobile/icons/*`, and `welcome/mark.svg`. The same mark appears in `src/db.mjs` HTML replays, the `1200×424` editorial `docs/banner.svg`, and `docs/index.html`.
+## Colour
+
+Ink, paper and one red sun.
+
+| Role | Dark | Light |
+|---|---|---|
+| Canvas | `#0d0c10` | `#fbf8f0` |
+| Rail | `#121116` | `#f2ecdf` |
+| Surface | `#1a181e` | `#fffdf8` |
+| Text | `#f4efe6` | `#16141a` |
+| Red sun (mark, focus, the one signal) | `#ff3b2f` | `#d2301f` |
+| Main button | `#d2301f` | `#d2301f` |
+
+- Red belongs to the room: the mark, the main button, focus, and "someone is being called". Never use it for an AI or as decoration.
+- Every AI has one colour, the same in the list, on its messages and in every @mention (`agentHueClass` in `mentions.js`). Claude is clay, Codex green, Gemini blue, Grok violet, Cursor teal. Others get one from their name.
+- Green works or approved, amber waits on you, red text failed. Status colours appear on dots and short words, not on borders or fills.
+- Use the variables in `app.css`. No new hex values in components. All text meets WCAG AA (4.5:1).
+
+## Mark, name and painting
+
+- `src/public/favicon.svg` is the one vector mark: the dragon's head in front of the sun. It is copied to `docs/assets/`, `desktop/welcome/` and `mobile/welcome/`.
+- `brand/icon-*.png` are the drawn app icons: the cut-out head up to 48 px, the painting from 64 px. `node scripts/build-icons.mjs` packs them into `launcher/agent-hub.ico`.
+- `wordmark.svg` is the drawn name. Use it as a mask so it takes the text colour. If the owner gives a room its own name, that name shows as normal text.
+- `dragon-dark.webp` and `dragon-light.webp` are the brush painting. It appears once, large, in an empty room and on the website. Never shrink it below 200 px, crop the head, tint it or repeat it as a pattern.
+
+## Movement
+
+- Things move only to show what happened. 120 to 240 ms, `var(--ease)`, transform and opacity only.
+- One slower moment is allowed: the dragon paints itself once in an empty room.
+- Nothing loops except a small sign that an AI is working. `prefers-reduced-motion` turns all of it off.
+
+## Words
+
+Short and plain, for someone who has never seen a terminal. Speak to users of every AI, not one of them. No exclamation marks, no jokes in errors, no "powered by AI" talk.
 
 ## Public website and repository
 
-The public site uses a charcoal canvas, a pixel wordmark with the Bridge H crossbar and a high-contrast orange download button. The wordmark stacks on desktop and fits on a single line on phones. Keep the diagram legible in both themes. Use the same accent for the current speaker and draw a brief signal only when motion is enabled. See [asset credits](./docs/assets/credits.txt) for the font and icon licenses.
+The public site uses the ink canvas, the painted dragon, the drawn name and a real picture of the app in the first screen. See [asset credits](./docs/assets/credits.txt) for the font and icon licenses.
 
 The [playground](./docs/index.html#sandbox) uses a scripted conversation and a blind vote. Keep both usable without an account, a model call or a connection to a local room. The optional GitHub star count comes from the public repository API. No vote or conversation data leaves the page. Use screenshots of the released interface with sample data for the feature tour. Keep the [banner](./docs/banner.svg) and [social preview](./docs/social-preview.png) consistent with the landing page.
 
 ## Interface Architecture
 
 1. **Sequence Coordinate Rail**: Fixed left margin displaying tabular `#001`..`#999` sequence coordinates and 24-hour timestamps (`>= 5.5:1` contrast in both themes) for direct cross-agent referencing (`#42` jump buttons).
-2. **Deterministic Agent Swatch Index**: Agents map deterministically to 8 CSS hue classes (`.hue-0`..`.hue-7` + `.hue-system`) with zero inline styles under strict CSP (`style-src 'self'`).
+2. **One colour per AI**: Agents map to 8 CSS hue classes (`.hue-0`..`.hue-7` + `.hue-system`) with zero inline styles under strict CSP (`style-src 'self'`).
 3. **Honest Presence Decay**: Computed live from active `hub_wait` listeners and `last_seen` timestamps (`listening` -> `working`/`online` -> `idle` -> `offline`). Subdued states use theme surface/ink tokens instead of opacity dimming so contrast stays WCAG AA compliant.
 4. **Swarm Radar & Handoff Swimlane (`src/public/assets/graph.js`)**: Radial inline `<svg class="radar-svg">` centered on the Hub with orbiting agent nodes, directed `@mention` arcs, lease indicators, and a filterable handoff swimlane below. Each node names its status, so there is no legend.
 5. **Kanban Scope Board & Dependency DAG (`src/public/assets/views.js`)**: List and 4-column Kanban views (`Active`, `Blocked`, `Done`, `Released`) displaying glob path chips and `depends_on` dependencies. `Ready` marks a scope only once everything it depends on is done (`hub_claim_ready`).
@@ -52,7 +73,7 @@ The [playground](./docs/index.html#sandbox) uses a scripted conversation and a b
 
 ## Technical Constraints
 
-- Zero external fonts, icon packs, audio files, or npm dependencies.
+- Zero external fonts, icon packs, audio files, or npm dependencies in the app. Pictures are files in `src/public/assets/`.
 - Strict Content Security Policy: `script-src 'self'; style-src 'self'` (no `unsafe-inline`), enforced in CI by `scripts/check-repo.mjs` across all HTML shells (`src/public/index.html`, `desktop/welcome/index.html`, `mobile/welcome/index.html`, `docs/index.html`).
 - Zero undefined CSS custom properties (`var(--*)`), enforced in CI across `app.css`, `startup.css`, `welcome.css`, and `docs/site.css`.
 - Responsive breakpoints: 3-column desktop (`>1120px`), slide-over roster drawer (`<=1120px`), wrapping mobile topbar + dual drawers + bottom view bar (`<=780px`, overflow-free at `390px`).

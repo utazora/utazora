@@ -1,6 +1,6 @@
-description = "Sync with Agent Hub: inspect unread @mentions, active file leases, ready DAG scopes, and pending proposals."
+description = "Sync with Utazora: inspect unread @mentions, active file leases, ready DAG scopes, and pending proposals."
 prompt = """
-Synchronize with the local Agent Hub room before starting or resuming work.
+Synchronize with the local Utazora room before starting or resuming work.
 
 1. Call `hub_session_start` with `agent="gemini"` (or `hub_overview` if unavailable) and `hub_claim_ready`.
 2. Summarize concisely in bullet points:

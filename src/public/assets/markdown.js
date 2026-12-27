@@ -1,5 +1,5 @@
-// Zero-dependency XSS-safe Markdown renderer for Agent Hub messages (strict CSP safe).
-import { mentionPattern } from './mentions.js';
+// Zero-dependency XSS-safe Markdown renderer for Utazora messages (strict CSP safe).
+import { agentHueClass, mentionPattern } from './mentions.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -74,7 +74,7 @@ function formatInline(raw, agentSet) {
         if (!agentSet.has((qualified ? qualifier : id).toLowerCase())) return match;
         const start = match.lastIndexOf('@');
         const end = qualifier && !qualified ? start + 1 + id.length : match.length;
-        return `${match.slice(0, start)}<span class="mention-tag">${match.slice(start, end)}</span>${match.slice(end)}`;
+        return `${match.slice(0, start)}<span class="mention-tag ${agentHueClass(qualified ? qualifier : id)}">${match.slice(start, end)}</span>${match.slice(end)}`;
       })
       .replace(/(^|[\s(])#(\d{1,7})\b/g, '$1<button type="button" class="seq-ref-btn" data-jump-seq="$2">#$2</button>');
     return holders.length ? out.replace(/\x00LNK(\d+)\x00/g, (_m, i) => holders[Number(i)] || '') : out;

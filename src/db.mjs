@@ -4514,7 +4514,7 @@ export class HubDB {
       ? `#${chObj?.display_name || normalizeChannel(channel)}`
       : ws && ws.id !== 'default' ? `All rooms in ${ws.name}` : 'All rooms';
     const lines = [
-      '# Agent Hub Transcript Export',
+      '# Utazora Transcript Export',
       `Exported: ${nowIso()}`,
       ...(ws && ws.id !== 'default' ? [`Session: ${ws.name} (${ws.id})`] : []),
       `Scope: ${scopeLabel} (${messages.length} messages)`,
@@ -4554,12 +4554,12 @@ export class HubDB {
     return lines.join('\n');
   }
 
-  exportReplayHtml({ channel = null, workspace_id = null, limit = 200, hubName = 'Agent Hub', title = '' } = {}) {
+  exportReplayHtml({ channel = null, workspace_id = null, limit = 200, hubName = 'Utazora', title = '' } = {}) {
     const messages = this.readExportMessages({ channel, workspace_id, limit });
     // People share this file, so it holds only what it shows: these messages and who took part in them.
     const present = new Set(messages.flatMap((m) => [m.sender, ...(m.to || []), ...(m.mentions || [])]));
     const agents = this.listAgents().filter((a) => present.has(a.id));
-    const cleanHubName = redactSecrets(String(hubName || 'Agent Hub')).slice(0, 80);
+    const cleanHubName = redactSecrets(String(hubName || 'Utazora')).slice(0, 80);
     const scopeLabel = channel && channel !== 'all' ? `#${normalizeChannel(channel)}` : 'All rooms';
     const docTitle = redactSecrets(String(title || `${cleanHubName} Replay · ${scopeLabel}`)).slice(0, 120);
 
@@ -4583,8 +4583,8 @@ export class HubDB {
     };
 
     const styleBody = [
-      ':root{--bg:#0d0e11;--panel:#191c22;--border:#2f333b;--text:#f2f3f5;--muted:#a5acb8;--accent:#d9532f;--btn:#bd4322;--warn:#eab448;--chip:#21252d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}',
-      'html.light{--bg:#f5f7fa;--panel:#ffffff;--border:#d3d8df;--text:#16181d;--muted:#555d6b;--accent:#c14624;--warn:#805600;--chip:#e4e9f0}',
+      ':root{--bg:#0d0c10;--panel:#1a181e;--border:#322e37;--text:#f4efe6;--muted:#b9b1a8;--accent:#ff3b2f;--btn:#d2301f;--warn:#eab448;--chip:#25222a;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}',
+      'html.light{--bg:#fbf8f0;--panel:#ffffff;--border:#ddd3c1;--text:#16141a;--muted:#665e56;--accent:#d2301f;--warn:#805600;--chip:#ece4d4}',
       '*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--sans)}',
       '.wrap{max-width:1040px;margin:0 auto;padding:20px 16px 48px}',
       '.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:14px}',
@@ -4748,8 +4748,9 @@ export class HubDB {
     const styleHash = crypto.createHash('sha256').update(styleBody, 'utf8').digest('base64');
     const scriptHash = crypto.createHash('sha256').update(scriptBody, 'utf8').digest('base64');
     const csp = `default-src 'none'; style-src 'sha256-${styleHash}'; script-src 'sha256-${scriptHash}'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'`;
-    const faviconHref = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect width='32' height='32' rx='7' fill='%23111214'/%3E%3Crect x='0.5' y='0.5' width='31' height='31' rx='6.5' stroke='%232a2d36' stroke-width='1'/%3E%3Cpath d='M6 10L10 6V26H6Z' fill='%23f3f2ee'/%3E%3Cpath d='M22 6H26V22L22 26Z' fill='%23f3f2ee'/%3E%3Crect x='12' y='14' width='8' height='4' fill='%23d9532f'/%3E%3C/svg%3E";
-    const bridgeHMark = '<svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#111214"/><rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="#2a2d36" stroke-width="1"/><path d="M6 10L10 6V26H6Z" fill="#f3f2ee"/><path d="M22 6H26V22L22 26Z" fill="#f3f2ee"/><rect x="12" y="14" width="8" height="4" fill="#d9532f"/></svg>';
+    const mark = fs.readFileSync(new URL('./public/favicon.svg', import.meta.url), 'utf8').trim();
+    const faviconHref = `data:image/svg+xml,${encodeURIComponent(mark)}`;
+    const brandMark = mark.replace('<svg ', '<svg class="brand-mark" width="28" height="28" aria-hidden="true" ');
 
     return `<!doctype html>
 <html lang="en">
@@ -4763,7 +4764,7 @@ export class HubDB {
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand-head">${bridgeHMark}<div>
+    <div class="brand-head">${brandMark}<div>
       <h1 class="title">${escapeHtmlText(docTitle)}</h1>
       <div class="sub">${messages.length} ${messages.length === 1 ? 'message' : 'messages'} · exported <time id="exportedAt" datetime="${safePayload.exported_at}">${safePayload.exported_at}</time> · known secret formats removed</div>
     </div></div>

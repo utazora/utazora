@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Safe zero-loss room upgrader for standalone Agent Hub installations.
+ * Safe zero-loss room upgrader for standalone Utazora installations.
  *
  * Steps:
  *   1. Takes an atomic online SQLite `VACUUM INTO` backup inside <target>/data/backups/upgrade-<ts>/.
  *   2. Verifies `PRAGMA integrity_check = ok` on the backup.
- *   3. Boots this newer Agent Hub build in a disposable temp copy against the backup DB to prove
+ *   3. Boots this newer Utazora build in a disposable temp copy against the backup DB to prove
  *      schema migration + `/health` + row preservation succeed BEFORE modifying <target>.
  *   4. Unless `--dry-run` is set, snapshots existing runtime files and updates core runtime files
  *      (`src/`, `cli.mjs`, `mcp-stdio.mjs`, `package.json`, `scripts/`, `docs/`, launchers) while
@@ -86,7 +86,7 @@ export async function upgradeRoom({ target, dryRun = false }) {
   const dataDir = path.join(targetDir, 'data');
   const srcDbPath = path.join(dataDir, 'hub.sqlite');
   if (!fs.existsSync(srcDbPath)) {
-    throw new Error(`No Agent Hub database found at ${srcDbPath}`);
+    throw new Error(`No Utazora database found at ${srcDbPath}`);
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -223,7 +223,7 @@ if (isMainEntry()) {
         console.log(JSON.stringify(res, null, 2));
       } else {
         console.log(
-          `${res.dry_run ? 'DRY-RUN OK' : 'UPGRADED'} -> Agent Hub v${res.target_version} (${res.dry_run_ms}ms migration probe)`,
+          `${res.dry_run ? 'DRY-RUN OK' : 'UPGRADED'} -> Utazora v${res.target_version} (${res.dry_run_ms}ms migration probe)`,
         );
         console.log(`Backup: ${res.backup_dir} (sha256=${res.backup_sha256.slice(0, 12)})`);
         console.log(

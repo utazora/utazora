@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Agent Hub CLI — zero-dependency command-line interface for managing the local hub,
+ * Utazora CLI — zero-dependency command-line interface for managing the local hub,
  * auto-configuring 36 AI coding apps (global & Chinese ecosystem), managing git worktrees,
  * installing git lease guards, proxying stdio MCP, and messaging across peers.
  */
@@ -188,10 +188,10 @@ function parseValidatedHubUrl(rawUrl, fallbackUrl = 'http://127.0.0.1:18790') {
   try {
     parsed = new URL(candidate);
   } catch {
-    throw new Error(`Invalid Agent Hub URL: ${candidate}`);
+    throw new Error(`Invalid Utazora URL: ${candidate}`);
   }
   if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
-    throw new Error(`Unsupported Agent Hub URL: ${candidate}`);
+    throw new Error(`Unsupported Utazora URL: ${candidate}`);
   }
   const proto = parsed.protocol === 'https:' ? 'https:' : 'http:';
   const hostKey = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
@@ -199,11 +199,11 @@ function parseValidatedHubUrl(rawUrl, fallbackUrl = 'http://127.0.0.1:18790') {
   const portPart = Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535 ? `:${portNum}` : '';
   const rawPath = parsed.pathname && parsed.pathname !== '/' ? stripTrailingSlashes(parsed.pathname) : '';
   const safePath = rawPath ? rebuildFromAlphabet(rawPath, URL_PATH_ALPHABET, 512) : '';
-  if (safePath === null) throw new Error(`Unsupported Agent Hub URL path: ${candidate}`);
+  if (safePath === null) throw new Error(`Unsupported Utazora URL path: ${candidate}`);
   const literalLoopback = LOOPBACK_HOST_LITERALS.get(hostKey);
   if (literalLoopback) return `${proto}//${literalLoopback}${portPart}${safePath}`;
   const safeHost = rebuildFromAlphabet(hostKey, HOST_ALPHABET, 255);
-  if (!safeHost) throw new Error(`Unsupported Agent Hub URL host: ${candidate}`);
+  if (!safeHost) throw new Error(`Unsupported Utazora URL host: ${candidate}`);
   return `${proto}//${safeHost.includes(':') ? `[${safeHost}]` : safeHost}${portPart}${safePath}`;
 }
 
@@ -270,7 +270,7 @@ export async function stopLocalHub({ config, baseUrl }, {
   const url = new URL(baseUrl);
   if (url.protocol !== 'http:' || !['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
       || url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
-    throw new Error('Stop requires a direct local Agent Hub URL. Check --url and AGENT_HUB_URL.');
+    throw new Error('Stop requires a direct local Utazora URL. Check --url and AGENT_HUB_URL.');
   }
   let raw;
   try {
@@ -281,7 +281,7 @@ export async function stopLocalHub({ config, baseUrl }, {
   }
   const pid = Number(raw);
   if (!/^[1-9]\d{0,9}(?:\r?\n)?$/.test(raw) || pid <= 1 || pid > 0x7fffffff || pid === selfPid) {
-    throw new Error('Invalid Agent Hub PID file. Refusing to stop.');
+    throw new Error('Invalid Utazora PID file. Refusing to stop.');
   }
   const token = readToken(config);
   if (token.length < 16) throw new Error('Cannot verify the room without its existing token.');
@@ -307,9 +307,9 @@ export async function stopLocalHub({ config, baseUrl }, {
   }
   if (!matches || typeof startId !== 'string' || !/^[a-f0-9]{32}$/.test(startId)
       || !timingSafeTokenEqual(health.owner_proof, sign('owner'))) {
-    throw new Error(`Cannot verify local Agent Hub (pid=${pid}). Check the room and port. For unresponsive rooms, use the original launcher or verify ownership in your OS process manager first.`);
+    throw new Error(`Cannot verify local Utazora (pid=${pid}). Check the room and port. For unresponsive rooms, use the original launcher or verify ownership in your OS process manager first.`);
   }
-  if (readPid() !== raw) throw new Error('Agent Hub PID file changed during verification. Retry stop.');
+  if (readPid() !== raw) throw new Error('Utazora PID file changed during verification. Retry stop.');
   // Send the signed command exactly once. A replacement listener never receives the master token.
   let receipt;
   try {
@@ -320,7 +320,7 @@ export async function stopLocalHub({ config, baseUrl }, {
     if (response.status === 202) receipt = await response.json();
   } catch { /* The request may have arrived. Never retry automatically. */ }
   if (receipt?.accepted !== true || !timingSafeTokenEqual(receipt.proof, sign('accepted'))) {
-    throw new Error('Agent Hub shutdown was not acknowledged. Check room status before retrying.');
+    throw new Error('Utazora shutdown was not acknowledged. Check room status before retrying.');
   }
   // The standalone server removes its PID record only after closing all services and the database.
   // Agent sessions can take 4 seconds to stop, and a checkpoint that is being written gets 5 more.
@@ -333,8 +333,8 @@ export async function stopLocalHub({ config, baseUrl }, {
       if (err.code === 'ENOENT') return pid;
       throw err;
     }
-    if (current !== raw) throw new Error('Agent Hub PID file changed during shutdown. Check room status.');
-    if (now() >= deadline) throw new Error(`Timed out waiting for Agent Hub (pid=${pid}) to finish cleanup.`);
+    if (current !== raw) throw new Error('Utazora PID file changed during shutdown. Check room status.');
+    if (now() >= deadline) throw new Error(`Timed out waiting for Utazora (pid=${pid}) to finish cleanup.`);
     await wait(100);
   }
 }
@@ -382,7 +382,7 @@ async function ensureRunning({ config, baseUrl, bindHost }) {
   } finally {
     lock.release();
   }
-  throw new Error(`Failed to start Agent Hub at ${baseUrl}. Check ${config.logPath}`);
+  throw new Error(`Failed to start Utazora at ${baseUrl}. Check ${config.logPath}`);
 }
 
 async function api(rt, method, endpoint, body = null, { autoStart = true } = {}) {
@@ -500,9 +500,9 @@ const CLIENT_RULES_FILE_MAP = {
 export function buildAgentRulesBlock() {
   return [
     RULES_START_MARKER,
-    '## Multi-Agent Coordination (Agent Hub MCP)',
+    '## Multi-Agent Coordination (Utazora MCP)',
     '',
-    'When working alongside other AI agents connected to Agent Hub, follow this protocol:',
+    'When working alongside other AI agents connected to Utazora, follow this protocol:',
     '',
     '1. **Start with context**: Call `hub_session_start` (or `hub_overview`) before editing so you see active peers, unread `@mentions`, pending proposals, and leased file scopes.',
     '2. **Claim before editing**: Call `hub_claim` with `paths` globs (e.g. `["src/auth/**"]`) to acquire an exclusive lease before modifying shared files. Check `hub_claim_ready` to pick unblocked tasks in a dependency chain.',
@@ -511,7 +511,7 @@ export function buildAgentRulesBlock() {
     '5. **Zero-polling wait**: Call `hub_wait` when waiting for a peer reply or human decision instead of polling in a loop.',
     '6. **Close cleanly**: Call `hub_release` when your scope finishes and record durable findings or root causes via `hub_finding_log`.',
     '',
-    '> **Privacy & ToS Note**: Agent Hub runs 100% locally via standard MCP with zero telemetry and keeps every agent inside its unmodified official runtime. Avoid pasting raw secrets or sensitive PII into shared rooms if any connected peer runs on an unpaid or telemetry-enabled tier.',
+    '> **Privacy & ToS Note**: Utazora runs 100% locally via standard MCP with zero telemetry and keeps every agent inside its unmodified official runtime. Avoid pasting raw secrets or sensitive PII into shared rooms if any connected peer runs on an unpaid or telemetry-enabled tier.',
     RULES_END_MARKER,
   ].join('\n');
 }
@@ -536,7 +536,7 @@ export function initRulesFile({ dir = process.cwd(), file = 'AGENTS.md', force =
     let status;
     if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
       if (!force) {
-        return { status: 'unchanged', path: dest, reason: 'Agent Hub rules block already present (pass --force to update)' };
+        return { status: 'unchanged', path: dest, reason: 'Utazora rules block already present (pass --force to update)' };
       }
       updated = `${existing.slice(0, startIdx)}${block}${existing.slice(endIdx + RULES_END_MARKER.length)}`;
       status = 'updated';
@@ -612,7 +612,7 @@ export function installGitGuard({ dir = process.cwd(), force = false, uninstall 
       throw err;
     }
     if (!existing.includes(GIT_GUARD_MARKER)) {
-      throw new Error(`Refusing to remove non-Agent-Hub pre-commit hook at ${hookPath}`);
+      throw new Error(`Refusing to remove non-Utazora pre-commit hook at ${hookPath}`);
     }
     try {
       fs.unlinkSync(hookPath);
@@ -627,7 +627,7 @@ export function installGitGuard({ dir = process.cwd(), force = false, uninstall 
     if (!fs.readFileSync(hookPath, 'utf8').includes(GIT_GUARD_MARKER)) {
       if (!force) {
         throw new Error(
-          `Existing pre-commit hook found at ${hookPath}. Pass --force to back it up and install Agent Hub git guard.`,
+          `Existing pre-commit hook found at ${hookPath}. Pass --force to back it up and install Utazora git guard.`,
         );
       }
       backup = backupFile(hookPath);
@@ -640,7 +640,7 @@ export function installGitGuard({ dir = process.cwd(), force = false, uninstall 
   const script = [
     '#!/bin/sh',
     `${GIT_GUARD_MARKER} v2.0 — blocks commits colliding with another agent's active exclusive file lease.`,
-    '# Exits 0 gracefully if Agent Hub is offline. Bypass once with: AGENT_HUB_SKIP_GUARD=1 git commit ...',
+    '# Exits 0 gracefully if Utazora is offline. Bypass once with: AGENT_HUB_SKIP_GUARD=1 git commit ...',
     'if [ "${AGENT_HUB_SKIP_GUARD:-0}" = "1" ]; then',
     '  exit 0',
     'fi',
@@ -699,7 +699,7 @@ function openBrowserUrl(targetUrl) {
 }
 
 function usage(baseUrl) {
-  console.log(`Agent Hub CLI v${VERSION} (${baseUrl})
+  console.log(`Utazora CLI v${VERSION} (${baseUrl})
 
 Lifecycle & Setup:
   start [--preset general|security|minimal] [--port <n>] [--data-dir <dir>] [--open]
@@ -809,7 +809,7 @@ function buildHttpSnippetForFormat(format, clientId, { httpUrl, tokenHint, agent
     'yaml-goose': () => [
       'extensions:',
       '  agent-hub:',
-      '    name: "Agent Hub"',
+      '    name: "Utazora"',
       '    type: streamable_http',
       '    enabled: true',
       `    uri: ${url}`,
@@ -825,7 +825,7 @@ function buildHttpSnippetForFormat(format, clientId, { httpUrl, tokenHint, agent
       `      Authorization: ${authJson}`,
     ],
     'yaml-continue': () => [
-      'name: Agent Hub',
+      'name: Utazora',
       `version: ${VERSION}`,
       'schema: v1',
       'mcpServers:',
@@ -912,7 +912,7 @@ function printMcpConfigs(config, options = 'claude') {
     const projectTarget = def.projectPaths()[0];
     const fmt = def.format || (userTarget || projectTarget)?.format || 'json-mcpServers';
 
-    console.log(`=== Agent Hub v${VERSION} MCP Config — ${def.label} (${def.id}, transport=${fmt === 'remote-mcp' ? 'remote-mcp' : transport}, agent="${agentName}") ===`);
+    console.log(`=== Utazora v${VERSION} MCP Config — ${def.label} (${def.id}, transport=${fmt === 'remote-mcp' ? 'remote-mcp' : transport}, agent="${agentName}") ===`);
     if (userTarget) console.log(`# User config:    ${userTarget.path}`);
     if (projectTarget) console.log(`# Project config: ${projectTarget.path}`);
     console.log(
@@ -942,7 +942,7 @@ function printMcpConfigs(config, options = 'claude') {
   const httpUrl = `${config.baseUrl}/mcp?agent=${encodeURIComponent(agentName)}`;
 
   if (transport === 'http') {
-    console.log(`=== Agent Hub v${VERSION} Streamable HTTP MCP Configs (${SUPPORTED_SETUP_CLIENTS.length} AI apps, agent: "${agentName}") ===`);
+    console.log(`=== Utazora v${VERSION} Streamable HTTP MCP Configs (${SUPPORTED_SETUP_CLIENTS.length} AI apps, agent: "${agentName}") ===`);
     console.log(`# Endpoint: POST ${httpUrl}\n# Protocol: MCP 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26\n# Header:   Authorization: Bearer ${tokenHint}`);
     for (const [heading, fmt, cid] of HTTP_SNIPPET_SECTIONS) {
       console.log(`\n${heading}`);
@@ -954,7 +954,7 @@ function printMcpConfigs(config, options = 'claude') {
   }
 
   const standardMcpCount = allDefs.filter((d) => (d.userPaths()[0] || d.projectPaths()[0])?.format === 'json-mcpServers').length;
-  console.log(`=== Agent Hub v${VERSION} MCP Config Snippets (${SUPPORTED_SETUP_CLIENTS.length} AI apps, agent: "${agentName}") ===`);
+  console.log(`=== Utazora v${VERSION} MCP Config Snippets (${SUPPORTED_SETUP_CLIENTS.length} AI apps, agent: "${agentName}") ===`);
   console.log(`Tip: Run \`agent-hub setup --list\` to inspect all ${SUPPORTED_SETUP_CLIENTS.length} apps, or \`agent-hub setup --dry-run\` to auto-configure safely.`);
   console.log('Tip: Pass `--client <id>` for one app or `--transport http` for Streamable HTTP configs.\n');
   console.log(`# 1. Standard JSON "mcpServers" (${standardMcpCount} apps):
@@ -1283,7 +1283,7 @@ async function runHookWatch(rt, flags) {
       const subj = parsed.subject ? ` (${parsed.subject})` : '';
       const snippet = String(parsed.body || '').replace(/\s+/g, ' ').trim().slice(0, 600);
       process.stderr.write(
-        `[Agent Hub] Unread @mention #${seq} in #${parsed.channel || 'general'} from @${parsed.sender || 'unknown'}${subj}: ${snippet}\n` +
+        `[Utazora] Unread @mention #${seq} in #${parsed.channel || 'general'} from @${parsed.sender || 'unknown'}${subj}: ${snippet}\n` +
           `Reply via hub_post(channel="${parsed.channel || 'general'}", reply_to=${seq}).\n`,
       );
       cleanup(2);
@@ -1344,7 +1344,7 @@ async function runWorktree(rt, flags, pos, asJson) {
     const listing = await wtMod.listWorktrees(repoHint, wtOpts);
     if (asJson) return outJson(listing);
     if (!listing.is_git) return console.log(`Not a git repository: ${repoHint}`);
-    if (!(listing.worktrees || []).length) return console.log(`No Agent Hub worktrees in ${listing.repo_root}`);
+    if (!(listing.worktrees || []).length) return console.log(`No Utazora worktrees in ${listing.repo_root}`);
     for (const w of listing.worktrees) {
       const count = Number(w.dirty_count ?? w.changed_files ?? 0);
       const dirtyTag = count > 0 || w.dirty ? `dirty(${count})` : 'clean';
@@ -1479,7 +1479,7 @@ const COMMANDS = {
     if (flags.list) {
       const listing = listSetupClients({ scope, cwd });
       if (asJson) return outJson(listing);
-      console.log(`Agent Hub v${VERSION} — Supported AI Coding Apps (${listing.total} apps, ${listing.detected} detected, scope=${listing.scope})`);
+      console.log(`Utazora v${VERSION} — Supported AI Coding Apps (${listing.total} apps, ${listing.detected} detected, scope=${listing.scope})`);
       for (const g of listing.groups) {
         console.log(`\n${g.label} (${g.clients.length}):`);
         console.log(`  ${'ID'.padEnd(15)} ${'App'.padEnd(20)} ${'Status'.padEnd(10)} ${'Format'.padEnd(20)} Config Path`);
@@ -1508,7 +1508,7 @@ const COMMANDS = {
     if (!report.ok) process.exitCode = 1;
     if (asJson) return outJson(report);
 
-    console.log(`Agent Hub v${VERSION} setup [${report.action}, scope=${report.scope}]${report.dry_run ? ' (DRY RUN)' : ''}`);
+    console.log(`Utazora v${VERSION} setup [${report.action}, scope=${report.scope}]${report.dry_run ? ' (DRY RUN)' : ''}`);
     if (!report.results.length) {
       console.log('No supported AI apps auto-detected on this machine.');
       console.log(`Tip: Run \`agent-hub setup --list\` or pass --client ${SUPPORTED_SETUP_CLIENTS.slice(0, 4).join(',')} or --all`);
@@ -1541,7 +1541,7 @@ const COMMANDS = {
     const results = targetFiles.map((file) => initRulesFile({ dir, file, force }));
     if (asJson) return outJson(results.length === 1 ? results[0] : { ok: true, results });
     for (const r of results) {
-      console.log(r.status === 'unchanged' ? `${r.path}: ${r.reason}` : `Agent Hub rules ${r.status} in ${r.path}`);
+      console.log(r.status === 'unchanged' ? `${r.path}: ${r.reason}` : `Utazora rules ${r.status} in ${r.path}`);
     }
   },
 
@@ -1586,7 +1586,7 @@ const COMMANDS = {
   init({ rt, flags }) {
     const dest = path.join(rt.config.rootDir, 'hub.config.json');
     const sample = {
-      hubName: flags.name || 'Agent Hub',
+      hubName: flags.name || 'Utazora',
       preset: flags.preset || 'general',
       host: '127.0.0.1',
       port: rt.config.port,
@@ -1606,14 +1606,14 @@ const COMMANDS = {
   async start({ rt, flags }) {
     const h = await ensureRunning(rt);
     const loginUrl = `${rt.baseUrl}/?token=${readExistingToken(rt.config)}`;
-    console.log(`Agent Hub running at ${rt.baseUrl} (latest_seq=${h.latest_seq}, preset=${h.preset || rt.config.preset})`);
+    console.log(`Utazora running at ${rt.baseUrl} (latest_seq=${h.latest_seq}, preset=${h.preset || rt.config.preset})`);
     console.log(`Open UI: ${loginUrl}`);
     if (flags.open && process.env.AGENT_HUB_NO_OPEN !== '1') openBrowserUrl(loginUrl);
   },
 
   async stop({ rt }) {
     const pid = await stopLocalHub(rt);
-    console.log(`Stopped Agent Hub (pid=${pid})`);
+    console.log(`Stopped Utazora (pid=${pid})`);
   },
 
   async status({ rt }) {
@@ -1635,7 +1635,7 @@ const COMMANDS = {
   async overview({ rt, flags, asJson }) {
     const { data } = await api(rt, 'GET', `/api/overview?${buildQs([['agent', flags.agent], ['limit', flags.limit]])}`);
     if (asJson) return outJson(data);
-    console.log(`=== ${data.hub_name || 'AGENT HUB'} (latest_seq=${data.latest_seq}, total=${data.total_messages}) ===\n\nAgents:`);
+    console.log(`=== ${data.hub_name || 'UTAZORA'} (latest_seq=${data.latest_seq}, total=${data.total_messages}) ===\n\nAgents:`);
     for (const a of data.agents) console.log(`  @${a.id.padEnd(10)} [${a.status.padEnd(7)}] ${a.focus || a.role || ''}`);
     console.log('\nActive Claims:');
     if (!data.active_claims.length) console.log('  (none)');
@@ -1907,14 +1907,14 @@ const COMMANDS = {
       if (!hookMode) console.log(`OK: ${files.length} file(s) clear of exclusive peer leases.`);
       return;
     }
-    console.error(`Agent Hub lease guard BLOCKED ${files.length} file(s) for @${agent}:`);
+    console.error(`Utazora lease guard BLOCKED ${files.length} file(s) for @${agent}:`);
     for (const c of conflicts) {
       const fileLabel = c.file || (Array.isArray(c.matched_files) ? c.matched_files.join(', ') : c.pattern || '');
       const owner = c.owner || c.claim?.owner || 'another agent';
       const scopeKey = c.scope_key || c.claim?.scope_key || '';
       console.error(`  - ${fileLabel} is exclusively leased by @${owner}${scopeKey ? ` (${scopeKey})` : ''}${c.matched_pattern ? ` via "${c.matched_pattern}"` : ''}`);
     }
-    console.error('Coordinate in Agent Hub, release the lease, or bypass once with AGENT_HUB_SKIP_GUARD=1.');
+    console.error('Coordinate in Utazora, release the lease, or bypass once with AGENT_HUB_SKIP_GUARD=1.');
   },
 
   async finding({ rt, flags, pos }) {

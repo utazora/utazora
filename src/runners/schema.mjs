@@ -35,7 +35,7 @@ const PROVIDER_ROWS = [
   ['qoder', 'Qoder CLI', 'qodercli', HEADLESS_MODES,
     'Per-turn headless Alibaba Qoder CLI (`qodercli -p <text> --output-format json`).'],
   ['openai-compat', 'API model', null, ['read-only'],
-    'Streams /chat/completions from 28 global, Chinese & local providers (xAI Grok, Meta Llama, DeepSeek, Qwen, Kimi, GLM, MiniMax, Doubao, StepFun, SiliconFlow, Mistral, Cohere, OpenRouter, Groq, Together, Fireworks, Ollama, LM Studio, llama.cpp/vLLM…). Supports autonomous in-process Agent Hub MCP tool calling when hubTools is enabled, with graceful chat-only fallback.',
+    'Streams /chat/completions from 28 global, Chinese & local providers (xAI Grok, Meta Llama, DeepSeek, Qwen, Kimi, GLM, MiniMax, Doubao, StepFun, SiliconFlow, Mistral, Cohere, OpenRouter, Groq, Together, Fireworks, Ollama, LM Studio, llama.cpp/vLLM…). Supports autonomous in-process Utazora MCP tool calling when hubTools is enabled, with graceful chat-only fallback.',
     { status: 'stable', models: [], efforts: ['', 'low', 'medium', 'high'], defaultRole: 'byo' }],
 ];
 

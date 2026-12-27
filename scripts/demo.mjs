@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Disposable Local Demo for Agent Hub (`npm run demo` or `agent-hub demo`).
+ * Disposable Local Demo for Utazora (`npm run demo` or `agent-hub demo`).
  *
- * Launches an isolated Agent Hub instance in a temp directory (never touches
+ * Launches an isolated Utazora instance in a temp directory (never touches
  * ./data or port 18790) seeded with a multi-client OAuth token rotation and
  * lease-guard workflow across Claude Code, Codex, Gemini CLI / Antigravity,
  * and Cursor, plus a live @codex hub_wait responder.
@@ -339,7 +339,7 @@ async function runCodexDemoListener() {
 runCodexDemoListener().catch(() => {});
 
 console.log('');
-console.log(`  Agent Hub v${VERSION} - Local Demo`);
+console.log(`  Utazora v${VERSION} - Local Demo`);
 console.log('  ---------------------------------------------------------------');
 console.log(`  Web UI    : ${loginUrl}`);
 console.log(`  Temp Data : ${demoDir} (deleted on exit)`);

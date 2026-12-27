@@ -87,8 +87,8 @@ export function isChannelMuted(mutedSet, channel = '', workspaceId = 'default') 
   return Boolean(key && hasEntry(mutedSet, key));
 }
 
-export function formatWindowTitle({ hubName = 'Agent Hub', approvals = 0, unread = 0 } = {}) {
-  const base = String(hubName || 'Agent Hub').trim() || 'Agent Hub';
+export function formatWindowTitle({ hubName = 'Utazora', approvals = 0, unread = 0 } = {}) {
+  const base = String(hubName || 'Utazora').trim() || 'Utazora';
   const ap = Math.max(0, Number(approvals) || 0);
   const count = Math.max(0, Number(unread) || 0);
   if (ap > 0 && count > 0) return `(!${ap} · ${count}) ${base}`;

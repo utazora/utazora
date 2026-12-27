@@ -67,7 +67,7 @@ async function snapshot() {
   cfg.bridge = { enabled: false };
   cfg.port = port;
   cfg.host = '127.0.0.1';
-  cfg.hubName = `${cfg.hubName || 'Agent Hub'} (test copy)`;
+  cfg.hubName = `${cfg.hubName || 'Utazora'} (test copy)`;
   fs.writeFileSync(path.join(to, 'hub.config.json'), `${JSON.stringify(cfg, null, 2)}\n`, 'utf8');
   console.log(`config: ${path.join(to, 'hub.config.json')} (bridge off, webhook removed, port ${port})`);
 }

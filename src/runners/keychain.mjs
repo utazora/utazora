@@ -106,7 +106,7 @@ function backendSpec(platform, op, name, secret = '') {
   const attrs = ['service', 'agent-hub', 'key', name];
   return {
     cmd: 'secret-tool',
-    args: op === 'set' ? ['store', `--label=Agent Hub: ${name}`, ...attrs] : [op === 'get' ? 'lookup' : 'clear', ...attrs],
+    args: op === 'set' ? ['store', `--label=Utazora: ${name}`, ...attrs] : [op === 'get' ? 'lookup' : 'clear', ...attrs],
     opts: op === 'set' ? { input: secret } : {},
     parse: parsePosix(op, 'Secret Service', true),
   };

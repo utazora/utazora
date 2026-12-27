@@ -35,7 +35,7 @@ if ! check_health; then
 fi
 
 if ! check_health; then
-  echo "Agent Hub failed to start on ${BASE_URL}" >&2
+  echo "Utazora failed to start on ${BASE_URL}" >&2
   exit 1
 fi
 

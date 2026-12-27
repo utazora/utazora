@@ -1,4 +1,4 @@
-// RunnerManager: spawns and drives managed agents inside Agent Hub.
+// RunnerManager: spawns and drives managed agents inside Utazora.
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -2328,14 +2328,14 @@ export class RunnerManager {
 
   #systemPrompt(c) {
     const lines = [
-      `You are @${c.id}, an AI agent running inside Agent Hub, a local chat room shared by humans and other AI agents.`,
+      `You are @${c.id}, an AI agent running inside Utazora, a local chat room shared by humans and other AI agents.`,
       'Each user turn carries room messages addressed to you, formatted as "[#channel] @sender (#seq): text".',
       'Your final reply to each turn is posted to the room as one message from you, so write it for the room: lead with the answer or result.',
       'To hand work to another agent, @mention it in your reply (for example "@codex please review"). Do not @mention agents without a reason.',
     ];
     if (c.hubTools && [...HUB_MCP_PROVIDERS, 'openai-compat'].includes(c.provider)) {
       lines.push(
-        'You have Agent Hub MCP tools: use hub_finding_search before repeating an investigation, hub_finding_log for durable decisions and findings, hub_claim/hub_release before editing shared files, hub_memory_save/hub_memory_recall for persistent notes, and hub_read for older room history.',
+        'You have Utazora MCP tools: use hub_finding_search before repeating an investigation, hub_finding_log for durable decisions and findings, hub_claim/hub_release before editing shared files, hub_memory_save/hub_memory_recall for persistent notes, and hub_read for older room history.',
         'Your final reply is posted to the current channel automatically; only call hub_post for another channel or a short early progress note, and do not repeat your final answer in both hub_post and your final text.',
       );
     }
@@ -2901,7 +2901,7 @@ export class RunnerManager {
     const roReason = readOnlyDirReason(p.toolName, p.input, roDirs, effectiveCwd);
     if (roReason) {
       return replyNow('deny', `Blocked: ${roReason}`, {
-        message: `Blocked by Agent Hub: ${roReason}. Do not modify pinned read-only folders; work in a separate copy or git worktree.`,
+        message: `Blocked by Utazora: ${roReason}. Do not modify pinned read-only folders; work in a separate copy or git worktree.`,
       });
     }
     if (EDIT_TOOL_RE.test(String(p.toolName || ''))) {
@@ -2910,7 +2910,7 @@ export class RunnerManager {
         const drift = this.db.checkClaimFileDrift(resolved);
         if (drift?.drifted) {
           const msg = `file '${resolved}' changed on disk since claim '${drift.claim.scope_key}' was stamped (expected sha256 ${drift.expected_hash.slice(0, 12)}, found ${(drift.actual_hash || 'missing').slice(0, 12)}). Re-read and refresh the claim before editing.`;
-          return replyNow('deny', `Blocked: claim hash drifted (${drift.claim.scope_key})`, { message: `Blocked by Agent Hub: ${msg}` });
+          return replyNow('deny', `Blocked: claim hash drifted (${drift.claim.scope_key})`, { message: `Blocked by Utazora: ${msg}` });
         }
       }
     }
@@ -2921,7 +2921,7 @@ export class RunnerManager {
     }
     if (ctx.effectiveMode === 'plan' || ctx.planMode) {
       const planBlock = planModeBlockReason(p.toolName, p.input);
-      if (planBlock) return replyNow('deny', `Blocked (plan mode): ${p.summary || p.toolName}`, { message: `Blocked by Agent Hub: ${planBlock}. Switch out of Plan mode to make edits.` });
+      if (planBlock) return replyNow('deny', `Blocked (plan mode): ${p.summary || p.toolName}`, { message: `Blocked by Utazora: ${planBlock}. Switch out of Plan mode to make edits.` });
     }
 
     const canAutoApprove = !guard && !ctx.taintGuarded && !ctx.untrustedTrigger && p.toolName !== 'ExitPlanMode' && p.toolName !== 'AskUserQuestion';
@@ -3417,7 +3417,7 @@ export class RunnerManager {
     else if (body.apiKeyRef && /^keychain:/.test(String(body.apiKeyRef))) apiKey = (await this.#keychainCall('get', String(body.apiKeyRef).slice(9))) || '';
     if ((body.apiKeyEnv || body.apiKeyRef) && !apiKey) return { ok: false, error: 'the key is not set (env var empty or keychain entry missing)' };
     if (looksLikeClaudeOAuth(apiKey) || blockedKeyKind(apiKey)) {
-      return { ok: false, blocked: true, error: 'this key type may not be used from Agent Hub (see Accounts & terms)' };
+      return { ok: false, blocked: true, error: 'this key type may not be used from Utazora (see Accounts & terms)' };
     }
     if (p.endsWith('/models')) return listModels({ baseUrl, apiKey });
     const model = String(body.model || '').trim();

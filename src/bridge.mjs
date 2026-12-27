@@ -217,7 +217,7 @@ export class AgentBusBridge {
         message.body,
         '',
         `${filesBlock}---`,
-        `Reply in Agent Hub channel #${message.channel} (reply_to: ${message.seq}) via MCP tool \`hub_post\` or CLI:`,
+        `Reply in Utazora channel #${message.channel} (reply_to: ${message.seq}) via MCP tool \`hub_post\` or CLI:`,
         `\`${this.cliCommand} post ${message.channel} --from ${target} --reply-to ${message.seq} --to ${message.sender} "your reply"\``,
       ].join('\n') + '\n';
 
@@ -261,7 +261,7 @@ export class AgentBusBridge {
 // Opt-in zero-dependency Telegram Bot Long-Polling Bridge (OFF by default, strict allowed_chat_ids allowlist).
 export class TelegramBridge {
   constructor({
-    db, secretKeychain, postAndBroadcast, defaultHuman = 'human', hubName = 'Agent Hub',
+    db, secretKeychain, postAndBroadcast, defaultHuman = 'human', hubName = 'Utazora',
     apiBaseUrl = DEFAULT_TELEGRAM_API_BASE, fetchImpl = null, onStatus = () => {},
   } = {}) {
     Object.assign(this, {
@@ -333,7 +333,7 @@ export class TelegramBridge {
       let sent = false;
       const targetChat = String(chatId || '').trim() || this.#getCfg()?.allowed_chat_ids?.[0] || '';
       if (targetChat) {
-        const sendRes = await this.sendMessage(targetChat, 'Agent Hub Telegram bridge is connected.', { tokenOverride: effectiveToken });
+        const sendRes = await this.sendMessage(targetChat, 'Utazora Telegram bridge is connected.', { tokenOverride: effectiveToken });
         if (!sendRes.ok) return { ok: false, bot: { id: me?.id, username: me?.username || '' }, error: sendRes.error };
         sent = true;
       }

@@ -2,8 +2,8 @@
 /**
  * Managed-agents demo (`npm run demo:agents`). No API keys, no token spend.
  *
- * Starts a disposable Agent Hub (temp data dir, never ./data or port 18790) plus a local mock of the
- * Anthropic Messages API, then registers managed agents that Agent Hub runs itself:
+ * Starts a disposable Utazora (temp data dir, never ./data or port 18790) plus a local mock of the
+ * Anthropic Messages API, then registers managed agents that Utazora runs itself:
  *   @claude  the REAL `claude` CLI if it is installed, pointed at the mock API (ask-every-time approvals)
  *   @fake    a scripted stand-in CLI (always available) so the UI can be explored offline
  *
@@ -87,7 +87,7 @@ hub.runtime.postAndBroadcast({
   sender: 'system',
   kind: 'status',
   body: [
-    '**Managed agents demo.** Agents below run *inside* Agent Hub. Nothing here spends tokens.',
+    '**Managed agents demo.** Agents below run *inside* Utazora. Nothing here spends tokens.',
     '',
     realClaude ? '- `@claude hello` streams a reply from the real Claude Code CLI (pointed at a local mock API).' : '- Claude Code CLI not found on PATH, so only `@fake` is set up.',
     realClaude ? '- `@claude RUN: node -e "console.log(42)"` shows an approval card; Allow runs it for real in the demo workspace.' : '',

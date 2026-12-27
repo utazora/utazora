@@ -173,10 +173,10 @@ export function validateWebhookConfigInput(input = {}, existing = {}, { hasStore
 }
 
 function buildProviderRequest({ kind, url, token = '', chat_id = '', event, title, body, hubName, details = {} }) {
-  const safeTitle = redactSecrets(String(title || `Agent Hub · ${event}`)).slice(0, 200);
+  const safeTitle = redactSecrets(String(title || `Utazora · ${event}`)).slice(0, 200);
   const safeBody = redactSecrets(String(body || '')).slice(0, 2000);
   const ts = new Date().toISOString();
-  const hub = hubName || 'Agent Hub';
+  const hub = hubName || 'Utazora';
 
   if (kind === 'ntfy') {
     return {
@@ -279,7 +279,7 @@ function sendPinnedWebhookHttpRequest(target, resolved, headers, bodyBuf) {
   });
 }
 
-export async function sendWebhookNotification({ config, token = '', event = 'test', title = '', body = '', hubName = 'Agent Hub', details = {}, fetchImpl = null } = {}) {
+export async function sendWebhookNotification({ config, token = '', event = 'test', title = '', body = '', hubName = 'Utazora', details = {}, fetchImpl = null } = {}) {
   const kind = String(config?.kind || 'ntfy').toLowerCase();
   if (!WEBHOOK_KINDS.includes(kind)) throw statusError(400, `Unsupported webhook kind '${kind}'`);
   const validatedUrl = validateWebhookUrl(config?.url || (kind === 'telegram' ? 'https://api.telegram.org' : ''));

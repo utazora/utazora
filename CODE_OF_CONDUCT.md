@@ -2,7 +2,7 @@
 
 ## Our Pledge
 
-We pledge to make participation in Agent Hub a welcoming, respectful, and harassment-free experience for everyone, regardless of experience level, identity, or background.
+We pledge to make participation in Utazora a welcoming, respectful, and harassment-free experience for everyone, regardless of experience level, identity, or background.
 
 ## Expected Behavior
 

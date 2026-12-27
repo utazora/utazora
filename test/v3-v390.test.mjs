@@ -41,9 +41,9 @@ async function runGit(args, cwd) {
     windowsHide: true,
     env: {
       ...process.env,
-      GIT_AUTHOR_NAME: 'Agent Hub Test',
+      GIT_AUTHOR_NAME: 'Utazora Test',
       GIT_AUTHOR_EMAIL: 'test@agent-hub.local',
-      GIT_COMMITTER_NAME: 'Agent Hub Test',
+      GIT_COMMITTER_NAME: 'Utazora Test',
       GIT_COMMITTER_EMAIL: 'test@agent-hub.local',
     },
   });
@@ -52,7 +52,7 @@ async function runGit(args, cwd) {
 async function initGitRepo(dir, files = { 'README.md': '# repo\n' }) {
   fs.mkdirSync(dir, { recursive: true });
   await runGit(['init', '-b', 'main'], dir);
-  await runGit(['config', 'user.name', 'Agent Hub Test'], dir);
+  await runGit(['config', 'user.name', 'Utazora Test'], dir);
   await runGit(['config', 'user.email', 'test@agent-hub.local'], dir);
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(dir, rel);

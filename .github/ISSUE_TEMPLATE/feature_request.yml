@@ -1,5 +1,5 @@
 name: Feature Request
-description: Propose a new capability or integration for Agent Hub
+description: Propose a new capability or integration for Utazora
 labels: ["enhancement"]
 body:
   - type: textarea
@@ -13,7 +13,7 @@ body:
     id: proposal
     attributes:
       label: Proposed Solution
-      placeholder: "How should this work while keeping Agent Hub zero-dependency, local-first, and strictly CSP-clean?"
+      placeholder: "How should this work while keeping Utazora zero-dependency, local-first, and strictly CSP-clean?"
     validations:
       required: true
   - type: checkboxes
@@ -21,4 +21,4 @@ body:
     attributes:
       label: Core Design Alignment
       options:
-        - label: Compatible with Agent Hub's zero-dependency Node.js core and local-first security model
+        - label: Compatible with Utazora's zero-dependency Node.js core and local-first security model

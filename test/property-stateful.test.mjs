@@ -1,5 +1,5 @@
 /**
- * Stateful and multi-step randomized property tests mined from Agent Hub's
+ * Stateful and multi-step randomized property tests mined from Utazora's
  * bug-fix history (v1.0.0 through v4.2.0, PRs #1-#43).
  *
  * Run standalone:  node --no-warnings --test test/property-stateful.test.mjs

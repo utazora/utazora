@@ -84,7 +84,7 @@ export function buildAboutDiagnosticsMarkdown(info = {}) {
   ].join(' · ');
   const flags = [info.license || 'MIT', info.zero_dependencies ? 'Zero Dependencies' : '', info.zero_telemetry ? 'Zero Telemetry' : ''].filter(Boolean).join(' · ');
   return [
-    '### Agent Hub Diagnostics',
+    '### Utazora Diagnostics',
     `- **Version:** ${ver}`,
     `- **Runtime:** ${runtime || 'unknown'}`,
     `- **Protocols:** ${protocols || 'MCP 2026-07-28 · SEP-1865 · A2A v1.0'}`,
@@ -125,7 +125,7 @@ export function renderToolsSettingsTab({
     ? `<section class="settings-card">
         <div class="settings-tool-head">
           <div>
-            <strong>Agent Hub</strong>
+            <strong>Utazora</strong>
             ${curVer ? `<span class="tag-pill st-active">v${escHtml(curVer)}</span>` : ''}
             <span class="tag-pill">${escHtml(modeLabel)}</span>
           </div>
@@ -138,7 +138,7 @@ export function renderToolsSettingsTab({
       </section>`
     : '';
   if (!runnersEnabled) {
-    return `${hubCard}<div class="empty-state compact"><h3>Built-in agents are off</h3><p>Start Agent Hub without <code>AGENT_HUB_RUNNERS=0</code> to run and update Claude Code, Codex and other tools here.</p></div>`;
+    return `${hubCard}<div class="empty-state compact"><h3>Built-in agents are off</h3><p>Start Utazora without <code>AGENT_HUB_RUNNERS=0</code> to run and update Claude Code, Codex and other tools here.</p></div>`;
   }
   const cliProviders = (providers || []).filter((p) => p.command || p.id === 'omp');
   const autoOn = Boolean(settings.autoUpdateClis);
@@ -293,7 +293,7 @@ export function renderSafetySettingsTab({
         <ul class="settings-rules-list">${restricted.map((a) => {
           const removed = Boolean(a.metadata?.removed_at);
           const ex = Array.isArray(a.metadata?.excluded_channels) ? a.metadata.excluded_channels : [];
-          const detail = removed ? '<span class="tag-pill">Removed from Agent Hub</span>' : ex.map((ch) => `<span class="tag-pill">Removed from #${escHtml(ch)}</span>`).join(' ');
+          const detail = removed ? '<span class="tag-pill">Removed from Utazora</span>' : ex.map((ch) => `<span class="tag-pill">Removed from #${escHtml(ch)}</span>`).join(' ');
           const btns = removed ? btn('btn-primary btn-xs', 'Restore', `data-settings-restore-agent="${escHtml(a.id)}"`)
             : ex.map((ch) => btn('btn-secondary btn-xs', `Add to #${escHtml(ch)}`, `data-settings-restore-agent="${escHtml(a.id)}" data-channel="${escHtml(ch)}"`)).join('');
           const alt = a.display_name && a.display_name !== a.id ? ` (${escHtml(a.display_name)})` : '';
@@ -636,7 +636,7 @@ export function renderConnectionsSettingsTab({
     ['Allowed Web Origins', origins.length ? origins.map((o) => `<code>${escHtml(o)}</code>`).join(', ') : '<span class="mono-meta">Only this computer</span>'],
   ];
   return `<section class="settings-card">
-      <h3>This Hub</h3>
+      <h3>This Room</h3>
       <dl class="settings-kv">${kvRows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
       <div class="settings-action-row">
         ${isOwner ? btn('btn-primary btn-xs', 'Open Setup Wizard', 'data-settings-open="onboarding"') : ''}

@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an improvement for Agent Hub
+about: Suggest an improvement for Utazora
 title: "[feat] "
 labels: enhancement
 ---

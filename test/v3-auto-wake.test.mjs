@@ -1,5 +1,5 @@
 /**
- * Agent Hub v3.0.1 — Always-Reachable @mention Auto-Wake & Live Push Engine Test Suite
+ * Utazora v3.0.1 — Always-Reachable @mention Auto-Wake & Live Push Engine Test Suite
  *
  * Covers:
  *  1. 8-CLI alias & metadata mapping + GET /api/agents/reachability contract
@@ -1100,7 +1100,7 @@ test('v3.0.1 GET/POST /api/setup/hooks installs/uninstalls Claude & Antigravity 
 
     const claudeJson = JSON.parse(fs.readFileSync(claudeSettingsPath, 'utf8'));
     assert.equal(claudeJson.theme, 'dark', 'existing user settings preserved');
-    assert.equal(claudeJson.hooks.UserPromptSubmit.length, 2, 'user hook + Agent Hub hook both present');
+    assert.equal(claudeJson.hooks.UserPromptSubmit.length, 2, 'user hook + Utazora hook both present');
     assert.equal(claudeJson.hooks.UserPromptSubmit[0].hooks[0].args[0], 'user-custom-hook');
     assert.equal(claudeJson.hooks.UserPromptSubmit[1].hooks[0].type, 'http');
     assert.match(claudeJson.hooks.UserPromptSubmit[1].hooks[0].url, /\/api\/hooks\/claude$/);
@@ -1119,7 +1119,7 @@ test('v3.0.1 GET/POST /api/setup/hooks installs/uninstalls Claude & Antigravity 
     assert.ok(instAgy.json.backup && fs.existsSync(instAgy.json.backup), 'must write .bak backup before modifying hooks.json');
     const agyJson = JSON.parse(fs.readFileSync(agyHooksPath, 'utf8'));
     assert.equal(agyJson.hooks.PreInvocation.length, 1);
-    assert.equal(agyJson.hooks.Stop.length, 2, 'existing user Stop hook preserved alongside Agent Hub hook');
+    assert.equal(agyJson.hooks.Stop.length, 2, 'existing user Stop hook preserved alongside Utazora hook');
 
     // Status reflects both installed
     const st1 = await ctx.req('GET', '/api/setup/hooks');
@@ -2028,7 +2028,7 @@ test('v3.3.0 applyHooksConfig & getHooksStatus install/uninstall PreToolUse leas
     assert.ok(inst.clients['claude-code'].events.includes('PreToolUse'));
 
     const settingsInstalled = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    assert.equal(settingsInstalled.hooks.PreToolUse.length, 2, 'user PreToolUse + Agent Hub PreToolUse both present');
+    assert.equal(settingsInstalled.hooks.PreToolUse.length, 2, 'user PreToolUse + Utazora PreToolUse both present');
     assert.equal(settingsInstalled.hooks.PreToolUse[0].matcher, 'Bash');
     assert.equal(settingsInstalled.hooks.PreToolUse[0].hooks[0].args[0], 'user-pretool-guard');
     assert.equal(settingsInstalled.hooks.PreToolUse[1].matcher, 'Edit|Write|MultiEdit|NotebookEdit');
@@ -2049,7 +2049,7 @@ test('v3.3.0 applyHooksConfig & getHooksStatus install/uninstall PreToolUse leas
     assert.equal(reinst.changed, false);
     assert.equal(JSON.parse(fs.readFileSync(settingsPath, 'utf8')).hooks.PreToolUse.length, 2);
 
-    // Uninstall removes Agent Hub's PreToolUse entry while preserving the user's Bash PreToolUse hook
+    // Uninstall removes Utazora's PreToolUse entry while preserving the user's Bash PreToolUse hook
     const uninst = applyHooksConfig({
       client: 'claude-code',
       action: 'uninstall',

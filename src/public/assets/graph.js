@@ -288,7 +288,7 @@ function renderSwimlaneRows(latestSwimlane, activeFilter) {
 export function renderSwarmGraph(state = {}) {
   const managed = state.managed || {};
   const defaultHuman = low(state.publicConfig?.defaultHuman, 'human');
-  const hubTitle = String(state.publicConfig?.hubName || 'Agent Hub');
+  const hubTitle = String(state.publicConfig?.hubName || 'Utazora');
   const viewer = low(state.currentSender, defaultHuman);
   const activeFilter = low(state.radarFilterAgent, 'all');
   const reachById = new Map(arr(state.reachability?.agents).map((r) => [low(r?.id), r]));

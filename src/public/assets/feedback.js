@@ -19,7 +19,7 @@ const scrub = (text) => redactSecrets(text
 export function feedbackEnvironment({ version, node, platform, arch } = {}) {
   const rel = (s) => (/^v?\d+\.\d+\.\d+$/.test(s) ? `v${s.replace(/^v/, '')}` : '');
   return [
-    rel(version) && `Agent Hub ${rel(version)}`, rel(node) && `Node ${rel(node)}`,
+    rel(version) && `Utazora ${rel(version)}`, rel(node) && `Node ${rel(node)}`,
     ['darwin', 'linux', 'win32', 'freebsd'].includes(platform) && platform,
     ['x64', 'arm64', 'arm', 'ia32', 'riscv64'].includes(arch) && arch,
   ].filter(Boolean).join(' · ');

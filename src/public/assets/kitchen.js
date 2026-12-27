@@ -128,10 +128,10 @@ export function renderKitchenBar({
     const detected = arr(providerInfo?.providers).filter((p) => p.command && p.detected?.found);
     if (!detected.length) {
       return `<div class="kitchen-bar kitchen-bar-empty"><span class="kitchen-label">${iconSvg('sliders')} <strong>Agents</strong></span>` +
-        `${metaSpan('Agent Hub can run Claude Code, Codex, Ollama or an API model for you.')}${secBtn({ 'data-open-agents': '1' }, `${iconSvg('plus')} Add AI`)}</div>`;
+        `${metaSpan('Utazora can run Claude Code, Codex, Ollama or an API model for you.')}${secBtn({ 'data-open-agents': '1' }, `${iconSvg('plus')} Add AI`)}</div>`;
     }
     const chips = detected.slice(0, 3).map((p) =>
-      btn('kitchen-detect-chip', { 'data-quick-add-provider': p.id, title: `Add ${p.label} to Agent Hub` }, `${iconSvg('plus')} <span>${escHtml(p.label)}</span>`),
+      btn('kitchen-detect-chip', { 'data-quick-add-provider': p.id, title: `Add ${p.label} to Utazora` }, `${iconSvg('plus')} <span>${escHtml(p.label)}</span>`),
     ).join('');
     return `<div class="kitchen-bar kitchen-bar-empty"><span class="kitchen-label">${iconSvg('sliders')} <strong>Detected CLIs</strong></span>` +
       `<div class="kitchen-detect-list">${chips}${btn('kitchen-detect-chip kitchen-detect-more', { 'data-open-agents': '1', title: 'All tools found here, and API models' }, '+ More')}</div>` +
@@ -400,7 +400,7 @@ function buildInspectorSpecs(agent, c, s, status, kitchenTitle, runs, usage) {
     const excl = arr(agent.metadata?.excluded_channels);
     return [
       agent.client && ['App', agent.client], agent.model && ['Model', agent.model], agent.role && ['Role', agent.role],
-      agent.focus && ['Working on', agent.focus], agent.metadata?.removed_at && ['Access', 'Removed from Agent Hub'],
+      agent.focus && ['Working on', agent.focus], agent.metadata?.removed_at && ['Access', 'Removed from Utazora'],
       excl.length && ['Not in', excl.map((ch) => `#${ch}`).join(', ')],
       ['Last seen', agent.last_seen ? `${formatRelativeTime(agent.last_seen)} (${formatTime(agent.last_seen)})` : 'Not yet'],
     ].filter(Boolean);
@@ -414,7 +414,7 @@ function buildInspectorSpecs(agent, c, s, status, kitchenTitle, runs, usage) {
     c.context && c.context !== 'default' && ['Context', CONTEXT_SHORT[c.context] || c.context],
     ['Approvals', APPROVAL_LABELS[c.approvalMode] || c.approvalMode],
     ['Session', s?.session_id ? `${s.session_id.slice(0, 24)}${s.session_id.length > 24 ? '…' : ''}` : 'New on the next turn'],
-    ['Working folder', c.cwd || 'The Agent Hub folder', c.cwd || ''],
+    ['Working folder', c.cwd || 'The Utazora folder', c.cwd || ''],
     s?.worktree?.exists
       ? ['Git worktree', `${s.worktree.branch || s.worktree.head}${s.worktree.dirty ? ` · ${s.worktree.files_changed} changed` : ' · no changes'}`, s.worktree.path]
       : c.worktree && ['Git worktree', 'Created on the next turn'],
@@ -429,8 +429,8 @@ function buildInspectorSpecs(agent, c, s, status, kitchenTitle, runs, usage) {
 function renderMcpSection(agent, c, s) {
   if (!c || !s?.mcp) return '';
   const loads = arr(s.mcp.loads);
-  // Agent Hub's own entry is replaced for a built-in agent, so nothing is missing there.
-  const offList = (arr(s.mcp.off).length ? s.mcp.off : arr(s.mcp.suppressed_non_hub)).filter((name) => !/Agent Hub entry|replaced by this hub/.test(name));
+  // Utazora's own entry is replaced for a built-in agent, so nothing is missing there.
+  const offList = (arr(s.mcp.off).length ? s.mcp.off : arr(s.mcp.suppressed_non_hub)).filter((name) => !/Utazora entry|replaced by this hub/.test(name));
   const failedList = arr(s.mcp.health?.failed);
   const normSet = (list) => new Set(arr(list).map((x) => String(typeof x === 'string' ? x : x?.name || '').toLowerCase()).filter(Boolean));
   const [failedSet, missingSet] = [normSet(failedList), normSet(s.mcp.health?.missing)];
@@ -453,7 +453,7 @@ function renderMcpSection(agent, c, s) {
     ? `<details class="mcp-off" data-owner-only="1"><summary>${plural(offCount, 'more MCP server')} on this computer, not loaded</summary>` +
       `${offList.length ? `<p class="mono-meta">${escHtml(offList.join(', '))}</p>` : ''}${notesHtml}${enableBtn}</details>`
     : notesHtml;
-  return kitchenSection('MCP Servers', `${kitchenList(items, 'Agent Hub only', 'mcp-health-list')}${offHtml}`, loads.length);
+  return kitchenSection('MCP Servers', `${kitchenList(items, 'Utazora only', 'mcp-health-list')}${offHtml}`, loads.length);
 }
 
 /** Render the Agent Kitchen Inspector drawer inside #rightPanel (#kitchenMode). */
@@ -495,7 +495,7 @@ export function renderKitchenInspector({
       : secBtn({ 'data-remove-agent-channel': agent.id, 'data-channel': activeCh, ...OWNER_ONLY, title: `@${agent.id} stays in its other rooms` }, `Remove from #${escHtml(activeCh)}`)),
     isExt && (isRemoved
       ? btn('btn-primary btn-xs', { 'data-restore-agent': agent.id, ...OWNER_ONLY }, 'Restore')
-      : btn('btn-danger btn-xs', { 'data-remove-agent': agent.id, ...OWNER_ONLY, title: `Removes @${agent.id} everywhere and cancels its access tokens` }, 'Remove from Agent Hub')),
+      : btn('btn-danger btn-xs', { 'data-remove-agent': agent.id, ...OWNER_ONLY, title: `Removes @${agent.id} everywhere and cancels its access tokens` }, 'Remove from Utazora')),
   ].filter(Boolean).join('');
 
   const otherExcluded = isExt && !isRemoved ? excludedChs.filter((ch) => ch !== activeCh) : [];

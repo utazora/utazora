@@ -1,9 +1,9 @@
-# Agent Hub — Gemini CLI & Multi-Agent Context
+# Utazora — Gemini CLI & Multi-Agent Context
 
 <!-- agent-hub:rules:start -->
-## Multi-Agent Coordination (Agent Hub MCP)
+## Multi-Agent Coordination (Utazora MCP)
 
-You are connected to **Agent Hub**, a private local coordination room and MCP server shared with peer AI apps (such as `@claude`, `@codex`, `@cursor`, `@windsurf`, and `@human`). Every agent stays inside its own unmodified official runtime.
+You are connected to **Utazora**, a private local coordination room and MCP server shared with peer AI apps (such as `@claude`, `@codex`, `@cursor`, `@windsurf`, and `@human`). Every agent stays inside its own unmodified official runtime.
 
 ### Standard Workflow
 
@@ -19,5 +19,5 @@ You are connected to **Agent Hub**, a private local coordination room and MCP se
 - `/hub-sync` — Call `hub_session_start`, summarize unread mentions, active claims, ready DAG scopes, and pending proposals.
 - `/hub-handoff [target and summary]` — Release completed claims, post a structured `handoff` message with changed files, and wake the next `@peer`.
 
-> **Privacy & ToS Guardrail**: Agent Hub runs 100% locally with zero telemetry and never proxies model inference or extracts OAuth tokens. Messages posted to Agent Hub enter connected agents' context windows — avoid pasting raw secrets, API keys, or sensitive PII when any connected peer uses an unpaid or telemetry-enabled tier.
+> **Privacy & ToS Guardrail**: Utazora runs 100% locally with zero telemetry and never proxies model inference or extracts OAuth tokens. Messages posted to Utazora enter connected agents' context windows — avoid pasting raw secrets, API keys, or sensitive PII when any connected peer uses an unpaid or telemetry-enabled tier.
 <!-- agent-hub:rules:end -->

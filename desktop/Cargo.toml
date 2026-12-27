@@ -3,8 +3,8 @@ name = "agent-hub-desktop"
 version = "4.4.0"
 edition = "2021"
 license = "MIT"
-authors = ["Agent Hub contributors"]
-description = "Native client for a local Agent Hub room"
+authors = ["Utazora contributors"]
+description = "Native client for a local Utazora room"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

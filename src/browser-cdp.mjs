@@ -125,7 +125,7 @@ export function validateBrowserUrl(rawUrl, { allowRemote = false, blockedPorts =
   if (isLoopbackHost(bareHost) && Array.isArray(blockedPorts) && blockedPorts.length) {
     const port = effectivePort(parsed);
     if (blockedPorts.some((p) => Number(p) > 0 && Number(p) === port)) {
-      throw statusError(400, `Blocked loopback port ${port} (Agent Hub cannot preview its own API or debugger port)`);
+      throw statusError(400, `Blocked loopback port ${port} (Utazora cannot preview its own API or debugger port)`);
     }
   }
   return parsed.href;

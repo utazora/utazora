@@ -1,5 +1,5 @@
 /**
- * Agent Hub Formal Invariant Verification & Adversarial State-Machine Model Checker.
+ * Utazora Formal Invariant Verification & Adversarial State-Machine Model Checker.
  *
  * Covers all 24 formal invariants documented in docs/INVARIANTS.md (INV-01..INV-24):
  * - Exhaustive BFS state-space exploration (Desktop ConnectionQueue, Mobile RoomConnection, Blind Compare lifecycle)
@@ -85,7 +85,7 @@ function rmSafe(dir) {
 function initTempGitRepo(dir) {
   execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
   execFileSync('git', ['config', 'user.email', 'invariants@agent-hub.local'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Agent Hub Invariants'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Utazora Invariants'], { cwd: dir, stdio: 'ignore' });
   fs.writeFileSync(path.join(dir, 'README.md'), '# Invariants Repo\n', 'utf8');
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'src', 'index.mjs'), 'export const ok = true;\n', 'utf8');

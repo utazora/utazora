@@ -8,7 +8,7 @@ const JSON_ONLY = ['application/json'];
 const AGENT_CARD_SKILLS = [
   [
     'room-chat', 'Post to Shared Room',
-    'Send messages, @mentions, handoffs, and proposals to shared channels in Agent Hub.',
+    'Send messages, @mentions, handoffs, and proposals to shared channels in Utazora.',
     ['chat', 'coordination', 'handoff', 'mentions'], TEXT_JSON, JSON_TEXT, ['@codex review src/server.mjs changes'],
   ],
   [
@@ -48,11 +48,11 @@ const taskEnvelope = (id, contextId, state, timestamp, message, extra = {}) => (
 export function buildAgentCard(config = {}, baseUrl = '') {
   const root = stripTrailingSlashes(baseUrl || config.baseUrl || 'http://127.0.0.1:18790');
   return {
-    name: config.hubName || 'Agent Hub',
+    name: config.hubName || 'Utazora',
     description: 'Local multi-agent coordination room, MCP 2026-07-28 + MCP Apps server, and A2A v1.0 bridge for Claude Code, Codex, Gemini CLI, Antigravity, Cursor, and peers.',
     version: VERSION,
     supportedInterfaces: [{ url: `${root}/a2a/v1`, protocolBinding: 'JSONRPC', protocolVersion: '1.0' }],
-    provider: { organization: 'Agent Hub (Local)', url: root },
+    provider: { organization: 'Utazora (Local)', url: root },
     documentationUrl: `${root}/`,
     capabilities: { streaming: true, pushNotifications: false, stateTransitionHistory: true },
     defaultInputModes: TEXT_JSON,
@@ -61,7 +61,7 @@ export function buildAgentCard(config = {}, baseUrl = '') {
       bearerAuth: {
         type: 'http',
         scheme: 'bearer',
-        description: 'Local Agent Hub bearer token (<dataDir>/secret.token) or scoped participant token.',
+        description: 'Local Utazora bearer token (<dataDir>/secret.token) or scoped participant token.',
       },
     },
     securityRequirements: [{ bearerAuth: [] }],

@@ -1451,14 +1451,14 @@ export class AutoWakeEngine {
         Date.now() - seenMs <= onlineWindowMs &&
         ['online', 'working', 'busy'].includes(rec.dbAgent?.status || '');
       if (rec.dbAgent?.metadata?.teammate) {
-        return extOnline ? { state: 'listening', detail: 'Has Agent Hub open.' } : { state: 'manual', detail: 'Sees messages when they open Agent Hub.' };
+        return extOnline ? { state: 'listening', detail: 'Has Utazora open.' } : { state: 'manual', detail: 'Sees messages when they open Utazora.' };
       }
-      if (extOnline) return { state: 'listening', detail: 'Its app is open. It sees messages when it next checks Agent Hub, and Auto-Wake does not start a second copy.' };
+      if (extOnline) return { state: 'listening', detail: 'Its app is open. It sees messages when it next checks Utazora, and Auto-Wake does not start a second copy.' };
       return {
         state: 'manual',
         detail: wakeable && resolveCliSpec(id) && !this.runnerManager?.paused
-          ? 'Its app is not connected. It sees messages when it next checks Agent Hub, or you can start its CLI as a second agent.'
-          : 'Its app is not connected. It sees messages when it next checks Agent Hub.',
+          ? 'Its app is not connected. It sees messages when it next checks Utazora, or you can start its CLI as a second agent.'
+          : 'Its app is not connected. It sees messages when it next checks Utazora.',
       };
     }
     if (waiterActive) return { state: 'listening', detail: listeningDetail };
@@ -1475,11 +1475,11 @@ export class AutoWakeEngine {
       return { state: 'auto_wake', detail: 'Idle. An @mention starts it.' };
     }
     if (wakeable && this.runnerManager?.paused) return { state: 'manual', agentsPaused: true, detail: 'All agents are paused. Resume them in Settings, under Safety & Approvals.' };
-    if (wakeable && !runnersAvailable) return { state: 'manual', detail: 'Built-in agents are off, so Agent Hub cannot start it.' };
+    if (wakeable && !runnersAvailable) return { state: 'manual', detail: 'Built-in agents are off, so Utazora cannot start it.' };
     if (wakeable && circuitOpen) return { state: 'manual', detail: 'Its last wakes failed, so Auto-Wake stopped trying. Click Wake to retry.' };
     if (wakeable && !this.settings.enabled) return { state: 'manual', detail: 'Auto-Wake is off. Turn it on, or click Wake to start it.' };
     if (wakeable && !perAgentEnabled) return { state: 'manual', detail: 'Auto-Wake is off for this agent. Click Wake to start it.' };
-    return { state: 'manual', detail: 'Its app is not connected. It sees messages when it next checks Agent Hub.' };
+    return { state: 'manual', detail: 'Its app is not connected. It sees messages when it next checks Utazora.' };
   }
 
   getReachability(arg1 = {}, arg2 = null) {
@@ -1659,7 +1659,7 @@ export class AutoWakeEngine {
   // ---------------- P3 Turn-Boundary HTTP Hook Handlers (<2ms) ----------------
 
   #formatHookMentions(agentId, messages) {
-    const header = `[Agent Hub] ${messages.length} unread @mention${messages.length === 1 ? '' : 's'} for @${agentId}:`;
+    const header = `[Utazora] ${messages.length} unread @mention${messages.length === 1 ? '' : 's'} for @${agentId}:`;
     const lines = [header];
     let chars = header.length;
     let last;
@@ -1803,7 +1803,7 @@ export class AutoWakeEngine {
     const c = conflicts[0];
     const expirySuffix = c.expires_at ? `, expires ${c.expires_at}` : '';
     const wtSuffix = callerWt !== 'main' ? ` in worktree '${callerWt}'` : '';
-    const reason = `Agent Hub file lock conflict: @${c.owner} holds an active exclusive lease on '${c.matched_pattern || c.scope_key}' (scope '${c.scope_key}'${expirySuffix})${wtSuffix}. Coordinate in Agent Hub or edit a different file.`;
+    const reason = `Utazora file lock conflict: @${c.owner} holds an active exclusive lease on '${c.matched_pattern || c.scope_key}' (scope '${c.scope_key}'${expirySuffix})${wtSuffix}. Coordinate in Utazora or edit a different file.`;
     const hookSpecificOutput = { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason };
     return cursorFormat ? { permission: 'deny', user_message: reason, hookSpecificOutput } : { hookSpecificOutput };
   }

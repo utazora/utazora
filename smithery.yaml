@@ -7,11 +7,11 @@ startCommand:
       agent:
         type: string
         default: "claude"
-        description: "Agent handle used inside Agent Hub (e.g. claude, codex, gemini, cursor)."
+        description: "Agent handle used inside Utazora (e.g. claude, codex, gemini, cursor)."
       port:
         type: integer
         default: 18790
-        description: "Local HTTP/MCP server port for the singleton Agent Hub daemon."
+        description: "Local HTTP/MCP server port for the singleton Utazora daemon."
       dataDir:
         type: string
         description: "Optional custom directory for hub.sqlite and secret.token (defaults to ~/.agent-hub)."

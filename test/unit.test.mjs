@@ -798,7 +798,7 @@ test('renderMarkdown neutralizes XSS vectors and renders safe formatting + menti
   assert.ok(!html.includes('<img onerror'));
   assert.ok(html.includes('href="https://example.com"'));
   assert.ok(html.includes('<strong>bold</strong>'));
-  assert.ok(html.includes('<span class="mention-tag">@reviewer</span>'));
+  assert.ok(/<span class="mention-tag hue-\d">@reviewer<\/span>/.test(html));
   assert.ok(html.includes('data-jump-seq="42"'));
   assert.ok(html.includes('data-copy-code="true"'));
 
@@ -1154,7 +1154,7 @@ test('Batch 4 hardening: classifyTurnError, universal fallbackModels, and user-m
   assert.ok(studioCodex && studioCodex.enabled && !studioCodex.hub);
   assert.equal(studioCodex.entry.command, 'npx');
   assert.ok(codexEntries.find((e) => e.name === 'repo-tool'), 'project .codex/config.toml is discovered');
-  assert.equal(codexEntries.find((e) => e.name === 'local-hub')?.hub, true, 'hubPort identifies local Agent Hub entry');
+  assert.equal(codexEntries.find((e) => e.name === 'local-hub')?.hub, true, 'hubPort identifies local Utazora entry');
 
   // Agy: ~/.gemini/config/mcp_config.json overrides ~/.gemini/antigravity/mcp_config.json
   fs.mkdirSync(path.join(fakeHome, '.gemini', 'antigravity'), { recursive: true });
@@ -1378,8 +1378,8 @@ test('v3.1.0 Static asset gzip compression, ETag / 304 Not Modified, dev cache i
   assert.equal(js304.body.length, 0);
   assert.equal(js304.headers['etag'], jsGz.headers['etag']);
 
-  // 4. Small asset (< 1024 bytes, favicon.svg) is NOT gzipped but still returns strong ETag & 304
-  const fav = await rawHttpRequest(`${info.url}/favicon.svg`, { headers: { 'Accept-Encoding': 'gzip' } });
+  // 4. Small asset (< 1024 bytes, manifest.webmanifest) is NOT gzipped but still returns strong ETag & 304
+  const fav = await rawHttpRequest(`${info.url}/manifest.webmanifest`, { headers: { 'Accept-Encoding': 'gzip' } });
   assert.equal(fav.status, 200);
   assert.equal(fav.headers['content-encoding'], undefined);
   assert.match(String(fav.headers['etag'] || ''), /^"[0-9a-f]{16}"$/);
@@ -1624,8 +1624,8 @@ test('v3.2.0 Auto-expiring 60m file leases with live-session heartbeat renewal a
 test('v3.2.1 Windows verbatim path stripping, isMainModule matching, and verbatim child-process launch (#27)', async (t) => {
   // 1. Pure string normalization (cross-platform)
   assert.equal(
-    stripWindowsVerbatimPrefix('\\\\?\\C:\\Users\\dev\\AppData\\Local\\Agent Hub\\runtime\\src\\server.mjs'),
-    'C:\\Users\\dev\\AppData\\Local\\Agent Hub\\runtime\\src\\server.mjs',
+    stripWindowsVerbatimPrefix('\\\\?\\C:\\Users\\dev\\AppData\\Local\\Utazora\\runtime\\src\\server.mjs'),
+    'C:\\Users\\dev\\AppData\\Local\\Utazora\\runtime\\src\\server.mjs',
   );
   assert.equal(
     stripWindowsVerbatimPrefix('\\\\?\\UNC\\server\\share\\dir'),
@@ -1636,8 +1636,8 @@ test('v3.2.1 Windows verbatim path stripping, isMainModule matching, and verbati
     '\\\\fileserver\\rooms\\hub',
   );
   assert.equal(
-    stripWindowsVerbatimPrefix('C:\\Users\\dev\\AppData\\Local\\Agent Hub\\runtime\\src\\server.mjs'),
-    'C:\\Users\\dev\\AppData\\Local\\Agent Hub\\runtime\\src\\server.mjs',
+    stripWindowsVerbatimPrefix('C:\\Users\\dev\\AppData\\Local\\Utazora\\runtime\\src\\server.mjs'),
+    'C:\\Users\\dev\\AppData\\Local\\Utazora\\runtime\\src\\server.mjs',
   );
   assert.equal(stripWindowsVerbatimPrefix('\\\\server\\share\\dir'), '\\\\server\\share\\dir');
   assert.equal(stripWindowsVerbatimPrefix('/Users/dev/agent-hub/src/server.mjs'), '/Users/dev/agent-hub/src/server.mjs');

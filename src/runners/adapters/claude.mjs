@@ -142,7 +142,7 @@ export class ClaudeSession extends StdioSession {
               : {}),
             ...(planApproved ? { updatedPermissions: [{ type: 'setMode', mode: claudePermissionMode('ask'), destination: 'session' }] } : {}),
           }
-        : { behavior: 'deny', message: decision.message || 'Denied by the human in Agent Hub.', ...(decision.interrupt ? { interrupt: true } : {}) };
+        : { behavior: 'deny', message: decision.message || 'Denied by the human in Utazora.', ...(decision.interrupt ? { interrupt: true } : {}) };
     this.writeJson({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } });
     return true;
   }
@@ -279,7 +279,7 @@ export class ClaudeSession extends StdioSession {
           this.pendingPermissions.set(ev.request_id, record);
           this.emit('permission', { ...record, summary: summarizeToolInput(req.tool_name, req.input) });
         } else {
-          this.writeJson({ type: 'control_response', response: { subtype: 'error', request_id: ev.request_id, error: `Agent Hub does not handle '${req.subtype}'` } });
+          this.writeJson({ type: 'control_response', response: { subtype: 'error', request_id: ev.request_id, error: `Utazora does not handle '${req.subtype}'` } });
         }
         return;
       }

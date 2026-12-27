@@ -46,7 +46,7 @@ test('CLI stop rejects unsafe PIDs before any probe', async () => {
     '2147483648', '4294967295', '9007199254740993', '500\n']) {
     const { io, calls } = fixture();
     io.readPid = () => raw;
-    await assert.rejects(stopLocalHub(runtime, io), /Invalid Agent Hub PID/, raw);
+    await assert.rejects(stopLocalHub(runtime, io), /Invalid Utazora PID/, raw);
     assert.deepEqual(calls, []);
   }
   const { io, calls } = fixture();

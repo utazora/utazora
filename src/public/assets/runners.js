@@ -993,11 +993,11 @@ function syncByoCapBadge() {
   const badge = $('acByoCapBadge');
   if (!badge) return;
   const on = Boolean($('acHubTools')?.checked);
-  badge.textContent = on ? 'Hub tools' : 'Chat only';
+  badge.textContent = on ? 'Room tools' : 'Chat only';
   badge.className = `tag-pill ${on ? 'hub-tools-pill' : 'chat-only-pill'}`;
   badge.title = on
     ? HUB_TOOLS_TIP
-    : `${CHAT_ONLY_TIP} Turn on Agent Hub tools below to change this.`;
+    : `${CHAT_ONLY_TIP} Turn on Utazora tools below to change this.`;
 }
 
 function renderPresetTiles(selected) {
@@ -1106,7 +1106,7 @@ function syncKeyMode() {
     ? known
       ? `Key "${keyName}" is saved in ${rs.presets?.keyStore || 'the keychain'}. Paste a new one to replace it.`
       : `Paste the key and press Save key. It goes to ${rs.presets?.keyStore || 'the OS keychain'} and is never shown again.`
-    : mode === 'env' ? 'Name of an environment variable set before Agent Hub starts.' : 'Local servers usually need no key.';
+    : mode === 'env' ? 'Name of an environment variable set before Utazora starts.' : 'Local servers usually need no key.';
 }
 const loadKeys = () => api('/api/runner/keys').then((r) => { rs.keys = r.keys || []; }).catch(() => { rs.keys = []; });
 function byoKeyFields() {
@@ -1134,7 +1134,7 @@ function bindByo() {
         if (ok) $('acModelList').innerHTML = r.models.map((m) => optHtml(m)).join('');
         setRes(ok ? 'ok' : 'bad', ok ? `${r.models.length} models found: pick one in Model.` : `No model list: ${r.error || 'empty'}. Type the model id.`);
       } else {
-        setRes(r.ok ? 'ok' : 'bad', r.ok ? `Connected: the model replied "${r.reply}" in ${r.ms} ms (${$('acHubTools')?.checked ? 'Hub tools enabled' : 'chat only'}).` : `${r.blocked ? 'Not allowed' : 'Failed'}: ${r.error}`);
+        setRes(r.ok ? 'ok' : 'bad', r.ok ? `Connected: the model replied "${r.reply}" in ${r.ms} ms (${$('acHubTools')?.checked ? 'room tools on' : 'chat only'}).` : `${r.blocked ? 'Not allowed' : 'Failed'}: ${r.error}`);
       }
     } catch (err) { if (version === probeVersion) setRes('bad', err.message); }
   };

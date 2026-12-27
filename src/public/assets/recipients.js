@@ -304,7 +304,7 @@ function reachabilityPresentation(r) {
   if (r.isBusy && r.run === true) {
     return mk('listening', r.deliveryMode === 'queue' ? 'busy · will queue' : 'busy · will steer', 'Working now. It gets this when its turn ends.');
   }
-  if (r.inboxOnly) return mk('manual', 'inbox', r.reachDetail || 'It sees this when it next checks Agent Hub.');
+  if (r.inboxOnly) return mk('manual', 'inbox', r.reachDetail || 'It sees this when it next checks Utazora.');
   const known = REACH_META[r.reachState];
   if (known) return mk(known[0], known[1], r.reachState === 'auto_wake' ? known[2] : r.reachDetail || known[2]);
   if (r.reachState !== 'manual') return null;
@@ -312,7 +312,7 @@ function reachabilityPresentation(r) {
   if (r.cliId && r.autoWake === false) {
     return mk('manual', 'manual', r.reachDetail || 'Auto-Wake is off for this AI. Click Wake after sending.');
   }
-  return mk('manual', 'offline', r.reachDetail || 'Its app is not connected. It sees this when it next checks Agent Hub.');
+  return mk('manual', 'offline', r.reachDetail || 'Its app is not connected. It sees this when it next checks Utazora.');
 }
 
 export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) {

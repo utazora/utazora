@@ -1,6 +1,6 @@
 /**
  * Zero-dependency deterministic seeded PRNG, composable generators, and
- * delta/binary shrinking engine for Agent Hub property-based testing.
+ * delta/binary shrinking engine for Utazora property-based testing.
  *
  * Set `PROP_SEED=<int|string>` to reproduce any randomized run exactly.
  */

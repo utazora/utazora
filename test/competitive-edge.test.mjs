@@ -271,7 +271,7 @@ test('HTTP server blocks browser preview against its own port and persists Keep-
   const ownerCookie = (loginRes.headers.get('set-cookie') || '').split(';')[0];
   const hdr = { Cookie: ownerCookie, 'Content-Type': 'application/json' };
 
-  // 1) Browser preview refuses navigating to Agent Hub's own HTTP port
+  // 1) Browser preview refuses navigating to Utazora's own HTTP port
   const selfOpen = await fetch(`${url}/api/browser/open`, {
     method: 'POST',
     headers: hdr,

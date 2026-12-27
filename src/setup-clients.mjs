@@ -1,5 +1,5 @@
 /**
- * Shared 36-client MCP Auto-Setup Engine for Agent Hub.
+ * Shared 36-client MCP Auto-Setup Engine for Utazora.
  *
  * Used by both `cli.mjs setup` and the loopback-only, owner-authenticated
  * `/api/setup/*` HTTP endpoints in `src/server.mjs`.
@@ -312,7 +312,7 @@ export function renderGooseExtensionLines(extKey, { nodePath, stdioArgs }, child
   const item = `${inner}  `;
   return [
     `${pad}${extKey}:`,
-    `${inner}name: "Agent Hub"`,
+    `${inner}name: "Utazora"`,
     `${inner}type: stdio`,
     `${inner}enabled: true`,
     `${inner}cmd: ${JSON.stringify(nodePath)}`,
@@ -328,7 +328,7 @@ export const removeGooseExtension = (content, extKey) => removeYamlMapEntry(cont
 
 export function renderContinueYaml({ nodePath, stdioArgs }) {
   return `${[
-    'name: Agent Hub',
+    'name: Utazora',
     `version: ${VERSION}`,
     'schema: v1',
     'mcpServers:',
@@ -714,7 +714,7 @@ export function buildChatGptConnectorSnippet({ agent = 'chatgpt', port = 18790, 
   const safePort = Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535 ? portNum : 18790;
   return [
     '# ChatGPT (Web & Desktop) — Custom MCP Connector (Developer Mode)',
-    '# 1. In Agent Hub -> Settings -> Connections -> Remote Access, start a Quick Tunnel (needs cloudflared).',
+    '# 1. In Utazora -> Settings -> Connections -> Remote Access, start a Quick Tunnel (needs cloudflared).',
     `#    OR run: tailscale funnel ${safePort}`,
     '#    and click "Allow Tailscale Address" there.',
     '# 2. In the same place, click "Allow chatgpt.com" (https://chatgpt.com and https://chat.openai.com).',
@@ -925,7 +925,7 @@ function detectClient(def, { scope, projectTargets, detectCli, env, platform }) 
 const EMPTY_SETTINGS_RE = /^[\s{}]*(?:"?[\w.]+"?\s*:\s*)?[\s{}]*$/;
 
 /**
- * False when nothing in the app's folder is from the app itself: only the entry that Agent Hub added,
+ * False when nothing in the app's folder is from the app itself: only the entry that Utazora added,
  * or a skills folder, which other tools create for every app they know.
  */
 function hasOwnFiles(def, targets) {

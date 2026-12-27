@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug in Agent Hub (server, MCP proxy, CLI, or Web UI)
+about: Report a bug in Utazora (server, MCP proxy, CLI, or Web UI)
 title: "[bug] "
 labels: bug
 ---

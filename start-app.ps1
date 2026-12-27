@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Try an Agent Hub build safely on a test port (18791) against a COPY of your local hub's data.
+  Try an Utazora build safely on a test port (18791) against a COPY of your local hub's data.
 
 .DESCRIPTION
   Your primary hub (127.0.0.1:18790, data in $env:AGENT_HUB_DATA_DIR or ./data) is never
@@ -78,7 +78,7 @@ function Stop-TestHub {
 if ($Stop) { Stop-TestHub; Remove-Item (Join-Path $DataDir 'app.port') -ErrorAction SilentlyContinue; return }
 
 # One server per data folder: if this copy already runs (on any port), reuse that port. The launcher
-# (Agent Hub.exe) may have moved it off 18791 when another program held that port.
+# (Utazora.exe) may have moved it off 18791 when another program held that port.
 $portFile = Join-Path $DataDir 'app.port'
 if ((Get-TestHubProcess) -and (Test-Path $portFile)) {
   $rawPort = (Get-Content $portFile -Raw -ErrorAction SilentlyContinue)

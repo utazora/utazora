@@ -26,7 +26,7 @@ coverage/
 *.log
 
 # Built locally by `npm run build:app` (Windows launcher)
-Agent Hub.exe
+Utazora.exe
 desktop/target/
 desktop/payload/
 desktop/binaries/

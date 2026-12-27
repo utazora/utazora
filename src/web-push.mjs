@@ -246,7 +246,7 @@ export function createWebPushManager({ db, fetchImpl = null, subject = DEFAULT_S
     };
   }
 
-  async function notify({ title = 'Agent Hub', body = '', tag = 'agent-hub', url = '/', ttl = 3600 } = {}) {
+  async function notify({ title = 'Utazora', body = '', tag = 'agent-hub', url = '/', ttl = 3600 } = {}) {
     const subs = listSubscriptions();
     if (!subs.length) return { ok: true, sent: 0, failed: 0, pruned: 0 };
     const vapid = ensureVapid();
@@ -254,7 +254,7 @@ export function createWebPushManager({ db, fetchImpl = null, subject = DEFAULT_S
     if (typeof doFetch !== 'function') return { ok: false, sent: 0, failed: subs.length, pruned: 0, error: 'fetch unavailable' };
 
     const safePayload = JSON.stringify({
-      title: redactSecrets(String(title || 'Agent Hub')).slice(0, 120),
+      title: redactSecrets(String(title || 'Utazora')).slice(0, 120),
       body: redactSecrets(String(body || '')).replace(/\s+/g, ' ').trim().slice(0, 260),
       tag: String(tag || 'agent-hub').slice(0, 64),
       url: String(url || '/').startsWith('/') ? String(url || '/') : '/',

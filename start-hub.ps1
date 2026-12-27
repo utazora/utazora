@@ -42,7 +42,7 @@ if (-not (Test-HubHealth)) {
 }
 
 if (-not (Test-HubHealth)) {
-  throw "Agent Hub failed to start on $baseUrl"
+  throw "Utazora failed to start on $baseUrl"
 }
 
 & $nodeExe --no-warnings (Join-Path $root 'cli.mjs') status --port $Port --host $HostAddr --data-dir $DataDir

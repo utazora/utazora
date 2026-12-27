@@ -18,13 +18,13 @@ pub const MIN_NODE_VERSION: (u32, u32, u32) = (22, 13, 0);
 pub const OFFLINE: &str =
     "Your local room could not be reached. Click Start room again or check Room settings.";
 pub const UNEXPECTED: &str =
-    "The service on this port could not be verified as your Agent Hub room.";
+    "The service on this port could not be verified as your Utazora room.";
 pub const LOGIN_REJECTED: &str =
     "The Hub did not accept the connection. Check your room settings and try again.";
 pub const NODE_FAILED: &str =
-    "The Node.js that comes with Agent Hub did not start. Reinstall Agent Hub, or install Node.js 22.13 or newer.";
+    "The Node.js that comes with Utazora did not start. Reinstall Utazora, or install Node.js 22.13 or newer.";
 pub const RUNTIME_MISSING: &str =
-    "The bundled Agent Hub runtime could not be found. Reinstall Agent Hub or choose a room folder in Room settings.";
+    "The bundled Utazora runtime could not be found. Reinstall Utazora or choose a room folder in Room settings.";
 pub const DIR_SERVER_MISSING: &str =
     "The configured room folder does not contain src/server.mjs. Choose another folder or use the built-in local room.";
 pub const START_FAILED: &str =
@@ -655,7 +655,7 @@ fn find_node_binary(installed: Vec<PathBuf>, paths: &RuntimePaths) -> Option<Pat
         .or_else(|| bundled_node(paths).filter(|node| runs_the_room(node)))
 }
 
-/// Resolves the bundled Agent Hub runtime root and its `src/server.mjs` entrypoint.
+/// Resolves the bundled Utazora runtime root and its `src/server.mjs` entrypoint.
 pub fn resolve_bundled_runtime(paths: &RuntimePaths) -> Option<(PathBuf, PathBuf)> {
     let mut candidates = Vec::new();
     if let Some(res) = &paths.resource_dir {
@@ -690,7 +690,7 @@ pub fn resolve_bundled_runtime(paths: &RuntimePaths) -> Option<(PathBuf, PathBuf
     None
 }
 
-/// Connects to the local Agent Hub room (auto-starting it seamlessly when stopped),
+/// Connects to the local Utazora room (auto-starting it seamlessly when stopped),
 /// retrying transient errors with exponential backoff (`200ms -> 400ms -> 800ms -> 1500ms`).
 pub fn connect_with_retry<F>(
     config_dir: &Path,
@@ -712,7 +712,7 @@ where
     )
 }
 
-/// Safely stops a cryptographically verified local Agent Hub process owned by the
+/// Safely stops a cryptographically verified local Utazora process owned by the
 /// configured or built-in room, then restarts and reconnects to it.
 pub fn restart_and_connect<F>(
     config_dir: &Path,
@@ -911,16 +911,16 @@ where
                     // occupying this port with a different room token. Fail cleanly with settings
                     // guidance instead of silently dropping into an unauthenticated 401 trap.
                     return Err(ConnectError::fatal_with_action(
-                        "Another Agent Hub is already running on this port.",
+                        "Another Utazora is already running on this port.",
                         Some("open_settings"),
                         Some(format!(
-                            "Port {} is serving a different Agent Hub room. Switch ports in Room Settings, or point Room Settings to that Hub's data folder to sign in automatically.",
+                            "Port {} is serving a different Utazora room. Switch ports in Room Settings, or point Room Settings to that Hub's data folder to sign in automatically.",
                             settings.port
                         )),
                     ));
                 }
             }
-            // An external Agent Hub server is already listening on this port.
+            // An external Utazora server is already listening on this port.
             Ok(ConnectedRoom {
                 settings: settings.clone(),
                 cookie: None,
@@ -1780,9 +1780,9 @@ mod tests {
     fn strips_windows_verbatim_and_unc_prefixes_cleanly() {
         assert_eq!(
             strip_windows_verbatim_prefix(Path::new(
-                r"\\?\C:\Users\dev\AppData\Local\Agent Hub\runtime\src\server.mjs"
+                r"\\?\C:\Users\dev\AppData\Local\Utazora\runtime\src\server.mjs"
             )),
-            PathBuf::from(r"C:\Users\dev\AppData\Local\Agent Hub\runtime\src\server.mjs")
+            PathBuf::from(r"C:\Users\dev\AppData\Local\Utazora\runtime\src\server.mjs")
         );
         assert_eq!(
             strip_windows_verbatim_prefix(Path::new(r"\\?\UNC\server\share\dir")),
@@ -1794,9 +1794,9 @@ mod tests {
         );
         assert_eq!(
             strip_windows_verbatim_prefix(Path::new(
-                r"C:\Users\dev\AppData\Local\Agent Hub\runtime\src\server.mjs"
+                r"C:\Users\dev\AppData\Local\Utazora\runtime\src\server.mjs"
             )),
-            PathBuf::from(r"C:\Users\dev\AppData\Local\Agent Hub\runtime\src\server.mjs")
+            PathBuf::from(r"C:\Users\dev\AppData\Local\Utazora\runtime\src\server.mjs")
         );
         assert_eq!(
             strip_windows_verbatim_prefix(Path::new(r"\\server\share\dir")),
@@ -1819,8 +1819,8 @@ mod tests {
     #[test]
     fn runtime_paths_strip_windows_verbatim_prefixes_when_resolving() {
         let paths = RuntimePaths {
-            resource_dir: Some(PathBuf::from(r"\\?\C:\Users\dev\AppData\Local\Agent Hub")),
-            local_data_dir: Some(PathBuf::from(r"\\?\C:\Users\dev\AppData\Local\Agent Hub")),
+            resource_dir: Some(PathBuf::from(r"\\?\C:\Users\dev\AppData\Local\Utazora")),
+            local_data_dir: Some(PathBuf::from(r"\\?\C:\Users\dev\AppData\Local\Utazora")),
         };
         let builtin = paths.builtin_data_dir().unwrap();
         assert!(
@@ -1830,7 +1830,7 @@ mod tests {
         );
         assert_eq!(
             builtin,
-            PathBuf::from(r"C:\Users\dev\AppData\Local\Agent Hub")
+            PathBuf::from(r"C:\Users\dev\AppData\Local\Utazora")
                 .join("room")
                 .join("data")
         );

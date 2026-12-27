@@ -31,7 +31,7 @@ const FORMATTERS = {
 export function formatDesktopNotification(kind, payload = {}) {
   if (!Object.hasOwn(FORMATTERS, kind)) return null;
   const [title, body, tag] = FORMATTERS[kind](payload);
-  return { title: `Agent Hub · ${title}`, body, tag };
+  return { title: `Utazora · ${title}`, body, tag };
 }
 
 export function sendDesktopNotification(kind, payload, onClick = null) {

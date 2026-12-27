@@ -1,5 +1,5 @@
 // 1-Click Remote HTTPS Tunnel Manager + Single-Use Expiring QR Phone Pairing Codes.
-// Zero npm dependencies, zero cloud relay owned by Agent Hub, zero master token in URLs/QRs.
+// Zero npm dependencies, zero cloud relay owned by Utazora, zero master token in URLs/QRs.
 import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { nowIso } from './config.mjs';

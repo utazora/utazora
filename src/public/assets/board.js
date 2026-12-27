@@ -146,7 +146,7 @@ export function renderJobsPanel(jobs = [], { showForm = false, selectedJobId = n
   const list = Array.isArray(jobs) ? jobs : [];
   if (!list.length && !showForm) {
     return `<section class="board-section board-jobs-compact" aria-label="Background jobs">
-      <span class="board-disclosure-title">Background Jobs</span><span class="mono-meta">Commands Agent Hub keeps running or repeats, such as a test watcher</span>
+      <span class="board-disclosure-title">Background Jobs</span><span class="mono-meta">Commands Utazora keeps running or repeats, such as a test watcher</span>
       ${btn('btn-secondary btn-xs', 'data-owner-only="1" data-board-toggle-job-form="1"', '+ New Job')}
     </section>`;
   }
@@ -164,7 +164,7 @@ export function renderJobsPanel(jobs = [], { showForm = false, selectedJobId = n
             type="number" min="1" max="86400" placeholder="Repeat every … seconds (optional)" />
         </div>
         <div class="board-job-form-foot">
-          <label class="check-row"><input name="auto_start" type="checkbox" /><span>Start with Agent Hub</span></label>
+          <label class="check-row"><input name="auto_start" type="checkbox" /><span>Start with Utazora</span></label>
           <label class="check-row"><input name="start" type="checkbox" checked /><span>Start now</span></label>
           <span class="flex-1"></span>
           ${btn('btn-secondary btn-xs', 'data-board-toggle-job-form="0"', 'Cancel')}
@@ -180,7 +180,7 @@ export function renderJobsPanel(jobs = [], { showForm = false, selectedJobId = n
         const meta = [
           j.interval_sec > 0 ? `every ${everyText(j.interval_sec)}` : RESTART_WORDS[j.restart_policy] || j.restart_policy,
           j.pid ? `pid ${j.pid}` : '', j.last_exit_code != null ? `exit ${j.last_exit_code}` : '',
-          j.restart_count > 0 ? `${j.restart_count} ${j.interval_sec > 0 ? 'runs' : 'restarts'}` : '', j.auto_start ? 'starts with Agent Hub' : '',
+          j.restart_count > 0 ? `${j.restart_count} ${j.interval_sec > 0 ? 'runs' : 'restarts'}` : '', j.auto_start ? 'starts with Utazora' : '',
         ].filter(Boolean).join(' · ');
         const logsOpen = selectedJobId === j.id;
         const logsBlock = logsOpen
@@ -204,7 +204,7 @@ export function renderJobsPanel(jobs = [], { showForm = false, selectedJobId = n
           </div>
         </article>`;
       }).join('')
-    : '<p class="mono-meta">No jobs yet. A job is a command Agent Hub keeps running or repeats, such as a test watcher.</p>';
+    : '<p class="mono-meta">No jobs yet. A job is a command Utazora keeps running or repeats, such as a test watcher.</p>';
 
   return `<section class="board-section board-jobs" aria-label="Background jobs">
     <div class="board-section-head">
@@ -360,7 +360,7 @@ export function renderBoardView(model, {
 
   const pauseToggleBtn = !runnersEnabled ? ''
     : paused ? btn('btn-primary btn-xs', 'data-owner-only="1" data-board-resume="1"', `${iconSvg('zap')} Resume all`)
-    : btn('btn-secondary btn-xs', 'data-owner-only="1" data-board-pause="1" title="Pause every agent that runs in Agent Hub. Queued work stays queued."', `${iconSvg('stop')} Pause all`);
+    : btn('btn-secondary btn-xs', 'data-owner-only="1" data-board-pause="1" title="Pause every agent that runs in Utazora. Queued work stays queued."', `${iconSvg('stop')} Pause all`);
 
   return `${renderDiskAlert(system)}
     <div class="board-toolbar">

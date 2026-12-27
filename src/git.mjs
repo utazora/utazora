@@ -1152,9 +1152,9 @@ export async function createCheckpoint(cwd, { channel = 'general', runId = '', l
   const indexEnv = {
     ...env,
     GIT_INDEX_FILE: tmpIndex,
-    GIT_AUTHOR_NAME: env.GIT_AUTHOR_NAME || 'Agent Hub',
+    GIT_AUTHOR_NAME: env.GIT_AUTHOR_NAME || 'Utazora',
     GIT_AUTHOR_EMAIL: env.GIT_AUTHOR_EMAIL || 'checkpoint@agent-hub.local',
-    GIT_COMMITTER_NAME: env.GIT_COMMITTER_NAME || 'Agent Hub',
+    GIT_COMMITTER_NAME: env.GIT_COMMITTER_NAME || 'Utazora',
     GIT_COMMITTER_EMAIL: env.GIT_COMMITTER_EMAIL || 'checkpoint@agent-hub.local',
   };
 

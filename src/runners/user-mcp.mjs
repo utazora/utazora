@@ -1,5 +1,5 @@
 // Read the user's own MCP server configs (without connecting) so managed agents stay isolated
-// from other Agent Hub servers unless explicitly inherited.
+// from other Utazora servers unless explicitly inherited.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,9 +10,9 @@ export function homeOf(env = process.env) {
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
-/** True when an MCP entry targets an Agent Hub (by name, mcp-stdio.mjs, or hub port). */
+/** True when an MCP entry targets an Utazora (by name, mcp-stdio.mjs, or hub port). */
 export function isHubEntry(name, entry = {}, { hubPort = null } = {}) {
-  if (/agent[-_ ]?hub/i.test(String(name || ''))) return true;
+  if (/agent[-_ ]?hub|utazora/i.test(String(name || ''))) return true;
   const cmdArr = Array.isArray(entry.command) ? entry.command : [entry.command];
   const argv = [...cmdArr, ...(Array.isArray(entry.args) ? entry.args : [])].filter(Boolean).map(String);
   if (argv.some((a) => /(^|[\\/])mcp-stdio\.mjs$/i.test(a))) return true;
@@ -199,7 +199,7 @@ export function planUserMcp(provider, { inherit = false, hubTools = true, env = 
     const taken = new Set(hubTools ? ['agent-hub'] : []);
     for (const u of readClaudeMcp(env, cwd, opts)) {
       if (!inherit) {
-        plan.off.push(`${u.name} (${u.scope}${u.hub ? '; Agent Hub entry' : ''})`);
+        plan.off.push(`${u.name} (${u.scope}${u.hub ? '; Utazora entry' : ''})`);
         if (!u.hub) plan.suppressedNonHub.push(u.name);
       } else if (!u.hub) {
         plan.loads.push(`${u.name} (${u.scope})`);
@@ -208,23 +208,23 @@ export function planUserMcp(provider, { inherit = false, hubTools = true, env = 
       } else {
         taken.add(u.name);
         plan.claudeShadow.push(u.name);
-        plan.off.push(`${u.name} (${u.scope}; Agent Hub entry, switched off)`);
+        plan.off.push(`${u.name} (${u.scope}; Utazora entry, switched off)`);
       }
     }
     if (hubTools) plan.loads.unshift('agent-hub (this hub)');
-    plan.notes.push(inherit ? 'claude.ai connectors and plugin MCP servers also load, as in the CLI; the agent card lists what actually connected' : 'Loads only the servers that Agent Hub passes to it (--strict-mcp-config)');
+    plan.notes.push(inherit ? 'claude.ai connectors and plugin MCP servers also load, as in the CLI; the agent card lists what actually connected' : 'Loads only the servers that Utazora passes to it (--strict-mcp-config)');
   } else if (provider === 'codex') {
     const user = readCodexMcp(env, cwd, opts).filter((u) => u.enabled);
     const drop = inherit ? user.filter((u) => u.hub) : user;
     const stuck = drop.filter((u) => !u.bare);
     const stuckHub = stuck.filter((u) => u.hub);
-    if (stuckHub.length) plan.error = `Codex MCP server ${stuckHub.map((u) => `"${u.name}"`).join(', ')} points at an Agent Hub and cannot be switched off for this agent (its name is not a bare TOML key). Rename it in ~/.codex/config.toml (letters, digits, - and _ only).`;
+    if (stuckHub.length) plan.error = `Codex MCP server ${stuckHub.map((u) => `"${u.name}"`).join(', ')} points at an Utazora and cannot be switched off for this agent (its name is not a bare TOML key). Rename it in ~/.codex/config.toml (letters, digits, - and _ only).`;
     else if (stuck.length) plan.warnings.push(`These Codex MCP servers cannot be switched off for this agent (name is not a bare TOML key) and will load: ${stuck.map((u) => u.name).join(', ')}`);
     plan.codexDisable = drop.filter((u) => u.bare).map((u) => u.name);
     if (hubTools) plan.loads.push('agent_hub_runner (this hub)');
     for (const u of user) {
       if (plan.codexDisable.includes(u.name)) {
-        plan.off.push(u.hub ? `${u.name} (Agent Hub entry)` : u.name);
+        plan.off.push(u.hub ? `${u.name} (Utazora entry)` : u.name);
         if (!u.hub) plan.suppressedNonHub.push(u.name);
       } else {
         plan.loads.push(u.name);
@@ -237,7 +237,7 @@ export function planUserMcp(provider, { inherit = false, hubTools = true, env = 
         plan.agyKeep[name] = e;
         plan.loads.push(name);
       } else {
-        plan.off.push(hub ? `${name} (Agent Hub entry)` : name);
+        plan.off.push(hub ? `${name} (Utazora entry)` : name);
         if (!inherit && !hub && !e?.disabled) plan.suppressedNonHub.push(name);
       }
     }
@@ -251,13 +251,13 @@ export function planUserMcp(provider, { inherit = false, hubTools = true, env = 
         if (acpSpec) { plan.acpServers.push(acpSpec); plan.loads.push(`${u.name} (${u.scope})`); }
         else plan.off.push(`${u.name} (unsupported ACP format)`);
       } else {
-        plan.off.push(u.hub ? `${u.name} (Agent Hub entry)` : `${u.name} (${u.scope})`);
+        plan.off.push(u.hub ? `${u.name} (Utazora entry)` : `${u.name} (${u.scope})`);
         if (!inherit && !u.hub) plan.suppressedNonHub.push(u.name);
       }
     }
     plan.notes.push(inherit ? 'ACP session/new passes agent-hub plus your non-hub MCP servers' : 'ACP session/new passes this hub server only; enable Inherit user MCP to forward your installed MCP servers');
   } else if (provider === 'openai-compat') {
-    if (hubTools) { plan.loads.push('agent-hub (in-process MCP)'); plan.notes.push('in-process Agent Hub MCP tool loop (zero HTTP hop, bound to this agent)'); }
+    if (hubTools) { plan.loads.push('agent-hub (in-process MCP)'); plan.notes.push('in-process Utazora MCP tool loop (zero HTTP hop, bound to this agent)'); }
     else plan.notes.push('chat-only mode (hub tools disabled)');
   } else if (provider === 'codebuddy' && hubTools) {
     plan.loads.push('agent-hub (this hub)');

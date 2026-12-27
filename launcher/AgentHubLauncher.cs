@@ -1,4 +1,4 @@
-// Agent Hub.exe: double-click to start Agent Hub and open it in its own window.
+// Utazora.exe: double-click to start Utazora and open it in its own window.
 //
 // Normal launches open the native Tauri client. Headless preview flags retain the checkout's
 // existing isolated test-room workflow. The installed Windows package runs Tauri directly.
@@ -18,10 +18,10 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Agent Hub")]
-[assembly: AssemblyProduct("Agent Hub")]
-[assembly: AssemblyDescription("Starts Agent Hub and opens it in its own window")]
-[assembly: AssemblyCompany("Agent Hub")]
+[assembly: AssemblyTitle("Utazora")]
+[assembly: AssemblyProduct("Utazora")]
+[assembly: AssemblyDescription("Starts Utazora and opens it in its own window")]
+[assembly: AssemblyCompany("Utazora")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 
@@ -46,7 +46,7 @@ static class AgentHubLauncher
             if (!opts.ContainsKey("no-window") && !opts.ContainsKey("print-url"))
             {
                 string native = Path.Combine(Root, @"desktop\target\release\agent-hub-desktop.exe");
-                if (!File.Exists(native)) throw new Exception("Build the Agent Hub desktop client with npm run build:app.");
+                if (!File.Exists(native)) throw new Exception("Build the Utazora desktop client with npm run build:app.");
                 Process.Start(new ProcessStartInfo(native, opts.ContainsKey("sandbox") ? "--sandbox" : "") {
                     UseShellExecute = false, WorkingDirectory = Root
                 });
@@ -73,7 +73,7 @@ static class AgentHubLauncher
         {
             Log("error: " + ex.Message);
             if (!opts.ContainsKey("no-window"))
-                MessageBox.Show(ex.Message + "\n\nDetails: " + LogPath, "Agent Hub", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(ex.Message + "\n\nDetails: " + LogPath, "Utazora", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -110,7 +110,7 @@ static class AgentHubLauncher
     static string StartHub(Dictionary<string, string> opts, string dataDir)
     {
         string script = Path.Combine(Root, "start-app.ps1");
-        if (!File.Exists(script)) throw new Exception("start-app.ps1 is missing next to Agent Hub.exe (" + Root + ").");
+        if (!File.Exists(script)) throw new Exception("start-app.ps1 is missing next to Utazora.exe (" + Root + ").");
         string lastError = "";
         for (int port = 18791; port <= 18795; port++)
         {
@@ -127,7 +127,7 @@ static class AgentHubLauncher
             lastError = LastLines(output, 6);
             if (!output.Contains("Something else answers")) break; // only a busy port is worth another try
         }
-        throw new Exception("Agent Hub could not start.\n\n" + lastError);
+        throw new Exception("Utazora could not start.\n\n" + lastError);
     }
 
     static int RunHidden(string file, string arguments, int timeoutSec, out string output)
@@ -188,7 +188,7 @@ static class AgentHubLauncher
         string flag = Path.Combine(Root, "data\\launcher-shortcuts-asked");
         if (File.Exists(flag)) return;
         File.WriteAllText(flag, DateTime.Now.ToString("s"));
-        var answer = MessageBox.Show("Add Agent Hub to your desktop and Start menu?", "Agent Hub", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        var answer = MessageBox.Show("Add Utazora to your desktop and Start menu?", "Utazora", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (answer == DialogResult.Yes) InstallShortcuts(null);
     }
 
@@ -206,13 +206,13 @@ static class AgentHubLauncher
         foreach (string folder in ShortcutFolders(to))
         {
             Directory.CreateDirectory(folder);
-            string lnk = Path.Combine(folder, "Agent Hub.lnk");
+            string lnk = Path.Combine(folder, "Utazora.lnk");
             object sc = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
             Type t = sc.GetType();
             t.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { exe });
             t.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { Root });
             t.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { exe + ",0" });
-            t.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "Agent Hub: your agents' shared room" });
+            t.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "Utazora: your agents' shared room" });
             t.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
             Log("shortcut: " + lnk);
         }
@@ -222,7 +222,7 @@ static class AgentHubLauncher
     {
         foreach (string folder in ShortcutFolders(to))
         {
-            string lnk = Path.Combine(folder, "Agent Hub.lnk");
+            string lnk = Path.Combine(folder, "Utazora.lnk");
             if (File.Exists(lnk)) { File.Delete(lnk); Log("removed " + lnk); }
         }
     }

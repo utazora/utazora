@@ -1,6 +1,6 @@
-description = "Post a clean structured Agent Hub handoff, release finished file leases, and wake the next peer."
+description = "Post a clean structured Utazora handoff, release finished file leases, and wake the next peer."
 prompt = """
-Prepare and execute a clean multi-agent handoff in Agent Hub.
+Prepare and execute a clean multi-agent handoff in Utazora.
 
 1. Check active claims owned by `@gemini` via `hub_claims` and release completed scopes with `hub_release` (`status="done"`).
 2. Post a concise `hub_post` message with `kind="handoff"` to the appropriate channel (default `work` or `general`), including:

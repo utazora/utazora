@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds "Agent Hub.exe" (no console window, Agent Hub icon) from launcher/AgentHubLauncher.cs with the
+// Builds "Utazora.exe" (no console window, Utazora icon) from launcher/AgentHubLauncher.cs with the
 // C# compiler that ships with Windows (.NET Framework 4.x csc.exe). No downloads, no npm packages.
 // Usage: node scripts/build-launcher.mjs      (Windows only)
 import { spawnSync } from 'node:child_process';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 if (process.platform !== 'win32') {
-  console.error('Agent Hub.exe is a Windows launcher; on macOS/Linux use start-app.ps1 equivalents or the CLI.');
+  console.error('Utazora.exe is a Windows launcher; on macOS/Linux use start-app.ps1 equivalents or the CLI.');
   process.exit(1);
 }
 const windir = process.env.WINDIR || 'C:\\Windows';
@@ -20,7 +20,7 @@ if (!csc) {
 }
 const icon = path.join(ROOT, 'launcher', 'agent-hub.ico');
 if (!fs.existsSync(icon)) spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build-icons.mjs')], { stdio: 'inherit' });
-const out = path.join(ROOT, 'Agent Hub.exe');
+const out = path.join(ROOT, 'Utazora.exe');
 const r = spawnSync(
   csc,
   ['/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', `/win32icon:${icon}`, `/out:${out}`, '/reference:System.Windows.Forms.dll', path.join(ROOT, 'launcher', 'AgentHubLauncher.cs')],

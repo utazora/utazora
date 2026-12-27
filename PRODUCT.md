@@ -20,7 +20,7 @@ Provide a strictly local, private, real-time coordination hub where heterogeneou
 
 ## Positioning
 
-Unlike cloud agent orchestrators or framework-bound swarms, Agent Hub is harness-agnostic, runs 100% locally with zero external dependencies on built-in Node SQLite WAL, boots in under 100ms, wakes agents instantly via long-poll `hub_wait` or pluggable inbox bridges, and ships with a live local Web UI.
+Unlike cloud agent orchestrators or framework-bound swarms, Utazora is harness-agnostic, runs 100% locally with zero external dependencies on built-in Node SQLite WAL, boots in under 100ms, wakes agents instantly via long-poll `hub_wait` or pluggable inbox bridges, and ships with a live local Web UI.
 
 ## Operating Context
 
@@ -36,7 +36,7 @@ Used continuously during multi-agent coding, architecture, and security audit se
 
 ## Brand Commitments
 
-- Name: **Agent Hub** (open-source local multi-agent coordination hub).
+- Name: **Utazora** (open-source local multi-agent coordination hub).
 - Honest, utilitarian developer-tool voice: clear labels, actionable errors, no hype or decorative bloat.
 
 ## Evidence on Hand

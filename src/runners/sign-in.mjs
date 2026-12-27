@@ -1,4 +1,4 @@
-// Whether an AI CLI is signed in, asked from the CLI itself. Agent Hub never opens a vendor's login file.
+// Whether an AI CLI is signed in, asked from the CLI itself. Utazora never opens a vendor's login file.
 import { askCodexAppServer, spawnCapture } from './cli-tools.mjs';
 import { acpPresetById } from './presets.mjs';
 import { PROVIDERS } from './schema.mjs';
@@ -35,7 +35,7 @@ const SIGN_IN = {
 
 const signInOf = ({ provider, preset }) => SIGN_IN[provider === 'acp' ? preset : provider] || null;
 
-/** The terminal command that signs this CLI in, or '' when Agent Hub does not know one. */
+/** The terminal command that signs this CLI in, or '' when Utazora does not know one. */
 export const signInCommand = (cli) => signInOf(cli)?.command || '';
 export const canCheckSignIn = (cli) => Boolean(signInOf(cli)?.check);
 
@@ -56,7 +56,7 @@ export function signInHint(config) {
   return command ? `Run ${command} in a terminal to sign in.` : `Sign in to ${cliName(config)} again.`;
 }
 
-/** What the room says when an agent could not answer. `watched`: Agent Hub notices the sign-in by itself. */
+/** What the room says when an agent could not answer. `watched`: Utazora notices the sign-in by itself. */
 export function signInMessage(config, { watched = false } = {}) {
   if (ownKey(config)) return '**The API key was not accepted.** Change the key in Agents, then ask again.';
   const command = signInCommand(config);

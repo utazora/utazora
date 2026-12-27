@@ -1,6 +1,6 @@
 /**
  * Security, auth, traversal, SSRF, injection, sanitizer & room-lock property
- * tests mined from Agent Hub's bug-fix history (v1.0.0 through v4.2.0, PRs #1-#43).
+ * tests mined from Utazora's bug-fix history (v1.0.0 through v4.2.0, PRs #1-#43).
  *
  * Run standalone:  node --no-warnings --test test/property-security.test.mjs
  * Reproduce seed:  PROP_SEED=<seed> node --no-warnings --test test/property-security.test.mjs

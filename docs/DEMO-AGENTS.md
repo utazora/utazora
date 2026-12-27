@@ -1,4 +1,4 @@
-# Demo: agents running inside Agent Hub
+# Demo: agents running inside Utazora
 
 Five minutes, no API keys, no token spend.
 

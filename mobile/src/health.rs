@@ -5,7 +5,7 @@ use serde::Deserialize;
 use std::{sync::Arc, time::Duration};
 
 const LIMIT: usize = 16 * 1024;
-const INVALID_ROOM: &str = "That address did not return an Agent Hub room.";
+const INVALID_ROOM: &str = "That address did not return an Utazora room.";
 const UNREACHABLE: &str = "Couldn’t reach the room. Check your private network and the room URL.";
 const UNAVAILABLE: &str = "Couldn’t start the room check on this device.";
 

@@ -1,6 +1,20 @@
 // Shared @mention grammar for routing, preview, wake suggestions, and Markdown.
 const cleanHandle = (s) => String(s || '').trim().replace(/^@/, '').toLowerCase();
 
+// The well-known AIs keep one colour each. Red belongs to the room itself.
+const FAMILY_HUES = [[/^claude/, 0], [/^gemini/, 1], [/^(codex|chatgpt|gpt)/, 2], [/^(antigravity|agy)/, 3], [/^grok/, 4], [/^cursor/, 6], [/^(copilot|opencode)/, 7]];
+
+/** The colour class an agent has in the roster, in its messages and in every @mention of it. */
+export function agentHueClass(agentId) {
+  const id = String(agentId || 'system').toLowerCase();
+  if (['system', 'human', 'all', 'here'].includes(id)) return 'hue-system';
+  const family = FAMILY_HUES.find(([re]) => re.test(id));
+  if (family) return `hue-${family[1]}`;
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = ((h << 5) - h + id.charCodeAt(i)) | 0;
+  return `hue-${Math.abs(h) % 8}`;
+}
+
 export const mentionPattern = () =>
   /(?:^|[^a-zA-Z0-9_./-])@([a-zA-Z][a-zA-Z0-9_-]*)(?![a-zA-Z0-9_/-])(?:#([a-zA-Z0-9_-]+))?(\*)?/g;
 
@@ -94,7 +108,7 @@ export function sessionInstructions({ handle = '', role = '', dedicated = false,
   if (dedicated) registration.use_for_session = true;
   const onEachCall = `Use "${id}" as agent on reads, waits, memory and channel creation, from on posts, and owner on claims.`;
   const text = [
-    `Join Agent Hub as @${id} in this window. Call hub_register with ${JSON.stringify(registration)}.`,
+    `Join Utazora as @${id} in this window. Call hub_register with ${JSON.stringify(registration)}.`,
     'If registration fails or identity_notice reports a conflict, stop and tell me.',
     dedicated
       ? `Check session_identity.scope. If it is "request", use explicit fields on every call. ${onEachCall} For a persistent scope, confirm hub_overview without arguments returns "you": "${id}".`

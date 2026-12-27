@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Stages the minimal zero-dependency Agent Hub runtime and Node.js into `desktop/runtime/`
+ * Stages the minimal zero-dependency Utazora runtime and Node.js into `desktop/runtime/`
  * so the Tauri desktop app can bundle and auto-start a private local room on
  * Windows, macOS, and Linux without requiring a separate server checkout.
  */
@@ -120,5 +120,5 @@ await stageNode({ dir: path.join(RUNTIME_DIR, 'node'), cache: path.join(ROOT, 'd
 
 const kb = (copiedBytes / 1024).toFixed(1);
 console.log(
-  `Staged Agent Hub desktop runtime into desktop/runtime/ (${copiedFiles} files, ${kb} KiB) with Node.js ${NODE.version}.`,
+  `Staged Utazora desktop runtime into desktop/runtime/ (${copiedFiles} files, ${kb} KiB) with Node.js ${NODE.version}.`,
 );

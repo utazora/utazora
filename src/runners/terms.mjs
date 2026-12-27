@@ -1,4 +1,4 @@
-// Accounts & terms: what each provider allows a local app like Agent Hub to do, and the checks that
+// Accounts & terms: what each provider allows a local app like Utazora to do, and the checks that
 // enforce it (pages read 2026-12-01). Never reads, copies, proxies, or reuses vendor OAuth tokens.
 
 import { blockedEndpoint, blockedKeyKind } from './presets.mjs';
@@ -23,7 +23,7 @@ export const PROVIDER_TERMS = {
     'The codex binary signs in itself: `codex login` (ChatGPT plan) or your own OpenAI API key.',
     ["`codex exec` with the CLI's own saved login.", 'Your own OpenAI API key (recommended by OpenAI for automation).'],
     ["Reading or reusing Codex's auth.json tokens in another client.", 'Sharing a login, or rotating or pooling accounts to get around limits.'],
-    ['On a ChatGPT login, Agent Hub runs Codex turns one at a time: OpenAI says not to use one auth.json across concurrent jobs.'],
+    ['On a ChatGPT login, Utazora runs Codex turns one at a time: OpenAI says not to use one auth.json across concurrent jobs.'],
     ['https://learn.chatgpt.com/docs/auth', 'https://learn.chatgpt.com/docs/auth/ci-cd-auth', 'https://openai.com/policies/terms-of-use'],
   ),
   antigravity: term(
@@ -45,13 +45,13 @@ export const PROVIDER_TERMS = {
     'Your own API key for that provider, from an env var or the OS keychain (local servers need no key).',
     ["Your own API key with the provider's documented standard pay-as-you-go OpenAI-compatible endpoint, or a local model server (Ollama / LM Studio / llama.cpp / vLLM)."],
     ['Using a subscription or "coding plan" credential outside the clients its provider names.', 'A Claude subscription token used as an API key.'],
-    ['No local file or shell tools (in-process Agent Hub MCP tools only when enabled). Use a CLI harness for file/shell work.'],
+    ['No local file or shell tools (in-process Utazora MCP tools only when enabled). Use a CLI harness for file/shell work.'],
   ),
   omp: term(
     'Oh My Pi (omp)',
-    'Bring-your-own API key (env var or OS keychain) or a local OpenAI-compatible endpoint. Agent Hub isolates PI_CODING_AGENT_DIR so subscription OAuth logins are never reused.',
+    'Bring-your-own API key (env var or OS keychain) or a local OpenAI-compatible endpoint. Utazora isolates PI_CODING_AGENT_DIR so subscription OAuth logins are never reused.',
     ['Your own provider API key (env var or keychain) or a local model server (Ollama / LM Studio).'],
-    ['Using Claude/Codex/coding-plan subscription OAuth tokens inside omp from Agent Hub.'],
+    ['Using Claude/Codex/coding-plan subscription OAuth tokens inside omp from Utazora.'],
     ['Runs omp acp in an isolated agent directory with API keys only.'],
     ['https://omp.sh/docs/providers', CLAUDE_LEGAL],
   ),
@@ -95,7 +95,7 @@ export const PROVIDER_TERMS = {
   ),
 };
 
-/** Account types an owner can declare for agy (Agent Hub cannot see which login agy holds). */
+/** Account types an owner can declare for agy (Utazora cannot see which login agy holds). */
 export const AGY_ACCOUNTS = ['consumer', 'cloud-project', 'enterprise'];
 
 /** Claude subscription OAuth tokens (from `claude setup-token` or the CLI's own store) start like this. */
@@ -131,7 +131,7 @@ export function checkTerms(config, { resolveKey = () => '' } = {}) {
     if (isClaudeOAuth) return block('That key is a Claude subscription (OAuth) token and may not be passed to an Antigravity agent.');
   } else if (p === 'omp') {
     if (!config.apiKeyEnv && !config.apiKeyRef && !config.baseUrl) {
-      return block('Oh My Pi (omp) in Agent Hub uses BYO API keys (or a local model baseUrl) only, never subscription OAuth logins. Set apiKeyEnv, apiKeyRef, or a local baseUrl.');
+      return block('Oh My Pi (omp) in Utazora uses BYO API keys (or a local model baseUrl) only, never subscription OAuth logins. Set apiKeyEnv, apiKeyRef, or a local baseUrl.');
     }
     if (ep) return block(`${ep.why} (${ep.source}) Use a standard API endpoint with a pay-as-you-go key.`);
     if (kind) return block(`That key is ${kind}. Use a standard pay-as-you-go API key.`);
@@ -152,5 +152,5 @@ export function checkTerms(config, { resolveKey = () => '' } = {}) {
   return { block: null, warnings };
 }
 
-/** Files Agent Hub must never read: vendor login stores. A test greps the source for these. */
+/** Files Utazora must never read: vendor login stores. A test greps the source for these. */
 export const FORBIDDEN_CREDENTIAL_FILES = ['.credentials.json', 'auth.json', 'oauth_creds.json', 'google_accounts.json'];

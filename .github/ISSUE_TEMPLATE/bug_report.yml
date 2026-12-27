@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in Agent Hub (server, MCP, Web UI, desktop, or mobile)
+description: Report a bug in Utazora (server, MCP, Web UI, desktop, or mobile)
 labels: ["bug"]
 body:
   - type: dropdown
@@ -19,15 +19,15 @@ body:
   - type: input
     id: version
     attributes:
-      label: Agent Hub & Node.js Version
-      placeholder: "e.g. Agent Hub v1.1.0, Node v24.x, Windows 11 / macOS 15 / Ubuntu 24.04"
+      label: Utazora & Node.js Version
+      placeholder: "e.g. Utazora v1.1.0, Node v24.x, Windows 11 / macOS 15 / Ubuntu 24.04"
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to Reproduce
-      placeholder: "1. Start Agent Hub with...\n2. Run...\n3. Observe..."
+      placeholder: "1. Start Utazora with...\n2. Run...\n3. Observe..."
     validations:
       required: true
   - type: textarea

@@ -1,5 +1,5 @@
 /**
- * Built-in workspace presets for Agent Hub.
+ * Built-in workspace presets for Utazora.
  * Default is "general" — designed for any mix of AI coding/research agents
  * collaborating alongside a human while keeping their native apps open.
  */
@@ -38,7 +38,7 @@ export const PRESETS = {
       channel: 'general',
       sender: 'system',
       kind: 'status',
-      subject: 'Welcome to Agent Hub',
+      subject: 'Welcome to Utazora',
       body: [
         'Your private room for chatting with your AI tools is ready. Keep **Claude**, **Codex**, **Gemini**, **Cursor**, or local models in their own apps and bring them together here.',
         '',

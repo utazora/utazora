@@ -8,7 +8,7 @@ export function buildAcpArgs(provider, config = {}) {
   return provider === 'omp' || provider === 'antigravity' ? ['acp', ...(config.addDirs || []).flatMap((d) => ['--add-dir', d])] : [];
 }
 
-/** Choose the best matching ACP PermissionOption for an Agent Hub allow/deny decision. */
+/** Choose the best matching ACP PermissionOption for an Utazora allow/deny decision. */
 export function pickAcpPermissionOption(options = [], decision = {}) {
   const list = Array.isArray(options) ? options : [];
   const byKind = (kind) => list.find((o) => o?.kind === kind) || null;
@@ -269,7 +269,7 @@ export class AcpSession extends StdioSession {
   #onAgentRequest(msg) {
     const params = msg.params || {};
     if (msg.method !== 'session/request_permission') {
-      return this.writeJson({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: `Agent Hub does not handle ACP client method '${msg.method}'` } });
+      return this.writeJson({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: `Utazora does not handle ACP client method '${msg.method}'` } });
     }
     const options = Array.isArray(params.options) ? params.options : [];
     if (this.activeApprovalMode === 'read-only') {

@@ -149,7 +149,7 @@ test('codex and antigravity args follow their CLIs (verified flags)', () => {
   assert.ok(isolated.includes("mcp_servers.agent_hub_runner.args=['E:\\hub\\mcp-stdio.mjs', '--agent', 'cx']"));
 
   const agy = buildAgyArgs(normalizeAgentConfig({ id: 'ag', provider: 'antigravity', approvalMode: 'plan', effort: 'low' }), 'hello', { resumeId: 'conv-9' });
-  assert.ok(!agy.includes('--settings'), 'no pre-approval unless Agent Hub wrote the hub entry');
+  assert.ok(!agy.includes('--settings'), 'no pre-approval unless Utazora wrote the hub entry');
   const agyHub = buildAgyArgs(normalizeAgentConfig({ id: 'ag', provider: 'antigravity' }), 'hi', { allowHubMcp: true });
   assert.deepEqual(JSON.parse(agyHub[agyHub.indexOf('--settings') + 1]), { permissions: { allow: ['mcp(agent-hub/*)'] } });
   assert.deepEqual(agy.slice(0, 4), ['-p', 'hello', '--output-format', 'stream-json']);
@@ -1072,7 +1072,7 @@ test('REAL claude CLI: approval round-trip against a local mock API', { skip: pr
 });
 
 // ---------------- The user's own MCP servers (inheritUserMcp), with a decoy home ----------------
-// Every provider: off by default; turned on, the user's servers load except other Agent Hub entries.
+// Every provider: off by default; turned on, the user's servers load except other Utazora entries.
 
 const FAKE_AGY = path.join(__dirname, 'fixtures', 'fake-agy.mjs');
 
@@ -1098,7 +1098,7 @@ function decoyHome(workDir) {
   return home;
 }
 
-test('User MCP servers: off by default, and turned on they never include another Agent Hub (claude, codex, agy)', async () => {
+test('User MCP servers: off by default, and turned on they never include another Utazora (claude, codex, agy)', async () => {
   const base = process.env.AGENT_HUB_TEST_TMP || os.tmpdir();
   const workDir = fs.mkdtempSync(path.join(base, 'ahub-mcp-work-'));
   const home = decoyHome(workDir);
@@ -1124,7 +1124,7 @@ test('User MCP servers: off by default, and turned on they never include another
       assert.equal((await mk(`ag${sfx}`, 'antigravity', [process.execPath, FAKE_AGY], inherit)).status, 201);
       await call('POST', '/api/messages', { channel: 'general', sender: 'human', body: `@cl${sfx} @cx${sfx} @ag${sfx} hello` });
 
-      // Claude: the config Agent Hub passes. Off: strict, only this hub. On: hub entries replaced by a do-nothing server.
+      // Claude: the config Utazora passes. Off: strict, only this hub. On: hub entries replaced by a do-nothing server.
       await lastReply(`cl${sfx}`);
       const claudeCfg = JSON.parse(fs.readFileSync(path.join(tmpDir, 'runners', `cl${sfx}`, 'mcp.json'), 'utf8')).mcpServers;
       const cl = await mcpState(`cl${sfx}`);
@@ -1148,7 +1148,7 @@ test('User MCP servers: off by default, and turned on they never include another
       const ag = await lastReply(`ag${sfx}`);
       assert.match(ag, inherit ? /servers=cloudrun hubAs=- home=home/ : /servers=- hubAs=- home=home/, ag);
       const agState = await mcpState(`ag${sfx}`);
-      assert.ok(agState.off.includes('agent-hub (Agent Hub entry)'), JSON.stringify(agState));
+      assert.ok(agState.off.includes('agent-hub (Utazora entry)'), JSON.stringify(agState));
       assert.ok(fs.existsSync(path.join(agState.home, '.gitconfig')), 'git identity copied into the agent home');
     }
     assert.equal(fs.readFileSync(path.join(home, '.gemini', 'antigravity', 'mcp_config.json'), 'utf8'), before);
@@ -1177,7 +1177,7 @@ test('User MCP servers: off by default, and turned on they never include another
   }
 });
 
-test('REAL claude CLI: inheritUserMcp loads the user servers but never another Agent Hub (decoy config and decoy hub)', { skip: process.env.AGENT_HUB_TEST_REAL_CLAUDE !== '1' || !resolveCommand('claude') }, async () => {
+test('REAL claude CLI: inheritUserMcp loads the user servers but never another Utazora (decoy config and decoy hub)', { skip: process.env.AGENT_HUB_TEST_REAL_CLAUDE !== '1' || !resolveCommand('claude') }, async () => {
   const base = process.env.AGENT_HUB_TEST_TMP || os.tmpdir();
   const mock = await startMockAnthropic();
   const workDir = fs.mkdtempSync(path.join(base, 'ahub-real-mcp-'));
@@ -1245,7 +1245,7 @@ test('REAL claude CLI: inheritUserMcp loads the user servers but never another A
   }
 });
 
-test('isHubEntry spots Agent Hub entries by name, mcp-stdio.mjs or hub port, not by folder names', async () => {
+test('isHubEntry spots Utazora entries by name, mcp-stdio.mjs or hub port, not by folder names', async () => {
   const { isHubEntry, readCodexMcp } = await import('../src/runners/user-mcp.mjs');
   assert.equal(isHubEntry('agent-hub', { command: 'node' }), true);
   assert.equal(isHubEntry('neon', { command: 'node', args: ['E:\\projects\\agent-hub\\mcp-stdio.mjs', '--agent', 'neon'] }), true);
@@ -1491,7 +1491,7 @@ test('Terms: unmodified agy is permitted across plans via Supported Interfaces; 
   assert.ok(checkTerms(normalizeAgentConfig({ id: 'c', provider: 'claude' })).warnings.some((w) => /ordinary, individual use/.test(w)));
 });
 
-test('Terms: Agent Hub source never opens a vendor login store', () => {
+test('Terms: Utazora source never opens a vendor login store', () => {
   const { FORBIDDEN_CREDENTIAL_FILES } = { FORBIDDEN_CREDENTIAL_FILES: ['.credentials.json', 'auth.json', 'oauth_creds.json', 'google_accounts.json'] };
   const root = path.join(__dirname, '..', 'src');
   const hits = [];
@@ -2703,7 +2703,7 @@ test('Phase 4E: Content-hash stamped claims detect file drift and auto-deny stal
 
     const msgs1 = (await call('GET', '/api/messages?channel=general&limit=20')).json.messages;
     const reply1 = msgs1.find((m) => m.sender === 'hashbot');
-    assert.match(reply1.body, /changed on disk since claim|Blocked by Agent Hub/i);
+    assert.match(reply1.body, /changed on disk since claim|Blocked by Utazora/i);
 
     // 5. Refresh claim stamp via MCP hub_claim -> drift clears and edit reaches normal approval prompt
     const mcpRefresh = await call('POST', '/mcp?agent=hashbot', {

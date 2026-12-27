@@ -102,7 +102,7 @@ const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon',
 };
 const COMPRESSIBLE_STATIC_EXTS = new Set(['.html', '.css', '.js', '.mjs', '.svg', '.json', '.webmanifest']);
 const STATIC_GZIP_MIN_BYTES = 1024;
@@ -197,7 +197,7 @@ function hashAuditEntry(prevHash, canonicalPayload) {
 
 export function buildAuditChainJsonl(
   messages = [],
-  { hubName = 'Agent Hub', workspaceId = 'all', exportedAt = nowIso(), redact = true } = {},
+  { hubName = 'Utazora', workspaceId = 'all', exportedAt = nowIso(), redact = true } = {},
 ) {
   const list = Array.isArray(messages) ? messages : [];
   const lines = [];
@@ -217,7 +217,7 @@ export function buildAuditChainJsonl(
     prevHash = entryHash;
   }
   lines.push(JSON.stringify({
-    type: 'audit_manifest', version: 1, hub_name: String(hubName || 'Agent Hub'),
+    type: 'audit_manifest', version: 1, hub_name: String(hubName || 'Utazora'),
     workspace_id: String(workspaceId || 'all'), entries: list.length, root_hash: prevHash, exported_at: String(exportedAt || nowIso()),
   }));
   return `${lines.join('\n')}\n`;
@@ -755,7 +755,7 @@ export function createHubServer(options = {}) {
   } catch (err) {
     roomLock.close();
     if (err.errcode === 5) { // SQLITE_BUSY
-      const busy = new Error('Agent Hub room is already in use by another server.', { cause: err });
+      const busy = new Error('Utazora room is already in use by another server.', { cause: err });
       busy.code = 'ROOM_IN_USE';
       throw busy;
     }
@@ -1253,7 +1253,7 @@ function createOwnedHubServer(options, config, roomLock) {
       if (!whCfg.enabled || !Array.isArray(whCfg.events) || !whCfg.events.includes(event)) return;
       void sendWebhookNotification({
         config: whCfg, token: readWebhookToken(whCfg), event,
-        title: payload.title || `Agent Hub · ${event}`, body: payload.body || '',
+        title: payload.title || `Utazora · ${event}`, body: payload.body || '',
         hubName: config.hubName, details: payload, fetchImpl: options.webhookFetchImpl || null,
       }).catch(() => {});
     } catch { /* never block caller on webhook failure */ }
@@ -2813,7 +2813,7 @@ function createOwnedHubServer(options, config, roomLock) {
   const INVALID_INVITE_HTML = [
     '<!doctype html><html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<title>Invalid Invite — Agent Hub</title></head><body><main>',
+    '<title>Invalid Invite — Utazora</title></head><body><main>',
     '<h1>Invite link unavailable</h1><p>Invalid, expired, or revoked invite link.</p>',
     '</main></body></html>',
   ].join('');
@@ -2821,7 +2821,7 @@ function createOwnedHubServer(options, config, roomLock) {
   const INVALID_PAIR_HTML = [
     '<!doctype html><html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<title>Pairing Code Expired — Agent Hub</title></head><body><main>',
+    '<title>Pairing Code Expired — Utazora</title></head><body><main>',
     '<h1>Pairing code expired</h1><p>This single-use phone sign-in code is invalid, already used, or expired. Generate a fresh QR code in Settings.</p>',
     '</main></body></html>',
   ].join('');
@@ -3584,7 +3584,7 @@ function createOwnedHubServer(options, config, roomLock) {
     'GET /api/computer/status': withOwner(ownerApi('Viewing Computer Use status'), () => computerUse.status()),
     'POST /api/computer/toggle': withLocalOwner(
       'Toggling Computer Use is limited to the local owner in the web UI',
-      'Computer Use controls are only available directly on the computer running Agent Hub',
+      'Computer Use controls are only available directly on the computer running Utazora',
       async (c) => {
         const body = await readJsonObject(c.req);
         if (typeof body.enabled !== 'boolean') throw new HttpError(400, 'enabled must be a boolean');
@@ -3704,7 +3704,7 @@ function createOwnedHubServer(options, config, roomLock) {
         const protection = protectedApps.length ? ` and turned on file protection${unprotected.length ? ` for ${protectedApps.join(' and ')}` : ''}` : '';
         return {
           ok: errors.length === 0, connected, skipped, hooksInstalled, backups,
-          summary: [`Added Agent Hub to ${connected.length} ${connected.length === 1 ? 'app' : 'apps'}${protection}.`, ...unprotected].join(' '), ...(errors.length ? { errors } : {}),
+          summary: [`Added Utazora to ${connected.length} ${connected.length === 1 ? 'app' : 'apps'}${protection}.`, ...unprotected].join(' '), ...(errors.length ? { errors } : {}),
         };
       },
     ),
@@ -3763,7 +3763,7 @@ function createOwnedHubServer(options, config, roomLock) {
       const primaryDef = defs.find((d) => d.id === clientIds[0]);
       const restartHint = clientIds.length === 1
         ? getClientRestartHint(clientIds[0], primaryDef?.label || results[0]?.label || clientIds[0])
-        : action === 'connect' ? 'Restart your newly connected AI apps to load Agent Hub' : 'Restart your disconnected AI apps to apply changes';
+        : action === 'connect' ? 'Restart your newly connected AI apps to load Utazora' : 'Restart your disconnected AI apps to apply changes';
       broadcastEvent('setup_updated', { action, clients: clientIds, connected, ok: report.ok }, null, true);
       return { ok: report.ok, action, connected, restart_hint: restartHint, results };
     }),
@@ -3822,7 +3822,7 @@ function createOwnedHubServer(options, config, roomLock) {
         gitRunner: options.selfUpdateGitRunner,
       });
       return {
-        name: 'Agent Hub', version: VERSION, node: process.version, platform: process.platform, arch: process.arch,
+        name: 'Utazora', version: VERSION, node: process.version, platform: process.platform, arch: process.arch,
         uptime_sec: Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)),
         bind: config.bind || host, port: serverPort, data_dir: config.dataDir,
         zero_telemetry: true, zero_dependencies: true, license: 'MIT',
@@ -3907,11 +3907,11 @@ function createOwnedHubServer(options, config, roomLock) {
     },
 
     'POST /api/about/update': withLocalOwner(
-      'Updating Agent Hub is limited to the local owner in the web UI',
-      'Updating Agent Hub is only available directly on the computer running Agent Hub',
+      'Updating Utazora is limited to the local owner in the web UI',
+      'Updating Utazora is only available directly on the computer running Utazora',
       async (c) => {
       if (selfUpdateInFlight) {
-        throw new HttpError(409, 'An Agent Hub update is already in progress.');
+        throw new HttpError(409, 'An Utazora update is already in progress.');
       }
       selfUpdateInFlight = true;
       try {
@@ -4310,7 +4310,7 @@ function createOwnedHubServer(options, config, roomLock) {
     }),
     'POST /api/project-config/init': withLocalOwner(
       'Initializing agent-hub.json is limited to the local owner in the web UI',
-      'Initializing project configuration is only available directly on the computer running Agent Hub',
+      'Initializing project configuration is only available directly on the computer running Utazora',
       async (c) => {
         const body = await readJsonObject(c.req, { optional: true });
         const dryRun = Boolean(body.dryRun ?? body.dry_run);
@@ -4546,7 +4546,7 @@ function createOwnedHubServer(options, config, roomLock) {
         },
         token: typeof body.token === 'string' && body.token.trim() ? body.token.trim() : readWebhookToken(saved),
         event: 'test', title: `Test notification from ${config.hubName}`,
-        body: 'Agent Hub push webhooks are connected and working.', hubName: config.hubName,
+        body: 'Utazora push webhooks are connected and working.', hubName: config.hubName,
         details: { test: true }, fetchImpl: options.webhookFetchImpl || null,
       });
       return c.json(result.ok ? 200 : 502, result);
@@ -5153,7 +5153,7 @@ function createOwnedHubServer(options, config, roomLock) {
   const regexRoutes = [
     ['POST', /^\/api\/computer\/approvals\/([^/]+)$/, withLocalOwner(
       'Deciding Computer Use approvals is limited to the local owner in the web UI',
-      'Computer Use approval decisions are only available directly on the computer running Agent Hub',
+      'Computer Use approval decisions are only available directly on the computer running Utazora',
       async (c, m) => {
         const body = await readJsonObject(c.req);
         return {
@@ -5964,7 +5964,7 @@ function createOwnedHubServer(options, config, roomLock) {
       const requireOwner = (what) => {
         if (actor === 'teammate' || boundAgent || (actor !== 'human' && !config.runners?.apiAdmin)) throw new HttpError(403, what);
       };
-      const requireLocalOwner = (reqObj, what, remoteWhat = 'Automatic app setup is only available directly on the computer running Agent Hub') => {
+      const requireLocalOwner = (reqObj, what, remoteWhat = 'Automatic app setup is only available directly on the computer running Utazora') => {
         requireOwner(what);
         if (boundAgent || actor !== 'human') throw new HttpError(403, what);
         if (!isDirectLoopbackRequest(reqObj)) throw new HttpError(403, remoteWhat);

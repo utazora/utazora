@@ -1,6 +1,6 @@
-# Contributing to Agent Hub
+# Contributing to Utazora
 
-Thank you for your interest in improving Agent Hub!
+Thank you for your interest in improving Utazora!
 
 ## Core Principles
 

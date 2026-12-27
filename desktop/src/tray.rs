@@ -51,9 +51,9 @@ pub fn format_status_header(version: &str, sandbox: bool, state: ConnectionState
         ConnectionState::Disconnected => "Disconnected",
     };
     if sandbox {
-        format!("Agent Hub v{version} (Sandbox) · {status}")
+        format!("Utazora v{version} (Sandbox) · {status}")
     } else {
-        format!("Agent Hub v{version} · {status}")
+        format!("Utazora v{version} · {status}")
     }
 }
 
@@ -275,7 +275,7 @@ where
         None::<&str>,
     )?;
     let sep_top = PredefinedMenuItem::separator(app)?;
-    let open_hub = MenuItem::with_id(app, "open_hub", "Open Agent Hub", true, None::<&str>)?;
+    let open_hub = MenuItem::with_id(app, "open_hub", "Open Utazora", true, None::<&str>)?;
     let restart_hub = MenuItem::with_id(
         app,
         "restart_hub",
@@ -308,7 +308,7 @@ where
     let checking = MenuItem::new(app, "Checking this computer…", false, None::<&str>)?;
     clients.append(&checking)?;
     let sep_bottom = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit_app", "Quit Agent Hub", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit_app", "Quit Utazora", true, None::<&str>)?;
 
     let menu = Menu::with_items(
         app,
@@ -349,7 +349,7 @@ where
                     let url = local_room_url(p);
                     std::thread::spawn(move || {
                         if let Err(err) = open_url_in_browser(&url) {
-                            eprintln!("Agent Hub could not open the room in your browser: {err}");
+                            eprintln!("Utazora could not open the room in your browser: {err}");
                         }
                     });
                 }
@@ -360,7 +360,7 @@ where
                     let url = local_room_url(p);
                     std::thread::spawn(move || {
                         if let Err(err) = copy_to_clipboard(&url) {
-                            eprintln!("Agent Hub could not copy the sign-in URL: {err}");
+                            eprintln!("Utazora could not copy the sign-in URL: {err}");
                         }
                     });
                 }
@@ -391,7 +391,7 @@ where
         let detected = detected_clients();
         if let Ok(dir) = app.path().app_local_data_dir() {
             if let Err(err) = save_inventory(&dir, &detected) {
-                eprintln!("Agent Hub could not save the detected client list: {err}");
+                eprintln!("Utazora could not save the detected client list: {err}");
             }
         }
         if detected.is_empty() {
@@ -593,15 +593,15 @@ mod tests {
     fn formats_tray_status_header_cleanly() {
         assert_eq!(
             format_status_header("3.0.0", false, ConnectionState::Connected),
-            "Agent Hub v3.0.0 · Connected"
+            "Utazora v3.0.0 · Connected"
         );
         assert_eq!(
             format_status_header("3.0.0", false, ConnectionState::Disconnected),
-            "Agent Hub v3.0.0 · Disconnected"
+            "Utazora v3.0.0 · Disconnected"
         );
         assert_eq!(
             format_status_header("3.0.0", true, ConnectionState::Connected),
-            "Agent Hub v3.0.0 (Sandbox) · Connected"
+            "Utazora v3.0.0 (Sandbox) · Connected"
         );
     }
 

@@ -413,7 +413,7 @@ test('preview, Markdown and runner selection agree on the full recipient', () =>
   const result = resolveRecipients(text, { agents, sender: 'human', channel: 'general' });
   assert.deepEqual(result.recipients.map((r) => r.id), ['atlas-qa']);
   assert.deepEqual(result.problems.map((p) => p.token), ['@atlas-qa-new']);
-  const tags = (s) => [...renderMarkdown(s, agents.map((a) => a.id)).matchAll(/<span class="mention-tag">([^<]+)<\/span>/g)].map((m) => m[1]);
+  const tags = (s) => [...renderMarkdown(s, agents.map((a) => a.id)).matchAll(/<span class="mention-tag hue-\w+">([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.deepEqual(tags(text), ['@atlas-qa']);
   assert.deepEqual(tags('**@atlas-qa** @atlas#42, @review#atlas-qa'), ['@atlas-qa', '@atlas', '@review#atlas-qa']);
   const managedAgents = [inst('atlas', 'ops'), inst('atlas-qa', 'review')];
@@ -940,8 +940,8 @@ test('an agent that waits for approval is not shown as working, on Radar or in i
   assert.doesNotMatch(details, />awaiting_approval<|Thinking…/);
   assert.match(details, /<summary>2 more MCP servers on this computer, not loaded<\/summary>/);
   const mcp = (state, config = {}) => renderKitchenInspector({ agent: builder, managed: { config: { id: 'builder', provider: 'claude', enabled: true, ...config }, state: { status: 'idle', mcp: { loads: ['agent-hub (this hub)'], ...state } } } });
-  assert.doesNotMatch(mcp({ off: ['agent-hub (user; Agent Hub entry)'], suppressed_count: 0 }), /not loaded|data-enable-user-mcp/, 'the entry that Agent Hub replaces is not a missing server');
-  assert.match(mcp({ off: ['agent-hub (user; Agent Hub entry)', 'figma (user)'], suppressed_count: 1 }), /1 more MCP server on this computer, not loaded[^]*data-enable-user-mcp/);
+  assert.doesNotMatch(mcp({ off: ['agent-hub (user; Utazora entry)'], suppressed_count: 0 }), /not loaded|data-enable-user-mcp/, 'the entry that Utazora replaces is not a missing server');
+  assert.match(mcp({ off: ['agent-hub (user; Utazora entry)', 'figma (user)'], suppressed_count: 1 }), /1 more MCP server on this computer, not loaded[^]*data-enable-user-mcp/);
 });
 
 test('Board, Radar and the details give an agent the same status, and people are not called Idle', async () => {
@@ -1404,10 +1404,10 @@ test('draft storage preserves blind mode across reloads without changing ordinar
 });
 
 test('Phase 6B: Human daily-driver UX helpers (window title, drafts, auto-rows, ArrowUp edit, @mentions, #seq jump)', () => {
-  assert.equal(formatWindowTitle({ hubName: 'Agent Hub', approvals: 0, unread: 0 }), 'Agent Hub');
-  assert.equal(formatWindowTitle({ hubName: 'Agent Hub', approvals: 0, unread: 5 }), '(5) Agent Hub');
-  assert.equal(formatWindowTitle({ hubName: 'Agent Hub', approvals: 2, unread: 0 }), '(!2) Agent Hub');
-  assert.equal(formatWindowTitle({ hubName: 'Agent Hub', approvals: 2, unread: 5 }), '(!2 · 5) Agent Hub');
+  assert.equal(formatWindowTitle({ hubName: 'Utazora', approvals: 0, unread: 0 }), 'Utazora');
+  assert.equal(formatWindowTitle({ hubName: 'Utazora', approvals: 0, unread: 5 }), '(5) Utazora');
+  assert.equal(formatWindowTitle({ hubName: 'Utazora', approvals: 2, unread: 0 }), '(!2) Utazora');
+  assert.equal(formatWindowTitle({ hubName: 'Utazora', approvals: 2, unread: 5 }), '(!2 · 5) Utazora');
 
   const backing = new Map();
   const storage = {
@@ -1595,18 +1595,18 @@ test('Phase 6C: Unread "New messages" divider and per-channel Mute work cleanly 
   assert.ok(idx101 < idxDivider && idxDivider < idx102, 'divider renders immediately before first unread message');
 });
 
-test('Phase 7 brand parity & stylesheet integrity: unified mark, Obsidian Dark theme-color, and zero undefined CSS vars', async () => {
+test('Phase 7 brand parity & stylesheet integrity: unified mark, ink theme-color, and zero undefined CSS vars', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const root = path.resolve(import.meta.dirname, '..');
 
   const html = fs.readFileSync(path.join(root, 'src/public/index.html'), 'utf8');
-  assert.match(html, /meta name="theme-color" content="#0d0e11"/, 'theme-color matches Obsidian Dark canvas');
-  assert.match(html, /class="brand-mark-svg" src="\/favicon\.svg"/, 'sidebar uses unified Bridge H brand mark');
+  assert.match(html, /meta name="theme-color" content="#0d0c10"/, 'theme-color matches the dark canvas');
+  assert.match(html, /class="brand-mark-svg" src="\/favicon\.svg"/, 'the sidebar uses the one brand mark');
 
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'src/public/manifest.webmanifest'), 'utf8'));
-  assert.equal(manifest.background_color, '#0d0e11');
-  assert.equal(manifest.theme_color, '#0d0e11');
+  assert.equal(manifest.background_color, '#0d0c10');
+  assert.equal(manifest.theme_color, '#0d0c10');
 
   for (const rel of ['src/public/assets/app.css', 'desktop/welcome/startup.css', 'mobile/welcome/welcome.css', 'docs/site.css']) {
     const css = fs.readFileSync(path.join(root, rel), 'utf8');
@@ -1859,7 +1859,7 @@ test('UI renders per-channel and Hub-wide external participant removal & restore
   assert.doesNotMatch(rosterActive, /\sstyle=/i);
   const menuActive = renderRosterMenu({ agent: activeExt }, { roomLabel: 'general' });
   assert.match(menuActive, /data-kick-agent="v2astra"[^>]*>Remove from #general</);
-  assert.match(menuActive, /data-remove-agent="v2astra"[^>]*>Remove from Agent Hub</);
+  assert.match(menuActive, /data-remove-agent="v2astra"[^>]*>Remove from Utazora</);
   const wakeable = { agent: activeExt, reach: { id: 'v2astra', state: 'auto_wake', cli_id: 'codex' } };
   assert.match(renderRosterMenu(wakeable), /data-wake-agent="v2astra"/);
   assert.doesNotMatch(renderRosterMenu({ ...wakeable, reason: 'kicked' }), /data-wake-agent/, 'nobody outside the room can be woken into it');
@@ -1873,7 +1873,7 @@ test('UI renders per-channel and Hub-wide external participant removal & restore
   assert.ok(inspectorActive.includes('data-channel="general"'));
   assert.ok(inspectorActive.includes('Remove from #general'));
   assert.ok(inspectorActive.includes('data-remove-agent="v2astra"'));
-  assert.ok(inspectorActive.includes('Remove from Agent Hub'));
+  assert.ok(inspectorActive.includes('Remove from Utazora'));
   assert.doesNotMatch(inspectorActive, /\sstyle=/i);
 
   // An agent kept out of a room says so in the roster, is hidden from #general's stage, and can be added back in the inspector and the Safety tab
@@ -2189,7 +2189,7 @@ test('v3.0.3 Room Roster UX: separates Active vs collapsed Offline drawer, says 
   assert.match(html, /1 needs sign-in/);
   assert.match(html, /data-kick-offline="1"[^>]*>Remove from room \(15\)<\/button>/);
   assert.match(html, /data-agent-id="claude" title="Runs in its own app · claude-desktop"/);
-  assert.match(html, /data-agent-id="codex-2" title="Runs inside Agent Hub"/);
+  assert.match(html, /data-agent-id="codex-2" title="Runs inside Utazora"/);
   assert.match(html, /title="[^"]*Sign in to its CLI[^"]*ask it again[^"]*"[^>]*>(?:<span[^>]*><\/span>)?<span>Needs sign-in</);
   assert.match(html, /data-wake-agent="claude-2"/, 'Auth-paused managed runner keeps actionable Wake button');
   assert.doesNotMatch(html, /\sstyle=/i, 'roster list must contain zero inline style attributes');
@@ -3057,7 +3057,7 @@ test('feedback is local Markdown with a fixed GitHub destination, optional runti
   assert.doesNotMatch(draft.markdown, /sample|user@example|placeholder_abc|aaaaaaa|never exported|PRIVATE_|98765|Environment/);
   const idea = buildFeedbackDraft({ ...fields, details: 'Improve the search box', kind: 'idea', environment: true }, info);
   assert.match(idea.markdown, /Workflow problem/);
-  assert.match(idea.markdown, /Agent Hub v4\.0\.0 · Node v24\.1\.0 · linux · x64/);
+  assert.match(idea.markdown, /Utazora v4\.0\.0 · Node v24\.1\.0 · linux · x64/);
   assert.doesNotMatch(idea.markdown, /PRIVATE_|98765/);
   assert.equal(feedbackEnvironment({ version: 'secret', platform: 'path', node: 'unverified' }), '');
   const long = buildFeedbackDraft({ ...fields, details: 'ü'.repeat(2001) });
@@ -4209,7 +4209,7 @@ test('v3.7.0 API helpers (all 9 endpoints), index.html strict CSP, app.js canvas
   const appJs = fs.readFileSync(path.join(root, 'src/public/assets/app.js'), 'utf8');
   assert.match(appJs, /function mapBrowserCanvasCoords\(/);
   assert.match(appJs, /function drawBrowserCanvas\(/);
-  assert.match(appJs, /#d9532f/);
+  assert.match(appJs, /#ff3b2f/);
   assert.match(appJs, /canvas\.toDataURL\('image\/png'\)/);
   assert.match(appJs, /sendBrowserToChat\(/);
   assert.match(html, /id="browserDrawerBtn" data-owner-only="1"/);
@@ -4960,7 +4960,7 @@ test('v4.0.0 stripMarkdownForSpeech strips markdown cleanly and Read Aloud butto
   const md = [
     '# Deployment Summary',
     '## Key Changes',
-    'Updated `src/server.mjs` and checked [Agent Hub Docs](https://example.com/docs_(v4)) with ![status badge](https://example.com/ok.png).',
+    'Updated `src/server.mjs` and checked [Utazora Docs](https://example.com/docs_(v4)) with ![status badge](https://example.com/ok.png).',
     '```js',
     'const secretCode = 42;',
     'console.log(secretCode);',
@@ -4976,7 +4976,7 @@ test('v4.0.0 stripMarkdownForSpeech strips markdown cleanly and Read Aloud butto
   ].join('\n');
 
   const spoken = stripMarkdownForSpeech(md);
-  assert.match(spoken, /^Deployment Summary Key Changes Updated src\/server\.mjs and checked Agent Hub Docs with status badge\./);
+  assert.match(spoken, /^Deployment Summary Key Changes Updated src\/server\.mjs and checked Utazora Docs with status badge\./);
   assert.match(spoken, /This is critical, fast, clean, verified, ready, and deprecated for my_var_name\./);
   assert.match(spoken, /Unclosed fence follows:$/);
   assert.equal(spoken.includes('secretCode'), false, 'closed backtick code fences must be stripped');

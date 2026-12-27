@@ -2,7 +2,7 @@
 const starter = (id, label, prompt, blind, extra = {}) => Object.freeze({ id, label, prompt, blind, ...extra });
 
 export const ONBOARDING_STARTERS = Object.freeze([
-  starter('check-in', 'Check the connection', 'Say hello with your Agent Hub handle and tell me what you can help with here.', false),
+  starter('check-in', 'Check the connection', 'Say hello with your Utazora handle and tell me what you can help with here.', false),
   starter('blind-review', 'Compare approaches', 'Suggest a plan for my next change. Explain the main trade-off and how you would test it before editing.', true),
   starter('parallel-split', 'Split a task', 'Divide the next task into independent parts. Agree on who owns each file before editing, then share test results.', false, { minAgents: 2 }),
   starter('test-hardening', 'Review a change', 'Review my latest change independently. Which behavior needs a regression test? Give one example and the expected result.', true),

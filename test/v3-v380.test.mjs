@@ -64,7 +64,7 @@ function createMockDriver() {
         calls.windows.push({ at: Date.now() });
         return {
           windows: [
-            { title: 'Agent Hub — Main', app: 'chrome', bounds: { x: 0, y: 0, width: 1280, height: 800 } },
+            { title: 'Utazora — Main', app: 'chrome', bounds: { x: 0, y: 0, width: 1280, height: 800 } },
             { title: 'Terminal', app: 'pwsh', bounds: { x: 100, y: 120, width: 900, height: 600 } },
           ],
         };
@@ -375,7 +375,7 @@ test('v3.8.0 Onboarding Wizard: status, connect-all with .bak backups & lock gua
     assert.ok(Array.isArray(claudeSettings.hooks?.PreToolUse) && claudeSettings.hooks.PreToolUse.length > 0);
     const cursorHooks = JSON.parse(fs.readFileSync(path.join(fakeHome, '.cursor', 'hooks.json'), 'utf8'));
     assert.ok(Array.isArray(cursorHooks.hooks?.preToolUse) && cursorHooks.hooks.preToolUse.length > 0);
-    assert.equal(conn.summary, 'Added Agent Hub to 3 apps and turned on file protection.');
+    assert.equal(conn.summary, 'Added Utazora to 3 apps and turned on file protection.');
 
     // After connect-all, onboarding is marked completed -> showWizard === false, unconnectedCount === 0
     const afterConn = await (await fetch(`${ctx.url}/api/onboarding/status`, { headers: ctx.ownerHeaders })).json();
@@ -387,7 +387,7 @@ test('v3.8.0 Onboarding Wizard: status, connect-all with .bak backups & lock gua
     const goodSettings = fs.readFileSync(hookSettings, 'utf8');
     fs.writeFileSync(hookSettings, goodSettings.slice(0, 40), 'utf8');
     const partly = await (await fetch(`${ctx.url}/api/onboarding/connect-all`, { method: 'POST', headers: ctx.ownerHeaders, body: '{}' })).json();
-    assert.equal(partly.summary, 'Added Agent Hub to 3 apps and turned on file protection for Cursor. Claude Code was not protected: ~/.claude/settings.json is not valid JSON.');
+    assert.equal(partly.summary, 'Added Utazora to 3 apps and turned on file protection for Cursor. Claude Code was not protected: ~/.claude/settings.json is not valid JSON.');
     fs.writeFileSync(hookSettings, goodSettings, 'utf8');
 
     // 2d. POST /api/onboarding/dismiss persists across server restarts
@@ -429,7 +429,7 @@ test('The first screen says what is true of each app: ready, signed out, not che
   put('.cursor/argv.json', '{}');
   put('.gemini/settings.json', '{"theme":"dark"}');
   put('.gemini/antigravity/state.json', '{}');
-  // Left behind by other tools or by Agent Hub itself: no sign that the app is here.
+  // Left behind by other tools or by Utazora itself: no sign that the app is here.
   put('.vibe/skills/review/SKILL.md', '# Review');
   put('.factory/mcp.json', '{"mcpServers":{"agent-hub":{"command":"node","args":[]}}}');
   put('.factory/mcp.json.bak-20261227', '{}');

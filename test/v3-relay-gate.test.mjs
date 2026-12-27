@@ -1,5 +1,5 @@
 /**
- * Agent Hub v3.4.0 — Controlled Relay Gate, Hop-Ceiling Lease Visibility & Resume,
+ * Utazora v3.4.0 — Controlled Relay Gate, Hop-Ceiling Lease Visibility & Resume,
  * Unified Needs You Aggregator, Claims Worktree Scoping & GitHub Issues/PRs REST Routes.
  */
 import assert from 'node:assert/strict';
@@ -33,7 +33,7 @@ function rmSafe(dir) {
 function initTempGitRepo(dir) {
   execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
   execFileSync('git', ['config', 'user.email', 'test@agent-hub.local'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Agent Hub Test'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Utazora Test'], { cwd: dir, stdio: 'ignore' });
   fs.writeFileSync(path.join(dir, '.gitignore'), '.env.local\nnode_modules/\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'README.md'), '# Relay Gate Repo\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'app.js'), 'export const v = 1;\n', 'utf8');

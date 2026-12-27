@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Zero-warning concurrent stdio MCP proxy for Agent Hub.
+ * Zero-warning concurrent stdio MCP proxy for Utazora.
  * - Never writes non-protocol bytes to stdout.
  * - Dispatches JSON-RPC requests concurrently so long-polling `hub_wait` never blocks `ping` or `hub_post`.
  * - Auto-starts the singleton background server.mjs daemon if offline.
@@ -69,10 +69,10 @@ function parseValidatedHubUrl(rawUrl, fallbackUrl = 'http://127.0.0.1:18790') {
   try {
     parsed = new URL(candidate);
   } catch {
-    throw new Error(`Invalid Agent Hub URL: ${candidate}`);
+    throw new Error(`Invalid Utazora URL: ${candidate}`);
   }
   if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
-    throw new Error(`Unsupported Agent Hub URL: ${candidate}`);
+    throw new Error(`Unsupported Utazora URL: ${candidate}`);
   }
   const proto = parsed.protocol === 'https:' ? 'https:' : 'http:';
   const hostKey = parsed.hostname.toLowerCase();
@@ -136,7 +136,7 @@ const CLAUDE_CHANNEL_PROTOCOL_VERSION = '2025-11-25';
 // These hubs select 200 rows before filtering a truncated SSE replay page.
 const LEGACY_200_ROW_REPLAY_VERSIONS = new Set(['4.1.0', '4.2.0', '4.3.0']);
 const CLAUDE_CHANNEL_INSTRUCTIONS =
-  'Agent Hub @mentions arrive as <channel source="agent-hub" seq="..." from_agent="..." channel_id="...">. Reply via hub_post.';
+  'Utazora @mentions arrive as <channel source="agent-hub" seq="..." from_agent="..." channel_id="...">. Reply via hub_post.';
 
 const opts = parseArgs(process.argv.slice(2));
 const { config, baseUrl, claudeChannel } = opts;
@@ -462,7 +462,7 @@ function connectClaudeChannelSse(backoffMs = 1000) {
       }
       legacyReplayHead = undefined;
       if (channelScanSeq > sinceSeq) connectClaudeChannelSse();
-      else process.stderr.write('Agent Hub: no SSE replay progress. Older mentions may be missing.\n');
+      else process.stderr.write('Utazora: no SSE replay progress. Older mentions may be missing.\n');
     }
   };
 
@@ -543,7 +543,7 @@ function writeRpcError(rpc, code, message) {
 
 async function forwardRpc(rpc) {
   const ready = await ensureServerRunning();
-  if (!ready) return writeRpcError(rpc, -32001, `Agent Hub server unreachable at ${baseUrl}`);
+  if (!ready) return writeRpcError(rpc, -32001, `Utazora server unreachable at ${baseUrl}`);
 
   const token = sanitizeAuthToken(readExistingToken(config));
   const targetUrl = agent ? `${baseUrl}/mcp?agent=${encodeURIComponent(agent)}` : `${baseUrl}/mcp`;

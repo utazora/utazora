@@ -1,5 +1,5 @@
 /**
- * Agent Hub v3.0.2 — Per-Channel AI Roster, Only Invited Policy & Safe @all Test Suite
+ * Utazora v3.0.2 — Per-Channel AI Roster, Only Invited Policy & Safe @all Test Suite
  *
  * Covers:
  *  1. @all NEVER cold-wakes uninvited detected local CLIs (even with all 8 local CLIs detected)

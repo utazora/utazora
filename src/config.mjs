@@ -160,7 +160,7 @@ export function loadConfig(options = {}) {
           : 18790;
   const port = Number(portSource);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`Invalid Agent Hub port: ${options.port ?? envPortRaw ?? fileConfig.port}`);
+    throw new Error(`Invalid Utazora port: ${options.port ?? envPortRaw ?? fileConfig.port}`);
   }
 
   const normalizedAliases = {};
@@ -205,7 +205,7 @@ export function loadConfig(options = {}) {
     publicDir: PUBLIC_DIR,
     dataDir,
     configPath: loadedFilePath,
-    hubName: options.hubName || process.env.AGENT_HUB_NAME || fileConfig.hubName || 'Agent Hub',
+    hubName: options.hubName || process.env.AGENT_HUB_NAME || (fileConfig.hubName === 'Agent Hub' ? '' : fileConfig.hubName) || 'Utazora',
     preset: preset.id,
     presetSpec: preset,
     labels: { ...preset.labels, ...(fileConfig.labels || {}) },

@@ -4,7 +4,7 @@ const MAX_SAVED_ROOMS = 12;
 
 export function normalizeRoomUrl(raw) {
   let trimmed = String(raw || '').trim();
-  if (!trimmed) throw new Error('Enter your Agent Hub room URL.');
+  if (!trimmed) throw new Error('Enter your Utazora room URL.');
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) && !/^[a-z][a-z0-9+.-]*:[^0-9/]/i.test(trimmed)) {
     trimmed = `https://${trimmed}`;
   }
@@ -15,7 +15,7 @@ export function normalizeRoomUrl(raw) {
     throw new Error('That does not look like a valid http:// or https:// URL.');
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('Only http:// and https:// Agent Hub rooms are supported.');
+    throw new Error('Only http:// and https:// Utazora rooms are supported.');
   }
   if (parsed.username || parsed.password) {
     throw new Error('Remove credentials from the URL. Sign in on the next screen.');
@@ -88,7 +88,7 @@ async function checkInBrowser(url, signal) {
   if (!res.ok) throw new Error(`The room returned HTTP ${res.status}. Check the address and try again.`);
   const health = await res.json().catch(() => null);
   if (health?.service !== 'agent-hub' || health.ok !== true) {
-    throw new Error('That address did not return an Agent Hub room.');
+    throw new Error('That address did not return an Utazora room.');
   }
   return health.version ? String(health.version) : '';
 }

@@ -144,7 +144,7 @@ export class CodexAppServerSession extends StdioSession {
     if (this.initialized && this.threadReady && this.sessionId) return;
     await this.runOnce(async () => {
       if (!this.initialized) {
-        this.initInfo = await this.#request('initialize', { clientInfo: { name: 'agent-hub', title: 'Agent Hub', version: '1.0.0' }, capabilities: { experimentalApi: false } });
+        this.initInfo = await this.#request('initialize', { clientInfo: { name: 'agent-hub', title: 'Utazora', version: '1.0.0' }, capabilities: { experimentalApi: false } });
         this.writeJson({ method: 'initialized' });
         this.initialized = true;
       }
@@ -232,7 +232,7 @@ export class CodexAppServerSession extends StdioSession {
       case 'item/tool/requestUserInput':
         return this.#askPermission(msg, 'user_input', 'AskUserQuestion', { questions: Array.isArray(p.questions) ? p.questions : [] }, { toolUseId: p.itemId || null });
       default:
-        this.writeJson({ id: msg.id, error: { code: -32601, message: `Agent Hub does not handle '${msg.method}'` } });
+        this.writeJson({ id: msg.id, error: { code: -32601, message: `Utazora does not handle '${msg.method}'` } });
     }
   }
 

@@ -1,5 +1,5 @@
 /**
- * Agent Hub v3.5.0 — Multi-Human Teammate Invite Links, 1-Click Scope Run-in-Worktree,
+ * Utazora v3.5.0 — Multi-Human Teammate Invite Links, 1-Click Scope Run-in-Worktree,
  * and Readable SOUL.md Room Persona Memory verification suite.
  */
 import assert from 'node:assert/strict';
@@ -31,7 +31,7 @@ function rmSafe(dir) {
 function initTempGitRepo(dir) {
   execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
   execFileSync('git', ['config', 'user.email', 'test@agent-hub.local'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Agent Hub Test'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Utazora Test'], { cwd: dir, stdio: 'ignore' });
   fs.writeFileSync(path.join(dir, '.gitignore'), '.env.local\nnode_modules/\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'README.md'), '# Multiplayer Repo\n', 'utf8');
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });

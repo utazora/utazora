@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Agent Hub",
+  "productName": "Utazora",
   "version": "4.4.0",
   "identifier": "dev.agenthub.desktop",
   "build": {
@@ -19,6 +19,6 @@
     "targets": "all",
     "icon": ["icons/icon.ico", "icons/icon.png", "icons/icon.icns"],
     "resources": ["runtime/**/*"],
-    "shortDescription": "A private window for your Agent Hub rooms"
+    "shortDescription": "A private window for your Utazora rooms"
   }
 }

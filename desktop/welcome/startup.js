@@ -51,7 +51,7 @@
     closeToTrayInput.disabled = cfg.tray_available === false;
     if (closeToTrayInput.disabled) {
       closeToTrayInput.checked = false;
-      document.getElementById('trayLabel').textContent = 'Tray unavailable. Closing this window quits Agent Hub.';
+      document.getElementById('trayLabel').textContent = 'Tray unavailable. Closing this window quits Utazora.';
     }
   }
 

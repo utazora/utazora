@@ -138,7 +138,7 @@ if (asJson) {
 }
 
 const out = [];
-out.push(`Agent Hub harness report  ${report.generated}`);
+out.push(`Utazora harness report  ${report.generated}`);
 out.push(`Folder used for Claude's project/local servers: ${cwd}`);
 for (const p of report.providers) {
   out.push('', `== ${p.label}: ${p.version || 'not installed'}`);
@@ -146,7 +146,7 @@ for (const p of report.providers) {
   if (!p.native.length) out.push('   native MCP servers: none');
   else {
     out.push('   native MCP servers (what the app itself loads):');
-    for (const s of p.native) out.push(`     ${s.enabled ? ' ' : 'x'} ${s.name.padEnd(22)} ${s.scope.padEnd(8)} ${s.transport.padEnd(32)} ${s.agentHub ? '<- Agent Hub entry' : ''}`);
+    for (const s of p.native) out.push(`     ${s.enabled ? ' ' : 'x'} ${s.name.padEnd(22)} ${s.scope.padEnd(8)} ${s.transport.padEnd(32)} ${s.agentHub ? '<- Utazora entry' : ''}`);
   }
   if (p.plugins) out.push(`   enabled plugins: ${p.plugins.join(', ') || 'none'} (their MCP servers, if any, load in the CLI too)`);
   if (p.id === 'claude') out.push('   not in any file: claude.ai connectors (they load in the CLI when signed in with a claude.ai account) and the Desktop app\'s own tools (browser pane, terminal, sessions)');
