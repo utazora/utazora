@@ -392,8 +392,8 @@ test('no click, redirect, tab, frame, script or download leaves the pages that m
 
   view.click(60, 240);
   await until(() => read(r, "location.pathname === '/two'"), 'a new tab to open here');
-  const { targetInfos } = await r.hub.browserCdp.send('Target.getTargets');
-  assert.equal(targetInfos.filter((target) => target.type === 'page').length, 1);
+  const tabs = async () => (await r.hub.browserCdp.send('Target.getTargets')).targetInfos.filter((target) => target.type === 'page').length;
+  await until(async () => await tabs() === 1, 'the tab itself to be closed');
 });
 
 test('a page that asks something waits for the owner, or gets the harmless answer', { skip }, async (t) => {

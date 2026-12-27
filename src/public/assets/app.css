@@ -132,6 +132,7 @@
 .hue-7 { --agent-hue: var(--hue-7); --agent-hue-bg: var(--hue-7-bg); --agent-hue-border: var(--hue-7-border); }
 .hue-system { --agent-hue: var(--hue-system); --agent-hue-bg: var(--hue-system-bg); --agent-hue-border: var(--hue-system-border); }
 *::before, *::after { box-sizing: border-box; }
+:where(code, pre, kbd, samp) { font-family: var(--font-mono); }
 html, body {
   margin: 0;
   padding: 0;
@@ -8886,6 +8887,9 @@ html:not([lang="en"]) .mission-title { width: auto; max-width: 92%; height: auto
 .mini-send, .modal-head .btn-xs { flex-shrink: 0; white-space: nowrap; }
 .diff-commit-row > input { flex-basis: 100px; }
 
+/* Chinese and Japanese may break after any sign. A button should not. */
+:is(.btn-primary, .btn-secondary, .btn-xs):is(:lang(zh), :lang(ja), :lang(ko)) { word-break: keep-all; }
+
 /* === Talking with your AIs (talk.js) === */
 /* It stands in the empty box, whatever the buttons beside the box are called. */
 .talk-way { position: relative; align-self: flex-end; width: 0; margin-inline-start: -8px; }
@@ -8904,6 +8908,7 @@ html:not([lang="en"]) .mission-title { width: auto; max-width: 92%; height: auto
   color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 140ms var(--ease), border-color 140ms var(--ease);
 }

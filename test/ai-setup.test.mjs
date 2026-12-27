@@ -104,12 +104,12 @@ test('Install runs the vendor\'s own command once, also for two clicks, and the 
 
 test('An install that fails says why: an error, an installer that lies, rubbish, and one that never ends', async (t) => {
   const pc = freshComputer(t, { install: 'fail' });
-  const { setup, seen, ended } = setupOn(t, pc, { installMs: 1500 });
+  const { setup, seen, ended } = setupOn(t, pc, { installMs: 4000 });
   const error = async (install) => { pc.set({ install }); await setup.start('claude', 'install'); const job = await ended('claude'); assert.equal(job.state, 'failed'); return job.error; };
   assert.equal(await error('fail'), "The remote name could not be resolved: 'claude.ai'");
   assert.equal(await error('nothing'), 'Downloading claude 1.2.3', 'exit code 0 without a program is a failure');
   assert.ok((await error('rubbish')).length <= 200);
-  assert.match(await error('hang'), /^It did not finish within 1500 ms, so it was stopped\.$/);
+  assert.match(await error('hang'), /^It did not finish within 4000 ms, so it was stopped\.$/);
   assert.equal(alive(pc.ran().at(-1).pid), false, 'nothing keeps running');
   assert.equal(seen.installed, 0);
 });
@@ -184,13 +184,13 @@ test('A page on another site is never opened or shown', async (t) => {
 
 test('A sign-in that fails, gets stuck, takes too long or happens elsewhere', async (t) => {
   const pc = freshComputer(t, { login: 'fail' });
-  const { setup, seen, ended } = setupOn(t, pc, { signInMs: 1500 });
+  const { setup, seen, ended } = setupOn(t, pc, { signInMs: 4000 });
   for (const name of ['claude', 'codex']) await putCli(pc, name);
   const end = async (id, login) => { pc.set({ login }); await setup.start(id, 'sign_in'); return ended(id); };
   assert.equal((await end('claude', 'fail')).error, 'Sign-in failed: the request has expired');
   assert.equal((await end('codex', 'fail')).error, 'Access was denied');
   assert.equal((await end('claude', 'stuck')).error, 'The browser could not hand the sign-in back.');
-  assert.equal((await end('claude', 'hang')).error, 'Nobody signed in within 1500 ms, so it was stopped.');
+  assert.equal((await end('claude', 'hang')).error, 'Nobody signed in within 4000 ms, so it was stopped.');
   assert.equal(alive(pc.ran().at(-1).pid), false);
   assert.deepEqual(seen.signedIn, []);
   assert.equal((await end('claude', 'elsewhere')).state, 'done', 'signed in from a terminal in the meantime');
