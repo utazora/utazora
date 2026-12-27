@@ -8731,3 +8731,6 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
   .tty-keys button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--text-secondary); }
 }
 @media (prefers-reduced-motion: reduce) { .tty-ring.is-going { animation: none; } }
+
+/* Settings > General > Language */
+#languageSelect { width: auto; max-width: 190px; }

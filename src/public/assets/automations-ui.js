@@ -3,20 +3,28 @@
 import { iconSvg } from './icons.js';
 import { escHtml } from './markdown.js';
 import { formatRelativeTime } from './views.js';
+import { t } from './i18n.js';
 
 export const USER_PROFILE_LIMIT = 1500;
 export const WORKSPACE_MEMORY_LIMIT = 2500;
 
 const HOOK_EVENTS = [
-  ['on_turn_done', 'When an agent finishes a turn'],
-  ['on_proposal', 'When a proposal is posted'],
-  ['on_lease_conflict', 'When two agents want the same file'],
-  ['on_budget_warn', 'When an agent reaches its spending cap'],
+  ['on_turn_done', t('When an agent finishes a turn')],
+  ['on_proposal', t('When a proposal is posted')],
+  ['on_lease_conflict', t('When two agents want the same file')],
+  ['on_budget_warn', t('When an agent reaches its spending cap')],
 ];
 
 const RUN_OK_STATUSES = new Set(['ok', 'done', 'success', 'succeeded', 'completed']);
 const DELETABLE_SKILL_SOURCES = new Set(['db', 'sqlite', 'workspace-hub', 'workspace-skill']);
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_NAMES = [t('Sunday'), t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday')];
+/** What a state is called on screen. The code compares the English names. */
+const STATE_NAMES = {
+  Running: t('Running'), Paused: t('Paused'), 'Scheduler off': t('Scheduler off'), Scheduled: t('Scheduled'),
+  Watching: t('Watching'), 'Watch inactive': t('Watch inactive'), Active: t('Active'), Manual: t('Manual'),
+};
+const RUN_WORDS = { succeeded: t('succeeded'), failed: t('failed'), done: t('done'), running: t('running'), manual: t('manual') };
+const runWord = (word) => (Object.hasOwn(RUN_WORDS, word) ? RUN_WORDS[word] : word);
 const REPEAT_DAYS = { weekdays: '1-5', daily: '*', monday: '1' };
 
 const optTags = (pairs, selected = '') =>
@@ -47,29 +55,29 @@ export function renderMemoryProfileEditor({ scope = 'user', content = '', update
   const text = String(content || '');
   const pct = Math.min(100, Math.round((text.length / limit) * 100));
   const meterCls = text.length > limit ? 'is-exceeded' : pct >= 85 ? 'is-warn' : '';
-  const heading = isUser ? 'About Me (USER.md)' : uiMode === 'simple' ? 'Project Memory' : 'Project Memory (MEMORY.md)';
+  const heading = isUser ? t('About Me (USER.md)') : uiMode === 'simple' ? t('Project Memory') : t('Project Memory (MEMORY.md)');
   const desc = isUser
-    ? 'How you like to work. Each agent reads this when it starts a session, so a change reaches it in its next one.'
-    : 'Conventions and notes about this project. Agents read this when they start a session here.';
+    ? t('How you like to work. Each agent reads this when it starts a session, so a change reaches it in its next one.')
+    : t('Conventions and notes about this project. Agents read this when they start a session here.');
   const placeholder = isUser
-    ? 'e.g. Prefer concise answers with concrete examples. Ask before deleting files. Primary stack: TypeScript, Rust, Node.'
-    : 'e.g. Run `npm test` before finishing changes. Database changes need a migration.';
+    ? t('e.g. Prefer concise answers with concrete examples. Ask before deleting files. Primary stack: TypeScript, Rust, Node.')
+    : t('e.g. Run `npm test` before finishing changes. Database changes need a migration.');
   const es = escHtml(scope);
 
   return `<form class="memory-profile-form" data-memory-profile-form="${es}">
     <div class="memory-profile-head">
       <div><h3 class="memory-profile-title">${escHtml(heading)}</h3><p class="modal-desc tight">${escHtml(desc)}</p></div>
       <div class="memory-profile-budget">
-        <span class="mono-meta" data-profile-count="${es}">${text.length} / ${limit} chars</span>
-        <progress class="usage-meter ${meterCls}" data-profile-meter="${es}" value="${pct}" max="100" aria-label="Character budget"></progress>
+        <span class="mono-meta" data-profile-count="${es}">${t('{n} / {limit} chars', { n: text.length, limit })}</span>
+        <progress class="usage-meter ${meterCls}" data-profile-meter="${es}" value="${pct}" max="100" aria-label="${t('Character budget')}"></progress>
       </div>
     </div>
     <textarea class="field-textarea mono-input memory-profile-ta" name="content" rows="9" maxlength="${limit}" placeholder="${escHtml(placeholder)}" aria-label="${escHtml(heading)}">${escHtml(text)}</textarea>
     <div class="memory-profile-foot">
-      <label class="check-row" data-dev-only="1"><input type="checkbox" name="syncDisk" ${syncDisk ? 'checked' : ''} /><span>Also save to <code>${escHtml(diskPath || (isUser ? 'USER.md' : '.agent-hub/MEMORY.md'))}</code></span></label>
+      <label class="check-row" data-dev-only="1"><input type="checkbox" name="syncDisk" ${syncDisk ? 'checked' : ''} /><span>${t('Also save to {file}', { file: `<code>${escHtml(diskPath || (isUser ? 'USER.md' : '.agent-hub/MEMORY.md'))}</code>` })}</span></label>
       <span class="flex-1"></span>
-      ${updatedAt ? `<span class="mono-meta">Saved ${escHtml(formatRelativeTime(updatedAt))}</span>` : ''}
-      <button type="submit" class="btn-primary btn-xs"${saving ? ' disabled' : ''}>${saving ? 'Saving…' : 'Save'}</button>
+      ${updatedAt ? `<span class="mono-meta">${t('Saved {when}', { when: escHtml(formatRelativeTime(updatedAt)) })}</span>` : ''}
+      <button type="submit" class="btn-primary btn-xs"${saving ? ' disabled' : ''}>${saving ? t('Saving…') : t('Save')}</button>
     </div>
   </form>`;
 }
@@ -86,19 +94,20 @@ export function scheduleExpression(repeat, time, custom = '') {
 function scheduleLabel(expr) {
   const text = String(expr || '').trim();
   const m = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+(\*|1-5|[0-7])$/.exec(text);
-  if (!m) return text || 'No schedule';
-  const day = m[3] === '*' ? 'Daily' : m[3] === '1-5' ? 'Weekdays' : DAY_NAMES[Number(m[3]) % 7];
-  return `${day} at ${m[2].padStart(2, '0')}:${m[1].padStart(2, '0')}`;
+  if (!m) return text || t('No schedule');
+  const time = `${m[2].padStart(2, '0')}:${m[1].padStart(2, '0')}`;
+  if (m[3] === '*') return t('Daily at {time}', { time });
+  return m[3] === '1-5' ? t('Weekdays at {time}', { time }) : t('{day} at {time}', { day: DAY_NAMES[Number(m[3]) % 7], time });
 }
 
 function routineTrigger(a, status) {
-  if (a.trigger_type === 'cron') return ['clock', `${scheduleLabel(a.cron_expr)} · ${status?.timeZone || 'Server time'}`, status?.cronActive === false ? 'Scheduler off' : 'Scheduled'];
+  if (a.trigger_type === 'cron') return ['clock', `${scheduleLabel(a.cron_expr)} · ${status?.timeZone || t('Server time')}`, status?.cronActive === false ? 'Scheduler off' : 'Scheduled'];
   if (a.trigger_type === 'file_watch' || a.trigger_type === 'watch') {
     const active = !Array.isArray(status?.watching) || status.watching.includes(a.id);
-    return ['file', a.watch_glob || 'All project files', active ? 'Watching' : 'Watch inactive'];
+    return ['file', a.watch_glob || t('All project files'), active ? 'Watching' : 'Watch inactive'];
   }
-  if (a.trigger_type === 'hook') return ['plug', HOOK_EVENTS.find(([id]) => id === a.hook_event)?.[1] || a.hook_event || 'Project event', 'Active'];
-  return a.trigger_type === 'webhook' ? ['plug', 'Incoming webhook', 'Active'] : ['play', 'Run by hand', 'Manual'];
+  if (a.trigger_type === 'hook') return ['plug', HOOK_EVENTS.find(([id]) => id === a.hook_event)?.[1] || a.hook_event || t('Project event'), 'Active'];
+  return a.trigger_type === 'webhook' ? ['plug', t('Incoming webhook'), 'Active'] : ['play', t('Run by hand'), 'Manual'];
 }
 
 function routineCard(a, channels, status, pending) {
@@ -110,63 +119,63 @@ function routineCard(a, channels, status, pending) {
   const label = running ? 'Running' : !enabled ? 'Paused' : mode;
   const active = ['Running', 'Watching', 'Active', 'Scheduled'].includes(label);
   const dest = channels.find((ch) => ch.name === a.channel)?.display_name || a.channel;
-  const sender = script ? 'Command' : a.agent_id ? `@${a.agent_id}` : 'Message';
+  const sender = script ? t('Command') : a.agent_id ? `@${a.agent_id}` : t('Message');
   const action = String(script ? a.command || '' : a.prompt || '');
   const content = `<div class="routine-prompt${script ? ' mono-meta' : ''}">${escHtml(action)}</div>`;
   const id = escHtml(a.id);
   const dis = pending.has(`change:${a.id}`) ? ' disabled' : '';
 
   return `<article class="routine-item" data-auto-id="${id}">
-    <div class="routine-top"><h3>${escHtml(a.name)}</h3><span class="routine-state${active ? ' is-active' : ''}">${escHtml(label)}</span></div>
+    <div class="routine-top"><h3>${escHtml(a.name)}</h3><span class="routine-state${active ? ' is-active' : ''}">${escHtml(STATE_NAMES[label])}</span></div>
     <div class="routine-trigger"${a.cron_expr ? ` title="${escHtml(a.cron_expr)}"` : ''}>${iconSvg(icon)}<span>${escHtml(trigger)}</span></div>
-    ${review ? '<p class="routine-note">Paused after upgrade. Review the schedule and action before enabling it. Missed runs will stay skipped.</p>' : ''}
-    ${enabled && mode === 'Watch inactive' ? '<p class="routine-note">Check the project folder. This file watcher is not running.</p>' : ''}
+    ${review ? `<p class="routine-note">${t('Paused after upgrade. Review the schedule and action before enabling it. Missed runs will stay skipped.')}</p>` : ''}
+    ${enabled && mode === 'Watch inactive' ? `<p class="routine-note">${t('Check the project folder. This file watcher is not running.')}</p>` : ''}
     <div class="routine-body">
-      <span class="routine-destination">${escHtml(sender)}${dest ? ` → #${escHtml(dest)}` : ''}${a.worktree ? ' · Git worktree' : ''}</span>
-      ${action.length > 300 || action.split('\n').length > 4 ? `<details${review ? ' open' : ''}><summary>View ${script ? 'command' : 'message'}</summary>${content}</details>` : content}
+      <span class="routine-destination">${escHtml(sender)}${dest ? ` → #${escHtml(dest)}` : ''}${a.worktree ? ` · ${t('Git worktree')}` : ''}</span>
+      ${action.length > 300 || action.split('\n').length > 4 ? `<details${review ? ' open' : ''}><summary>${script ? t('View command') : t('View message')}</summary>${content}</details>` : content}
     </div>
     <div class="routine-footer">
-      <span>${a.last_run_at ? `Last run ${escHtml(formatRelativeTime(a.last_run_at))}` : 'No runs yet'}${active && a.next_run_at ? ` · Next ${escHtml(formatRelativeTime(a.next_run_at))}` : ''}</span>
+      <span>${a.last_run_at ? t('Last run {when}', { when: escHtml(formatRelativeTime(a.last_run_at)) }) : t('No runs yet')}${active && a.next_run_at ? ` · ${t('Next {when}', { when: escHtml(formatRelativeTime(a.next_run_at)) })}` : ''}</span>
       <div class="entry-actions">
-        <button type="button" class="btn-secondary btn-xs" data-auto-run="${id}"${running ? ' disabled' : ''}>${iconSvg('play')}<span>${running ? 'Running…' : 'Run now'}</span></button>
+        <button type="button" class="btn-secondary btn-xs" data-auto-run="${id}"${running ? ' disabled' : ''}>${iconSvg('play')}<span>${running ? t('Running…') : t('Run now')}</span></button>
         ${a.trigger_type === 'manual' ? ''
           : `<button type="button" class="btn-secondary btn-xs" data-auto-toggle-enabled="${id}" data-enabled="${enabled ? '1' : '0'}"${dis}>` +
-            `${enabled ? 'Pause' : review ? 'Enable schedule' : 'Enable'}</button>`}
-        <button type="button" class="btn-ghost-danger btn-xs" data-auto-delete="${id}"${running || dis ? ' disabled' : ''}>Delete</button>
+            `${enabled ? t('Pause') : review ? t('Enable schedule') : t('Enable')}</button>`}
+        <button type="button" class="btn-ghost-danger btn-xs" data-auto-delete="${id}"${running || dis ? ' disabled' : ''}>${t('Delete')}</button>
       </div>
     </div>
   </article>`;
 }
 
 function renderRoutineCreateForm(channels, agents, status) {
-  const tz = escHtml(status?.timeZone || 'Server time');
-  const chOpts = channelOptions(channels) || '<option value="">Choose an active room</option>';
+  const tz = escHtml(status?.timeZone || t('Server time'));
+  const chOpts = channelOptions(channels) || `<option value="">${t('Choose an active room')}</option>`;
   const agentOpts = optTags((agents || []).map((a) => [a.config?.id || a.id, `@${a.config?.id || a.id}`]));
   const gridFields = [
-    ['Name', '<input class="field-input" name="name" type="text" required maxlength="80" placeholder="Morning brief" />'],
-    ['When', `<select class="field-select" name="trigger_type" data-auto-trigger-type="1">${optTags([
-      ['manual', 'Only when I run it'], ['cron', 'On a schedule'], ['file_watch', 'When files change'], ['hook', 'On a project event'],
+    [t('Name'), `<input class="field-input" name="name" type="text" required maxlength="80" placeholder="${t('Morning brief')}" />`],
+    [t('When'), `<select class="field-select" name="trigger_type" data-auto-trigger-type="1">${optTags([
+      ['manual', t('Only when I run it')], ['cron', t('On a schedule')], ['file_watch', t('When files change')], ['hook', t('On a project event')],
     ])}</select>`],
-    ['Repeat', `<select class="field-select" name="repeat">${optTags([
-      ['weekdays', 'Weekdays'], ['daily', 'Every day'], ['monday', 'Every Monday'], ['custom', 'Custom cron'],
+    [t('Repeat'), `<select class="field-select" name="repeat">${optTags([
+      ['weekdays', t('Weekdays')], ['daily', t('Every day')], ['monday', t('Every Monday')], ['custom', t('Custom cron')],
     ])}</select>`, { cls: 'hidden', attrs: ' data-auto-field-cron="1"' }],
-    [`Time · ${tz}`, '<input class="field-input" name="time" type="time" />', { cls: 'hidden', attrs: ' data-auto-field-time="1"' }],
-    [`Cron expression · ${tz}`, '<input class="field-input mono-input" name="cron_expr" type="text" placeholder="0 9 * * 1-5" maxlength="120" />', { cls: 'hidden', attrs: ' data-auto-field-custom="1"' }],
-    ['Files to watch', '<input class="field-input mono-input" name="watch_glob" type="text" placeholder="src/**/*.mjs" />', { cls: 'hidden', attrs: ' data-auto-field-watch="1"' }],
-    ['Event', `<select class="field-select" name="hook_event">${optTags(HOOK_EVENTS)}</select>`, { cls: 'hidden', attrs: ' data-auto-field-hook="1"' }],
-    ['Action', `<select class="field-select" name="action_type" data-auto-action-type="1">${optTags([['agent', 'Send a message'], ['command', 'Run a command']])}</select>`],
-    ['Post in', `<select class="field-select" name="channel" required>${chOpts}</select>`],
-    ['Notify', `<select class="field-select" name="agent_id"><option value="">Use @mentions</option>${agentOpts}</select>`, { attrs: ' data-auto-field-agent="1"' }],
+    [`${t('Time')} · ${tz}`, '<input class="field-input" name="time" type="time" />', { cls: 'hidden', attrs: ' data-auto-field-time="1"' }],
+    [`${t('Cron expression')} · ${tz}`, '<input class="field-input mono-input" name="cron_expr" type="text" placeholder="0 9 * * 1-5" maxlength="120" />', { cls: 'hidden', attrs: ' data-auto-field-custom="1"' }],
+    [t('Files to watch'), '<input class="field-input mono-input" name="watch_glob" type="text" placeholder="src/**/*.mjs" />', { cls: 'hidden', attrs: ' data-auto-field-watch="1"' }],
+    [t('Event'), `<select class="field-select" name="hook_event">${optTags(HOOK_EVENTS)}</select>`, { cls: 'hidden', attrs: ' data-auto-field-hook="1"' }],
+    [t('Action'), `<select class="field-select" name="action_type" data-auto-action-type="1">${optTags([['agent', t('Send a message')], ['command', t('Run a command')]])}</select>`],
+    [t('Post in'), `<select class="field-select" name="channel" required>${chOpts}</select>`],
+    [t('Notify'), `<select class="field-select" name="agent_id"><option value="">${t('Use @mentions')}</option>${agentOpts}</select>`, { attrs: ' data-auto-field-agent="1"' }],
   ];
   return `<form class="create-panel" data-auto-create-form="1" autocomplete="off">
     <div class="form-grid two-col">${gridFields.map(([l, c, o]) => fieldWrap(l, c, o)).join('')}</div>
-    ${fieldWrap('Prompt', '<textarea class="field-textarea" name="prompt" rows="2" required maxlength="32000" placeholder="Summarize overnight changes and flag failing checks."></textarea>', { attrs: ' data-auto-field-prompt="1"' })}
-    ${fieldWrap('Shell command', '<input class="field-input mono-input" name="command" type="text" maxlength="4096" placeholder="npm test" />', { cls: 'hidden', attrs: ' data-auto-field-command="1"' })}
+    ${fieldWrap(t('Prompt'), `<textarea class="field-textarea" name="prompt" rows="2" required maxlength="32000" placeholder="${t('Summarize overnight changes and flag failing checks.')}"></textarea>`, { attrs: ' data-auto-field-prompt="1"' })}
+    ${fieldWrap(t('Shell command'), '<input class="field-input mono-input" name="command" type="text" maxlength="4096" placeholder="npm test" />', { cls: 'hidden', attrs: ' data-auto-field-command="1"' })}
     <div class="form-actions">
-      <label class="check-row"><input type="checkbox" name="worktree" /><span>Create a separate Git worktree</span></label>
+      <label class="check-row"><input type="checkbox" name="worktree" /><span>${t('Create a separate Git worktree')}</span></label>
       <span class="flex-1"></span>
-      <button type="button" class="btn-secondary btn-sm" data-auto-toggle-form="0">Cancel</button>
-      <button type="submit" class="btn-primary btn-sm">Create Routine</button>
+      <button type="button" class="btn-secondary btn-sm" data-auto-toggle-form="0">${t('Cancel')}</button>
+      <button type="submit" class="btn-primary btn-sm">${t('Create Routine')}</button>
     </div>
   </form>`;
 }
@@ -180,16 +189,16 @@ function renderRunRow(r, byId) {
   const channel = r.channel || parent?.channel || '';
   const jumpSeqBtn = r.message_seq
     ? `<button type="button" class="tag-pill clickable" data-jump-seq="${Number(r.message_seq)}" ` +
-      `data-run-channel="${escHtml(channel)}" aria-label="Open message #${Number(r.message_seq)}">#${Number(r.message_seq)}</button>`
+      `data-run-channel="${escHtml(channel)}" aria-label="${t('Open message #{seq}', { seq: Number(r.message_seq) })}">#${Number(r.message_seq)}</button>`
     : '';
   const body = (error && error !== output ? `<p class="routine-note">${escHtml(error)}</p>` : '') +
     (output ? `<pre class="auto-run-output" tabindex="0">${escHtml(output.slice(0, 1200))}</pre>` : '') +
-    (output.length > 1200 ? `<details><summary>Show remaining output</summary><pre class="auto-run-output" tabindex="0">${escHtml(output.slice(1200))}</pre></details>` : '');
+    (output.length > 1200 ? `<details><summary>${t('Show remaining output')}</summary><pre class="auto-run-output" tabindex="0">${escHtml(output.slice(1200))}</pre></details>` : '');
   return entryRow({
-    headLeft: `<span class="entry-title">${escHtml(parent?.name || r.automation_name || r.automation_id || 'Routine')}</span>${r.trigger_source ? `<span class="mono-meta">${escHtml(r.trigger_source)}</span>` : ''}`,
-    headRight: `<span class="tag-pill ${statusCls}">${escHtml(r.status || 'done')}</span>${jumpSeqBtn}`,
+    headLeft: `<span class="entry-title">${escHtml(parent?.name || r.automation_name || r.automation_id || t('Routine'))}</span>${r.trigger_source ? `<span class="mono-meta">${escHtml(runWord(r.trigger_source))}</span>` : ''}`,
+    headRight: `<span class="tag-pill ${statusCls}">${escHtml(runWord(r.status || 'done'))}</span>${jumpSeqBtn}`,
     body,
-    footLeft: `<span>started ${escHtml(formatRelativeTime(r.started_at))}</span>${r.finished_at ? `<span>finished ${escHtml(formatRelativeTime(r.finished_at))}</span>` : ''}`,
+    footLeft: `<span>${t('started {when}', { when: escHtml(formatRelativeTime(r.started_at)) })}</span>${r.finished_at ? `<span>${t('finished {when}', { when: escHtml(formatRelativeTime(r.finished_at)) })}</span>` : ''}`,
   });
 }
 
@@ -199,7 +208,7 @@ function renderSkillRow(s) {
   const es = escHtml(slug);
   const prompt = String(s.prompt || '');
   const delBtn = DELETABLE_SKILL_SOURCES.has(src) && s.readOnly !== true
-    ? `<button type="button" class="btn-ghost-danger btn-xs" data-skill-delete="${es}">Delete</button>`
+    ? `<button type="button" class="btn-ghost-danger btn-xs" data-skill-delete="${es}">${t('Delete')}</button>`
     : '';
   return entryRow({
     attrs: ` data-skill-id="${es}"`,
@@ -209,7 +218,7 @@ function renderSkillRow(s) {
       s.description ? `<div class="entry-detail-line">${escHtml(s.description)}</div>` : ''
     }${prompt ? `<div class="entry-detail-line mono-meta">${escHtml(prompt.slice(0, 220))}${prompt.length > 220 ? '…' : ''}</div>` : ''}</div>`,
     footLeft: s.filePath ? `<span>${escHtml(s.filePath)}</span>` : '',
-    footRight: `<button type="button" class="btn-primary btn-xs" data-skill-use="${es}">Use in chat</button>${delBtn}`,
+    footRight: `<button type="button" class="btn-primary btn-xs" data-skill-use="${es}">${t('Use in chat')}</button>${delBtn}`,
   });
 }
 
@@ -219,8 +228,8 @@ export function renderAutomationsView({
   showCreateForm = false, showSkillForm = false, loading = false, status = null, pending = new Set(), unavailable = [],
 } = {}) {
   const counts = { routines: (automations || []).length, inbox: (runs || []).length, skills: (skills || []).length };
-  const tabsHtml = `<div class="ledger-subtabs" role="tablist" aria-label="Routines and skills sections">${[
-    ['routines', 'Routines'], ['inbox', 'Runs'], ['skills', 'Skills'],
+  const tabsHtml = `<div class="ledger-subtabs" role="tablist" aria-label="${t('Routines and skills sections')}">${[
+    ['routines', t('Routines')], ['inbox', t('Runs')], ['skills', t('Skills')],
   ].map(([id, lbl]) => {
     const sel = activeTab === id;
     return `<button type="button" class="ledger-subtab${sel ? ' active' : ''}" data-auto-tab="${id}" role="tab" tabindex="${sel ? 0 : -1}" aria-selected="${sel}"><span>${lbl}</span><span class="subtab-count">${counts[id]}</span></button>`;
@@ -228,45 +237,45 @@ export function renderAutomationsView({
 
   const renderTab = (tabKey, metaText, loadingMsg, itemsHtml, { listCls = 'entry-list', formHtml = '', addBtn = '' } = {}) => `<div class="pane-toolbar">
       <div class="toolbar-group"><span class="mono-meta">${metaText}</span></div>
-      <div class="toolbar-group"><button type="button" class="btn-secondary btn-xs" data-auto-refresh="1">${iconSvg('refresh')}<span>Refresh</span></button>${addBtn}</div>
+      <div class="toolbar-group"><button type="button" class="btn-secondary btn-xs" data-auto-refresh="1">${iconSvg('refresh')}<span>${t('Refresh')}</span></button>${addBtn}</div>
     </div>${formHtml}
     <div class="${listCls}">${unavailable.includes(tabKey) ? '' : loading && !counts[tabKey] ? `<p class="mono-meta">${loadingMsg}</p>` : itemsHtml}</div>`;
 
   let bodyHtml = '';
   if (activeTab === 'routines') {
     const cards = counts.routines ? automations.map((a) => routineCard(a, channels, status, pending)).join('')
-      : showCreateForm ? '' : emptyBox('No routines yet', 'Save a message or command here, then run it by hand, on a schedule or when project files change.');
-    bodyHtml = renderTab('routines', '', 'Loading routines…', cards, {
+      : showCreateForm ? '' : emptyBox(t('No routines yet'), t('Save a message or command here, then run it by hand, on a schedule or when project files change.'));
+    bodyHtml = renderTab('routines', '', t('Loading routines…'), cards, {
       listCls: 'entry-list routine-list',
       formHtml: showCreateForm ? renderRoutineCreateForm(channels, agents, status) : '',
-      addBtn: showCreateForm ? '' : `<button type="button" class="btn-primary btn-sm" data-auto-toggle-form="1">${iconSvg('plus')}<span>New Routine</span></button>`,
+      addBtn: showCreateForm ? '' : `<button type="button" class="btn-primary btn-sm" data-auto-toggle-form="1">${iconSvg('plus')}<span>${t('New Routine')}</span></button>`,
     });
   } else if (activeTab === 'inbox') {
     const byId = new Map((automations || []).map((a) => [a.id, a]));
-    const rows = counts.inbox ? runs.map((r) => renderRunRow(r, byId)).join('') : emptyBox('No runs yet', 'Results and errors from this project will appear here.');
-    bodyHtml = renderTab('inbox', '', 'Loading runs…', rows);
+    const rows = counts.inbox ? runs.map((r) => renderRunRow(r, byId)).join('') : emptyBox(t('No runs yet'), t('Results and errors from this project will appear here.'));
+    bodyHtml = renderTab('inbox', '', t('Loading runs…'), rows);
   } else {
     const skillForm = showSkillForm
       ? `<form class="create-panel" data-skill-create-form="1" autocomplete="off">
           <div class="form-grid two-col">
-            ${fieldWrap('Slash command', '<input class="field-input mono-input" name="name" type="text" required maxlength="64" placeholder="review-pr" />')}
-            ${fieldWrap('Short description', '<input class="field-input" name="description" type="text" maxlength="160" placeholder="When to use this skill" />')}
+            ${fieldWrap(t('Slash command'), '<input class="field-input mono-input" name="name" type="text" required maxlength="64" placeholder="review-pr" />')}
+            ${fieldWrap(t('Short description'), `<input class="field-input" name="description" type="text" maxlength="160" placeholder="${t('When to use this skill')}" />`)}
           </div>
           ${fieldWrap(
-            'Instructions. <code>$ARGUMENTS</code> stands for what you type after the command.',
-            '<textarea class="field-textarea mono-input" name="prompt" rows="4" required placeholder="Review $ARGUMENTS and point to the lines that need a change."></textarea>',
+            t('Instructions. <code>$ARGUMENTS</code> stands for what you type after the command.'),
+            `<textarea class="field-textarea mono-input" name="prompt" rows="4" required placeholder="${t('Review $ARGUMENTS and point to the lines that need a change.')}"></textarea>`,
           )}
-          <div class="form-actions"><button type="button" class="btn-secondary btn-sm" data-skill-toggle-form="0">Cancel</button><button type="submit" class="btn-primary btn-sm">Save Skill</button></div>
+          <div class="form-actions"><button type="button" class="btn-secondary btn-sm" data-skill-toggle-form="0">${t('Cancel')}</button><button type="submit" class="btn-primary btn-sm">${t('Save Skill')}</button></div>
         </form>`
       : '';
-    const cards = counts.skills ? skills.map(renderSkillRow).join('') : showSkillForm ? '' : emptyBox('No saved skills yet', 'Save a prompt you use often. Type / in chat to find it again.');
-    bodyHtml = renderTab('skills', counts.skills ? 'Type / in chat to use one' : '', 'Loading skills…', cards, {
+    const cards = counts.skills ? skills.map(renderSkillRow).join('') : showSkillForm ? '' : emptyBox(t('No saved skills yet'), t('Save a prompt you use often. Type / in chat to find it again.'));
+    bodyHtml = renderTab('skills', counts.skills ? t('Type / in chat to use one') : '', t('Loading skills…'), cards, {
       formHtml: skillForm,
-      addBtn: showSkillForm ? '' : `<button type="button" class="btn-primary btn-sm" data-skill-toggle-form="1">${iconSvg('plus')}<span>New Skill</span></button>`,
+      addBtn: showSkillForm ? '' : `<button type="button" class="btn-primary btn-sm" data-skill-toggle-form="1">${iconSvg('plus')}<span>${t('New Skill')}</span></button>`,
     });
   }
 
-  return `${tabsHtml}${unavailable.includes(activeTab) ? '<p class="routine-note" role="alert">Couldn’t load this section. Refresh to try again.</p>' : ''}${bodyHtml}`;
+  return `${tabsHtml}${unavailable.includes(activeTab) ? `<p class="routine-note" role="alert">${t('Couldn’t load this section. Refresh to try again.')}</p>` : ''}${bodyHtml}`;
 }
 
 /** Render the opt-in Telegram Bot Long-Polling Bridge card inside Settings -> Telegram & Webhooks. */
@@ -281,21 +290,21 @@ export function renderTelegramBridgeCard({ bridge = {}, channels = [], testResul
 
   return `<form class="settings-card" data-settings-telegram-form="1" autocomplete="off">
     <div class="settings-card-head">
-      <div><h3>Telegram Bot</h3><p class="mono-meta">Write to your agents from Telegram and get routine results there. It needs no public address.</p></div>
-      <label class="settings-switch"><input type="checkbox" class="switch" name="enabled" ${enabled ? 'checked' : ''} /><span>${enabled ? 'On' : 'Off'}</span></label>
+      <div><h3>${t('Telegram Bot')}</h3><p class="mono-meta">${t('Write to your agents from Telegram and get routine results there. It needs no public address.')}</p></div>
+      <label class="settings-switch"><input type="checkbox" class="switch" name="enabled" ${enabled ? 'checked' : ''} /><span>${enabled ? t('On') : t('Off')}</span></label>
     </div>
     <div class="form-grid two-col">
       <label class="field-label">
-        <span class="webhook-token-label"><span>Bot token (from @BotFather)</span>${hasToken ? '<span class="tag-pill st-active">Saved in keychain</span>' : ''}</span>
-        <input class="field-input mono-input" type="password" name="token" autocomplete="new-password" placeholder="${hasToken ? 'Saved. Leave blank to keep it.' : '123456:ABC-DEF…'}" />
+        <span class="webhook-token-label"><span>${t('Bot token (from @BotFather)')}</span>${hasToken ? `<span class="tag-pill st-active">${t('Saved in keychain')}</span>` : ''}</span>
+        <input class="field-input mono-input" type="password" name="token" autocomplete="new-password" placeholder="${hasToken ? t('Saved. Leave blank to keep it.') : '123456:ABC-DEF…'}" />
       </label>
-      ${fieldWrap('Allowed chat IDs (comma-separated, required)', `<input class="field-input mono-input" type="text" name="allowedChatIds" value="${escHtml(allowedChatIds)}" placeholder="e.g. 123456789" />`)}
-      ${fieldWrap('Room for new messages', `<select class="field-select" name="channel">${chOpts}</select>`)}
+      ${fieldWrap(t('Allowed chat IDs (comma-separated, required)'), `<input class="field-input mono-input" type="text" name="allowedChatIds" value="${escHtml(allowedChatIds)}" placeholder="${t('e.g. 123456789')}" />`)}
+      ${fieldWrap(t('Room for new messages'), `<select class="field-select" name="channel">${chOpts}</select>`)}
     </div>
-    ${testResult ? `<p class="test-result ${testResult.ok ? 'ok' : 'bad'}" aria-live="polite">${escHtml(testResult.message || (testResult.ok ? 'Telegram bot connected.' : 'Telegram test failed.'))}</p>` : ''}
+    ${testResult ? `<p class="test-result ${testResult.ok ? 'ok' : 'bad'}" aria-live="polite">${escHtml(testResult.message || (testResult.ok ? t('Telegram bot connected.') : t('Telegram test failed.')))}</p>` : ''}
     <div class="form-actions">
-      <button type="button" class="btn-secondary btn-xs" data-settings-test-telegram="1"${testing ? ' disabled' : ''}>${testing ? 'Testing…' : 'Test Bot'}</button>
-      <button type="submit" class="btn-primary btn-xs"${saving ? ' disabled' : ''}>${saving ? 'Saving…' : 'Save'}</button>
+      <button type="button" class="btn-secondary btn-xs" data-settings-test-telegram="1"${testing ? ' disabled' : ''}>${testing ? t('Testing…') : t('Test Bot')}</button>
+      <button type="submit" class="btn-primary btn-xs"${saving ? ' disabled' : ''}>${saving ? t('Saving…') : t('Save')}</button>
     </div>
   </form>`;
 }

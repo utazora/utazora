@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { LANGUAGES, language, pickLanguage, t, tn, useWords } from '../src/public/assets/i18n.js';
+import { READY } from '../src/public/assets/lang/ready.js';
+import { languageChoices } from '../src/public/assets/settings.js';
 import { plural } from '../src/public/assets/views.js';
-import { checkWords, everyText, readWords, textsInCode, textsInPage } from '../scripts/languages.mjs';
+import { checkWords, everyText, readWords, readyLanguages, textsInCode, textsInPage } from '../scripts/languages.mjs';
 
 afterEach(() => useWords('en', {}));
 
@@ -48,4 +50,10 @@ test('Every dictionary fits the app: nothing broken, and no value or tag lost', 
   for (const [code] of LANGUAGES.slice(1)) assert.deepEqual(checkWords(code, readWords(code), texts).broken, [], code);
   assert.deepEqual(checkWords('de', { 'Read {n}': 'Lies' }, ['Read {n}']).broken, ['Read {n}']);
   assert.match(checkWords('ru', { 'a|b': { one: 'x', other: 'y' } }, ['a|b']).broken[0], /few/);
+});
+
+test('Settings offers the browser\'s language, English, and only languages that have a dictionary', () => {
+  assert.deepEqual(READY, readyLanguages(), 'run `node scripts/languages.mjs` after filling a dictionary');
+  assert.deepEqual(languageChoices(['de', 'en']), [['', 'Same as the browser'], ['en', 'English'], ['de', 'Deutsch']]);
+  assert.deepEqual(languageChoices().map(([code]) => code), ['', ...READY]);
 });

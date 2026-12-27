@@ -105,6 +105,7 @@ import {
   renderSettingsNav,
   renderToolsSettingsTab,
   renderWebhooksSettingsTab,
+  bindLanguageSelect,
 } from './settings.js';
 import { renderLimitWait, renderPlanLines, renderPlanTable } from './plan-limits.js';
 import { isOwnerCommand, matchSlashCommands, parseSlashCommand } from './slash.js';
@@ -268,6 +269,7 @@ import {
   dailyUpdates,
   isNewVersion,
 } from './ux.js';
+import { language, t, tn } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (t) => (typeof t === 'string' ? $(t) : t);
@@ -5908,15 +5910,15 @@ function openRewindDialog(seq, checkpointRef = '') {
 function openForkDialog(seq) {
   const ch = findLoadedMessageBySeq(seq)?.channel || composerChannel(), suggested = `${channelLabel(ch)}-fork-${seq}`;
   openTurnActionDialog({
-    title: `Fork room from #${seq}`,
-    desc: 'Branch this conversation up to this turn into a new room to try another model or approach.',
+    title: t('Fork room from #{seq}', { seq }),
+    desc: t('Branch this conversation up to this turn into a new room to try another model or approach.'),
     bodyHtml: `<form class="turn-action-form">
-      <label class="field-label"><span>New room name</span>
+      <label class="field-label"><span>${t('New room name')}</span>
         <input class="field-input mono-input" name="name" type="text" required maxlength="64" value="${escHtml(suggested)}" /></label>
-      ${state.gitStatus?.isGit ? '<label class="check-row"><input type="checkbox" name="worktree" /><span>Also create an isolated Git worktree for the forked room</span></label>' : ''}
+      ${state.gitStatus?.isGit ? `<label class="check-row"><input type="checkbox" name="worktree" /><span>${t('Also create an isolated Git worktree for the forked room')}</span></label>` : ''}
       <div class="form-actions">
-        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">Cancel</button>
-        <button type="submit" class="btn-primary btn-sm">Fork room</button>
+        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">${t('Cancel')}</button>
+        <button type="submit" class="btn-primary btn-sm">${t('Fork room')}</button>
       </div>
     </form>`,
     async onSubmit(form) {
@@ -5928,7 +5930,7 @@ function openForkDialog(seq) {
         const target = res?.channel?.name || res?.channel || name;
         if (target) selectChannel(target);
         return target;
-      }, { okMsg: (target) => `Forked #${channelLabel(ch)} into #${channelLabel(target)}` });
+      }, { okMsg: (target) => t('Forked #{room} into #{target}', { room: channelLabel(ch), target: channelLabel(target) }) });
       return ok;
     },
   });
@@ -5937,39 +5939,39 @@ function openForkDialog(seq) {
 function openPrReview(num, agent, scope, { pr, review }) {
   const { items, warnings } = review;
   const key = prDraftKey();
-  const labels = { check: 'Failed check', thread: 'Open discussion', comment: 'Comment' };
+  const labels = { check: t('Failed check'), thread: t('Open discussion'), comment: t('Comment') };
   const form = openTurnActionDialog({
-    title: `Review feedback for PR #${num}`,
+    title: t('Review feedback for PR #{num}', { num }),
     desc: [scope.repo, pr.headRefName, pr.title].filter(Boolean).join(' · '),
     bodyHtml: `<form class="turn-action-form pr-review-form">
       ${warnings.map((w) => `<p class="review-note">${escHtml(w)}</p>`).join('')}
-      ${items.length ? `<div class="pr-review-items" role="group" aria-label="Choose feedback">
+      ${items.length ? `<div class="pr-review-items" role="group" aria-label="${t('Choose feedback')}">
         ${items.map((item, i) => `<label class="check-row">
           <input type="checkbox" name="item" value="${i}"${item.kind === 'check' ? ' checked' : ''}>
           <span><small>${labels[item.kind]}</small><strong>${escHtml(item.label)}</strong>
           <span>${escHtml(item.detail)}</span></span>
         </label>`).join('')}
       </div>
-      <details><summary>Preview selection</summary><pre class="review-preview" tabindex="0"></pre></details>
-      <p class="review-note" role="status"></p>` : '<p class="review-note">No feedback items returned for this PR.</p>'}
+      <details><summary>${t('Preview selection')}</summary><pre class="review-preview" tabindex="0"></pre></details>
+      <p class="review-note" role="status"></p>` : `<p class="review-note">${t('No feedback items returned for this PR.')}</p>`}
       <div class="form-actions">
-        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action>Close</button>
-        ${items.length ? '<button type="button" class="btn-secondary btn-sm" data-copy>Copy</button>' : ''}
-        ${agent && items.length ? `<button type="submit" class="btn-primary btn-sm">Post to @${escHtml(agent)}</button>` : ''}
+        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action>${t('Close')}</button>
+        ${items.length ? `<button type="button" class="btn-secondary btn-sm" data-copy>${t('Copy')}</button>` : ''}
+        ${agent && items.length ? `<button type="submit" class="btn-primary btn-sm">${t('Post to @{name}', { name: escHtml(agent) })}</button>` : ''}
       </div>
     </form>`,
     async onSubmit() {
       if (!send || send.disabled) return false;
       if (key !== prDraftKey() || !availableGitHubAgents().includes(agent)) {
-        note.textContent = 'The room or recipient changed. Reopen this review.';
+        note.textContent = t('The room or recipient changed. Reopen this review.');
         return false;
       }
       const selection = selected();
       form.inert = true;
       try {
         const result = await sendPrFeedback(num, { ...scope, agent, selection, review_id: review.id });
-        if (!result.ok) throw new Error(result.error || 'Could not post feedback.');
-        showToast(`Posted PR #${num} feedback in #${channelLabel(scope.channel)}`, 'success');
+        if (!result.ok) throw new Error(result.error || t('Could not post feedback.'));
+        showToast(t('Posted PR #{num} feedback in #{room}', { num, room: channelLabel(scope.channel) }), 'success');
         return true;
       } catch (err) {
         note.classList.add('is-error');
@@ -5993,16 +5995,17 @@ function openPrReview(num, agent, scope, { pr, review }) {
     copy.disabled = !message;
     if (send) send.disabled = !message || message.length > 16000;
     note.classList.toggle('is-error', message.length > 16000);
-    note.textContent = message.length > 16000 ? 'Choose fewer items to post or copy the full selection.'
-      : !message ? 'Select a check or comment to continue.'
-      : selection.length + ' selected.' + (agent ? ` Posting shares these items in #${channelLabel(scope.channel)}.` : '');
+    note.textContent = message.length > 16000 ? t('Choose fewer items to post or copy the full selection.')
+      : !message ? t('Select a check or comment to continue.')
+      : agent ? tn(selection.length, '{n} selected. Posting shares these items in #{room}.', '{n} selected. Posting shares these items in #{room}.', { room: channelLabel(scope.channel) })
+        : tn(selection.length, '{n} selected.', '{n} selected.');
   }
   copy.addEventListener('click', async () => {
-    if (!await copyToClipboard(preview.textContent, 'Copied PR feedback')) {
+    if (!await copyToClipboard(preview.textContent, t('Copied PR feedback'))) {
       form.querySelector('details').open = true;
       preview.focus();
       window.getSelection().selectAllChildren(preview);
-      note.textContent = 'Clipboard unavailable. Copy the selected text manually.';
+      note.textContent = t('Clipboard unavailable. Copy the selected text manually.');
     }
   });
   form.addEventListener('change', update);
@@ -6015,10 +6018,10 @@ function handoffScope() {
 }
 
 async function executeThreadHandoff({ to_agent, prompt = '', context_id }, scope = handoffScope()) {
-  if (isTeammateSession()) { showToast('Only the owner can hand off work.', 'error'); return false; }
+  if (isTeammateSession()) { showToast(t('Only the owner can hand off work.'), 'error'); return false; }
   const result = await handoffAgentRun({ ...scope, to_agent, prompt, context_id });
-  if (!result?.queued) throw new Error(`Could not queue the handoff to @${to_agent}. ${result?.reason || 'Try again.'}`);
-  showToast(`Handoff queued for @${to_agent}`, 'success', 3600);
+  if (!result?.queued) throw new Error(t('Could not queue the handoff to @{to_agent}. {reason}', { to_agent, reason: result?.reason || t('Try again.') }));
+  showToast(t('Handoff queued for @{name}', { name: to_agent }), 'success', 3600);
   return true;
 }
 
@@ -6029,21 +6032,21 @@ function openHandoffDialog(scope = handoffScope(), { atLimit = false } = {}) {
   const targets = eligibleManagedAgents(channel).filter((a) => a.config.id !== scope.from_agent && !(from && onSameVendorPlan(a, from.config)));
   let contextId, contextText = '', revision = 0;
   const form = openTurnActionDialog({
-    title: reply_to ? `Hand off thread #${reply_to}` : `Hand off #${channelLabel(channel)}`,
+    title: reply_to ? t('Hand off thread #{seq}', { seq: reply_to }) : t('Hand off #{room}', { room: channelLabel(channel) }),
     desc: reply_to
-      ? `Review the history from this thread in #${channelLabel(channel)}. Other runs will keep working.`
-      : 'This includes recent messages from the whole room. Open a thread to narrow it down.',
+      ? t('Review the history from this thread in #{room}. Other runs will keep working.', { room: channelLabel(channel) })
+      : t('This includes recent messages from the whole room. Open a thread to narrow it down.'),
     bodyHtml: `<form class="turn-action-form">
       <div class="handoff-options">
-        <label class="field-label"><span>Destination</span><select class="field-select" name="to_agent">${targets.map(({ config: c }) => `<option value="${escHtml(c.id)}">@${escHtml(c.id)} · ${escHtml(c.model || PROVIDER_NAMES[c.provider] || c.provider)}</option>`).join('')}<option value="">Copy for another app</option></select></label>
-        <label class="field-label"><span>History</span><select class="field-select" name="history"><option value="full">${reply_to ? 'Goal + recent replies' : 'Recent messages'}</option><option value="compact">${reply_to ? 'Goal + last 5 replies' : 'Last 5 messages'}</option></select></label>
+        <label class="field-label"><span>${t('Destination')}</span><select class="field-select" name="to_agent">${targets.map(({ config: c }) => `<option value="${escHtml(c.id)}">@${escHtml(c.id)} · ${escHtml(c.model || PROVIDER_NAMES[c.provider] || c.provider)}</option>`).join('')}<option value="">${t('Copy for another app')}</option></select></label>
+        <label class="field-label"><span>${t('History')}</span><select class="field-select" name="history"><option value="full">${reply_to ? t('Goal + recent replies') : t('Recent messages')}</option><option value="compact">${reply_to ? t('Goal + last 5 replies') : t('Last 5 messages')}</option></select></label>
       </div>
-      <label class="check-row"><input type="checkbox" name="work" ${targets.length ? 'checked' : ''}>Include claimed scopes and recorded file changes</label>
-      <div class="review-heading"><strong>Handoff context</strong><button type="button" class="btn-secondary btn-xs" data-refresh>Refresh</button></div>
-      <pre class="review-preview" tabindex="0" aria-label="Handoff context"></pre>
+      <label class="check-row"><input type="checkbox" name="work" ${targets.length ? 'checked' : ''}>${t('Include claimed scopes and recorded file changes')}</label>
+      <div class="review-heading"><strong>${t('Handoff context')}</strong><button type="button" class="btn-secondary btn-xs" data-refresh>${t('Refresh')}</button></div>
+      <pre class="review-preview" tabindex="0" aria-label="${t('Handoff context')}"></pre>
       <p class="review-note" role="status"></p>
-      <label class="field-label"><span>Instructions (optional)</span><textarea class="field-textarea" name="prompt" rows="3" maxlength="16000" placeholder="What should the next agent check or finish?"></textarea></label>
-      <div class="form-actions"><button type="button" class="btn-secondary btn-sm" data-cancel-turn-action>Cancel</button><button type="submit" class="btn-primary btn-sm" disabled>Hand off</button></div>
+      <label class="field-label"><span>${t('Instructions (optional)')}</span><textarea class="field-textarea" name="prompt" rows="3" maxlength="16000" placeholder="${t('What should the next agent check or finish?')}"></textarea></label>
+      <div class="form-actions"><button type="button" class="btn-secondary btn-sm" data-cancel-turn-action>${t('Cancel')}</button><button type="submit" class="btn-primary btn-sm" disabled>${t('Hand off')}</button></div>
     </form>`,
     async onSubmit() {
       if (!contextId || submit.disabled) return false;
@@ -6052,14 +6055,14 @@ function openHandoffDialog(scope = handoffScope(), { atLimit = false } = {}) {
         const prompt = form.elements.prompt.value.trim();
         if (!select.value) {
           const text = contextText + (prompt ? '\n\nNext instructions:\n' + prompt : '');
-          if (!await copyToClipboard(text, 'Handoff copied')) {
+          if (!await copyToClipboard(text, t('Handoff copied'))) {
             preview.textContent = text;
             preview.focus();
             const range = document.createRange();
             range.selectNodeContents(preview);
             window.getSelection().removeAllRanges();
             window.getSelection().addRange(range);
-            status.textContent = 'Clipboard unavailable. Copy the selected text manually.';
+            status.textContent = t('Clipboard unavailable. Copy the selected text manually.');
             return false;
           }
           return true;
@@ -6081,16 +6084,16 @@ function openHandoffDialog(scope = handoffScope(), { atLimit = false } = {}) {
   const preview = form.querySelector('pre'), status = form.querySelector('[role="status"]'), submit = form.querySelector('[type="submit"]'), refresh = form.querySelector('[data-refresh]');
   async function loadPreview() {
     const request = ++revision;
-    contextId = null; submit.disabled = true; submit.textContent = select.value ? 'Hand off' : 'Copy handoff';
-    status.classList.remove('is-error'); status.textContent = 'Preparing context…'; contextText = preview.textContent = '';
+    contextId = null; submit.disabled = true; submit.textContent = select.value ? t('Hand off') : t('Copy handoff');
+    status.classList.remove('is-error'); status.textContent = t('Preparing context…'); contextText = preview.textContent = '';
     try {
       const data = select.value ? await handoffAgentRun({ ...options(), to_agent: select.value }, { preview: true }) : await postJson('/api/handoff/brief', options());
       if (request !== revision || !form.isConnected) return;
-      if (!data.context || (select.value && !data.context_id)) throw new Error('No preview available. Refresh before handing off.');
+      if (!data.context || (select.value && !data.context_id)) throw new Error(t('No preview available. Refresh before handing off.'));
       contextId = data.context_id || 'clipboard';
       contextText = preview.textContent = data.context;
       preview.scrollTop = 0;
-      status.textContent = `${data.context_chars.toLocaleString()} characters. ${select.value ? 'The agent also uses its session and saved memory. Your instructions appear in the room.' : 'Review for private details. Copying includes your instructions and starts no runs.'}`;
+      status.textContent = `${tn(data.context_chars, '{n} characters.', '{n} characters.', { n: data.context_chars.toLocaleString(shownLocale) })} ${select.value ? t('The agent also uses its session and saved memory. Your instructions appear in the room.') : t('Review for private details. Copying includes your instructions and starts no runs.')}`;
       submit.disabled = false;
     } catch (err) {
       if (request === revision) { status.classList.add('is-error'); status.textContent = err.message; }
@@ -6100,7 +6103,7 @@ function openHandoffDialog(scope = handoffScope(), { atLimit = false } = {}) {
   on(work, 'change', loadPreview);
   on(history, 'change', loadPreview);
   on(promptEl, 'input', () => {
-    if (!select.value && preview.textContent !== contextText) { preview.textContent = contextText; status.textContent = 'Copy again to include your updated instructions.'; }
+    if (!select.value && preview.textContent !== contextText) { preview.textContent = contextText; status.textContent = t('Copy again to include your updated instructions.'); }
   });
   onClick(refresh, loadPreview);
   loadPreview();
@@ -6110,16 +6113,16 @@ function openSaveSkillDialog(seq) {
   const m = state.messages.find((x) => Number(x.seq) === Number(seq));
   const defaultName = (m?.subject || `turn-${seq}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || `skill-${seq}`;
   openTurnActionDialog({
-    title: `Save #${seq} as Skill`,
-    desc: 'Save this reply as a SKILL.md file. Reuse it through slash commands or MCP in your connected apps.',
+    title: t('Save #{seq} as Skill', { seq }),
+    desc: t('Save this reply as a SKILL.md file. Reuse it through slash commands or MCP in your connected apps.'),
     bodyHtml: `<form class="turn-action-form">
-      <label class="field-label"><span>Skill name (slash slug)</span>
+      <label class="field-label"><span>${t('Skill name (slash slug)')}</span>
         <input class="field-input mono-input" name="name" type="text" required maxlength="64" value="${escHtml(defaultName)}" /></label>
-      <label class="field-label"><span>Short description</span>
-        <input class="field-input" name="description" type="text" maxlength="160" placeholder="When should agents invoke this skill?" /></label>
+      <label class="field-label"><span>${t('Short description')}</span>
+        <input class="field-input" name="description" type="text" maxlength="160" placeholder="${t('When should agents invoke this skill?')}" /></label>
       <div class="form-actions">
-        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">Cancel</button>
-        <button type="submit" class="btn-primary btn-sm">Save Skill</button>
+        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">${t('Cancel')}</button>
+        <button type="submit" class="btn-primary btn-sm">${t('Save Skill')}</button>
       </div>
     </form>`,
     async onSubmit(form) {
@@ -6128,7 +6131,7 @@ function openSaveSkillDialog(seq) {
       const { ok } = await withToast(async () => {
         await postJson(`/api/messages/${encodeURIComponent(seq)}/save-skill`, { name, description, kind: 'skill', workspace_id: state.workspaceId });
         await loadWorkspaceSkills();
-      }, { okMsg: `Saved skill /${name}` });
+      }, { okMsg: t('Saved skill /{name}', { name }) });
       return ok;
     },
   });
@@ -6137,16 +6140,16 @@ function openSaveSkillDialog(seq) {
 function openNewWorktreeQuickDialog() {
   const ch = composerChannel(), slugDefault = channelLabel(ch).replace(/[^a-z0-9_-]/gi, '-').slice(0, 32) || 'feature';
   openTurnActionDialog({
-    title: 'New isolated worktree',
-    desc: `Create an isolated Git branch and bind #${channelLabel(ch)} to it so agents work without disturbing your main tree.`,
+    title: t('New isolated worktree'),
+    desc: t('Create an isolated Git branch and bind #{room} to it so agents work without disturbing your main tree.', { room: channelLabel(ch) }),
     bodyHtml: `<form class="turn-action-form">
-      <label class="field-label"><span>Worktree slug</span>
+      <label class="field-label"><span>${t('Worktree slug')}</span>
         <input class="field-input mono-input" name="slug" type="text" required maxlength="48" value="${escHtml(slugDefault)}" /></label>
-      <label class="field-label"><span>Base branch (optional)</span>
-        <input class="field-input mono-input" name="base" type="text" maxlength="64" placeholder="${escHtml(state.gitStatus?.branch || 'current HEAD')}" /></label>
+      <label class="field-label"><span>${t('Base branch (optional)')}</span>
+        <input class="field-input mono-input" name="base" type="text" maxlength="64" placeholder="${escHtml(state.gitStatus?.branch || t('current HEAD'))}" /></label>
       <div class="form-actions">
-        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">Cancel</button>
-        <button type="submit" class="btn-primary btn-sm">Create &amp; Bind</button>
+        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">${t('Cancel')}</button>
+        <button type="submit" class="btn-primary btn-sm">${escHtml(t('Create & Bind'))}</button>
       </div>
     </form>`,
     async onSubmit(form) {
@@ -6163,7 +6166,7 @@ function openNewWorktreeQuickDialog() {
         await Promise.all([loadWorktrees(), loadGitStatus()]);
         renderChannels();
         return wt?.branch || slug;
-      }, { okMsg: (br) => `#${channelLabel(ch)} now works in ${br}` });
+      }, { okMsg: (br) => t('#{room} now works in {branch}', { room: channelLabel(ch), branch: br }) });
       return ok;
     },
   });
@@ -6171,23 +6174,26 @@ function openNewWorktreeQuickDialog() {
 
 // ---------- Inline Composer Kitchen Bar, Kitchen Inspector & Command Board ----------
 
+/** Dates and numbers the way the chosen language writes them. In English they follow the browser, so a date keeps its usual order. */
+const shownLocale = language === 'en' ? undefined : language;
+
 function contextTime(value) {
-  return Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString([], { dateStyle: 'short', timeStyle: 'medium' }) : '';
+  return Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(shownLocale, { dateStyle: 'short', timeStyle: 'medium' }) : '';
 }
 
 function contextDetails(context) {
   const meter = context.pct == null ? '' :
     `<progress class="usage-meter ${context.tone}" aria-label="${context.kind}" max="100" value="${context.pct}"></progress>`;
   const counts = context.capacity ? `<dl class="context-counts">
-    <dt>${context.kind} (tokens)</dt><dd>${context.used.toLocaleString()}</dd>
-    <dt>Estimated remaining</dt><dd>${(context.capacity - context.used).toLocaleString()}</dd>
-    <dt>Capacity</dt><dd>${context.capacity.toLocaleString()}</dd>
+    <dt>${t('{what} (tokens)', { what: context.kind })}</dt><dd>${context.used.toLocaleString(shownLocale)}</dd>
+    <dt>${t('Estimated remaining')}</dt><dd>${(context.capacity - context.used).toLocaleString(shownLocale)}</dd>
+    <dt>${t('Capacity')}</dt><dd>${context.capacity.toLocaleString(shownLocale)}</dd>
   </dl><div class="modal-desc">${escHtml(context.origin)}</div>` : `<div>${escHtml(context.detail)}</div>`;
   const updated = contextTime(context.observedAt);
   const compacted = contextTime(context.autoCompactedAt);
   return meter + counts +
-    (updated ? `<div class="modal-desc">Measured ${escHtml(updated)}</div>` : '') +
-    (compacted ? `<div class="modal-desc">Automatically compacted · ${escHtml(compacted)}</div>` : '');
+    (updated ? `<div class="modal-desc">${t('Measured {when}', { when: escHtml(updated) })}</div>` : '') +
+    (compacted ? `<div class="modal-desc">${t('Automatically compacted · {when}', { when: escHtml(compacted) })}</div>` : '');
 }
 
 function openContextDetails(id) {
@@ -6197,28 +6203,28 @@ function openContextDetails(id) {
   const context = channelContext(agent?.config, channel, live, savedContext(id, channel, state.workspaceId || 'default'));
   if (!context) return;
   const { revision } = context;
-  const description = [`@${id}`, `#${channelLabel(channel)}`, context.previous ? 'Last turn' : 'Current turn', context.model].filter(Boolean).join(' · ');
+  const description = [`@${id}`, `#${channelLabel(channel)}`, context.previous ? t('Last turn') : t('Current turn'), context.model].filter(Boolean).join(' · ');
   const form = openTurnActionDialog({
-    title: `Context window · ${context.label}`,
+    title: t('Context window · {label}', { label: context.label }),
     desc: description,
     bodyHtml: `<form class="turn-action-form context-review">
       <div class="context-details">${contextDetails(context)}</div>
       <p role="status" class="modal-desc">${revision
-        ? 'Restarting saves short excerpts of up to 12 recent messages to agent memory. The next turn starts a fresh session. The room keeps its messages.'
-        : live ? 'You can restart the session when the agent is idle.' : ''}</p>
+        ? t('Restarting saves short excerpts of up to 12 recent messages to agent memory. The next turn starts a fresh session. The room keeps its messages.')
+        : live ? t('You can restart the session when the agent is idle.') : ''}</p>
       <div class="form-actions">
-        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">Close</button>
-        ${revision ? '<button type="submit" class="btn-primary btn-sm">Save excerpts and restart</button>' : ''}
+        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">${t('Close')}</button>
+        ${revision ? `<button type="submit" class="btn-primary btn-sm">${t('Save excerpts and restart')}</button>` : ''}
       </div>
     </form>`,
     onSubmit: async (form) => {
       const submit = form.querySelector('[type="submit"]');
       if (!revision || !submit || submit.disabled) return false;
       submit.disabled = true;
-      submit.textContent = 'Saving…';
+      submit.textContent = t('Saving…');
       try {
         await compactAgentSession(id, channel, revision);
-        showToast(`Saved excerpts for @${id} in #${channelLabel(channel)}. The next turn starts fresh.`, 'success');
+        showToast(t('Saved excerpts for @{name} in #{room}. The next turn starts fresh.', { name: id, room: channelLabel(channel) }), 'success');
         return true;
       } catch (err) {
         submit.remove();
@@ -6235,12 +6241,12 @@ function openContextDetails(id) {
     if (agentId !== id || ch !== channel || !next || next.runId !== context.runId ||
         next.previous !== context.previous || next.revision !== revision) {
       form.querySelector('[type="submit"]')?.remove();
-      setText('turnActionTitle', 'Context reading expired');
+      setText('turnActionTitle', t('Context reading expired'));
       form.querySelector('.context-details').replaceChildren();
-      setText(form.querySelector('[role="status"]'), 'This reading has changed or expired. Close and reopen the meter to review the latest context.');
+      setText(form.querySelector('[role="status"]'), t('This reading has changed or expired. Close and reopen the meter to review the latest context.'));
       refreshContextReview = null;
     } else if (!context.previous) {
-      setText('turnActionTitle', `Context window · ${next.label}`);
+      setText('turnActionTitle', t('Context window · {label}', { label: next.label }));
       patchHtml(form.querySelector('.context-details'), contextDetails(next));
     }
   };
@@ -6338,10 +6344,10 @@ function renderKitchenInspectorUI() {
   if (!agent) return closeKitchenInspector();
   const snap = runnerSnapshot();
   const managed = snap.agents.find((a) => a.config.id === agent.id) || null;
-  const person = agent.metadata?.teammate ? 'Teammate' : agent.id === (state.publicConfig.defaultHuman || 'human') ? 'Owner' : '';
-  setText('kitchenTitle', person || (state.uiMode === 'simple' ? 'AI' : 'Agent'));
-  setText('kitchenSub', person ? agent.display_name || '' : managed ? 'Runs inside Utazora'
-    : agent.metadata?.removed_at || agent.metadata?.retired_at ? 'Removed from Utazora' : 'Runs in its own app');
+  const person = agent.metadata?.teammate ? t('Teammate') : agent.id === (state.publicConfig.defaultHuman || 'human') ? t('Owner') : '';
+  setText('kitchenTitle', person || (state.uiMode === 'simple' ? t('AI') : t('Agent')));
+  setText('kitchenSub', person ? agent.display_name || '' : managed ? t('Runs inside Utazora')
+    : agent.metadata?.removed_at || agent.metadata?.retired_at ? t('Removed from Utazora') : t('Runs in its own app'));
   keepTyping($('kitchenBody'), () => patchHtml('kitchenBody', renderKitchenInspector({
     agent, managed, reach: state.reachability?.agents?.find((r) => r.id === agent.id) || null, providerInfo: snap.info,
     claims: state.boardClaims.length ? state.boardClaims : state.claims,
@@ -6367,16 +6373,16 @@ async function mutateExternalAgent(agentId, channel, reqFn, okMsgFn, variant) {
 }
 const removeExternalAgent = (id, channel = null) => mutateExternalAgent(
   id, channel, (ch) => delJson(`/api/agents/${encodeURIComponent(id)}${ch ? `?channel=${encodeURIComponent(ch)}` : ''}`),
-  (res) => res.mode === 'channel' ? `Removed @${id} from #${res.channel}` : `Removed @${id} from this room${res.revoked_tokens ? ` (${res.revoked_tokens} token${res.revoked_tokens === 1 ? '' : 's'} revoked)` : ''}`, 'info',
+  (res) => res.mode === 'channel' ? t('Removed @{name} from #{room}', { name: id, room: res.channel }) : res.revoked_tokens ? tn(res.revoked_tokens, 'Removed @{name} from this room ({n} token revoked)', 'Removed @{name} from this room ({n} tokens revoked)', { name: id }) : t('Removed @{name} from this room', { name: id }), 'info',
 );
 const restoreExternalAgent = (id, channel = null) => mutateExternalAgent(
   id, channel, (ch) => postJson(`/api/agents/${encodeURIComponent(id)}/restore`, ch ? { channel: ch } : {}),
-  (_res, ch) => (ch ? `Restored @${id} in #${ch}` : `Restored @${id} to this room`), 'success',
+  (_res, ch) => (ch ? t('Restored @{name} in #{room}', { name: id, room: ch }) : t('Restored @{name} to this room', { name: id })), 'success',
 );
 
 /** `refresh` loads new data into open details and leaves the other panels alone. */
 async function openKitchenInspector(agentId, { refresh = false } = {}) {
-  if (!state.agents.some((a) => a.id === agentId)) return refresh ? undefined : showToast(`Agent @${agentId} not found`, 'error');
+  if (!state.agents.some((a) => a.id === agentId)) return refresh ? undefined : showToast(t('Agent @{name} not found', { name: agentId }), 'error');
   if (!refresh) {
     if (state.inspectedAgentId == null) {
       rememberOpener('details');
@@ -6481,24 +6487,24 @@ function renderThreadDrawer() {
 function paintThreadDrawer() {
   threadLibrary?.syncSaveButton();
   const { root, replies } = state.threadData, rs = messageRenderState();
-  setText('threadTitle', `Thread #${root.seq}`);
+  setText('threadTitle', t('Thread #{seq}', { seq: root.seq }));
   setHidden('threadHandoffBtn', isTeammateSession() || Boolean(root.deleted_at));
-  setText('threadSub', `#${channelLabel(root.channel)} · ${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}`);
-  setText('threadReplyAs', `Replying as @${state.currentSender}`);
+  setText('threadSub', `#${channelLabel(root.channel)} · ${plural(replies.length, 'reply', 'replies')}`);
+  setText('threadReplyAs', t('Replying as @{name}', { name: state.currentSender }));
   updateThreadNotifyBar();
   const compareTargets = getCompareTargets(root), blindRound = getBlindRound(root), isCompare = compareTargets.length >= 2;
   if (isCompare && state.threadCompareMode !== 'linear') {
     const lbl = blindRound
-      ? (blindRound.status === 'revealed' ? `Blind compare · ${compareTargets.length} independent answers` : `Blind compare · ${compareTargets.length} agents (sealed)`)
-      : `Comparing ${compareTargets.length} agents side by side`;
+      ? (blindRound.status === 'revealed' ? tn(compareTargets.length, 'Blind compare · {n} independent answers', 'Blind compare · {n} independent answers') : tn(compareTargets.length, 'Blind compare · {n} agents (sealed)', 'Blind compare · {n} agents (sealed)'))
+      : tn(compareTargets.length, 'Comparing {n} agents side by side', 'Comparing {n} agents side by side');
     const toolbar = `<div class="compare-toolbar">
       <span class="mono-meta">${escHtml(lbl)}</span>
-      ${reviewAnswers(state.threadData).length >= 2 ? '<button type="button" class="btn-secondary btn-xs" data-review-answers>Compare without names</button>' : ''}
-      <button type="button" class="btn-secondary btn-xs" data-compare-mode="linear">Linear thread</button>
+      ${reviewAnswers(state.threadData).length >= 2 ? `<button type="button" class="btn-secondary btn-xs" data-review-answers>${t('Compare without names')}</button>` : ''}
+      <button type="button" class="btn-secondary btn-xs" data-compare-mode="linear">${t('Linear thread')}</button>
     </div>`;
     $('threadMessages').innerHTML = renderMessageHtml(root, rs, { inThread: true }) + toolbar + renderCompareDeck(root, replies, rs);
   } else {
-    const toolbar = isCompare ? '<div class="compare-toolbar"><span class="mono-meta">Linear thread view</span><button type="button" class="btn-secondary btn-xs" data-compare-mode="grid">Side-by-side compare</button></div>' : '';
+    const toolbar = isCompare ? `<div class="compare-toolbar"><span class="mono-meta">${t('Linear thread view')}</span><button type="button" class="btn-secondary btn-xs" data-compare-mode="grid">${t('Side-by-side compare')}</button></div>` : '';
     $('threadMessages').innerHTML = renderMessageHtml(root, rs, { inThread: true }) + toolbar + replies.map((m) => renderMessageHtml(m, rs, { inThread: true })).join('');
   }
   if (state.speakingSeq != null) syncReadAloudUI();
@@ -6553,10 +6559,10 @@ async function revealBlindRound(roundId, triggerBtn = null) {
     const res = await postJson(`/api/blind/${encodeURIComponent(id)}/reveal`, {});
     applyBlindRoundUpdate(res, { revealed: true });
     playCue('done');
-    showToast('Blind round revealed', 'success', 3200);
+    showToast(t('Blind round revealed'), 'success', 3200);
   } catch (err) {
     recentlyRevealedBlindIds.delete(id);
-    showToast(err.message || 'Could not reveal blind round', 'error');
+    showToast(err.message || t('Could not reveal blind round'), 'error');
     if (triggerBtn?.isConnected) triggerBtn.disabled = false;
   }
 }
@@ -6628,7 +6634,7 @@ async function loadOverview() {
   }
   if (data.bridge_enabled) {
     setHidden('bridgeFooterRow', false);
-    setText('bridgeStat', `bus: ${data.bridge?.inbound || 0} in / ${data.bridge?.outbound || 0} out`);
+    setText('bridgeStat', t('bus: {inbound} in / {outbound} out', { inbound: data.bridge?.inbound || 0, outbound: data.bridge?.outbound || 0 }));
   }
   await refreshChannels();
   renderWorkspaceBar();
@@ -6767,7 +6773,21 @@ async function loadFindings() {
   renderFindings();
 }
 
-const threadDrafts = new Map();
+/** Reply drafts live as long as the page. A change of language loads it again, so they wait in the session for that. */
+const THREAD_DRAFTS_KEY = 'ahub_thread_drafts';
+const threadDrafts = new Map(takeThreadDrafts());
+function takeThreadDrafts() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(THREAD_DRAFTS_KEY) || '[]');
+    sessionStorage.removeItem(THREAD_DRAFTS_KEY);
+    return kept;
+  } catch { return []; }
+}
+function keepDrafts() {
+  persistCurrentDraft();
+  if (state.threadSeq != null && $('threadReplyInput').value) threadDrafts.set(state.threadSeq, $('threadReplyInput').value);
+  try { if (threadDrafts.size) sessionStorage.setItem(THREAD_DRAFTS_KEY, JSON.stringify([...threadDrafts])); } catch { /* full or blocked */ }
+}
 let threadRequest = 0, requestedThread = null;
 
 function selectThreadDraft(nextSeq) {
@@ -6934,7 +6954,7 @@ function flushSseBurstPaintNow() {
 function connectSSE() {
   if (state.es) { state.es.close(); state.es = null; }
   clearTimeout(state.reconnectTimer);
-  setConnectionState('connecting', 'Syncing stream…');
+  setConnectionState('connecting', t('Syncing stream…'));
 
   const es = new EventSource(state.latestSeq > 0 ? `/events?since_seq=${state.latestSeq}` : '/events');
   state.es = es;
@@ -6953,13 +6973,13 @@ function connectSSE() {
     state.offlineGraceTimer = null;
     setHidden('reconnectBanner', true);
     state.reconnectDelay = 1200;
-    setConnectionState('live', 'Connected');
+    setConnectionState('live', t('Connected'));
     const d = safeJson(ev);
     if (d?.latest_seq) { state.latestSeq = Math.max(state.latestSeq, d.latest_seq); syncLatestSeqDisplays(); }
     if (d?.ui_hash) {
       if (!state.uiHash) state.uiHash = d.ui_hash;
       else if (d.ui_hash !== state.uiHash) {
-        setText('updateAvailableText', d.version ? `Updated v${d.version} · Reload` : 'Update ready · Reload');
+        setText('updateAvailableText', d.version ? t('Updated v{version} · Reload', { version: d.version }) : t('Update ready · Reload'));
         setHidden('updateAvailableBtn', false);
       }
     }
@@ -7010,7 +7030,7 @@ function connectSSE() {
         if (state.view === 'chat' && !document.hidden && !isFeedFiltered()) state.lastReadByChannel = saveLastRead(window.localStorage, msg.channel, msg.seq, state.workspaceId);
       } else {
         state.unreadBelow += 1;
-        setText('jumpBottomText', `${state.unreadBelow} new ${state.unreadBelow === 1 ? 'message' : 'messages'}`);
+        setText('jumpBottomText', tn(state.unreadBelow, '{n} new message', '{n} new messages'));
         setHidden('jumpBottomBtn', false);
         updateDocumentTitle();
       }
@@ -7087,13 +7107,13 @@ function connectSSE() {
     if (!wasManual) {
       playCue('done');
       const n = Array.isArray(d?.round?.targets) ? d.round.targets.length : 0;
-      showToast(n ? `Blind round revealed: all ${n} answers are in` : 'Blind round revealed', 'success', 3500);
+      showToast(n ? tn(n, 'Blind round revealed: all {n} answers are in', 'Blind round revealed: all {n} answers are in') : t('Blind round revealed'), 'success', 3500);
     }
   });
   es.addEventListener('relay_pending', (ev) => {
     const d = safeJson(ev), r = d?.relay || d;
     if (r?.id) notifyOnce(`relay:${r.id}`, 'relay', r, openNeedsYouDrawer);
-    if (d) { playCue('proposal'); if (r?.channel && r.channel !== state.channel) showToast(`@${r.from_agent}’s message to @${r.target_agent} in #${inboxRoomLabel(r.channel)} needs your approval`, 'info', 3200); }
+    if (d) { playCue('proposal'); if (r?.channel && r.channel !== state.channel) showToast(t('@{name}’s message to @{target} in #{room} needs your approval', { name: r.from_agent, target: r.target_agent, room: inboxRoomLabel(r.channel) }), 'info', 3200); }
     loadNeedsYou().catch(() => {});
   });
   es.addEventListener('relay_resolved', (ev) => {
@@ -7103,13 +7123,13 @@ function connectSSE() {
   });
   es.addEventListener('update_progress', (ev) => {
     const d = safeJson(ev);
-    if (d && state.updatingHub) setHubUpdateUi('', `Downloading ${d.version}: ${d.percent}%`, { updating: true });
+    if (d && state.updatingHub) setHubUpdateUi('', t('Downloading {version}: {percent}%', { version: d.version, percent: d.percent }), { updating: true });
   });
   es.addEventListener('hop_ceiling', (ev) => {
     const d = safeJson(ev), who = d?.target || d?.agent || d?.from;
     if (!who || isTeammateSession()) return;
     playCue('alert');
-    showToast(`@${who} is on hold after several agent-to-agent messages in a row. Resume it from Needs You.`, 'info', 5000);
+    showToast(t('@{name} is on hold after several agent-to-agent messages in a row. Resume it from Needs You.', { name: who }), 'info', 5000);
     if (d.target) sendDesktopNotification('paused', d, openNeedsYouDrawer);
     loadNeedsYou().catch(() => {});
   });
@@ -7150,7 +7170,7 @@ function connectSSE() {
     if (state.channel === d.name) {
       state.channel = defaultChannelForWorkspace();
       loadMessages();
-      if (!(chDlg.mode === 'delete' && chDlg.name === d.name)) showToast(`#${channelLabel(d.name)} was deleted`, 'info');
+      if (!(chDlg.mode === 'delete' && chDlg.name === d.name)) showToast(t('#{room} was deleted', { room: channelLabel(d.name) }), 'info');
     }
   });
   es.addEventListener('workspaces_updated', (ev) => {
@@ -7284,7 +7304,7 @@ function connectSSE() {
     const d = safeJson(ev);
     if (d?.action === 'requested') {
       playCue('proposal');
-      showToast(`@${d.approval.agent} wants to use your desktop. Answer it in Needs You.`, 'info', 3600);
+      showToast(t('@{name} wants to use your desktop. Answer it in Needs You.', { name: d.approval.agent }), 'info', 3600);
       notifyOnce(`desktop-approval:${d.approval.id}`, 'desktop_approval', d.approval, openNeedsYouDrawer);
     }
     loadNeedsYou().catch(() => {});
@@ -7351,8 +7371,8 @@ function connectSSE() {
     clearTimeout(state.offlineGraceTimer);
     state.offlineGraceTimer = setTimeout(() => {
       if (!state.es || state.es.readyState !== EventSource.OPEN) {
-        setConnectionState('offline', 'Reconnecting…');
-        setText('reconnectBannerText', 'Connection lost. Reconnecting to Utazora…');
+        setConnectionState('offline', t('Reconnecting…'));
+        setText('reconnectBannerText', t('Connection lost. Reconnecting to Utazora…'));
         setHidden('reconnectBanner', false);
       }
     }, 2000);
@@ -7402,13 +7422,13 @@ function renderScreenshotDraft(target) {
   const dom = screenshotDom(target);
   dom.wrap.classList.remove('hidden');
   dom.preview.replaceChildren(...draft.items.map((item, i) => {
-    const btn = mkEl('button', { type: 'button', className: 'draft-thumbnail', title: `Remove image ${i + 1}`, 'aria-label': `Remove image ${i + 1}` });
+    const btn = mkEl('button', { type: 'button', className: 'draft-thumbnail', title: t('Remove image {n}', { n: i + 1 }), 'aria-label': t('Remove image {n}', { n: i + 1 }) });
     if (item.url) {
       const img = new Image();
       img.alt = '';
       img.src = item.url;
       btn.append(img);
-    } else btn.textContent = 'Reading…';
+    } else btn.textContent = t('Reading…');
     btn.addEventListener('click', () => {
       if (screenshotDrafts[target] !== draft || (target === 'thread' ? sendingThread : sendingMessage)) return;
       draft.items = draft.items.filter((c) => c !== item);
@@ -7417,7 +7437,7 @@ function renderScreenshotDraft(target) {
     return btn;
   }));
   const n = draft.items.length;
-  dom.status.textContent = draft.items.some((i) => !i.url) ? 'Reading images…' : `${n} ${n === 1 ? 'image' : 'images'} ready`;
+  dom.status.textContent = draft.items.some((i) => !i.url) ? t('Reading images…') : tn(n, '{n} image ready', '{n} images ready');
 }
 
 function attachImageFiles(files, target) {
@@ -7426,10 +7446,10 @@ function attachImageFiles(files, target) {
   if (!channel) return;
   if (target === 'room') clearScreenshotForOtherChannel();
   const draft = screenshotDrafts[target] || { channel, items: [] };
-  if (files.length + draft.items.length > MAX_SCREENSHOTS) return showToast(`Attach up to ${MAX_SCREENSHOTS} images per message.`, 'info');
-  if (files.some((f) => !ALLOWED_IMAGE_TYPES.has(f.type))) return showToast('Choose PNG, JPEG, WebP, or GIF images.', 'error');
-  if (files.some((f) => !f.size || f.size > MAX_SCREENSHOT_BYTES)) return showToast('Each image must be 8 MB or smaller.', 'error');
-  if ([...files, ...draft.items].reduce((sum, i) => sum + i.size, 0) > MAX_GALLERY_BYTES) return showToast('Choose up to 24 MB of images per message.', 'error');
+  if (files.length + draft.items.length > MAX_SCREENSHOTS) return showToast(tn(MAX_SCREENSHOTS, 'Attach up to {n} images per message.', 'Attach up to {n} images per message.'), 'info');
+  if (files.some((f) => !ALLOWED_IMAGE_TYPES.has(f.type))) return showToast(t('Choose PNG, JPEG, WebP, or GIF images.'), 'error');
+  if (files.some((f) => !f.size || f.size > MAX_SCREENSHOT_BYTES)) return showToast(t('Each image must be 8 MB or smaller.'), 'error');
+  if ([...files, ...draft.items].reduce((sum, i) => sum + i.size, 0) > MAX_GALLERY_BYTES) return showToast(t('Choose up to 24 MB of images per message.'), 'error');
   screenshotDrafts[target] = draft;
   for (const file of files) {
     const item = { size: file.size, url: null };
@@ -7444,7 +7464,7 @@ function attachImageFiles(files, target) {
       if (screenshotDrafts[target] !== draft || !draft.items.includes(item)) return;
       draft.items = draft.items.filter((c) => c !== item);
       renderScreenshotDraft(target);
-      showToast('Could not read an image. Please attach it again.', 'error');
+      showToast(t('Could not read an image. Please attach it again.'), 'error');
     };
     reader.readAsDataURL(file);
   }
@@ -7469,8 +7489,8 @@ async function executeSlashCommand(parsed) {
   const cmd = parsed.command;
   if (isTeammateSession()) {
     const blindCompare = cmd === 'compare' && (parsed.blind || state.blindCompose); // an ordinary message, like /blind
-    if (isOwnerCommand(cmd) && !blindCompare) return showToast(`Only the owner can use /${cmd}.`, 'info'), false;
-    if (cmd === 'memory' && parsed.value) return showToast('Only the owner can save notes.', 'info'), false;
+    if (isOwnerCommand(cmd) && !blindCompare) return showToast(t('Only the owner can use /{cmd}.', { cmd }), 'info'), false;
+    if (cmd === 'memory' && parsed.value) return showToast(t('Only the owner can save notes.'), 'info'), false;
   }
   if (parsed.error) return showToast(parsed.error, 'error'), false;
   const ch = composerChannel();
@@ -7505,14 +7525,14 @@ async function executeSlashCommand(parsed) {
     const roster = (await loadChannelMembers(ch)) || activeChannelRoster(ch);
     const buckets = computeRoomRosterBuckets(state.agents, managedAgentStates(), state.publicConfig.defaultHuman, { reachability: state.reachability, channel: ch, channelRoster: roster });
     const list = Array.isArray(roster.effective_all) ? roster.effective_all : buckets.activeInRoomIds;
-    const policyTag = roster.restricted ? ' · Only invited' : '';
-    showToast(list.length ? `#${chDisplay} (${list.length}${policyTag}): ${list.map((id) => `@${id}`).join(', ')}` : `No AIs in #${chDisplay} yet${policyTag}.${isTeammateSession() ? '' : ' Type /add @agent to add one.'}`, 'info', list.length ? 4500 : 4000);
+    const policyTag = roster.restricted ? ` · ${t('Only invited')}` : '';
+    showToast(list.length ? `#${chDisplay} (${list.length}${policyTag}): ${list.map((id) => `@${id}`).join(', ')}` : `${t('No AIs in #{room} yet', { room: chDisplay })}${policyTag}.${isTeammateSession() ? '' : ` ${t('Type /add @agent to add one.')}`}`, 'info', list.length ? 4500 : 4000);
     return true;
   }
   if (cmd === 'diff') return state.uiMode === 'simple' ? showGitChanges() : await openDiffDrawer(), true;
-  if (cmd === 'terminal') return state.uiMode === 'simple' ? showToast('Switch to Full mode to open the terminal.', 'info') : toggleTerminalDrawer(), true;
+  if (cmd === 'terminal') return state.uiMode === 'simple' ? showToast(t('Switch to Full mode to open the terminal.'), 'info') : toggleTerminalDrawer(), true;
   if (cmd === 'automations' || cmd === 'skills') {
-    if (state.uiMode === 'simple') return showToast('Switch to Full mode to open Routines.', 'info'), true;
+    if (state.uiMode === 'simple') return showToast(t('Switch to Full mode to open Routines.'), 'info'), true;
     state.automationsTab = cmd === 'skills' ? 'skills' : 'routines';
     switchView('automations');
     return true;
@@ -7521,16 +7541,16 @@ async function executeSlashCommand(parsed) {
     if (parsed.agentId) {
       const current = savedContext(parsed.agentId, ch, state.workspaceId || 'default');
       await compactAgentSession(parsed.agentId, ch, current?.revision);
-      showToast(`Saved excerpts for @${parsed.agentId}. The next turn starts fresh.`, 'success');
+      showToast(t('Saved excerpts for @{name}. The next turn starts fresh.', { name: parsed.agentId }), 'success');
     } else {
       await postJson(`/api/channels/${encodeURIComponent(ch)}/compact`, { summary: parsed.value || undefined, workspace_id: state.workspaceId });
-      showToast(`Compacted context for #${channelLabel(ch)}`, 'success');
+      showToast(t('Compacted context for #{room}', { room: channelLabel(ch) }), 'success');
     }
     return true;
   }
   if (cmd === 'rewind' || cmd === 'fork') {
     const lastMsg = [...state.messages].reverse().find((m) => !m.deleted_at);
-    if (!lastMsg) return showToast(cmd === 'rewind' ? 'No turn to rewind in this room.' : 'No messages to fork yet.', 'info'), true;
+    if (!lastMsg) return showToast(cmd === 'rewind' ? t('No turn to rewind in this room.') : t('No messages to fork yet.'), 'info'), true;
     if (cmd === 'rewind') openRewindDialog(lastMsg.seq, lastMsg.meta?.checkpoint_before || lastMsg.meta?.checkpoint_after || '');
     else openForkDialog(lastMsg.seq);
     return true;
@@ -7548,39 +7568,39 @@ async function executeSlashCommand(parsed) {
       state.deliveryBySeq.set(seq, posted.delivery);
       setTimeout(() => syncMessageWakeBar(seq), 80);
     }
-    showToast(`Blind round started for ${parsed.agents.map((a) => `@${a}`).join(', ')}${seq ? ` (#${seq})` : ''}. Answers stay sealed until everyone has answered.`, 'success', 3800);
+    showToast(seq ? t('Blind round started for {names} (#{seq}). Answers stay sealed until everyone has answered.', { names: parsed.agents.map((a) => `@${a}`).join(', '), seq }) : t('Blind round started for {names}. Answers stay sealed until everyone has answered.', { names: parsed.agents.map((a) => `@${a}`).join(', ') }), 'success', 3800);
     if (seq && ch === composerChannel() && workspace === state.workspaceId) { state.threadCompareMode = 'grid'; openThread(seq); }
     return true;
   }
   if (cmd === 'compare') {
     const res = await postJson('/api/runner/compare', { channel: ch, agents: parsed.agents, prompt: parsed.value, sender: $('senderSelect').value });
-    showToast(`Asked ${parsed.agents.map((a) => `@${a}`).join(', ')} (#${res.root_seq})`, 'success', 3500);
+    showToast(t('Asked {names} (#{seq})', { names: parsed.agents.map((a) => `@${a}`).join(', '), seq: res.root_seq }), 'success', 3500);
     if (res.root_seq) { state.threadCompareMode = 'grid'; openThread(res.root_seq); }
     return true;
   }
   if (cmd === 'memory') {
     if (!parsed.value) return openMemoryDialog(), true;
     await postJson('/api/memory', { content: parsed.value, scope: 'room', channel: ch });
-    return showToast(`Saved note to #${ch} room memory`, 'success'), true;
+    return showToast(t('Saved note to #{room} room memory', { room: ch }), 'success'), true;
   }
   if (cmd === 'inspect') {
     const targetId = parsed.agentId || state.agents.find((a) => a.id !== 'system' && a.id !== state.publicConfig.defaultHuman)?.id;
-    if (!targetId) return showToast('No agent available to inspect', 'info'), false;
+    if (!targetId) return showToast(t('No agent available to inspect'), 'info'), false;
     await openKitchenInspector(targetId);
     return true;
   }
   if (parsed.requiresConfirmation) {
-    showToast(`Confirm timed full auto for @${parsed.agentId} in the agent dialog.`, 'info', 4000);
+    showToast(t('Confirm timed full auto for @{name} in the agent dialog.', { name: parsed.agentId }), 'info', 4000);
     await openAgentsModal(parsed.agentId);
     return true;
   }
-  if (cmd === 'new') { await resetManagedAgent(parsed.agentId, ch); return showToast(`@${parsed.agentId} starts a new session on its next turn`, 'success'), true; }
+  if (cmd === 'new') { await resetManagedAgent(parsed.agentId, ch); return showToast(t('@{name} starts a new session on its next turn', { name: parsed.agentId }), 'success'), true; }
   if (cmd === 'stop') {
     if (parsed.all) { await stopAllRunningAgents(); return true; }
     await interruptManagedAgent(parsed.agentId);
-    return showToast(`Interrupting @${parsed.agentId}…`, 'info'), true;
+    return showToast(t('Interrupting @{name}…', { name: parsed.agentId }), 'info'), true;
   }
-  if (parsed.patch) { await patchManagedAgent(parsed.agentId, parsed.patch); return showToast(`@${parsed.agentId} · ${cmd} → ${parsed.value || 'default'}`, 'success'), true; }
+  if (parsed.patch) { await patchManagedAgent(parsed.agentId, parsed.patch); return showToast(`@${parsed.agentId} · ${cmd} → ${parsed.value || t('default')}`, 'success'), true; }
   return false;
 }
 
@@ -7588,8 +7608,8 @@ async function sendCurrentMessage() {
   if (sendingMessage || $('msgInput').disabled) return;
   clearScreenshotForOtherChannel();
   const draft = screenshotDrafts.room;
-  if (draft?.items.some((i) => !i.url)) return showToast('Wait for the image previews before sending.', 'info');
-  if (state.fileAttachments.some((f) => f.uploading)) return showToast('Wait for file uploads to finish before sending.', 'info');
+  if (draft?.items.some((i) => !i.url)) return showToast(t('Wait for the image previews before sending.'), 'info');
+  if (state.fileAttachments.some((f) => f.uploading)) return showToast(t('Wait for file uploads to finish before sending.'), 'info');
   const draftText = $('msgInput').value;
   const draftWorkspace = state.workspaceId;
   const draftBlind = state.blindCompose;
@@ -7745,16 +7765,16 @@ function updateNotifyBar() {
   if ($('msgInput').disabled) { patchHtml(bar, ''); bar.classList.add('hidden'); return; } // archived: nothing can be sent
   const rawDraft = $('msgInput').value;
   // With two rooms on screen, the box names the one it writes to.
-  $('msgInput').placeholder = state.splitMode === 'room' && state.uiMode !== 'simple' ? `Message #${channelLabel(composerChannel())}` : 'Message or @mention';
+  $('msgInput').placeholder = state.splitMode === 'room' && state.uiMode !== 'simple' ? t('Message #{room}', { room: channelLabel(composerChannel()) }) : t('Message or @mention');
   const result = composerRecipients(rawDraft);
   const draftTrim = rawDraft.trim();
   const isSlashBlind = /^\/(?:blind\b|compare\s+(?:--blind|-b)\b)/i.test(draftTrim) || /^\/compare\s+(?:@[a-z0-9_-]+\s+)+(?:--blind|-b)\b/i.test(draftTrim);
   const plan = blindDraftPlan(result, state.publicConfig.defaultHuman);
   const missingForBlind = Boolean(state.blindCompose && !isSlashBlind && plan.hint);
   const blindControlHtml = isSlashBlind
-    ? `<span class="notify-blind-pill is-active" title="Answers stay sealed until every mentioned AI submits">${iconSvg('eyeOff')}<span>Blind · sealed until all submit</span></span>`
+    ? `<span class="notify-blind-pill is-active" title="${t('Answers stay sealed until every mentioned AI submits')}">${iconSvg('eyeOff')}<span>${t('Blind · sealed until all submit')}</span></span>`
     : state.blindCompose || !plan.hint
-      ? `<button type="button" class="notify-blind-toggle${state.blindCompose ? ' is-active' : ''}" data-toggle-blind-compose="1" aria-pressed="${state.blindCompose ? 'true' : 'false'}" title="Seal answers until every mentioned AI submits (prevents anchoring)">${iconSvg('eyeOff')}<span>${state.blindCompose ? 'Blind ON' : 'Blind mode'}</span></button>`
+      ? `<button type="button" class="notify-blind-toggle${state.blindCompose ? ' is-active' : ''}" data-toggle-blind-compose="1" aria-pressed="${state.blindCompose ? 'true' : 'false'}" title="${t('Seal answers until every mentioned AI submits (prevents anchoring)')}">${iconSvg('eyeOff')}<span>${state.blindCompose ? t('Blind ON') : t('Blind mode')}</span></button>`
       : '';
   const blindHint = missingForBlind ? `<span class="notify-blind-hint" role="status">${escHtml(plan.hint)}</span>` : '';
   const preview = missingForBlind && result.unheard ? '' : renderNotifyBar(result, { uiMode: state.uiMode, owner: !isTeammateSession() });
@@ -7770,7 +7790,7 @@ function updateNotifyBar() {
   const hearing = new Set([...result.recipients, ...result.everyoneTargets].filter((r) => r.hears === 'now').map((r) => r.id)).size;
   const hearSwitch = missingForBlind ? '' : renderHearSwitch(result, state.sendLater.room);
   const summary = count > 1
-    ? `<button type="button" class="notify-count btn-secondary btn-xs" data-toggle-notify-list aria-controls="notifyList" aria-expanded="false">${result.everyone ? 'Everyone · ' : ''}${count} recipients${hearing ? ` · ${hearing} hear${hearing === 1 ? 's' : ''} this now` : ''} ${iconSvg('chevronDown')}</button>`
+    ? `<button type="button" class="notify-count btn-secondary btn-xs" data-toggle-notify-list aria-controls="notifyList" aria-expanded="false">${result.everyone ? `${t('Everyone')} · ` : ''}${tn(count, '{n} recipients', '{n} recipients')}${hearing ? ` · ${tn(hearing, '{n} hears this now', '{n} hear this now')}` : ''} ${iconSvg('chevronDown')}</button>`
     : '';
   const baseHtml = summary ? `${summary}<div class="notify-list" id="notifyList">${preview}</div>${hearSwitch}${blindControlHtml}${blindHint}` : preview + hearSwitch + blindControlHtml + blindHint;
   const html = baseHtml + renderPlanLines(targetIds, managedAgentStates()) + quotaHtml;
@@ -7850,7 +7870,7 @@ function renderMentionAndFilePopup() {
   let idx = 0;
   let html = '';
   if (agents.length) {
-    if (files.length) html += '<div class="mention-group-label mono-meta">@Agents</div>';
+    if (files.length) html += `<div class="mention-group-label mono-meta">${t('@Agents')}</div>`;
     html += agents.map((c) => {
       const cur = idx++;
       const context = agentContext(c);
@@ -7870,7 +7890,7 @@ function renderMentionAndFilePopup() {
     }).join('');
   }
   if (files.length) {
-    html += '<div class="mention-group-label mono-meta">@Files</div>' + files.map((f) => {
+    html += `<div class="mention-group-label mono-meta">${t('@Files')}</div>` + files.map((f) => {
       const cur = idx++;
       const fp = typeof f === 'string' ? f : f.path || '';
       const name = typeof f === 'object' && f.name ? f.name : fp.split('/').pop();
@@ -7893,7 +7913,7 @@ function updateMentionAutocomplete() {
     const slashHits = matchSlashCommands(before, { skills: state.skills, simpleMode: state.uiMode === 'simple', teammate: isTeammateSession() });
     const slashTail = before.slice(1);
     if (!isTeammateSession() && !/\s/.test(slashTail) && 'handoff'.startsWith(slashTail.toLowerCase()) && !slashHits.some((c) => c.title === '/handoff')) {
-      slashHits.unshift({ insert: '/handoff @', title: '/handoff', hint: 'Hand this over to another agent', usage: '/handoff @agent [note]', zeroArg: false });
+      slashHits.unshift({ insert: '/handoff @', title: '/handoff', hint: t('Hand this over to another agent'), usage: '/handoff @agent [note]', zeroArg: false });
     }
     if (slashHits.length) {
       state.popupMode = 'slash';
@@ -7903,7 +7923,7 @@ function updateMentionAutocomplete() {
       state.mentionIdx = Math.min(state.mentionIdx, state.slashMatches.length - 1);
       $('mentionPopup').innerHTML = state.slashMatches.map((c, i) =>
         `<button type="button" class="mention-option mention-slash ${i === state.mentionIdx ? 'selected' : ''}" data-pick-slash="${escHtml(c.insert)}" data-zero-arg="${c.zeroArg ? '1' : '0'}">
-          <span class="mention-who"><strong>${escHtml(c.title)}</strong>${c.isSkill ? ' <span class="tag-pill">skill</span>' : ''}</span>
+          <span class="mention-who"><strong>${escHtml(c.title)}</strong>${c.isSkill ? ` <span class="tag-pill">${t('skill')}</span>` : ''}</span>
           <span class="mention-hint">${escHtml(c.hint)}</span>
         </button>`,
       ).join('');
@@ -7928,24 +7948,25 @@ function updateMentionAutocomplete() {
     const low = String(id || r?.id || '').toLowerCase();
     const m = managedMap[id] || managedMap[low] || null;
     if (m) {
-      if (snap?.paused) return 'agents paused';
-      if (m.state?.budget_paused || m.state?.status === 'budget_paused') return 'budget paused';
-      if (m.state?.auth_paused) return 'needs sign-in';
-      if (busyAgents.has(low) || m.state?.status === 'running' || m.state?.status === 'awaiting_approval') return composerRecipients(`@${id}`).recipients[0]?.note || 'working';
+      if (snap?.paused) return t('agents paused');
+      if (m.state?.budget_paused || m.state?.status === 'budget_paused') return t('budget paused');
+      if (m.state?.auth_paused) return t('needs sign-in');
+      if (busyAgents.has(low) || m.state?.status === 'running' || m.state?.status === 'awaiting_approval') return composerRecipients(`@${id}`).recipients[0]?.note || t('working');
     }
     if (!r) return '';
-    if (r.auth_paused) return 'needs sign-in';
-    if (r.inbox_only) return r.status === 'offline' ? 'offline' : 'inbox';
-    return { listening: 'listening', push: 'live push', auto_wake: 'auto-wake' }[r.state] || 'manual';
+    if (r.auth_paused) return t('needs sign-in');
+    if (r.inbox_only) return r.status === 'offline' ? t('offline') : t('inbox');
+    return { listening: t('listening'), push: t('live push'), auto_wake: t('auto-wake') }[r.state] || t('manual');
   };
+  const presenceWords = { online: t('online'), idle: t('idle'), offline: t('offline'), working: t('working'), listening: t('listening') };
   const registeredIds = new Set(state.agents.map((a) => String(a.id).toLowerCase()));
   const memberHint = (id, agentObj = null) => {
     const mem = getAgentChannelMembership(id, { channelRoster: activeRoster, reachability: state.reachability, channel: activeChannel, agent: agentObj });
-    return mem === 'kicked' || (activeRoster.restricted && mem !== 'member') ? `not in #${activeChDisplay}` : '';
+    return mem === 'kicked' || (activeRoster.restricted && mem !== 'member') ? t('not in #{room}', { room: activeChDisplay }) : '';
   };
   const autoWakeExtras = reachAgents
     .filter((r) => r?.id && !registeredIds.has(String(r.id).toLowerCase()) && (r.state === 'auto_wake' || r.cli_id))
-    .map((r) => ({ id: r.id, label: r.label && r.label.toLowerCase() !== String(r.id).toLowerCase() ? r.label : '', status: memberHint(r.id) || reachStatusText(r) || 'auto-wake', fallback: true, blocked: Boolean(memberHint(r.id)), aliases: r.cli_aliases }));
+    .map((r) => ({ id: r.id, label: r.label && r.label.toLowerCase() !== String(r.id).toLowerCase() ? r.label : '', status: memberHint(r.id) || reachStatusText(r) || t('auto-wake'), fallback: true, blocked: Boolean(memberHint(r.id)), aliases: r.cli_aliases }));
   const allPreviewCount = Array.isArray(activeRoster.effective_all)
     ? activeRoster.effective_all.filter((id) => id !== String(state.currentSender || '').toLowerCase() && id !== String(state.publicConfig.defaultHuman || 'human').toLowerCase()).length
     : computeRoomRosterBuckets(state.agents, managedMap, state.publicConfig.defaultHuman, { reachability: state.reachability, channel: activeChannel, channelRoster: activeRoster }).activeInRoomCount;
@@ -7961,7 +7982,7 @@ function updateMentionAutocomplete() {
       const paused = managed && (snap?.paused || managed.state?.auth_paused || managed.state?.budget_paused);
       const waiting = reach ? Boolean(reach.waiter_active || reach.state === 'push') : a.waiting;
       const offline = !waiting && a.status === 'offline' && !['auto_wake', 'listening'].includes(reach?.state);
-      const status = human ? (isTeammateSession() ? 'Owner' : 'You') : notInRoom || (elsewhere ? 'other rooms' : managed?.config?.enabled === false ? 'disabled' : '') || reachStatusText(reach, a.id) || a.status;
+      const status = human ? (isTeammateSession() ? t('Owner') : t('You')) : notInRoom || (elsewhere ? t('other rooms') : managed?.config?.enabled === false ? t('disabled') : '') || reachStatusText(reach, a.id) || presenceWords[a.status] || a.status;
       return {
         id: a.id, label: a.display_name && a.display_name !== a.id ? a.display_name : '', status, client: a.client,
         model: a.model || managed?.config?.model, role: a.role || managed?.config?.role || a.metadata?.role, focus: a.focus,
@@ -7972,8 +7993,8 @@ function updateMentionAutocomplete() {
       };
     }),
     ...autoWakeExtras,
-    ...roleNames.flatMap((r) => [{ id: r, group: true, status: 'least busy' }, { id: `${r}*`, group: true, status: 'all instances' }]),
-    { id: 'all', group: true, label: allPreviewCount > 0 ? `Notify ${allPreviewCount} ${allPreviewCount === 1 ? 'AI' : 'AIs'} in #${activeChDisplay}` : `No AIs in #${activeChDisplay} yet`, status: 'room' },
+    ...roleNames.flatMap((r) => [{ id: r, group: true, status: t('least busy') }, { id: `${r}*`, group: true, status: t('all instances') }]),
+    { id: 'all', group: true, label: allPreviewCount > 0 ? tn(allPreviewCount, 'Notify {n} AI in #{room}', 'Notify {n} AIs in #{room}', { room: activeChDisplay }) : t('No AIs in #{room} yet', { room: activeChDisplay }), status: t('room') },
   ];
   state.slashMatches = [];
   state.mentionMatches = rankMentions(candidates, query);
@@ -8053,7 +8074,7 @@ function refreshWindowSetup() {
   if (!input.dataset.edited) input.value = suggestWindowHandle(cleanConnectAgent(), options);
   const result = sessionInstructions({ ...options, handle: input.value, role: $('windowRole').value, dedicated });
   const hint = $('windowSetupHint');
-  hint.textContent = result.error || (dedicated ? `This connection will request @${result.handle} as its default.` : 'Leave unchecked if unsure. Other windows keep their names.');
+  hint.textContent = result.error || (dedicated ? t('This connection will request @{name} as its default.', { name: result.handle }) : t('Leave unchecked if unsure. Other windows keep their names.'));
   hint.classList.toggle('is-error', Boolean(result.error));
   input.setAttribute('aria-invalid', String(Boolean(result.error)));
   $('copyWindowSetup').disabled = Boolean(result.error);
@@ -8082,7 +8103,7 @@ function renderConnectBrowser() {
 function renderConnectSnippet() {
   const agent = cleanConnectAgent();
   if ($('windowSetup')?.open && !$('windowHandle').dataset.edited) refreshWindowSetup();
-  setText('mintTokenBtn', `Generate token for @${agent}`);
+  setText('mintTokenBtn', t('Generate token for @{name}', { name: agent }));
   const activeTok = state.mintedToken?.agent_id === agent ? state.mintedToken.token : '';
   const snippet = buildConnectSnippet(state.connectClient, agent, { ...state.publicConfig, remoteAccess: state.remoteAccess }, activeTok);
   const detailEl = $('connectDetailCard');
@@ -8103,7 +8124,7 @@ function updateConnectAgentInPlace(rawValue) {
   state.connectAgentCustom = true;
   state.connectAgent = String(rawValue || '');
   const agent = cleanConnectAgent();
-  setText('mintTokenBtn', `Generate token for @${agent}`);
+  setText('mintTokenBtn', t('Generate token for @{name}', { name: agent }));
   const activeTok = state.mintedToken?.agent_id === agent ? state.mintedToken.token : '';
   const snippet = buildConnectSnippet(state.connectClient, agent, { ...state.publicConfig, remoteAccess: state.remoteAccess }, activeTok);
   setText('connectSnippetMeta', snippet.meta || '');
@@ -8167,7 +8188,7 @@ async function applyConnectSetup(action = 'connect') {
     const first = Array.isArray(res?.results) ? res.results[0] : null;
     const label = first?.label || CONNECT_APPS.find((a) => a.id === clientId)?.label || clientId;
     if (res?.ok !== false && !first?.error) {
-      showToast(action === 'disconnect' ? `Disconnected ${label}` : `${label} is set up (backup saved)`, action === 'disconnect' ? 'info' : 'success', 3200);
+      showToast(action === 'disconnect' ? t('Disconnected {app}', { app: label }) : t('{app} is set up (backup saved)', { app: label }), action === 'disconnect' ? 'info' : 'success', 3200);
     } else if (first?.error) {
       state.setupApplyResult = { ok: false, error: first.error };
       showToast(first.error, 'error', 4000);
@@ -8176,8 +8197,8 @@ async function applyConnectSetup(action = 'connect') {
     await loadConnectPreview();
   } catch (err) {
     if (err?.status === 403) state.setupLocalAvailable = false;
-    state.setupApplyResult = { ok: false, error: err?.message || 'Could not update app config automatically.' };
-    showToast(err?.message || 'Automatic setup failed', 'error', 4000);
+    state.setupApplyResult = { ok: false, error: err?.message || t('Could not update app config automatically.') };
+    showToast(err?.message || t('Automatic setup failed'), 'error', 4000);
   } finally {
     state.setupApplying = false;
     renderConnectBrowser();
@@ -8198,14 +8219,14 @@ async function applyConnectAllDetected() {
     const connected = results.filter((r) => ['created', 'updated', 'unchanged'].includes(r?.status));
     const failed = results.filter((r) => r?.error).map((r) => `${r.label || r.client}: ${r.error}`);
     const count = new Set(connected.map((r) => r.client)).size; // one result per settings file, and an app can have two
-    const summary = `Added Utazora to ${count} ${count === 1 ? 'app' : 'apps'}`;
-    if (failed.length) showToast(`${count ? `${summary}. ` : ''}Not set up: ${failed.join('; ')}`, 'error', 6000);
-    else showToast(`${summary}${connected.some((r) => r.backup) ? ' (backups saved)' : ''}`, 'success', 3500);
+    const summary = tn(count, 'Added Utazora to {n} app', 'Added Utazora to {n} apps');
+    if (failed.length) showToast(`${count ? `${summary}. ` : ''}${t('Not set up: {names}', { names: failed.join('; ') })}`, 'error', 6000);
+    else showToast(connected.some((r) => r.backup) ? t('{done} (backups saved)', { done: summary }) : summary, 'success', 3500);
     await loadSetupClients({ keepApplyResult: false });
     await loadConnectPreview();
   } catch (err) {
     if (err?.status === 403) state.setupLocalAvailable = false;
-    showToast(err?.message || 'Could not connect all detected apps', 'error', 4000);
+    showToast(err?.message || t('Could not connect all detected apps'), 'error', 4000);
   } finally {
     state.setupApplyingAll = false;
     renderConnectBrowser();
@@ -8252,13 +8273,13 @@ async function applySetupHooks(clientKey, action = 'install') {
     const res = await postJson('/api/setup/hooks', { client: clientKey, action, ...(includeAsyncRewake !== undefined ? { includeAsyncRewake } : {}) });
     const { app, feature } = HOOK_APPS[clientKey];
     state.setupHooksResult = { ok: true, client: clientKey, action, backup: res?.backup || res?.backupPath || '', path: res?.configPath || res?.path || '' };
-    showToast(`Turned ${action === 'uninstall' ? 'off' : 'on'} ${feature} in ${app}`, action === 'uninstall' ? 'info' : 'success', 3200);
+    showToast(action === 'uninstall' ? t('Turned off {feature} in {app}', { feature, app }) : t('Turned on {feature} in {app}', { feature, app }), action === 'uninstall' ? 'info' : 'success', 3200);
     await loadSetupHooks();
     loadReachability().catch(() => {});
   } catch (err) {
     if (err?.status === 403) state.setupHooksAvailable = false;
-    state.setupHooksResult = { ok: false, client: clientKey, action, error: err?.message || 'The settings file was not changed.' };
-    showToast(err?.message || 'The settings file was not changed.', 'error', 4000);
+    state.setupHooksResult = { ok: false, client: clientKey, action, error: err?.message || t('The settings file was not changed.') };
+    showToast(err?.message || t('The settings file was not changed.'), 'error', 4000);
   } finally {
     state.setupHooksBusy = false;
     renderConnectSnippet();
@@ -8282,12 +8303,12 @@ async function loadRemoteAccess() {
 
 const toggleChatGPTOrigins = () => {
   const enableChatGPT = !state.remoteAccess?.chatgptOriginsEnabled;
-  return changeRemoteOrigins({ enableChatGPT }, enableChatGPT ? 'Allowed chatgpt.com' : 'chatgpt.com is no longer allowed');
+  return changeRemoteOrigins({ enableChatGPT }, enableChatGPT ? t('Allowed chatgpt.com') : t('chatgpt.com is no longer allowed'));
 };
 
 const changeTailscaleOrigin = ({ remoteOrigin, remoteOriginAction }) => remoteOriginAction === 'remove'
-  ? changeRemoteOrigins({ removeOrigin: remoteOrigin }, `${remoteOrigin} is no longer allowed`)
-  : changeRemoteOrigins({ addOrigin: remoteOrigin }, `Allowed ${remoteOrigin}`);
+  ? changeRemoteOrigins({ removeOrigin: remoteOrigin }, t('{address} is no longer allowed', { address: remoteOrigin }))
+  : changeRemoteOrigins({ addOrigin: remoteOrigin }, t('Allowed {address}', { address: remoteOrigin }));
 
 async function changeRemoteOrigins(change, okMsg) {
   if (isTeammateSession() || state.remoteOriginsBusy) return;
@@ -8301,7 +8322,7 @@ async function changeRemoteOrigins(change, okMsg) {
     showToast(okMsg, 'success', 2800);
     await loadRemoteAccess();
   } catch (err) {
-    showToast(err?.message || 'Could not update the allowed addresses', 'error', 4000);
+    showToast(err?.message || t('Could not update the allowed addresses'), 'error', 4000);
   } finally {
     state.remoteOriginsBusy = false;
     if ($('settingsDialog')?.open) renderSettingsModal();
@@ -8327,13 +8348,13 @@ async function handleRemoteTunnel(action) {
     if (res?.tunnel) state.remoteAccess = { ...(state.remoteAccess || {}), tunnel: res.tunnel };
     state.remotePairCode = null;
     showToast(
-      action === 'stop' ? 'Quick Tunnel stopped' : `Quick Tunnel is open: ${res?.tunnel?.url || ''}`,
+      action === 'stop' ? t('Quick Tunnel stopped') : t('Quick Tunnel is open: {url}', { url: res?.tunnel?.url || '' }),
       action === 'stop' ? 'info' : 'success',
       3600,
     );
     await loadRemoteAccess();
   } catch (err) {
-    showToast(err?.message || 'Could not start or stop the tunnel', 'error', 5000);
+    showToast(err?.message || t('Could not start or stop the tunnel'), 'error', 5000);
   } finally {
     state.remoteTunnelBusy = false;
     if ($('settingsDialog')?.open && state.settingsTab === 'connections') renderSettingsModal();
@@ -8347,9 +8368,9 @@ async function handleGeneratePairQr() {
   try {
     const res = await createRemotePairCode(reachableHubUrl(state.remoteAccess));
     state.remotePairCode = res;
-    showToast('Sign-in code ready. It works once, for 3 minutes.', 'success', 3200);
+    showToast(t('Sign-in code ready. It works once, for 3 minutes.'), 'success', 3200);
   } catch (err) {
-    showToast(err?.message || 'Could not generate pairing QR', 'error', 4000);
+    showToast(err?.message || t('Could not generate pairing QR'), 'error', 4000);
   } finally {
     state.remotePairBusy = false;
     if ($('settingsDialog')?.open && state.settingsTab === 'connections') renderSettingsModal();
@@ -8365,8 +8386,8 @@ async function handleWebPushAction(action) {
     if (action === 'test') {
       const res = await sendTestWebPush();
       state.webPushStatusMsg = res?.sent > 0
-        ? `Sent encrypted test alert to ${res.sent} ${res.sent === 1 ? 'device' : 'devices'}.`
-        : 'No push devices reached — make sure notifications are allowed on your device.';
+        ? tn(res.sent, 'Sent encrypted test alert to {n} device.', 'Sent encrypted test alert to {n} devices.')
+        : t('No push devices reached — make sure notifications are allowed on your device.');
       showToast(state.webPushStatusMsg, res?.sent > 0 ? 'success' : 'info', 3500);
     } else if (action === 'unsubscribe') {
       let endpoint = '';
@@ -8379,17 +8400,17 @@ async function handleWebPushAction(action) {
         }
       }
       await unsubscribeWebPush(endpoint);
-      state.webPushStatusMsg = `Push alerts are off for ${endpoint ? 'this device' : 'all devices'}.`;
-      showToast('Push alerts are off', 'info', 2600);
+      state.webPushStatusMsg = endpoint ? t('Push alerts are off for this device.') : t('Push alerts are off for all devices.');
+      showToast(t('Push alerts are off'), 'info', 2600);
       await loadRemoteAccess();
     } else if (action === 'subscribe') {
       if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-        state.webPushStatusMsg = 'Push alerts need a secure address (Quick Tunnel or Tailscale) and a browser that supports them.';
+        state.webPushStatusMsg = t('Push alerts need a secure address (Quick Tunnel or Tailscale) and a browser that supports them.');
         showToast(state.webPushStatusMsg, 'info', 4500);
       } else {
         const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
         if (perm !== 'granted') {
-          state.webPushStatusMsg = 'This browser blocks notifications for Utazora. Allow them in its site settings.';
+          state.webPushStatusMsg = t('This browser blocks notifications for Utazora. Allow them in its site settings.');
           showToast(state.webPushStatusMsg, 'error', 4000);
         } else {
           const reg = await navigator.serviceWorker.ready;
@@ -8398,7 +8419,7 @@ async function handleWebPushAction(action) {
             const st = await getWebPushStatus().catch(() => null);
             pubKey = st?.publicKey || '';
           }
-          if (!pubKey) throw new Error('Could not load VAPID public key');
+          if (!pubKey) throw new Error(t('Could not load VAPID public key'));
           let sub = await reg.pushManager.getSubscription();
           if (!sub) {
             sub = await reg.pushManager.subscribe({
@@ -8411,14 +8432,14 @@ async function handleWebPushAction(action) {
               : /mac/i.test(navigator.userAgent) ? 'macOS Browser'
                 : /win/i.test(navigator.userAgent) ? 'Windows Browser' : 'Browser';
           await subscribeWebPush(sub.toJSON(), label);
-          state.webPushStatusMsg = `Encrypted push alerts enabled for ${label}.`;
+          state.webPushStatusMsg = t('Encrypted push alerts enabled for {device}.', { device: label });
           showToast(state.webPushStatusMsg, 'success', 3400);
           await loadRemoteAccess();
         }
       }
     }
   } catch (err) {
-    state.webPushStatusMsg = err?.message || 'Push action failed';
+    state.webPushStatusMsg = err?.message || t('Push action failed');
     showToast(state.webPushStatusMsg, 'error', 4500);
   } finally {
     state.webPushBusy = false;
@@ -8518,7 +8539,7 @@ function syncStarterParticipants(buckets, selected = selectedStarterIds()) {
   for (const btn of prompts.querySelectorAll('.onboarding-starter-grid button')) btn.disabled = state.onboardingConnecting || count < Number(btn.dataset.minAgents);
   const hint = $('starterRecipientHint');
   if (hint) {
-    const next = count === 0 ? 'Choose who should receive your draft.' : count < 2 ? 'Ready to check the connection. Select a second AI for the other drafts.' : `${count} selected. Pick a draft to edit before sending.`;
+    const next = count === 0 ? t('Choose who should receive your draft.') : count < 2 ? t('Ready to check the connection. Select a second AI for the other drafts.') : tn(count, '{n} selected. Pick a draft to edit before sending.', '{n} selected. Pick a draft to edit before sending.');
     if (hint.textContent !== next) hint.textContent = next;
   }
 }
@@ -8559,7 +8580,7 @@ function showAiSetup(ais) {
   const ended = ais.filter((ai) => ['done', 'failed'].includes(ai.job?.state) && before.get(ai.id)?.endedAt !== ai.job.endedAt);
   showOnboardingStatus({ ...state.onboarding, aiSetup: ais });
   for (const { name, call, job } of ended) {
-    const said = job.state === 'failed' ? `${name}: ${job.error}` : job.step === 'install' ? `${name} is installed` : `${call} is signed in`;
+    const said = job.state === 'failed' ? `${name}: ${job.error}` : job.step === 'install' ? t('{name} is installed', { name }) : t('{name} is signed in', { name: call });
     if ($('onboardingDialog').open) setText('aiSetupLive', said);
     else showToast(said, job.state === 'failed' ? 'error' : 'success', 6000);
   }
@@ -8584,12 +8605,12 @@ async function runAiStep(btn, ask) {
   if (aiPressed.row === row && aiPressed.cancel !== cancel && performance.now() - aiPressed.at < 700) return;
   aiPressed = { row, cancel, at: performance.now() };
   try { showAiSetup((await ask()).ais); }
-  catch (err) { showToast(err?.message || 'That did not start.', 'error', 6000); }
+  catch (err) { showToast(err?.message || t('That did not start.'), 'error', 6000); }
 }
 
 /** The first message to an AI that is ready. It goes straight into the room; a draft in the message box stays. */
 async function sayHello(btn) {
-  if ($('msgInput').disabled) return showToast('Open a writable room first.', 'info');
+  if ($('msgInput').disabled) return showToast(t('Open a writable room first.'), 'info');
   if (btn.dataset.busy) return;
   btn.dataset.busy = '1';
   try {
@@ -8598,13 +8619,13 @@ async function sayHello(btn) {
     $('connectDialog').close();
     switchView('chat');
   } catch (err) {
-    showToast(err?.message || 'The message was not sent.', 'error');
+    showToast(err?.message || t('The message was not sent.'), 'error');
     delete btn.dataset.busy;
   }
 }
 
 const APP_ROW_ACTIONS = {
-  '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
+  '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, t('Copied {text}', { text: b.dataset.copyText })),
   '[data-ai-install]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiInstall, 'install')),
   '[data-ai-sign-in]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiSignIn, 'sign_in')),
   '[data-ai-cancel]': (b) => runAiStep(b, () => cancelAiSetup(b.dataset.aiCancel)),
@@ -8661,11 +8682,11 @@ async function handleOnboardingConnectAll() {
   renderOnboardingWizardUI();
   try {
     const res = await onboardingConnectAll({ includeLockGuards: state.onboardingIncludeLockGuards !== false });
-    state.onboardingResult = res || { ok: true, connected: [], skipped: [], hooksInstalled: [], backups: [], summary: 'Setup complete.' };
+    state.onboardingResult = res || { ok: true, connected: [], skipped: [], hooksInstalled: [], backups: [], summary: t('Setup complete.') };
     const [freshStatus] = await Promise.all([getOnboardingStatus({ check: true }).catch(() => null), loadOverview().catch(() => {}), loadReachability().catch(() => {})]);
     if (freshStatus && freshStatus.ok !== false) state.onboarding = freshStatus;
   } catch (err) {
-    state.onboardingResult = { ok: false, error: err?.message || 'The apps were not connected.' };
+    state.onboardingResult = { ok: false, error: err?.message || t('The apps were not connected.') };
     showToast(state.onboardingResult.error, 'error', 4000);
   } finally {
     state.onboardingConnecting = false;
@@ -8691,13 +8712,13 @@ async function handleOnboardingProtect(btn) {
       if (res?.backup) backups.push(res.backup);
       if (client === 'claude-code' && !status?.installed) mentionsToo = true;
     } catch (err) {
-      failed.push(`${app}: ${err?.message || 'The settings file was not changed.'}`);
+      failed.push(`${app}: ${err?.message || t('The settings file was not changed.')}`);
     }
   }
-  const on = done.length ? `File protection is on in ${done.join(' and ')}.` : '';
+  const on = done.length > 1 ? t('File protection is on in {app} and {other}.', { app: done[0], other: done[1] }) : done.length ? t('File protection is on in {app}.', { app: done[0] }) : '';
   state.onboardingResult = failed.length
-    ? { ok: false, error: `${on} File protection is not on in ${failed.join('; ')}`.trim() }
-    : { ok: true, backups, summary: `${on} Restart ${done.length > 1 ? 'them if they are' : 'it if it is'} open.${mentionsToo ? ' Claude Code now also shows new @mentions.' : ''}` };
+    ? { ok: false, error: `${on} ${t('File protection is not on in {names}', { names: failed.join('; ') })}`.trim() }
+    : { ok: true, backups, summary: `${on} ${done.length > 1 ? t('Restart them if they are open.') : t('Restart it if it is open.')}${mentionsToo ? ` ${t('Claude Code now also shows new @mentions.')}` : ''}` };
   const status = await getOnboardingStatus().catch(() => null);
   if (status && status.ok !== false) state.onboarding = status;
   renderOnboardingWizardUI();
@@ -8721,7 +8742,7 @@ function bindOnboardingWizardEvents() {
     if (cb) {
       state.onboardingIncludeLockGuards = Boolean(cb.checked);
       const label = $('onboardingBody').querySelector('[data-connect-label]');
-      if (label) label.textContent = cb.checked ? 'Connect all with file protection' : 'Connect all';
+      if (label) label.textContent = cb.checked ? t('Connect all with file protection') : t('Connect all');
     }
   });
   delegate('onboardingBody', {
@@ -8735,8 +8756,8 @@ function bindOnboardingWizardEvents() {
       const result = starterDraft(String(btn.dataset.onboardingStarterPrompt || '').trim(), selectedStarterIds(), roomStarterParticipants(), Number(btn.dataset.minAgents));
       if (result.error) { syncStarterParticipants(); return setText('starterRecipientHint', result.error); }
       const box = $('msgInput');
-      if (box.disabled) return showToast('Open a writable room first.', 'info');
-      if (box.value.trim() && !window.confirm('Replace the current message draft with this starter?')) return;
+      if (box.disabled) return showToast(t('Open a writable room first.'), 'info');
+      if (box.value.trim() && !window.confirm(t('Replace the current message draft with this starter?'))) return;
       switchView('chat');
       state.blindCompose = isBlind;
       box.value = result.text;
@@ -8744,7 +8765,7 @@ function bindOnboardingWizardEvents() {
       await handleOnboardingDismiss();
       box.focus();
       box.setSelectionRange(box.value.length, box.value.length);
-      showToast(isBlind ? 'Blind comparison ready to edit' : 'Draft ready to edit', 'success', 2400);
+      showToast(isBlind ? t('Blind comparison ready to edit') : t('Draft ready to edit'), 'success', 2400);
     },
   });
 }
@@ -8860,24 +8881,25 @@ function syncVoiceDictationUI() {
   const supported = Boolean(getSpeechRecognitionCtor());
   const active = Boolean(state.voice.active || state.voice.wantActive || state.voice.stopping);
   const prefs = state.voice.prefs || loadVoicePrefs(window.localStorage);
-  const pttName = pttKeyName(prefs), keyLabel = prefs.mode === 'ptt' && pttName ? `Hold ${pttName}` : formatKeyCombo('alt+v') || 'Click';
+  const pttName = pttKeyName(prefs), tapKey = formatKeyCombo('alt+v');
+  const how = prefs.mode === 'ptt' && pttName ? t('Hold {key} to dictate', { key: pttName }) : tapKey ? t('{key} to dictate', { key: tapKey }) : t('Click to dictate');
   if (btn) {
     btn.setAttribute('aria-pressed', String(active));
     btn.classList.toggle('is-recording', active);
     btn.classList.toggle('is-unsupported', !supported);
     btn.title = !supported
-      ? 'Voice dictation needs Chrome, Edge or the Windows desktop app'
+      ? t('Voice dictation needs Chrome, Edge or the Windows desktop app')
       : state.voice.stopping
-        ? 'Finishing dictation…'
+        ? t('Finishing dictation…')
         : active
-          ? (state.voice.pttHeld ? `Release ${pttName} to finish${prefs.releaseToSend ? ' & send' : ''}` : 'Stop voice dictation (Esc to discard)')
-          : `${keyLabel} to dictate${prefs.releaseToSend ? ' (auto-send on)' : ''} · right-click for Voice Setup`;
+          ? (state.voice.pttHeld ? prefs.releaseToSend ? t('Release {key} to finish & send', { key: pttName }) : t('Release {key} to finish', { key: pttName }) : t('Stop voice dictation (Esc to discard)'))
+          : prefs.releaseToSend ? t('{how} (auto-send on) · right-click for Voice Setup', { how }) : t('{how} · right-click for Voice Setup', { how });
   }
   const autoBtn = $('voiceAutoSendQuickBtn');
   if (autoBtn) {
     autoBtn.setAttribute('aria-pressed', String(Boolean(prefs.releaseToSend)));
     autoBtn.classList.toggle('is-active', Boolean(prefs.releaseToSend));
-    autoBtn.textContent = prefs.releaseToSend ? 'Auto-send: On' : 'Auto-send: Off';
+    autoBtn.textContent = prefs.releaseToSend ? t('Auto-send: On') : t('Auto-send: Off');
   }
   if (pill) {
     pill.hidden = !active;
@@ -8891,10 +8913,10 @@ function syncVoiceDictationUI() {
       ) || state.voice.interim
     : '';
   const statusHint = state.voice.stopping
-    ? `Finishing dictation${state.voice.pendingAutoSend && prefs.releaseToSend ? ' & sending' : ''}…`
+    ? state.voice.pendingAutoSend && prefs.releaseToSend ? t('Finishing dictation & sending…') : t('Finishing dictation…')
     : state.voice.pttHeld
-      ? `Listening (${pttName} held — release to ${prefs.releaseToSend ? 'send' : 'insert'}, Esc to discard)…`
-      : `Listening… speak now (Done to keep, Esc to discard)`;
+      ? prefs.releaseToSend ? t('Listening ({key} held — release to send, Esc to discard)…', { key: pttName }) : t('Listening ({key} held — release to insert, Esc to discard)…', { key: pttName })
+      : t('Listening… speak now (Done to keep, Esc to discard)');
   setText('voiceLiveText', previewInterim || statusHint);
 }
 
@@ -9010,17 +9032,17 @@ function spawnVoiceRecognition() {
     if (state.voice.recognition !== rec) return;
     const code = String(event?.error || '');
     if (code === 'not-allowed' || code === 'service-not-allowed') {
-      showToast('Microphone access was denied. Allow it in the browser to dictate.', 'error', 4200);
+      showToast(t('Microphone access was denied. Allow it in the browser to dictate.'), 'error', 4200);
       finalizeVoiceStop({ discard: false });
       return;
     }
     if (code === 'audio-capture') {
-      showToast('No working microphone found. Check the default input device of this computer.', 'error', 4200);
+      showToast(t('No working microphone found. Check the default input device of this computer.'), 'error', 4200);
       finalizeVoiceStop({ discard: false });
       return;
     }
     if (code === 'no-speech' || code === 'aborted') return;
-    if (code) showToast(`Voice dictation error: ${code}`, 'error', 3600);
+    if (code) showToast(t('Voice dictation error: {code}', { code }), 'error', 3600);
     finalizeVoiceStop({ discard: false });
   };
   rec.onend = () => {
@@ -9040,7 +9062,7 @@ function spawnVoiceRecognition() {
       if (elapsed < 450) state.voice.fastEndCount += 1;
       else state.voice.fastEndCount = 0;
       if (state.voice.fastEndCount >= VOICE_MAX_FAST_ENDS) {
-        showToast('Voice recognition stopped responding. Check the microphone and your connection.', 'error', 4200);
+        showToast(t('Voice recognition stopped responding. Check the microphone and your connection.'), 'error', 4200);
         finalizeVoiceStop({ discard: false });
         return;
       }
@@ -9069,7 +9091,7 @@ function spawnVoiceRecognition() {
 function stopVoiceDictation({ autoSend = false, discard = false, immediate = false } = {}) {
   if (discard || immediate) {
     finalizeVoiceStop({ discard: Boolean(discard) });
-    if (discard) showToast('Dictation discarded', 'info', 1800);
+    if (discard) showToast(t('Dictation discarded'), 'info', 1800);
     return;
   }
   const rec = state.voice.recognition;
@@ -9107,9 +9129,9 @@ function startVoiceDictation({ ptt = false } = {}) {
     return;
   }
   const Ctor = getSpeechRecognitionCtor();
-  if (!Ctor) return syncVoiceDictationUI(), showToast('Voice dictation needs Chrome, Edge or the Windows desktop app', 'info', 4200);
+  if (!Ctor) return syncVoiceDictationUI(), showToast(t('Voice dictation needs Chrome, Edge or the Windows desktop app'), 'info', 4200);
   const box = $('msgInput') || $('msgBody');
-  if (box?.disabled) return showToast('This room is archived and read-only.', 'info', 2400);
+  if (box?.disabled) return showToast(t('This room is archived and read-only.'), 'info', 2400);
   // Immediately cut off any TTS read-aloud so AI never talks over the user
   if (state.speakingSeq != null) stopReadAloud();
   try {
@@ -9138,7 +9160,7 @@ function startVoiceDictation({ ptt = false } = {}) {
     void startVoiceMeter();
   } catch (err) {
     finalizeVoiceStop({ discard: false });
-    showToast(err?.message || 'Could not start voice dictation', 'error', 3600);
+    showToast(err?.message || t('Could not start voice dictation'), 'error', 3600);
   }
 }
 
@@ -9159,7 +9181,7 @@ function updateVoiceTestPreview() {
     agentHandles: knownVoiceAgentHandles(),
     autoRouteAgents: autoRoute,
   });
-  out.textContent = rewritten || '(stripped)';
+  out.textContent = rewritten || t('(stripped)');
 }
 
 function openVoiceSettingsDialog() {
@@ -9169,7 +9191,7 @@ function openVoiceSettingsDialog() {
   if ($('voiceModeSelect')) $('voiceModeSelect').value = prefs.mode;
   if ($('voicePttKeySelect')) {
     $('voicePttKeySelect').value = prefs.pttKey;
-    $('voicePttKeySelect').options[0].textContent = `${formatKeyCombo('alt+v') || 'No keys'} (Recommended)`;
+    $('voicePttKeySelect').options[0].textContent = t('{key} (Recommended)', { key: formatKeyCombo('alt+v') || t('No keys') });
   }
   if ($('voiceReleaseToSendInput')) $('voiceReleaseToSendInput').checked = Boolean(prefs.releaseToSend);
   if ($('voiceAutoRouteInput')) $('voiceAutoRouteInput').checked = prefs.autoRouteAgents !== false;
@@ -9177,7 +9199,7 @@ function openVoiceSettingsDialog() {
   const micStatus = $('voiceMicStatus');
   if (micStatus) {
     if (state.voice.micLabel) {
-      micStatus.textContent = `Active microphone: ${state.voice.micLabel}`;
+      micStatus.textContent = t('Active microphone: {name}', { name: state.voice.micLabel });
       micStatus.hidden = false;
     } else {
       micStatus.hidden = true;
@@ -9237,7 +9259,7 @@ function bindVoiceDictationEvents() {
     const next = saveVoicePrefs({ releaseToSend: !state.voice.prefs.releaseToSend }, window.localStorage);
     state.voice.prefs = next;
     syncVoiceDictationUI();
-    showToast(next.releaseToSend ? 'Auto-send on release enabled' : 'Auto-send on release disabled', 'info', 2000);
+    showToast(next.releaseToSend ? t('Auto-send on release enabled') : t('Auto-send on release disabled'), 'info', 2000);
   });
   bindDialog('voiceSettingsDialog', 'voiceSettingsClose');
   onClick('voiceSettingsCancel', () => $('voiceSettingsDialog')?.close());
@@ -9256,7 +9278,7 @@ function bindVoiceDictationEvents() {
     state.voice.prefs = next;
     syncVoiceDictationUI();
     $('voiceSettingsDialog')?.close();
-    showToast(`Voice setup saved (${next.mode === 'ptt' ? `hold ${pttKeyName(next)}` : 'tap to start and stop'})`, 'success', 2600);
+    showToast(next.mode === 'ptt' ? t('Voice setup saved (hold {key})', { key: pttKeyName(next) }) : t('Voice setup saved (tap to start and stop)'), 'success', 2600);
   });
 
   // Global Push-to-Talk keydown / keyup listener (including Esc discard even while Alt/Ctrl/Shift is held)
@@ -9296,7 +9318,7 @@ function syncReadAloudUI() {
     const cur = activeSeq != null && Number(btn.dataset.readAloudSeq) === activeSeq;
     btn.setAttribute('aria-pressed', String(cur));
     btn.classList.toggle('is-active', cur);
-    btn.title = cur ? 'Stop reading aloud' : 'Read message aloud';
+    btn.title = cur ? t('Stop reading aloud') : t('Read message aloud');
   });
   if (activeSeq != null) document.querySelectorAll(`.msg-card[data-seq="${activeSeq}"]`).forEach((c) => c.classList.add('is-speaking'));
 }
@@ -9313,15 +9335,15 @@ function toggleReadAloud(seq) {
   if (!Number.isFinite(num) || num <= 0) return;
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
   const UtteranceCtor = typeof window !== 'undefined' ? window.SpeechSynthesisUtterance : null;
-  if (!synth || typeof synth.speak !== 'function' || typeof UtteranceCtor !== 'function') return showToast('Read Aloud is not supported in this browser', 'info', 3000);
+  if (!synth || typeof synth.speak !== 'function' || typeof UtteranceCtor !== 'function') return showToast(t('Read Aloud is not supported in this browser'), 'info', 3000);
   const wasSame = state.speakingSeq === num;
   stopReadAloud();
   if (wasSame) return;
   const msg = findLoadedMessageBySeq(num);
-  if (!msg) return showToast(`Message #${num} not loaded`, 'error');
-  if (msg.meta?.blind_sealed === true) return showToast('This answer is sealed. Reveal the blind round first.', 'info', 2600);
+  if (!msg) return showToast(t('Message #{seq} not loaded', { seq: num }), 'error');
+  if (msg.meta?.blind_sealed === true) return showToast(t('This answer is sealed. Reveal the blind round first.'), 'info', 2600);
   const spokenText = stripMarkdownForSpeech(msg.body || '');
-  if (!spokenText) return showToast('No readable text in this message', 'info', 2200);
+  if (!spokenText) return showToast(t('No readable text in this message'), 'info', 2200);
   try {
     const utter = new UtteranceCtor(spokenText);
     utter.lang = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
@@ -9335,7 +9357,7 @@ function toggleReadAloud(seq) {
   } catch {
     state.speakingSeq = state.speakingUtterance = null;
     syncReadAloudUI();
-    showToast('Read Aloud is not supported in this browser', 'info', 3000);
+    showToast(t('Read Aloud is not supported in this browser'), 'info', 3000);
   }
 }
 
@@ -9434,7 +9456,7 @@ function togglePinnedChannel(name) {
   mutatePinnedChannels((s) => willPin ? s.add(clean) : s.delete(clean));
   if (willPin) state.pinnedGroupOpen = true;
   renderChannels();
-  showToast(willPin ? `Pinned #${channelLabel(ch)}` : `Unpinned #${channelLabel(ch)}`, 'info', 2200);
+  showToast(willPin ? t('Pinned #{room}', { room: channelLabel(ch) }) : t('Unpinned #{room}', { room: channelLabel(ch) }), 'info', 2200);
 }
 
 function syncPinnedChannelRename(fromName, toName) {
@@ -9452,6 +9474,11 @@ function syncPinnedChannelDelete(name) {
 // ---------------- Command Palette (Ctrl+K) ----------------
 
 const PALETTE_GROUPS = ['Messages', 'Navigation', 'Rooms', 'Worktrees', 'Scopes', 'Findings', 'Playbooks', 'Agents', 'Tools', 'Settings'];
+/** What a group is called on screen. The code sorts by the names above. */
+const PALETTE_GROUP_NAMES = {
+  Messages: t('Messages'), Navigation: t('Navigation'), Rooms: t('Rooms'), Worktrees: t('Worktrees'), Scopes: t('Scopes'),
+  Findings: t('Findings'), Playbooks: t('Playbooks'), Agents: t('Agents'), Tools: t('Tools'), Settings: t('Settings'),
+};
 
 function highlightFuzzy(text, indices) {
   const src = String(text || '');
@@ -9486,37 +9513,37 @@ function buildPaletteItems(query) {
   const recentFindings = (state.findings.length ? state.findings : state.boardFindings || []).filter((f) => f?.title).slice(0, 12);
 
   const rawItems = [
-    ...(seqJump != null ? [{ group: 'Messages', icon: 'arrowDown', label: `Open message #${seqJump}`, run: () => { switchView('chat'); jumpToMessage(seqJump); } }] : []),
-    ...(!isTeammate ? [{ group: 'Navigation', icon: 'bell', label: 'Needs You', keywords: 'inbox approvals proposals relays paused waiting review worktrees blind', run: () => openNeedsYouDrawer() }] : []),
-    { group: 'Navigation', icon: 'chat', label: 'All rooms', shortcut: isSimple ? '' : formatKeyCombo('mod+1'), keywords: 'channels chat messages', run: () => selectChannel('all') },
-    { group: 'Navigation', icon: 'search', label: 'Find in this room', shortcut: formatKeyCombo('mod+shift+f'), keywords: 'search messages channel', run: () => openFindInThread() },
-    ...(!isTeammate ? [{ group: 'Navigation', icon: 'list', label: 'Threads', keywords: 'search saved bookmarks recent interrupted resume conversations', run: () => threadLibrary.show() }] : []),
+    ...(seqJump != null ? [{ group: 'Messages', icon: 'arrowDown', label: t('Open message #{seq}', { seq: seqJump }), run: () => { switchView('chat'); jumpToMessage(seqJump); } }] : []),
+    ...(!isTeammate ? [{ group: 'Navigation', icon: 'bell', label: t('Needs You'), keywords: 'inbox approvals proposals relays paused waiting review worktrees blind', run: () => openNeedsYouDrawer() }] : []),
+    { group: 'Navigation', icon: 'chat', label: t('All rooms'), shortcut: isSimple ? '' : formatKeyCombo('mod+1'), keywords: 'channels chat messages', run: () => selectChannel('all') },
+    { group: 'Navigation', icon: 'search', label: t('Find in this room'), shortcut: formatKeyCombo('mod+shift+f'), keywords: 'search messages channel', run: () => openFindInThread() },
+    ...(!isTeammate ? [{ group: 'Navigation', icon: 'list', label: t('Threads'), keywords: 'search saved bookmarks recent interrupted resume conversations', run: () => threadLibrary.show() }] : []),
     ...(!isSimple ? [
-      { group: 'Navigation', icon: 'grid', label: 'Board', shortcut: formatKeyCombo('mod+2'), keywords: 'approvals runs agents working', run: () => switchView('board') },
-      { group: 'Navigation', icon: 'lock', label: 'Scopes', shortcut: formatKeyCombo('mod+3'), keywords: 'claims leases locks files kanban', run: () => switchView('claims') },
+      { group: 'Navigation', icon: 'grid', label: t('Board'), shortcut: formatKeyCombo('mod+2'), keywords: 'approvals runs agents working', run: () => switchView('board') },
+      { group: 'Navigation', icon: 'lock', label: t('Scopes'), shortcut: formatKeyCombo('mod+3'), keywords: 'claims leases locks files kanban', run: () => switchView('claims') },
     ] : []),
-    { group: 'Navigation', icon: 'book', label: isSimple ? 'Notes' : 'Ledger', shortcut: isSimple ? '' : formatKeyCombo('mod+4'), keywords: 'notes findings memory handoffs decisions', run: () => switchView('findings') },
+    { group: 'Navigation', icon: 'book', label: isSimple ? t('Notes') : t('Ledger'), shortcut: isSimple ? '' : formatKeyCombo('mod+4'), keywords: 'notes findings memory handoffs decisions', run: () => switchView('findings') },
     ...(!isSimple ? [
-      { group: 'Navigation', icon: 'radar', label: 'Radar', shortcut: formatKeyCombo('mod+5'), keywords: 'graph agents mentions map', run: () => switchView('radar') },
-      ...(!isTeammate ? [{ group: 'Navigation', icon: 'clock', label: 'Routines', shortcut: formatKeyCombo('mod+6'), keywords: 'schedule cron automations inbox hooks skills', run: () => switchView('automations') }] : []),
+      { group: 'Navigation', icon: 'radar', label: t('Radar'), shortcut: formatKeyCombo('mod+5'), keywords: 'graph agents mentions map', run: () => switchView('radar') },
+      ...(!isTeammate ? [{ group: 'Navigation', icon: 'clock', label: t('Routines'), shortcut: formatKeyCombo('mod+6'), keywords: 'schedule cron automations inbox hooks skills', run: () => switchView('automations') }] : []),
     ] : []),
-    ...workspaceChannels().map((c) => ({ group: 'Rooms', icon: c.archived ? 'archive' : 'chat', label: `#${channelLabel(c)}${c.archived ? ' (archived)' : ''}`, meta: c.message_count ? plural(Number(c.message_count), 'message') : '', keywords: `channel ${c.topic || ''}`, searchOnly: Boolean(c.archived), run: () => selectChannel(c.name) })),
-    { group: 'Rooms', icon: 'plus', label: 'New room…', keywords: 'create add channel conversation', run: () => openNewChannelForm() },
-    { group: 'Rooms', icon: 'gitBranch', label: 'New sub-thread…', keywords: 'create temp temporary branch side task channel', run: () => openNewChannelForm({ kind: 'temp' }) },
+    ...workspaceChannels().map((c) => ({ group: 'Rooms', icon: c.archived ? 'archive' : 'chat', label: c.archived ? t('#{room} (archived)', { room: channelLabel(c) }) : `#${channelLabel(c)}`, meta: c.message_count ? plural(Number(c.message_count), 'message') : '', keywords: `channel ${c.topic || ''}`, searchOnly: Boolean(c.archived), run: () => selectChannel(c.name) })),
+    { group: 'Rooms', icon: 'plus', label: t('New room…'), keywords: 'create add channel conversation', run: () => openNewChannelForm() },
+    { group: 'Rooms', icon: 'gitBranch', label: t('New sub-thread…'), keywords: 'create temp temporary branch side task channel', run: () => openNewChannelForm({ kind: 'temp' }) },
     ...(state.channel !== 'all' && !isDefaultGeneral(state.channels.find((c) => c.name === state.channel))
-      ? [{ group: 'Rooms', icon: 'gitMerge', label: `Pull back #${channelLabel(state.channel)}…`, keywords: 'merge summarize close temp sub-thread', run: () => openMergeBackDialog(state.channel) }]
+      ? [{ group: 'Rooms', icon: 'gitMerge', label: t('Pull back #{room}…', { room: channelLabel(state.channel) }), keywords: 'merge summarize close temp sub-thread', run: () => openMergeBackDialog(state.channel) }]
       : []),
-    ...(state.channel !== 'all' ? [{ group: 'Rooms', icon: 'sliders', label: `Settings for #${channelLabel(state.channel)}`, keywords: 'manage room channel rename archive delete topic', run: () => openChannelDialog(state.channel) }] : []),
-    { group: 'Rooms', icon: 'externalLink', label: 'Open this room in a new window', keywords: 'pop out popout channel monitor', run: () => openPopoutChannelWindow() },
-    { group: 'Rooms', icon: 'check', label: 'Mark all rooms read', keywords: 'clear unread channels', run: () => markAllChannelsRead() },
-    ...(!isTeammate ? [{ group: 'Rooms', icon: 'archive', label: 'Tidy rooms…', keywords: 'clean up empty archive organize sidebar channels', run: () => openTidyChannelsDialog() }] : []),
+    ...(state.channel !== 'all' ? [{ group: 'Rooms', icon: 'sliders', label: t('Settings for #{room}', { room: channelLabel(state.channel) }), keywords: 'manage room channel rename archive delete topic', run: () => openChannelDialog(state.channel) }] : []),
+    { group: 'Rooms', icon: 'externalLink', label: t('Open this room in a new window'), keywords: 'pop out popout channel monitor', run: () => openPopoutChannelWindow() },
+    { group: 'Rooms', icon: 'check', label: t('Mark all rooms read'), keywords: 'clear unread channels', run: () => markAllChannelsRead() },
+    ...(!isTeammate ? [{ group: 'Rooms', icon: 'archive', label: t('Tidy rooms…'), keywords: 'clean up empty archive organize sidebar channels', run: () => openTidyChannelsDialog() }] : []),
     ...activeWorktrees.map((wt) => {
       const wtId = String(wt.id || wt.slug || wt.name || wt.branch || wt.path || '');
       const ahead = Number(wt.ahead || 0);
-      return { group: 'Worktrees', icon: 'gitBranch', label: wt.branch || wtId, meta: ahead > 0 ? `+${ahead} ahead` : '', keywords: `worktree diff branch git changes ${wt.agent || ''} ${wtId}`, run: () => showGitChanges(wtId) };
+      return { group: 'Worktrees', icon: 'gitBranch', label: wt.branch || wtId, meta: ahead > 0 ? tn(ahead, '+{n} ahead', '+{n} ahead') : '', keywords: `worktree diff branch git changes ${wt.agent || ''} ${wtId}`, run: () => showGitChanges(wtId) };
     }),
     ...activeScopes.map((c) => ({
-      group: 'Scopes', icon: 'lock', label: c.target || c.scope_key || 'Scope', meta: c.owner ? `@${c.owner}` : '', searchOnly: true,
+      group: 'Scopes', icon: 'lock', label: c.target || c.scope_key || t('Scope'), meta: c.owner ? `@${c.owner}` : '', searchOnly: true,
       keywords: `scope claim lease ${c.scope_key || ''} ${c.project || ''} ${c.owner || ''} ${(c.paths || []).join(' ')}`,
       run: () => {
         if (state.uiMode === 'simple') applyWorkspaceMode('full', { persist: true, silent: true });
@@ -9534,68 +9561,68 @@ function buildPaletteItems(query) {
         if (f.id != null) flashCardBySelector('findingsList', `[data-finding-id="${CSS.escape(String(f.id))}"]`);
       },
     })),
-    { group: 'Playbooks', icon: 'list', label: 'Starter prompts', keywords: 'templates examples playbooks', run: () => openPlaybooksDialog() },
+    { group: 'Playbooks', icon: 'list', label: t('Starter prompts'), keywords: 'templates examples playbooks', run: () => openPlaybooksDialog() },
     ...(isSimple ? EVERYDAY_STARTERS : [...EVERYDAY_STARTERS, ...PLAYBOOK_TEMPLATES]).filter((pb) => !isTeammate || !ownerStarter(pb)).map((pb) => ({ group: 'Playbooks', icon: 'list', label: pb.title, meta: pb.badge, keywords: `playbook starter prompt ${pb.tags.join(' ')}`, searchOnly: true, run: () => launchPlaybook(pb.id) })),
     ...(!isTeammate && state.publicConfig.runnersEnabled ? [
-      { group: 'Agents', icon: 'bot', label: 'Agents', keywords: 'ai assistants add configure built-in runners models cli acp', run: () => openAgentsModal() },
-      { group: 'Agents', icon: 'list', label: 'Workflows', meta: '/workflows', keywords: 'templates team planner builder reviewer council', run: () => openWorkflowsDialog() },
+      { group: 'Agents', icon: 'bot', label: t('Agents'), keywords: 'ai assistants add configure built-in runners models cli acp', run: () => openAgentsModal() },
+      { group: 'Agents', icon: 'list', label: t('Workflows'), meta: '/workflows', keywords: 'templates team planner builder reviewer council', run: () => openWorkflowsDialog() },
     ] : []),
     ...(!isTeammate ? [
-      { group: 'Agents', icon: 'plug', label: 'Connect Apps', keywords: 'mcp claude codex cursor chatgpt hermes antigravity', run: () => openConnectDialog() },
-      { group: 'Agents', icon: 'plug', label: 'Setup wizard', keywords: 'onboarding first run connect all', run: () => openOnboardingWizard({ refresh: true }) },
-      { group: 'Agents', icon: 'send', label: 'Hand off to another agent…', meta: '/handoff', keywords: 'switch model transfer thread', run: () => openHandoffDialog() },
-      { group: 'Agents', icon: 'stop', label: 'Stop all agents', shortcut: formatKeyCombo('mod+shift+x'), keywords: 'cancel interrupt kill emergency', run: () => stopAllRunningAgents() },
+      { group: 'Agents', icon: 'plug', label: t('Connect Apps'), keywords: 'mcp claude codex cursor chatgpt hermes antigravity', run: () => openConnectDialog() },
+      { group: 'Agents', icon: 'plug', label: t('Setup wizard'), keywords: 'onboarding first run connect all', run: () => openOnboardingWizard({ refresh: true }) },
+      { group: 'Agents', icon: 'send', label: t('Hand off to another agent…'), meta: '/handoff', keywords: 'switch model transfer thread', run: () => openHandoffDialog() },
+      { group: 'Agents', icon: 'stop', label: t('Stop all agents'), shortcut: formatKeyCombo('mod+shift+x'), keywords: 'cancel interrupt kill emergency', run: () => stopAllRunningAgents() },
     ] : []),
     ...(!isSimple ? [
-      ...(!isTeammate ? [{ group: 'Agents', icon: 'shield', label: 'Go to the next waiting agent', shortcut: formatKeyCombo('mod+shift+u'), keywords: 'jump blocked approval', run: () => jumpToNextBlocked() }] : []),
+      ...(!isTeammate ? [{ group: 'Agents', icon: 'shield', label: t('Go to the next waiting agent'), shortcut: formatKeyCombo('mod+shift+u'), keywords: 'jump blocked approval', run: () => jumpToNextBlocked() }] : []),
       ...state.agents.filter((a) => a?.id && a.id !== 'system' && a.id !== state.publicConfig.defaultHuman && !a.metadata?.removed_at && !a.metadata?.retired_at).slice(0, 10).map((a) => ({
-        group: 'Agents', icon: a.metadata?.managed ? 'bot' : 'plug', label: `Inspect @${a.id}${a.display_name && a.display_name !== a.id ? ` (${a.display_name})` : ''}`, meta: rosterStatusLabel(managedAgentStates()?.[a.id]?.state?.status || a.status || ''), searchOnly: true, keywords: `agent details ${a.client || ''} ${a.model || ''}`, run: () => openKitchenInspector(a.id),
+        group: 'Agents', icon: a.metadata?.managed ? 'bot' : 'plug', label: `${t('Inspect @{name}', { name: a.id })}${a.display_name && a.display_name !== a.id ? ` (${a.display_name})` : ''}`, meta: rosterStatusLabel(managedAgentStates()?.[a.id]?.state?.status || a.status || ''), searchOnly: true, keywords: `agent details ${a.client || ''} ${a.model || ''}`, run: () => openKitchenInspector(a.id),
       })),
     ] : []),
-    ...(!isTeammate ? [{ group: 'Tools', icon: 'gitDiff', label: 'Git changes', keywords: 'branch files worktrees diff merge', run: () => showGitChanges() },
-      { group: 'Tools', icon: 'pullRequest', label: 'Pull requests and issues', keywords: 'github gitlab merge request review approve watch checks ci feedback', run: () => pulls.open() }] : []),
+    ...(!isTeammate ? [{ group: 'Tools', icon: 'gitDiff', label: t('Git changes'), keywords: 'branch files worktrees diff merge', run: () => showGitChanges() },
+      { group: 'Tools', icon: 'pullRequest', label: t('Pull requests and issues'), keywords: 'github gitlab merge request review approve watch checks ci feedback', run: () => pulls.open() }] : []),
     ...(!isSimple ? [
       ...(!isTeammate ? [
-        { group: 'Tools', icon: 'gitDiff', label: 'Git Diff', shortcut: formatKeyCombo('mod+shift+d'), keywords: 'review comment commit push pr pull request ci', run: () => (state.diffOpen ? closeDiffDrawer() : openDiffDrawer()) },
-        { group: 'Tools', icon: 'gitBranch', label: 'Worktrees', keywords: 'git branch merge isolation', run: () => { switchView('claims'); setClaimsViewMode('worktrees'); } },
-        { group: 'Tools', icon: 'eye', label: 'Browser', keywords: 'preview design inspect annotate screenshot console', run: () => openBrowserDrawer() },
-        { group: 'Tools', icon: 'terminal', label: 'Terminal', shortcut: formatKeyCombo('mod+j'), keywords: 'shell command test lint', run: () => toggleTerminalDrawer() },
+        { group: 'Tools', icon: 'gitDiff', label: t('Git Diff'), shortcut: formatKeyCombo('mod+shift+d'), keywords: 'review comment commit push pr pull request ci', run: () => (state.diffOpen ? closeDiffDrawer() : openDiffDrawer()) },
+        { group: 'Tools', icon: 'gitBranch', label: t('Worktrees'), keywords: 'git branch merge isolation', run: () => { switchView('claims'); setClaimsViewMode('worktrees'); } },
+        { group: 'Tools', icon: 'eye', label: t('Browser'), keywords: 'preview design inspect annotate screenshot console', run: () => openBrowserDrawer() },
+        { group: 'Tools', icon: 'terminal', label: t('Terminal'), shortcut: formatKeyCombo('mod+j'), keywords: 'shell command test lint', run: () => toggleTerminalDrawer() },
       ] : []),
-      { group: 'Tools', icon: 'columns', label: 'Split view', shortcut: formatKeyCombo('mod+\\'), keywords: 'two panes diff terminal', run: () => toggleSplitView() },
-      { group: 'Tools', icon: 'dollar', label: 'Usage', meta: formatCompactSpend(state.usageData), keywords: 'spend tokens budget cost dollar', run: () => openUsageDialog() },
+      { group: 'Tools', icon: 'columns', label: t('Split view'), shortcut: formatKeyCombo('mod+\\'), keywords: 'two panes diff terminal', run: () => toggleSplitView() },
+      { group: 'Tools', icon: 'dollar', label: t('Usage'), meta: formatCompactSpend(state.usageData), keywords: 'spend tokens budget cost dollar', run: () => openUsageDialog() },
       ...(!isTeammate ? [
-        { group: 'Tools', icon: 'key', label: 'Secrets', keywords: 'vault api keys keychain credentials', run: () => { switchView('findings'); setLedgerTab('secrets'); } },
-        { group: 'Tools', icon: 'activity', label: 'MCP Inspector', shortcut: formatKeyCombo('mod+shift+l'), keywords: 'tool calls trace latency', run: () => openInspectorDialog() },
+        { group: 'Tools', icon: 'key', label: t('Secrets'), keywords: 'vault api keys keychain credentials', run: () => { switchView('findings'); setLedgerTab('secrets'); } },
+        { group: 'Tools', icon: 'activity', label: t('MCP Inspector'), shortcut: formatKeyCombo('mod+shift+l'), keywords: 'tool calls trace latency', run: () => openInspectorDialog() },
       ] : []),
     ] : []),
-    ...(!isTeammate ? [{ group: 'Tools', icon: 'activity', label: 'RAM Guard', meta: state.ram.data ? `${Math.round(state.ram.data.effective_pct || 0)}%` : '/ram', keywords: '/ram memory free hibernate watchdog crash', run: () => openRamDialog() }] : []),
-    { group: 'Tools', icon: 'book', label: 'Memory', keywords: 'add note remember', run: () => openMemoryDialog(null, 'notes') },
-    ...(!isTeammate ? [{ group: 'Tools', icon: 'book', label: 'About Me profile', keywords: 'memory user preferences', run: () => openMemoryDialog(null, 'user') }] : []),
-    { group: 'Tools', icon: 'zap', label: state.voice.active ? 'Stop voice dictation' : 'Start voice dictation', shortcut: state.voice.prefs?.mode === 'ptt' ? pttKeyName(state.voice.prefs) : formatKeyCombo('alt+v'), keywords: 'speech microphone push to talk ptt', run: () => { switchView('chat'); toggleVoiceDictation(); } },
-    { group: 'Tools', icon: 'sliders', label: 'Voice settings', keywords: 'push to talk ptt vocabulary aliases auto send', run: () => openVoiceSettingsDialog() },
-    { group: 'Tools', icon: 'search', label: state.mentionsOnly ? 'Show all messages' : 'Only messages that mention me', keywords: 'filter mentions @me', run: () => { state.mentionsOnly = !state.mentionsOnly; updateChatFilters(); switchView('chat'); loadMessages(); } },
-    { group: 'Tools', icon: 'copy', label: 'Copy draft as a prompt link', keywords: 'share url', run: () => copyPromptLinkFromDraft() },
-    { group: 'Tools', icon: 'download', label: 'Export as Markdown (.md)', keywords: 'transcript download', run: () => triggerExport('md') },
-    { group: 'Tools', icon: 'download', label: 'Export as JSON', keywords: 'download', run: () => triggerExport('json') },
-    ...(!isSimple ? [{ group: 'Tools', icon: 'play', label: 'Export as a replay (.html)', keywords: 'share download', run: () => triggerExport('replay') }] : []),
-    ...(!isTeammate ? [{ group: 'Tools', icon: 'shield', label: 'Export audit log (.jsonl)', keywords: 'download history hash chain', run: () => exportAuditLogJsonl() }] : []),
-    ...state.workspaces.filter((w) => !w.archived && w.id !== state.workspaceId).map((w) => ({ group: 'Tools', icon: 'folder', label: `Switch to ${w.name}`, meta: 'Project session', keywords: 'workspace', run: () => selectWorkspace(w.id) })),
+    ...(!isTeammate ? [{ group: 'Tools', icon: 'activity', label: t('RAM Guard'), meta: state.ram.data ? `${Math.round(state.ram.data.effective_pct || 0)}%` : '/ram', keywords: '/ram memory free hibernate watchdog crash', run: () => openRamDialog() }] : []),
+    { group: 'Tools', icon: 'book', label: t('Memory'), keywords: 'add note remember', run: () => openMemoryDialog(null, 'notes') },
+    ...(!isTeammate ? [{ group: 'Tools', icon: 'book', label: t('About Me profile'), keywords: 'memory user preferences', run: () => openMemoryDialog(null, 'user') }] : []),
+    { group: 'Tools', icon: 'zap', label: state.voice.active ? t('Stop voice dictation') : t('Start voice dictation'), shortcut: state.voice.prefs?.mode === 'ptt' ? pttKeyName(state.voice.prefs) : formatKeyCombo('alt+v'), keywords: 'speech microphone push to talk ptt', run: () => { switchView('chat'); toggleVoiceDictation(); } },
+    { group: 'Tools', icon: 'sliders', label: t('Voice settings'), keywords: 'push to talk ptt vocabulary aliases auto send', run: () => openVoiceSettingsDialog() },
+    { group: 'Tools', icon: 'search', label: state.mentionsOnly ? t('Show all messages') : t('Only messages that mention me'), keywords: 'filter mentions @me', run: () => { state.mentionsOnly = !state.mentionsOnly; updateChatFilters(); switchView('chat'); loadMessages(); } },
+    { group: 'Tools', icon: 'copy', label: t('Copy draft as a prompt link'), keywords: 'share url', run: () => copyPromptLinkFromDraft() },
+    { group: 'Tools', icon: 'download', label: t('Export as Markdown (.md)'), keywords: 'transcript download', run: () => triggerExport('md') },
+    { group: 'Tools', icon: 'download', label: t('Export as JSON'), keywords: 'download', run: () => triggerExport('json') },
+    ...(!isSimple ? [{ group: 'Tools', icon: 'play', label: t('Export as a replay (.html)'), keywords: 'share download', run: () => triggerExport('replay') }] : []),
+    ...(!isTeammate ? [{ group: 'Tools', icon: 'shield', label: t('Export audit log (.jsonl)'), keywords: 'download history hash chain', run: () => exportAuditLogJsonl() }] : []),
+    ...state.workspaces.filter((w) => !w.archived && w.id !== state.workspaceId).map((w) => ({ group: 'Tools', icon: 'folder', label: t('Switch to {name}', { name: w.name }), meta: t('Project session'), keywords: 'workspace', run: () => selectWorkspace(w.id) })),
     ...(!isTeammate ? [
-      { group: 'Tools', icon: 'folder', label: 'New project session…', keywords: 'workspace create', run: () => openWorkspaceDialog('create') },
-      { group: 'Settings', icon: 'settings', label: 'Settings', shortcut: formatKeyCombo('mod+,'), keywords: 'preferences general', run: () => openSettingsDialog('general') },
-      { group: 'Settings', icon: 'plug', label: 'Connections', keywords: 'remote access phone mobile lan tailscale tunnel chatgpt teammate invite token', run: () => openSettingsDialog('connections') },
-      { group: 'Settings', icon: 'shield', label: 'Safety & Approvals', keywords: 'computer use desktop approval audit', run: () => openSettingsDialog('safety') },
-      { group: 'Settings', icon: 'sliders', label: 'AI Tools & Updates', keywords: 'cli models upgrade version', run: () => openSettingsDialog('tools') },
-      { group: 'Settings', icon: 'download', label: 'Telegram & Webhooks', keywords: 'telegram discord slack ntfy push notifications', run: () => openSettingsDialog('webhooks') },
-      { group: 'Settings', icon: 'download', label: 'Data & Backups', keywords: 'sqlite backup restore export', run: () => openSettingsDialog('data') },
+      { group: 'Tools', icon: 'folder', label: t('New project session…'), keywords: 'workspace create', run: () => openWorkspaceDialog('create') },
+      { group: 'Settings', icon: 'settings', label: t('Settings'), shortcut: formatKeyCombo('mod+,'), keywords: 'preferences general', run: () => openSettingsDialog('general') },
+      { group: 'Settings', icon: 'plug', label: t('Connections'), keywords: 'remote access phone mobile lan tailscale tunnel chatgpt teammate invite token', run: () => openSettingsDialog('connections') },
+      { group: 'Settings', icon: 'shield', label: t('Safety & Approvals'), keywords: 'computer use desktop approval audit', run: () => openSettingsDialog('safety') },
+      { group: 'Settings', icon: 'sliders', label: t('AI Tools & Updates'), keywords: 'cli models upgrade version', run: () => openSettingsDialog('tools') },
+      { group: 'Settings', icon: 'download', label: t('Telegram & Webhooks'), keywords: 'telegram discord slack ntfy push notifications', run: () => openSettingsDialog('webhooks') },
+      { group: 'Settings', icon: 'download', label: t('Data & Backups'), keywords: 'sqlite backup restore export', run: () => openSettingsDialog('data') },
     ] : []),
-    ...(!isSimple ? [{ group: 'Settings', icon: isSoundEnabled() ? 'volumeOff' : 'volume', label: isSoundEnabled() ? 'Turn audio cues off' : 'Turn audio cues on', shortcut: formatKeyCombo('mod+alt+m'), keywords: 'sound chime mute', run: () => toggleSoundCues() }] : []),
-    { group: 'Settings', icon: 'sliders', label: isSimple ? 'Switch to Full mode' : 'Switch to Simple mode', keywords: 'developer everyday view', run: () => applyWorkspaceMode(isSimple ? 'full' : 'simple') },
-    { group: 'Settings', icon: isDark ? 'sun' : 'moon', label: isDark ? 'Switch to light theme' : 'Switch to dark theme', keywords: 'dark light color appearance', run: () => looks.flip() },
+    ...(!isSimple ? [{ group: 'Settings', icon: isSoundEnabled() ? 'volumeOff' : 'volume', label: isSoundEnabled() ? t('Turn audio cues off') : t('Turn audio cues on'), shortcut: formatKeyCombo('mod+alt+m'), keywords: 'sound chime mute', run: () => toggleSoundCues() }] : []),
+    { group: 'Settings', icon: 'sliders', label: isSimple ? t('Switch to Full mode') : t('Switch to Simple mode'), keywords: 'developer everyday view', run: () => applyWorkspaceMode(isSimple ? 'full' : 'simple') },
+    { group: 'Settings', icon: isDark ? 'sun' : 'moon', label: isDark ? t('Switch to light theme') : t('Switch to dark theme'), keywords: 'dark light color appearance', run: () => looks.flip() },
     ...looks.paletteItems().filter((it) => !isTeammate || it.preview),
-    { group: 'Settings', icon: 'zap', label: 'Keyboard shortcuts & slash commands', shortcut: formatKeyCombo('?'), keywords: 'help keys', run: () => openShortcutsDialog() },
-    { group: 'Settings', icon: 'chat', label: 'Give feedback', meta: '/feedback', keywords: 'report bug suggest feature issue github problem', run: openFeedbackDialog },
-    { group: 'Settings', icon: 'info', label: 'About Utazora', meta: state.serverVersion ? `v${state.serverVersion}` : '', keywords: 'version diagnostics updates license', run: () => openAboutDialog() },
+    { group: 'Settings', icon: 'zap', label: t('Keyboard shortcuts & slash commands'), shortcut: formatKeyCombo('?'), keywords: 'help keys', run: () => openShortcutsDialog() },
+    { group: 'Settings', icon: 'chat', label: t('Give feedback'), meta: '/feedback', keywords: 'report bug suggest feature issue github problem', run: openFeedbackDialog },
+    { group: 'Settings', icon: 'info', label: t('About Utazora'), meta: state.serverVersion ? `v${state.serverVersion}` : '', keywords: 'version diagnostics updates license', run: () => openAboutDialog() },
   ];
 
   if (seqJump != null) return rawItems.slice(0, 1).map((it) => ({ ...it, matchIndices: [] }));
@@ -9621,8 +9648,8 @@ function renderPalette({ scrollSelected = false } = {}) {
   state.paletteIdx = Math.min(state.paletteIdx, Math.max(0, ordered.length - 1));
   looks.tryOn(ordered[state.paletteIdx]?.preview || null);
   $('paletteList').innerHTML = ordered.length
-    ? sections.map(({ group, entries }) => `<div class="palette-group" role="group" aria-label="${escHtml(group)}">
-        <div class="palette-group-label">${escHtml(group)}</div>
+    ? sections.map(({ group, entries }) => `<div class="palette-group" role="group" aria-label="${escHtml(PALETTE_GROUP_NAMES[group] || group)}">
+        <div class="palette-group-label">${escHtml(PALETTE_GROUP_NAMES[group] || group)}</div>
         ${entries.map(({ it, idx }) => `<button type="button" class="palette-item ${idx === state.paletteIdx ? 'selected' : ''}" data-palette-idx="${idx}" role="option" aria-selected="${idx === state.paletteIdx}">
           <span class="palette-item-left">
             <span class="palette-item-icon">${iconSvg(it.icon || 'zap')}</span>
@@ -9634,7 +9661,7 @@ function renderPalette({ scrollSelected = false } = {}) {
           </span>
         </button>`).join('')}
       </div>`).join('')
-    : `<div class="palette-empty"><span class="mono-meta">No matching commands for "${escHtml(query.trim())}"</span></div>`;
+    : `<div class="palette-empty"><span class="mono-meta">${t('No matching commands for "{query}"', { query: escHtml(query.trim()) })}</span></div>`;
   if (scrollSelected) $('paletteList').querySelector('.palette-item.selected')?.scrollIntoView?.({ block: 'nearest' });
 }
 
@@ -9664,7 +9691,7 @@ async function downloadAuthenticatedFile(url, fallbackName) {
     const res = await fetch(url, { credentials: 'same-origin' });
     if (!res.ok) {
       if (res.status === 401) return showAuthDialog();
-      throw new Error(`Download failed (HTTP ${res.status})`);
+      throw new Error(t('Download failed (HTTP {status})', { status: res.status }));
     }
     const blob = await res.blob();
     const match = /filename="?([^";\r\n]+)"?/i.exec(res.headers.get('content-disposition') || '');
@@ -9680,16 +9707,16 @@ async function downloadAuthenticatedFile(url, fallbackName) {
 function openTranscriptDialog(channel, ch) {
   const workspace = ch.workspace_id || state.workspaceId || 'default';
   const fields = [
-    ['timestamps', 'Timestamps', true], ['replies', 'Reply references', true],
-    ['system', 'System and status messages', true], ['attachments', 'Attachment references', true],
-    ...(!isTeammateSession() ? [['tools', 'Tool activity and command output', false]] : []),
-    ['usage', 'Token usage and costs', false],
+    ['timestamps', t('Timestamps'), true], ['replies', t('Reply references'), true],
+    ['system', t('System and status messages'), true], ['attachments', t('Attachment references'), true],
+    ...(!isTeammateSession() ? [['tools', t('Tool activity and command output'), false]] : []),
+    ['usage', t('Token usage and costs'), false],
   ];
   const privacy = [
-    ['redact', 'Redact recognised credentials', true],
-    ['anonymise', 'Anonymise participants and @mentions', false],
-    ['paths', 'Redact local file paths', false],
-    ['emails', 'Redact email addresses', false],
+    ['redact', t('Redact recognised credentials'), true],
+    ['anonymise', t('Anonymise participants and @mentions'), false],
+    ['paths', t('Redact local file paths'), false],
+    ['emails', t('Redact email addresses'), false],
   ];
   const checkboxes = items => items.map(([key, label, checked]) =>
     `<label class="check-row"><input type="checkbox" name="${key}" ${checked ? 'checked' : ''}> ${label}</label>`).join('');
@@ -9699,20 +9726,20 @@ function openTranscriptDialog(channel, ch) {
     return '/api/transcript?' + params;
   };
   const form = openTurnActionDialog({
-    title: 'Export transcript',
-    desc: '#' + channelLabel(channel) + ' · The whole room',
+    title: t('Export transcript'),
+    desc: t('#{room} · The whole room', { room: channelLabel(channel) }),
     bodyHtml: `<form class="turn-action-form transcript-form">
-      <div class="modal-desc" role="status">Counting messages…</div>
-      <fieldset><legend>Format</legend>
+      <div class="modal-desc" role="status">${t('Counting messages…')}</div>
+      <fieldset><legend>${t('Format')}</legend>
         <label class="check-row"><input type="radio" name="format" value="md" checked> Markdown (.md)</label>
         <label class="check-row"><input type="radio" name="format" value="json"> JSON (.json)</label>
       </fieldset>
-      <fieldset><legend>Include</legend>${checkboxes(fields)}</fieldset>
-      <fieldset><legend>Privacy</legend>${checkboxes(privacy)}</fieldset>
-      <div class="modal-desc" data-privacy-note role="note">Redaction can miss secrets. Review the file before sharing.</div>
+      <fieldset><legend>${t('Include')}</legend>${checkboxes(fields)}</fieldset>
+      <fieldset><legend>${t('Privacy')}</legend>${checkboxes(privacy)}</fieldset>
+      <div class="modal-desc" data-privacy-note role="note">${t('Redaction can miss secrets. Review the file before sharing.')}</div>
       <div class="form-actions">
-        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">Cancel</button>
-        <button type="submit" class="btn-primary btn-sm" disabled>Export transcript</button>
+        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">${t('Cancel')}</button>
+        <button type="submit" class="btn-primary btn-sm" disabled>${t('Export transcript')}</button>
       </div>
     </form>`,
     onSubmit: f => {
@@ -9730,11 +9757,11 @@ function openTranscriptDialog(channel, ch) {
   async function preview() {
     const version = ++request;
     submit.disabled = true;
-    setText(status, 'Counting messages…');
+    setText(status, t('Counting messages…'));
     try {
       const { message_count: messages, participant_count: people } = await api(url(form, 'preview'));
       if (version !== request || !form.isConnected) return;
-      setText(status, `${messages.toLocaleString()} message${messages === 1 ? '' : 's'} · ${people.toLocaleString()} participant${people === 1 ? '' : 's'}`);
+      setText(status, `${tn(messages, '{n} message', '{n} messages', { n: messages.toLocaleString(shownLocale) })} · ${tn(people, '{n} participant', '{n} participants', { n: people.toLocaleString(shownLocale) })}`);
       submit.disabled = false;
     } catch (err) {
       if (version === request) setText(status, err.message);
@@ -9746,8 +9773,7 @@ function openTranscriptDialog(channel, ch) {
     const disabled = !form.elements.namedItem('redact').checked;
     const tools = form.elements.namedItem('tools')?.checked;
     note.classList.toggle('privacy-warning', disabled || Boolean(tools));
-    setText(note, (disabled ? 'Credential redaction is off.' : 'Redaction can miss secrets.') +
-      (tools ? ' Tool output can contain sensitive data.' : '') + ' Review the file before sharing.');
+    setText(note, [disabled ? t('Credential redaction is off.') : t('Redaction can miss secrets.'), tools ? t('Tool output can contain sensitive data.') : '', t('Review the file before sharing.')].filter(Boolean).join(' '));
   });
   preview();
 }
@@ -9901,7 +9927,7 @@ async function createWorkspaceSnapshot() {
       state.settingsBackups = backups;
       if (state.settingsData) state.settingsData.backups = backups;
     }
-    showToast(`Backup created${created?.name ? `: ${created.name}` : ''}`, 'success', 3500);
+    showToast(created?.name ? t('Backup created: {name}', { name: created.name }) : t('Backup created'), 'success', 3500);
     return created;
   } catch (err) {
     showToast(err.message, 'error');
@@ -9948,6 +9974,7 @@ function bindSettingsDialog() {
     looks.closePane();
     $('settingsGeneralForm').reset();
   });
+  bindLanguageSelect($('languageSelect'), keepDrafts);
   delegate('settingsNav', { '[data-settings-tab]': (b) => { state.settingsTab = b.dataset.settingsTab; renderSettingsModal(); } });
   on('settingsTabDynamic', 'change', async (e) => {
     const compReadCb = e.target.closest('[data-toggle-computer-read-approval]');
@@ -9957,7 +9984,7 @@ function bindSettingsDialog() {
     const enToggle = e.target.closest('.settings-switch input');
     if (enToggle) {
       const lbl = enToggle.closest('.settings-switch')?.querySelector('span');
-      if (lbl) lbl.textContent = enToggle.checked ? 'On' : 'Off';
+      if (lbl) lbl.textContent = enToggle.checked ? t('On') : t('Off');
     }
   });
   on('settingsGeneralForm', 'submit', async (e) => {
@@ -9970,7 +9997,7 @@ function bindSettingsDialog() {
       updateDocumentTitle();
       renderSettingsModal();
       $('settingsGeneralForm').reset();
-      showToast('Saved', 'success');
+      showToast(t('Saved'), 'success');
     });
   });
   on('settingsTabDynamic', 'submit', async (e) => {
@@ -9988,7 +10015,7 @@ function bindSettingsDialog() {
         state.publicConfig.autoUpdateClis = Boolean(res.settings.autoUpdateClis);
         settingsCardSaved('[data-settings-autoupdate-form]');
         renderSettingsModal();
-        showToast(autoUpdateClis ? 'Automatic updates are on' : 'Automatic updates are off', 'success');
+        showToast(autoUpdateClis ? t('Automatic updates are on') : t('Automatic updates are off'), 'success');
       });
       return;
     }
@@ -10001,7 +10028,7 @@ function bindSettingsDialog() {
         state.publicConfig.defaultApprovalMode = res.settings.defaultApprovalMode;
         settingsCardSaved('[data-settings-safety-form]');
         renderSettingsModal();
-        showToast('Saved', 'success');
+        showToast(t('Saved'), 'success');
       });
       return;
     }
@@ -10023,7 +10050,7 @@ function bindSettingsDialog() {
         const res = await putJson('/api/webhooks', payload);
         state.settingsWebhook = res.webhook || res.config || res;
         settingsCardSaved('[data-settings-webhook-form]');
-        showToast(enabled ? 'Webhook alerts are on' : 'Saved. Webhook alerts are off.', 'success');
+        showToast(enabled ? t('Webhook alerts are on') : t('Saved. Webhook alerts are off.'), 'success');
       } catch (err) { state.webhookTestResult = { ok: false, message: err.message }; showToast(err.message, 'error'); }
       finally { state.webhookSaving = false; renderSettingsModal(); }
       return;
@@ -10039,7 +10066,7 @@ function bindSettingsDialog() {
         const res = await putJson('/api/bridges/telegram', payload);
         state.settingsTelegramBridge = res.bridge || res.config || res;
         settingsCardSaved('[data-settings-telegram-form]');
-        showToast(enabled ? 'The Telegram bot is on' : 'Saved. The Telegram bot is off.', 'success');
+        showToast(enabled ? t('The Telegram bot is on') : t('Saved. The Telegram bot is off.'), 'success');
       } catch (err) { state.telegramTestResult = { ok: false, message: err.message }; showToast(err.message, 'error'); }
       finally { state.telegramSaving = false; renderSettingsModal(); }
       return;
@@ -10050,7 +10077,7 @@ function bindSettingsDialog() {
       const handle = (inviteForm.querySelector('[name="handle"]')?.value || '').trim().replace(/^@+/, '');
       const display_name = (inviteForm.querySelector('[name="display_name"]')?.value || '').trim();
       const ttlRaw = inviteForm.querySelector('[name="ttl_hours"]')?.value ?? '';
-      if (!handle) { state.inviteError = 'Teammate handle is required.'; return renderSettingsModal(); }
+      if (!handle) { state.inviteError = t('Teammate handle is required.'); return renderSettingsModal(); }
       state.creatingInvite = true; state.inviteError = ''; renderSettingsModal();
       try {
         const res = await createInvite({ handle, ...(display_name ? { display_name } : {}), ttl_hours: ttlRaw === '' ? 0 : Number(ttlRaw) });
@@ -10059,9 +10086,9 @@ function bindSettingsDialog() {
         const fresh = await listInvites().catch(() => null);
         if (Array.isArray(fresh?.invites)) state.settingsInvites = fresh.invites;
         else if (res?.invite) state.settingsInvites = [res.invite, ...(state.settingsInvites || [])];
-        showToast(`Invite link created for @${res?.invite?.handle || handle}`, 'success', 3000);
+        showToast(t('Invite link created for @{name}', { name: res?.invite?.handle || handle }), 'success', 3000);
       } catch (err) {
-        state.inviteError = err?.message || 'Could not create invite';
+        state.inviteError = err?.message || t('Could not create invite');
         showToast(state.inviteError, 'error', 4000);
       } finally { state.creatingInvite = false; renderSettingsModal(); }
     }
@@ -10069,11 +10096,11 @@ function bindSettingsDialog() {
   delegate('settingsTabDynamic', {
     '[data-refresh-cli-models]': async (b) => {
       const pid = b.dataset.refreshCliModels;
-      b.disabled = true; b.textContent = 'Refreshing…';
+      b.disabled = true; b.textContent = t('Refreshing…');
       try {
         const res = await api(`/api/runner/providers/${encodeURIComponent(pid)}/models?refresh=true`);
         await loadSettingsData({ refreshProviders: true });
-        showToast(res.ok ? `Loaded ${res.models.length} live models from ${pid}` : res.error || 'Could not load models', res.ok ? 'success' : 'error');
+        showToast(res.ok ? tn(res.models.length, 'Loaded {n} live models from {name}', 'Loaded {n} live models from {name}', { name: pid }) : res.error || t('Could not load models'), res.ok ? 'success' : 'error');
       } catch (err) { showToast(err.message, 'error'); } finally { renderSettingsModal(); }
     },
     '[data-hub-check-update]': () => checkForAboutUpdates(),
@@ -10084,7 +10111,7 @@ function bindSettingsDialog() {
       state.updatingCliProvider = pid; renderSettingsModal();
       try {
         const res = await postJson(`/api/runner/providers/${encodeURIComponent(pid)}/update`, {});
-        showToast(res.summary || `${pid} update finished`, res.ok ? 'success' : 'error', 4500);
+        showToast(res.summary || t('{name} update finished', { name: pid }), res.ok ? 'success' : 'error', 4500);
         await loadSettingsData({ refreshProviders: true });
       } catch (err) { showToast(err.message, 'error', 4500); } finally { state.updatingCliProvider = null; renderSettingsModal(); }
     },
@@ -10093,14 +10120,14 @@ function bindSettingsDialog() {
       await togglePauseRunners(pause);
       renderSettingsModal();
       renderBoard();
-      showToast(pause ? 'All managed agents paused' : 'Managed agents resumed', pause ? 'info' : 'success');
+      showToast(pause ? t('All managed agents paused') : t('Managed agents resumed'), pause ? 'info' : 'success');
     }),
     '[data-settings-revoke-rule]': (b) => withToast(async () => {
       const id = b.dataset.settingsRevokeRule;
       await delJson(`/api/runner/rules/${encodeURIComponent(id)}`);
       state.settingsRules = (state.settingsRules || []).filter((r) => r.id !== id);
       renderSettingsModal();
-      showToast('Approval rule revoked', 'info');
+      showToast(t('Approval rule revoked'), 'info');
     }),
     '[data-settings-edit-agent]': (b) => { $('settingsDialog').close(); openAgentsModal(b.dataset.settingsEditAgent); },
     '[data-settings-restore-agent]': (b) => withToast(() => restoreExternalAgent(b.dataset.settingsRestoreAgent, b.dataset.channel || null)),
@@ -10111,9 +10138,9 @@ function bindSettingsDialog() {
     '[data-install-app]': () => installAsApp(),
     '[data-toggle-computer-use]': (b) => handleToggleComputerUse(b.dataset.toggleComputerUse === 'enable'),
     '[data-export-computer-audit]': () => handleExportComputerAudit(),
-    '[data-settings-test-telegram]': () => runSettingsTest('/api/bridges/telegram/test', 'telegramTesting', 'telegramTestResult', (res) => `Connected to Telegram bot${res?.bot?.username ? ` @${res.bot.username}` : ''}.`, 'Telegram test failed.'),
-    '[data-settings-test-webhook]': () => runSettingsTest('/api/webhooks/test', 'webhookTesting', 'webhookTestResult', () => 'Test webhook delivered cleanly.', 'Webhook test failed.'),
-    '[data-settings-create-backup]': async (b) => { b.disabled = true; b.textContent = 'Creating…'; await createWorkspaceSnapshot(); },
+    '[data-settings-test-telegram]': () => runSettingsTest('/api/bridges/telegram/test', 'telegramTesting', 'telegramTestResult', (res) => res?.bot?.username ? t('Connected to Telegram bot @{name}.', { name: res.bot.username }) : t('Connected to Telegram bot.'), t('Telegram test failed.')),
+    '[data-settings-test-webhook]': () => runSettingsTest('/api/webhooks/test', 'webhookTesting', 'webhookTestResult', () => t('Test webhook delivered cleanly.'), t('Webhook test failed.')),
+    '[data-settings-create-backup]': async (b) => { b.disabled = true; b.textContent = t('Creating…'); await createWorkspaceSnapshot(); },
     '[data-settings-export]': (b) => triggerExport(b.dataset.settingsExport),
     '[data-export-audit-jsonl]': () => exportAuditLogJsonl(),
     '[data-toggle-chatgpt-origins]': () => toggleChatGPTOrigins(),
@@ -10127,8 +10154,8 @@ function bindSettingsDialog() {
     '[data-remote-pair-qr]': () => handleGeneratePairQr(),
     '[data-dismiss-pair-qr]': () => { state.remotePairCode = null; renderSettingsModal(); },
     '[data-webpush-action]': (b) => handleWebPushAction(b.dataset.webpushAction),
-    '[data-copy-remote-text]': (b) => copyToClipboard(b.dataset.copyRemoteText, b.dataset.copyLabel || 'Copied'),
-    '[data-copy-invite-link]': (b) => copyToClipboard(b.dataset.copyInviteLink, 'Invite link copied'),
+    '[data-copy-remote-text]': (b) => copyToClipboard(b.dataset.copyRemoteText, b.dataset.copyLabel || t('Copied')),
+    '[data-copy-invite-link]': (b) => copyToClipboard(b.dataset.copyInviteLink, t('Invite link copied')),
     '[data-dismiss-invite-link]': () => { state.createdInvite = null; renderSettingsModal(); },
     '[data-revoke-invite]': async (b) => {
       const id = b.dataset.revokeInvite;
@@ -10137,10 +10164,10 @@ function bindSettingsDialog() {
         const res = await revokeInvite(id);
         if (res?.invite) state.settingsInvites = (state.settingsInvites || []).map((inv) => String(inv.id) === String(id) ? { ...inv, ...res.invite } : inv);
         else { const fresh = await listInvites().catch(() => null); if (Array.isArray(fresh?.invites)) state.settingsInvites = fresh.invites; }
-        showToast('Teammate invite revoked', 'info', 2600);
+        showToast(t('Teammate invite revoked'), 'info', 2600);
         renderSettingsModal();
       } catch (err) {
-        showToast(err?.message || 'Could not revoke invite', 'error');
+        showToast(err?.message || t('Could not revoke invite'), 'error');
         if (b.isConnected) b.disabled = false;
       }
     },
@@ -10159,7 +10186,7 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-followup-now]': (b) => withBtnBusy(b, null, () => withToast(() => updateQueuedTurn(b.dataset.followupAgent, b.dataset.followupNow, { mode: 'steer' }))),
     '[data-followup-remove]': (b) => withBtnBusy(b, null, () => withToast(() => removeQueuedTurn(b.dataset.followupAgent, b.dataset.followupRemove))),
     '[data-wake-agent]': (b) => wakeAgentNow(b.dataset.wakeAgent, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b }),
-    '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', 'Code block copied'),
+    '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', t('Code block copied')),
     '[data-copy-msg]': (b) => copyMsg(Number(b.dataset.copyMsg)),
     // Someone who unfolds code at the end of the chat wants to read on from there, not from the new end.
     ...replyHandlers(() => { syncChatScroll($('viewChat'), false); syncSplitScroll($('splitPaneBody'), false); }),
@@ -10174,7 +10201,7 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-pick-compare-winner]': (b) => handlePickCompareWinner(b.dataset.pickCompareWinner, Number(b.dataset.compareRoot || getRootSeq() || 0)),
     '[data-open-file]': (b, e) => openFile(b.dataset.openFile, e),
     '[data-download-attachment]': (b) => downloadAttachment(b.dataset.downloadAttachment, b.dataset.downloadName || 'attachment'),
-    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
+    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, t('Copied {text}', { text: b.dataset.copyText })),
     '[data-react-seq]': (b) => withToast(async () => {
       await postJson(`/api/messages/${b.dataset.reactSeq}/reactions`, { agent: state.currentSender, reaction: b.dataset.reaction });
       if (b.dataset.reaction === 'ack') loadNeedsYou();
@@ -10208,7 +10235,7 @@ function bindEvents() {
     scope: (channel) => ({ workspace: state.workspaceId, channel: channel || composerChannel(), repo: activeGitRepo() || undefined }),
     readInDrawer: (pull, where) => {
       if (state.uiMode === 'simple') return false;
-      state.diffPull = { number: pull.number, ref: pull.ref, route: `${pull.branch} into ${pull.base}`, channel: where.channel, where: Object.fromEntries(Object.entries(where).filter(([, v]) => v)) };
+      state.diffPull = { number: pull.number, ref: pull.ref, route: t('{branch} into {base}', { branch: pull.branch, base: pull.base }), channel: where.channel, where: Object.fromEntries(Object.entries(where).filter(([, v]) => v)) };
       openDiffDrawer({ scope: 'pull' });
       return true;
     },
@@ -10245,8 +10272,8 @@ function bindEvents() {
       resetHtmlCache('channelList');
     }
   }, true);
-  on(window, 'transcript-saved', () => showToast('Transcript saved to Downloads', 'success'));
-  on(window, 'transcript-failed', () => showToast('Could not save transcript to Downloads', 'error'));
+  on(window, 'transcript-saved', () => showToast(t('Transcript saved to Downloads'), 'success'));
+  on(window, 'transcript-failed', () => showToast(t('Could not save transcript to Downloads'), 'error'));
   bindChannelMenu($('channelList'), {
     getChannel: (name) => state.channels.find((c) => c.name === name),
     getUnread: (name) => state.unreadByChannel[name] || 0,
@@ -10257,7 +10284,7 @@ function bindEvents() {
       markChannelRead(name);
       if (state.channel === name) { state.unreadDividerSeq = null; renderMessages({ stickToBottom: false }); }
       renderChannels();
-      showToast(`Marked #${channelLabel(name)} as read`, 'info', 1800);
+      showToast(t('Marked #{room} as read', { room: channelLabel(name) }), 'info', 1800);
     },
     onStartSubthread: (name) => openNewChannelForm({ kind: 'temp', parentChannel: name }),
     onMergeBack: (name) => openMergeBackDialog(name),
@@ -10269,7 +10296,7 @@ function bindEvents() {
         await refreshChannels();
         renderChannels();
         updateHeader();
-        showToast(nextKind === 'main' ? `#${channelLabel(name)} is now a main room` : `#${channelLabel(name)} is now a sub-thread`, 'success');
+        showToast(nextKind === 'main' ? t('#{room} is now a main room', { room: channelLabel(name) }) : t('#{room} is now a sub-thread', { room: channelLabel(name) }), 'success');
       });
     },
     onToggleMute(name) {
@@ -10277,7 +10304,7 @@ function bindEvents() {
       const muted = isChannelMuted(state.mutedChannels, name, state.workspaceId);
       renderChannels();
       updateDocumentTitle();
-      showToast(muted ? `Muted #${channelLabel(name)} (direct @mentions still notify)` : `Unmuted #${channelLabel(name)}`, 'info', 2400);
+      showToast(muted ? t('Muted #{room} (direct @mentions still notify)', { room: channelLabel(name) }) : t('Unmuted #{room}', { room: channelLabel(name) }), 'info', 2400);
     },
     onEditTopic: (name) => openChannelDialog(name, 'topic'),
     onToggleArchive: async (name, ch) => {
@@ -10287,7 +10314,7 @@ function bindEvents() {
           await refreshChannels();
           renderChannels();
           updateHeader();
-          showToast(`#${channelLabel(name)} is active again`, 'success');
+          showToast(t('#{room} is active again', { room: channelLabel(name) }), 'success');
         });
       } else {
         openChannelDialog(name);
@@ -10295,7 +10322,7 @@ function bindEvents() {
       }
     },
     onExport: openTranscriptDialog,
-    onCopyName: (name) => { const lbl = channelLabel(name); copyToClipboard(`#${lbl}`, `Copied #${lbl}`); },
+    onCopyName: (name) => { const lbl = channelLabel(name); copyToClipboard(`#${lbl}`, t('Copied #{room}', { room: lbl })); },
     onSettings: openChannelDialog,
     onDelete: (name) => { openChannelDialog(name); if (chDlg.name === name && $('channelDialog').open) showChannelConfirm('delete'); },
   });
@@ -10316,7 +10343,7 @@ function bindEvents() {
   setInterval(lookForDailyUpdate, 3_600_000);
   onClick('copyDiagBtn', async () => {
     const info = state.aboutInfo || (await loadAboutInfo({ allowHealthFallback: false })) || { version: state.serverVersion };
-    await copyToClipboard(buildAboutDiagnosticsMarkdown(info), 'Sanitized diagnostics copied');
+    await copyToClipboard(buildAboutDiagnosticsMarkdown(info), t('Sanitized diagnostics copied'));
   });
   onClick('aboutOpenUsageBtn', () => openUsageDialog());
   onClick('agentsSpendBadge', () => openUsageDialog());
@@ -10377,7 +10404,7 @@ function bindEvents() {
         await refreshChannels();
         renderChannels();
         updateHeader();
-        showToast(`#${channelLabel(name)} is now a main room`, 'success');
+        showToast(t('#{room} is now a main room', { room: channelLabel(name) }), 'success');
       });
     },
   });
@@ -10401,7 +10428,7 @@ function bindEvents() {
       setHidden('newChannelForm', true);
       await loadOverview();
       await selectChannel(res.channel.name);
-      showToast(`Created #${channelLabel(res.channel)}`, 'success');
+      showToast(t('Created #{room}', { room: channelLabel(res.channel) }), 'success');
     });
   });
 
@@ -10495,7 +10522,7 @@ function bindEvents() {
     const seq = shotBtn.dataset.viewScreenshot;
     const src = shotBtn.querySelector('img').src;
     const img = new Image();
-    img.alt = shotBtn.querySelector('img')?.alt || `Screenshot #${seq}`;
+    img.alt = shotBtn.querySelector('img')?.alt || t('Screenshot #{seq}', { seq });
     img.src = src;
     $('fullScreenshot').replaceChildren(img);
     $('downloadScreenshot').href = src;
@@ -10571,8 +10598,8 @@ function bindEvents() {
 
   function syncNotifyToggleBtn() {
     const onState = isDesktopNotifyEnabled() && typeof Notification !== 'undefined' && Notification.permission === 'granted';
-    $('notifyToggleBtn').setAttribute('aria-label', onState ? 'Turn off desktop notifications' : 'Turn on desktop notifications');
-    setText('notifyLabelText', onState ? 'Turn Off' : 'Turn On');
+    $('notifyToggleBtn').setAttribute('aria-label', onState ? t('Turn off desktop notifications') : t('Turn on desktop notifications'));
+    setText('notifyLabelText', onState ? t('Turn Off') : t('Turn On'));
   }
   syncNotifyToggleBtn();
   onClick('notifyToggleBtn', async () => { const res = await toggleDesktopNotifications(); syncNotifyToggleBtn(); showToast(res.message, res.enabled ? 'success' : 'info'); });
@@ -10698,7 +10725,7 @@ function bindEvents() {
     if (!msg) return;
     menuFeed = b.closest('#splitPaneBody') ? 'splitPaneBody' : 'messageList';
     messageMenu.el.innerHTML = renderMessageMenu(msg, state, opts);
-    messageMenu.open(b, `Actions for message #${msg.seq}`, { alignEnd: true });
+    messageMenu.open(b, t('Actions for message #{seq}', { seq: msg.seq }), { alignEnd: true });
   };
 
   const messageRoutes = {
@@ -10722,7 +10749,7 @@ function bindEvents() {
     '[data-switch-ch]': (b) => selectChannel(b.dataset.switchCh, { resetPinned: false }),
     '[data-jump-seq]': (b) => jumpToMessage(Number(b.dataset.jumpSeq)),
     '[data-open-thread]': (b) => openThread(Number(b.dataset.openThread)),
-    '[data-reply-seq]': (b) => { state.replyTo = Number(b.dataset.replySeq); setText('replyText', `Replying to #${state.replyTo} (@${b.dataset.replySender})`); setHidden('replyBanner', false); $('msgInput').focus(); },
+    '[data-reply-seq]': (b) => { state.replyTo = Number(b.dataset.replySeq); setText('replyText', t('Replying to #{seq} (@{name})', { seq: state.replyTo, name: b.dataset.replySender })); setHidden('replyBanner', false); $('msgInput').focus(); },
     '[data-remember-seq]': (b) => { const m = findLoadedMessageBySeq(b.dataset.rememberSeq); if (m) openMemoryDialog({ content: m.body.slice(0, 1500), seq: m.seq, channel: m.channel }); },
     '[data-rewind-seq]': (b) => openRewindDialog(Number(b.dataset.rewindSeq), b.dataset.checkpointRef || ''),
     '[data-quick-handoff-seq]': (b) => openHandoffDialog({
@@ -10735,7 +10762,7 @@ function bindEvents() {
     '[data-pin-seq]': (b) => withToast(async () => {
       const nextPin = b.dataset.pinned !== 'true';
       await postJson(`/api/messages/${b.dataset.pinSeq}/pin`, { pinned: nextPin });
-      showToast(nextPin ? 'Message pinned' : 'Message unpinned', 'success', 2000);
+      showToast(nextPin ? t('Message pinned') : t('Message unpinned'), 'success', 2000);
     }),
     '[data-start-edit]': (b) => {
       const seq = Number(b.dataset.startEdit);
@@ -10761,12 +10788,12 @@ function bindEvents() {
       if (!ta) return;
       await patchJson(`/api/messages/${seq}`, { body: ta.value });
       endEdit();
-      showToast(`Updated #${seq}`, 'success', 2000);
+      showToast(t('Updated #{seq}', { seq }), 'success', 2000);
     }),
     '[data-delete-seq]': (b) => armDestructiveButton(b) && withToast(async () => {
       const seq = Number(b.dataset.deleteSeq);
       await delJson(`/api/messages/${seq}`);
-      showToast(`Deleted #${seq}`, 'info', 2000);
+      showToast(t('Deleted #{seq}', { seq }), 'info', 2000);
     }),
   };
   delegate('messageList', messageRoutes);
@@ -10802,7 +10829,7 @@ function bindEvents() {
     e.preventDefault();
     if (sendingThread) return;
     const draft = screenshotDrafts.thread;
-    if (draft?.items.some((i) => !i.url)) return showToast('Wait for the image previews before sending.', 'info');
+    if (draft?.items.some((i) => !i.url)) return showToast(t('Wait for the image previews before sending.'), 'info');
     const submittedText = $('threadReplyInput').value;
     const body = submittedText.trim();
     if ((!body && !draft) || !state.threadData) return;
@@ -10811,8 +10838,8 @@ function bindEvents() {
     try {
       const handoff = parseHandoffSlashCommand(body);
       if (handoff) {
-        if (isTeammateSession()) return showToast('Only the owner can use /handoff.', 'info');
-        if (handoff.error || draft) return showToast(handoff.error || 'Remove images before handing off a thread.', 'error');
+        if (isTeammateSession()) return showToast(t('Only the owner can use /handoff.'), 'info');
+        if (handoff.error || draft) return showToast(handoff.error || t('Remove images before handing off a thread.'), 'error');
         if (!await executeThreadHandoff(handoff, { channel: root.channel, reply_to: root.seq })) return;
       } else {
         await api('/api/messages', {
@@ -10920,12 +10947,12 @@ function bindEvents() {
         if (!val) {
           await delJson(`/api/channels/${encodeURIComponent(ch)}/worktree`);
           delete state.channelWorktrees[ch];
-          showToast(`#${channelLabel(ch)} now uses the main working folder`, 'info', 2200);
+          showToast(t('#{room} now uses the main working folder', { room: channelLabel(ch) }), 'info', 2200);
         } else {
           const wt = (state.worktrees || []).find((w) => String(w.id || w.slug || w.branch) === val);
           await putJson(`/api/channels/${encodeURIComponent(ch)}/worktree`, { workspace_id: state.workspaceId, worktree_id: val, worktree_path: wt?.path || '', branch: wt?.branch || '' });
           state.channelWorktrees[ch] = { worktree_id: val, worktree_path: wt?.path || '', branch: wt?.branch || val };
-          showToast(`#${channelLabel(ch)} now works in ${wt?.branch || val}`, 'success', 2200);
+          showToast(t('#{room} now works in {branch}', { room: channelLabel(ch), branch: wt?.branch || val }), 'success', 2200);
         }
         await loadGitStatus();
         renderChannels();
@@ -10940,10 +10967,10 @@ function bindEvents() {
     const val = fieldSel.value;
     if (field === 'approvalMode' && val === 'yolo') {
       repaintKitchenBar();
-      showToast(`Confirm timed full auto for @${chefId} in the agent dialog.`, 'info', 4000);
+      showToast(t('Confirm timed full auto for @{name} in the agent dialog.', { name: chefId }), 'info', 4000);
       return openAgentsModal(chefId);
     }
-    await withToast(async () => { await patchManagedAgent(chefId, { [field]: val }); showToast(`@${chefId} · ${field} updated`, 'success', 2200); });
+    await withToast(async () => { await patchManagedAgent(chefId, { [field]: val }); showToast(t('@{name} · {field} updated', { name: chefId, field }), 'success', 2200); });
     repaintKitchenBar(fieldSel);
   });
   delegate('kitchenBar', {
@@ -10955,26 +10982,26 @@ function bindEvents() {
     '[data-inspect-agent]': (b) => openKitchenInspector(b.dataset.inspectAgent),
     '[data-toggle-plan-mode]': (b) => {
       const next = togglePlanMode(b.dataset.togglePlanMode, composerChannel());
-      showToast(next ? 'Plan mode (read-only) enabled for this room' : 'Build mode enabled for this room', 'info', 2000);
+      showToast(next ? t('Plan mode (read-only) enabled for this room') : t('Build mode enabled for this room'), 'info', 2000);
       repaintKitchenBar(b);
     },
     '[data-context-agent]': (b) => openContextDetails(b.dataset.contextAgent),
-    '[data-kitchen-reset]': (b) => withToast(async () => { await resetManagedAgent(b.dataset.kitchenReset, composerChannel()); showToast(`@${b.dataset.kitchenReset} will start a fresh session`, 'success'); }),
+    '[data-kitchen-reset]': (b) => withToast(async () => { await resetManagedAgent(b.dataset.kitchenReset, composerChannel()); showToast(t('@{name} will start a fresh session', { name: b.dataset.kitchenReset }), 'success'); }),
   });
 
   // Agent Kitchen Inspector Drawer
   delegate('kitchenBody', {
     '[data-open-file]': (b, e) => openFile(b.dataset.openFile, e),
-    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, 'Copied'),
+    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, t('Copied')),
     '[data-insert-mention]': (b) => { switchView('chat'); appendParticipantMention(b.dataset.insertMention); },
     '[data-config-agent]': (b) => openAgentsModal(b.dataset.configAgent),
     '[data-remove-agent-channel]': (b) => armDestructiveButton(b) && withToast(() => removeExternalAgent(b.dataset.removeAgentChannel, b.dataset.channel || null)),
     '[data-restore-agent-channel]': (b) => withToast(() => restoreExternalAgent(b.dataset.restoreAgentChannel, b.dataset.channel || null)),
     '[data-remove-agent]': (b) => armDestructiveButton(b) && withToast(() => removeExternalAgent(b.dataset.removeAgent, null)),
     '[data-restore-agent]': (b) => withToast(() => restoreExternalAgent(b.dataset.restoreAgent, null)),
-    '[data-kitchen-reset]': (b) => withToast(async () => { await resetManagedAgent(b.dataset.kitchenReset, composerChannel()); showToast(`@${b.dataset.kitchenReset} will start a fresh session`, 'success'); openKitchenInspector(b.dataset.kitchenReset); }),
-    '[data-kitchen-stop]': (b) => withToast(async () => { await interruptManagedAgent(b.dataset.kitchenStop); showToast(`Interrupting @${b.dataset.kitchenStop}…`, 'info'); }),
-    '[data-enable-user-mcp]': (b) => withBtnBusy(b, async () => { const aid = b.dataset.enableUserMcp; await patchManagedAgent(aid, { inheritUserMcp: true }); showToast(`@${aid} now loads your own MCP servers too`, 'success', 2600); await openKitchenInspector(aid); }),
+    '[data-kitchen-reset]': (b) => withToast(async () => { await resetManagedAgent(b.dataset.kitchenReset, composerChannel()); showToast(t('@{name} will start a fresh session', { name: b.dataset.kitchenReset }), 'success'); openKitchenInspector(b.dataset.kitchenReset); }),
+    '[data-kitchen-stop]': (b) => withToast(async () => { await interruptManagedAgent(b.dataset.kitchenStop); showToast(t('Interrupting @{name}…', { name: b.dataset.kitchenStop }), 'info'); }),
+    '[data-enable-user-mcp]': (b) => withBtnBusy(b, async () => { const aid = b.dataset.enableUserMcp; await patchManagedAgent(aid, { inheritUserMcp: true }); showToast(t('@{name} now loads your own MCP servers too', { name: aid }), 'success', 2600); await openKitchenInspector(aid); }),
     '[data-inspector-retry-run]': (b) => withBtnBusy(b, async () => { await retryFailedRun(b.dataset.inspectorRetryRun); if (state.inspectedAgentId) openKitchenInspector(state.inspectedAgentId); }),
     '[data-view-run-diff]': async (b) => {
       const id = b.dataset.viewRunDiff;
@@ -10988,12 +11015,13 @@ function bindEvents() {
     },
     '[data-revert-blocked]': (b) => showToast(b.dataset.revertBlocked, 'info', 6000),
     '[data-revert-run-diff]': (b) => {
-      const keepsNew = state.inspectedData.diff?.files?.some((f) => f.untracked) ? ' New files stay.' : '';
-      if (!window.confirm(`Undo what changed in these files while this run was working?${keepsNew} If the same lines were changed again since, nothing is undone.`)) return;
+      const keepsNew = state.inspectedData.diff?.files?.some((f) => f.untracked);
+      if (!window.confirm(keepsNew ? t('Undo what changed in these files while this run was working? New files stay. If the same lines were changed again since, nothing is undone.')
+        : t('Undo what changed in these files while this run was working? If the same lines were changed again since, nothing is undone.'))) return;
       return withBtnBusy(b, async () => {
         const res = await postJson(`/api/runner/runs/${encodeURIComponent(b.dataset.revertRunDiff)}/revert`, { confirm: true });
         if (res.diff) state.inspectedData.diff = res.diff;
-        showToast('Undid the changes in this diff', 'success', 2600);
+        showToast(t('Undid the changes in this diff'), 'success', 2600);
         renderKitchenInspectorUI();
       });
     },
@@ -11012,12 +11040,12 @@ function bindEvents() {
       const id = b.dataset.deleteRule;
       await delJson(`/api/runner/rules/${encodeURIComponent(id)}`);
       state.inspectedData.rules = (state.inspectedData.rules || []).filter((r) => r.id !== id);
-      showToast('Approval rule revoked', 'info', 2200);
+      showToast(t('Approval rule revoked'), 'info', 2200);
       renderKitchenInspectorUI();
     }),
     '[data-board-claim-status]': (b) => withToast(async () => {
       await postJson('/api/claims/release', { scope_key: b.dataset.key, status: b.dataset.boardClaimStatus });
-      showToast(`Scope marked ${b.dataset.boardClaimStatus}`, 'success');
+      showToast(b.dataset.boardClaimStatus === 'blocked' ? t('Scope marked blocked') : t('Scope marked done'), 'success');
       if (state.inspectedAgentId) openKitchenInspector(state.inspectedAgentId);
     }),
   });
@@ -11032,19 +11060,19 @@ function bindEvents() {
     await withToast(async () => {
       await postJson(`/api/runner/agents/${encodeURIComponent(id)}/memory`, { content, scope: 'private' });
       input.value = '';
-      showToast(`Saved note for @${id}`, 'success');
+      showToast(t('Saved note for @{name}', { name: id }), 'success');
       openKitchenInspector(id);
     });
   });
 
   // Command Board interactions
   delegate('viewBoard', {
-    '[data-board-pause]': () => withToast(async () => { await togglePauseRunners(true); showToast('All agents paused. Queued messages are kept.', 'info'); renderBoard(); }),
-    '[data-board-resume]': () => withToast(async () => { await togglePauseRunners(false); showToast('Agents resumed', 'success'); renderBoard(); }),
+    '[data-board-pause]': () => withToast(async () => { await togglePauseRunners(true); showToast(t('All agents paused. Queued messages are kept.'), 'info'); renderBoard(); }),
+    '[data-board-resume]': () => withToast(async () => { await togglePauseRunners(false); showToast(t('Agents resumed'), 'success'); renderBoard(); }),
     '[data-open-agents]': () => openAgentsModal(),
     '[data-inspect-agent]': (b) => openKitchenInspector(b.dataset.inspectAgent),
     '[data-board-jump-approval]': (b) => jumpToApprovalById(b.dataset.boardJumpApproval),
-    '[data-kitchen-stop]': (b) => withToast(async () => { await interruptManagedAgent(b.dataset.kitchenStop); showToast(`Interrupting @${b.dataset.kitchenStop}…`, 'info'); }),
+    '[data-kitchen-stop]': (b) => withToast(async () => { await interruptManagedAgent(b.dataset.kitchenStop); showToast(t('Interrupting @{name}…', { name: b.dataset.kitchenStop }), 'info'); }),
     '[data-board-ping]': (b) => { switchView('chat'); appendParticipantMention(b.dataset.boardPing); },
     '[data-board-go-chat]': (b) => selectChannel(b.dataset.boardGoChat),
     '[data-board-jump-msg]': async (b) => {
@@ -11062,7 +11090,7 @@ function bindEvents() {
       const prev = state.boardMessages.find((m) => m.seq === seq);
       const result = await postJson(`/api/messages/${seq}/reactions`, { agent: state.currentSender, reaction, add_only: true });
       if (workspace !== state.workspaceId) return;
-      showToast(reaction === 'done' ? `Marked handoff #${seq} done` : `Acknowledged #${seq}`, 'success', 1800);
+      showToast(reaction === 'done' ? t('Marked handoff #{seq} done', { seq }) : t('Acknowledged #{seq}', { seq }), 'success', 1800);
       if (prev && state.boardMessages.find((m) => m.seq === seq) !== prev) return;
       if (result.message?.seq === seq) {
         const bi = state.boardMessages.findIndex((m) => m.seq === seq);
@@ -11074,7 +11102,7 @@ function bindEvents() {
     }),
     '[data-board-claim-status]': (b) => withToast(async () => {
       await postJson('/api/claims/release', { scope_key: b.dataset.key, status: b.dataset.boardClaimStatus });
-      showToast(`Scope marked ${b.dataset.boardClaimStatus}`, 'success');
+      showToast(b.dataset.boardClaimStatus === 'blocked' ? t('Scope marked blocked') : t('Scope marked done'), 'success');
       await Promise.all([loadBoardData(), loadOverview()]);
     }),
     '[data-board-toggle-job-form]': (b) => { state.boardJobFormOpen = b.dataset.boardToggleJobForm === '1'; renderBoard(); },
@@ -11091,10 +11119,10 @@ function bindEvents() {
       if (act === 'delete') {
         await delJson(`/api/runner/jobs/${encodeURIComponent(jid)}`);
         if (state.boardJobLogsId === jid) state.boardJobLogsId = state.boardJobLogs = null;
-        showToast('Background job deleted', 'info');
+        showToast(t('Background job deleted'), 'info');
       } else {
         await postJson(`/api/runner/jobs/${encodeURIComponent(jid)}/${encodeURIComponent(act)}`, {});
-        showToast(`Job ${act} requested`, 'success');
+        showToast({ start: t('Job start requested'), stop: t('Job stop requested'), restart: t('Job restart requested') }[act], 'success');
       }
       await loadBoardData();
     }),
@@ -11120,7 +11148,7 @@ function bindEvents() {
         start: form.querySelector('[name="start"]')?.checked === true,
       });
       state.boardJobFormOpen = false;
-      showToast('Background job created', 'success');
+      showToast(t('Background job created'), 'success');
       await loadBoardData();
     });
   });
@@ -11130,7 +11158,7 @@ function bindEvents() {
     if (e.button === 0 && document.activeElement === $('msgInput') && e.target.closest('#notifyBar button, .composer-editor-shell button') && window.matchMedia('(max-width: 780px) and (max-height: 440px)').matches) e.preventDefault();
   });
   const notifyBarActions = (boxId, refresh) => ({
-    '[data-resume-agents]': () => withToast(async () => { await togglePauseRunners(false); showToast('Agents resumed', 'success'); await loadChannelMembers(); refresh(); $(boxId)?.focus(); }),
+    '[data-resume-agents]': () => withToast(async () => { await togglePauseRunners(false); showToast(t('Agents resumed'), 'success'); await loadChannelMembers(); refresh(); $(boxId)?.focus(); }),
     '[data-add-agent]': async (b) => { await setChannelMember(b.dataset.addAgent, 'add', b.dataset.addChannel || composerChannel(), { triggerBtn: b }); refresh(); $(boxId)?.focus(); },
     '[data-open-room-roster]': (b) => openRoomRoster({ expandAdd: b.dataset.openRoomRoster === 'add' }),
     '[data-toggle-later]': () => {
@@ -11199,14 +11227,14 @@ function bindEvents() {
       rosterMenu.el.innerHTML = renderRosterMenu(entry, {
         roomLabel: buckets.roomScoped ? channelLabel(ch) : '', autoWakeOff: state.reachability?.auto_wake_enabled === false, uiMode: state.uiMode,
       });
-      rosterMenu.open(b, `Actions for @${id}`, { alignEnd: true });
+      rosterMenu.open(b, t('Actions for @{name}', { name: id }), { alignEnd: true });
     },
     '[data-manage-invites]': () => openSettingsDialog('connections'),
     '[data-config-agent]': (b) => openAgentsModal(b.dataset.configAgent),
     '[data-set-autowake]': async (b) => {
       const id = b.dataset.setAutowake, on = b.dataset.on === '1';
       if (await updateAutoWakeConfig({ per_agent: { ...(state.autoWakePerAgent || {}), [id]: on } })) {
-        showToast(on ? `@${id} wakes when it is @mentioned` : `@${id} no longer wakes on @mention`, 'info', 2600);
+        showToast(on ? t('@{name} wakes when it is @mentioned', { name: id }) : t('@{name} no longer wakes on @mention', { name: id }), 'info', 2600);
       }
     },
     '#rosterAddSection > summary': () => { const d = $('rosterAddSection'); if (d) { state.rosterAddSectionOpen = !d.open; resetHtmlCache('rosterList'); } },
@@ -11220,14 +11248,14 @@ function bindEvents() {
         const r = reachById.get(String(a.id).toLowerCase());
         return (!r || (r.state !== 'listening' && r.state !== 'push')) && (!a.status || a.status === 'offline');
       });
-      if (!ghosts.length) return showToast('No offline agents to remove.', 'info', 2200);
-      const names = ghosts.slice(0, 6).map((a) => `@${a.id}`).join(', ') + (ghosts.length > 6 ? ` +${ghosts.length - 6} more` : '');
-      if (!window.confirm(`Remove ${plural(ghosts.length, 'offline agent')} from Utazora? ${names}\n\nYou can restore them from “You and retired agents”.`)) return;
+      if (!ghosts.length) return showToast(t('No offline agents to remove.'), 'info', 2200);
+      const names = ghosts.slice(0, 6).map((a) => `@${a.id}`).join(', ') + (ghosts.length > 6 ? ` ${t('+{n} more', { n: ghosts.length - 6 })}` : '');
+      if (!window.confirm(`${tn(ghosts.length, 'Remove {n} offline agent from Utazora? {names}', 'Remove {n} offline agents from Utazora? {names}', { names })}\n\n${t('You can restore them from “You and retired agents”.')}`)) return;
       await withBtnBusy(b, async () => {
         for (const g of ghosts) await delJson(`/api/agents/${encodeURIComponent(g.id)}`);
         await loadOverview();
         await loadReachability().catch(() => {});
-        showToast(`Removed ${plural(ghosts.length, 'offline agent')} from Utazora`, 'success', 2800);
+        showToast(tn(ghosts.length, 'Removed {n} offline agent from Utazora', 'Removed {n} offline agents from Utazora'), 'success', 2800);
       });
     },
     '[data-kick-agent]': (b) => setChannelMember(b.dataset.kickAgent, 'kick', composerChannel(), { triggerBtn: b }),
@@ -11284,7 +11312,7 @@ function bindEvents() {
       if (chef) {
         e.preventDefault();
         const next = togglePlanMode(chef.config.id, composerChannel());
-        showToast(next ? 'Plan mode (read-only)' : 'Build mode', 'info', 1600);
+        showToast(next ? t('Plan mode (read-only)') : t('Build mode'), 'info', 1600);
         return repaintKitchenBar();
       }
     }
@@ -11321,7 +11349,7 @@ function bindEvents() {
       $('newWorktreeForm').reset();
       setHidden('newWorktreeForm', true);
       state.worktreeConflict = null;
-      showToast(`Worktree created for @${agent} (${slug})`, 'success');
+      showToast(t('Worktree created for @{name} ({slug})', { name: agent, slug }), 'success');
       await loadWorktrees();
     });
   });
@@ -11351,14 +11379,14 @@ function bindEvents() {
       }),
     });
     if (res.status === 409 && res.data?.conflict) {
-      const overlaps = res.data.overlapping_paths?.length ? ` (overlap: ${res.data.overlapping_paths.join(', ')})` : '';
-      setText('claimConflictText', `${res.data.message || 'Scope is already claimed by another agent.'}${overlaps}`);
+      const overlaps = res.data.overlapping_paths?.length ? ` (${t('overlap: {paths}', { paths: res.data.overlapping_paths.join(', ') })})` : '';
+      setText('claimConflictText', `${res.data.message || t('Scope is already claimed by another agent.')}${overlaps}`);
       return setHidden('claimConflictBanner', false);
     }
     for (const id of ['claimTargetInput', 'claimSummaryInput', 'claimTtlInput', 'claimPathsInput', 'claimDependsInput']) if ($(id)) $(id).value = '';
     setHidden('claimConflictBanner', true);
     setHidden('newClaimForm', true);
-    showToast('Scope claimed', 'success');
+    showToast(t('Scope claimed'), 'success');
     await Promise.all([loadClaims(), loadOverview()]);
   }
   on('newClaimForm', 'submit', (e) => { e.preventDefault(); withToast(() => submitClaim(false)); });
@@ -11368,7 +11396,7 @@ function bindEvents() {
     '[data-run-claim-worktree]': (b) => handleRunClaimWorktree(b.dataset.runClaimWorktree),
     '[data-renew-claim]': (b) => renewClaimLease(b.dataset.renewClaim, b),
     '[data-claim-status]': (b) => moveClaimStatus(b.dataset.key, b.dataset.claimStatus),
-    '[data-delete-claim]': (b) => armDestructiveButton(b) && withToast(async () => { await delJson(`/api/claims/${b.dataset.deleteClaim}`); showToast('Scope deleted', 'info'); await Promise.all([loadClaims(), loadOverview()]); }),
+    '[data-delete-claim]': (b) => armDestructiveButton(b) && withToast(async () => { await delJson(`/api/claims/${b.dataset.deleteClaim}`); showToast(t('Scope deleted'), 'info'); await Promise.all([loadClaims(), loadOverview()]); }),
   };
   delegate(claimMenu.el, claimRoutes);
   delegate('claimsList', {
@@ -11377,12 +11405,12 @@ function bindEvents() {
       const claim = state.claims.find((c) => String(c.id) === b.dataset.claimMenu);
       if (!claim) return;
       claimMenu.el.innerHTML = renderClaimMenu(claim, { ...viewerRights(), board: state.claimsViewMode === 'kanban' });
-      claimMenu.open(b, `Actions for ${claim.target}`, { alignEnd: true });
+      claimMenu.open(b, t('Actions for {name}', { name: claim.target }), { alignEnd: true });
     },
     '[data-empty-action="claim-scope"]': () => { setHidden('newClaimForm', false); setHidden('claimConflictBanner', true); $('claimTargetInput').focus(); },
     '[data-empty-action="edit-workspace"]': () => openWorkspaceDialog('edit'),
     '[data-empty-action="new-worktree"]': () => { setHidden('newWorktreeForm', false); $('wtAgentInput')?.focus(); },
-    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
+    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, t('Copied {text}', { text: b.dataset.copyText })),
     '[data-wt-diff]': async (b) => {
       const id = b.dataset.wtDiff;
       if (state.selectedWorktreeDiffId === id) { state.selectedWorktreeDiffId = state.selectedWorktreeDiff = null; return renderClaims(); }
@@ -11410,11 +11438,11 @@ function bindEvents() {
         await delJson(`/api/worktrees/${encodeURIComponent(id)}?workspace_id=${wsQs}&force=${force}`);
         if (state.selectedWorktreeDiffId === id) state.selectedWorktreeDiffId = state.selectedWorktreeDiff = null;
         if (state.worktreeConflict?.id === id) state.worktreeConflict = null;
-        showToast(`Worktree "${id}" ${force ? 'force-' : ''}removed`, 'info', 2500);
+        showToast(force ? t('Worktree "{name}" force-removed', { name: id }) : t('Worktree "{name}" removed', { name: id }), 'info', 2500);
         await loadWorktrees();
       };
       try { await clearWt(false); } catch (err) {
-        if ((err.status === 409 || /dirty|unmerged|modified/i.test(err.message || '')) && window.confirm(`${err.message}\n\nForce-remove worktree "${id}" and discard uncommitted changes?`)) {
+        if ((err.status === 409 || /dirty|unmerged|modified/i.test(err.message || '')) && window.confirm(`${err.message}\n\n${t('Force-remove worktree "{name}" and discard uncommitted changes?', { name: id })}`)) {
           await withToast(() => clearWt(true));
         } else showToast(err.message, 'error');
       }
@@ -11487,7 +11515,7 @@ function bindEvents() {
       $('newSecretForm').reset();
       setHidden('newSecretForm', true);
       clearRevealedSecrets(name);
-      showToast(`Secret "${name}" saved in OS Keychain`, 'success');
+      showToast(t('Secret "{name}" saved in OS Keychain', { name }), 'success');
       await loadLedgerSecrets();
       loadAboutInfo().catch(() => {});
     });
@@ -11512,7 +11540,7 @@ function bindEvents() {
     await withToast(async () => {
       if (editId) await patchJson(`/api/findings/${encodeURIComponent(editId)}`, payload);
       else await postJson('/api/findings', payload);
-      showToast(editId ? 'Ledger entry updated' : 'Ledger entry saved', 'success');
+      showToast(editId ? t('Ledger entry updated') : t('Ledger entry saved'), 'success');
       resetFindingForm();
       setHidden('newFindingForm', true);
       await loadFindings();
@@ -11523,7 +11551,7 @@ function bindEvents() {
     if (!sel) return;
     await withToast(async () => {
       await patchJson(`/api/findings/${sel.dataset.findingStatusSelect}`, { status: sel.value });
-      showToast(`Status updated to ${sel.value}`, 'success', 2000);
+      showToast(t('Status updated to {status}', { status: sel.value }), 'success', 2000);
       await loadFindings();
     });
   });
@@ -11546,10 +11574,10 @@ function bindEvents() {
     '[data-hide-secret]': (b) => { clearRevealedSecrets(b.dataset.hideSecret); renderFindings(); },
     '[data-copy-secret]': async (b) => {
       const name = b.dataset.copySecret, existing = state.revealedSecrets.get(name);
-      if (typeof existing?.value === 'string') return copyToClipboard(existing.value, `Copied secret "${name}"`);
+      if (typeof existing?.value === 'string') return copyToClipboard(existing.value, t('Copied secret "{name}"', { name }));
       await withBtnBusy(b, async () => {
         const res = await postJson(`/api/secrets/${encodeURIComponent(name)}/reveal`, {});
-        await copyToClipboard(String(res?.value ?? ''), `Copied secret "${name}"`);
+        await copyToClipboard(String(res?.value ?? ''), t('Copied secret "{name}"', { name }));
       });
     },
     '[data-edit-secret]': (b) => {
@@ -11567,7 +11595,7 @@ function bindEvents() {
       const name = b.dataset.deleteSecret;
       await delJson(`/api/secrets/${encodeURIComponent(name)}`);
       clearRevealedSecrets(name);
-      showToast(`Secret "${name}" deleted`, 'info');
+      showToast(t('Secret "{name}" deleted', { name }), 'info');
       await loadLedgerSecrets();
       loadAboutInfo().catch(() => {});
     }),
@@ -11575,17 +11603,17 @@ function bindEvents() {
     '[data-ledger-archive-mem]': (b) => withToast(async () => {
       const next = b.dataset.archived !== '1';
       await postJson(`/api/memory/${b.dataset.ledgerArchiveMem}/archive`, { archived: next });
-      showToast(next ? 'Memory archived' : 'Memory restored', 'info', 2000);
+      showToast(next ? t('Memory archived') : t('Memory restored'), 'info', 2000);
       await loadLedgerMemory();
     }),
     '[data-ledger-del-mem]': (b) => armDestructiveButton(b) && withToast(async () => {
       await delJson(`/api/memory/${b.dataset.ledgerDelMem}`);
-      showToast('Memory note deleted', 'info', 2000);
+      showToast(t('Memory note deleted'), 'info', 2000);
       await loadLedgerMemory();
     }),
-    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
+    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, t('Copied {text}', { text: b.dataset.copyText })),
     '[data-edit-finding]': (b) => openEditFindingForm(Number(b.dataset.editFinding)),
-    '[data-delete-finding]': (b) => armDestructiveButton(b) && withToast(async () => { await delJson(`/api/findings/${b.dataset.deleteFinding}`); showToast('Entry deleted', 'info'); await loadFindings(); }),
+    '[data-delete-finding]': (b) => armDestructiveButton(b) && withToast(async () => { await delJson(`/api/findings/${b.dataset.deleteFinding}`); showToast(t('Entry deleted'), 'info'); await loadFindings(); }),
   });
 
   // Agent registration & bus sync
@@ -11600,13 +11628,13 @@ function bindEvents() {
       });
       $('agentForm').reset();
       setHidden('agentForm', true);
-      showToast('Agent updated', 'success');
+      showToast(t('Agent updated'), 'success');
       await loadOverview();
     });
   });
   onClick('syncBtn', () => withToast(async () => {
     const res = await postJson('/api/bridge/sync', {});
-    showToast(`Bus sync complete (${res.imported} imported)`, 'success');
+    showToast(tn(res.imported, 'Bus sync complete ({n} imported)', 'Bus sync complete ({n} imported)'), 'success');
     await Promise.all([loadOverview(), loadMessages()]);
   }));
 
@@ -11621,7 +11649,7 @@ function bindEvents() {
     $('windowHandle').dataset.edited = 'true';
     const result = refreshWindowSetup();
     if (result.error) return;
-    if (!await copyToClipboard(result.text, `Copied setup for @${result.handle}`)) {
+    if (!await copyToClipboard(result.text, t('Copied setup for @{name}', { name: result.handle }))) {
       const box = $('windowSetupText');
       box.value = result.text; box.classList.remove('hidden'); box.select();
     }
@@ -11655,8 +11683,8 @@ function bindEvents() {
     '[data-setup-hooks-action]': (b) => applySetupHooks(b.dataset.hooksClient || '', b.dataset.setupHooksAction || 'install'),
     '[data-setup-apply]': (b) => applyConnectSetup(b.dataset.setupApply || 'connect'),
     '[data-setup-test-chat]': (b) => testConnectedAgentInChat(b.dataset.setupTestChat),
-    '[data-copy-snippet], #copyConnectBtn': () => copyToClipboard($('connectSnippetCode')?.textContent || '', 'Config snippet copied'),
-    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, b.dataset.copyLabel || 'Setup command copied'),
+    '[data-copy-snippet], #copyConnectBtn': () => copyToClipboard($('connectSnippetCode')?.textContent || '', t('Config snippet copied')),
+    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, b.dataset.copyLabel || t('Setup command copied')),
     '[data-open-byo-models]': () => { $('connectDialog').close(); openAgentsModal(null, 'openai-compat'); },
   });
   on('tokenMintForm', 'submit', async (e) => {
@@ -11665,17 +11693,17 @@ function bindEvents() {
     try {
       const res = await postJson('/api/tokens', { agent_id: cleanConnectAgent(), label: $('tokenLabelInput')?.value?.trim() || '' });
       state.mintedToken = { id: res.record.id, agent_id: res.record.agent_id, token: res.token };
-      setText('mintedTokenBanner', `Token for @${res.record.agent_id} — shown once, copy now`);
+      setText('mintedTokenBanner', t('Token for @{name} — shown once, copy now', { name: res.record.agent_id }));
       setText('mintedTokenValue', res.token);
       setHidden('mintedTokenBox', false);
       if ($('tokenLabelInput')) $('tokenLabelInput').value = '';
       state.connectOpen = true; // the setup text with the token in it
       renderConnectSnippet();
       await loadScopedTokens();
-      showToast(`Token generated for @${res.record.agent_id}`, 'success');
+      showToast(t('Token generated for @{name}', { name: res.record.agent_id }), 'success');
     } catch (err) { setText('tokenErr', err.message); }
   });
-  onClick('copyMintedTokenBtn', () => { if (state.mintedToken?.token) copyToClipboard(state.mintedToken.token, 'Token copied'); });
+  onClick('copyMintedTokenBtn', () => { if (state.mintedToken?.token) copyToClipboard(state.mintedToken.token, t('Token copied')); });
   onClick('dismissMintedTokenBtn', () => { clearMintedToken(); renderConnectSnippet(); });
   delegate('scopedTokenList', {
     '[data-revoke-token]': (b) => {
@@ -11685,7 +11713,7 @@ function bindEvents() {
         await delJson(`/api/tokens/${id}`);
         if (state.mintedToken?.id === id) { clearMintedToken(); renderConnectSnippet(); }
         await loadScopedTokens();
-        showToast('Token revoked', 'info');
+        showToast(t('Token revoked'), 'info');
       });
     },
   });
@@ -11716,13 +11744,13 @@ function bindEvents() {
     setText('authErr', '');
     try {
       const res = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok }) });
-      if (res.status === 401) throw new Error('That token does not unlock this room. Choose the file for this copy of Utazora, or reopen its desktop shortcut.');
-      if (!res.ok) throw new Error('Utazora could not sign you in. Please try again.');
+      if (res.status === 401) throw new Error(t('That token does not unlock this room. Choose the file for this copy of Utazora, or reopen its desktop shortcut.'));
+      if (!res.ok) throw new Error(t('Utazora could not sign you in. Please try again.'));
       $('tokenInput').value = '';
       $('authDialog').close();
       await bootstrap();
     } catch (err) {
-      setText('authErr', err instanceof TypeError ? 'Could not reach Utazora. Reopen the app and try again.' : err.message);
+      setText('authErr', err instanceof TypeError ? t('Could not reach Utazora. Reopen the app and try again.') : err.message);
     }
   }
   onClick('authChooseFile', () => $('authFile').click());
@@ -11730,8 +11758,8 @@ function bindEvents() {
     const file = $('authFile').files[0];
     $('authFile').value = '';
     if (!file) return;
-    if (file.name.toLowerCase() !== 'secret.token' || file.size > 4096) return setText('authErr', 'Choose the file named secret.token in this room’s data folder.');
-    try { await signIn((await file.text()).trim()); } catch { setText('authErr', 'Could not read that file. Choose it again or paste your token.'); }
+    if (file.name.toLowerCase() !== 'secret.token' || file.size > 4096) return setText('authErr', t('Choose the file named secret.token in this room’s data folder.'));
+    try { await signIn((await file.text()).trim()); } catch { setText('authErr', t('Could not read that file. Choose it again or paste your token.')); }
   });
   on('authForm', 'submit', (e) => { e.preventDefault(); signIn($('tokenInput').value.trim()); });
 
@@ -11761,7 +11789,7 @@ function bindEvents() {
     ...sharedMsgCardHandlers({
       copyMsg: (seq) => {
         const msg = state.splitMessages.find((m) => Number(m.seq) === seq);
-        return msg ? copyToClipboard(msg.body || '', `Copied #${msg.seq}`) : copyMessageBySeq(seq);
+        return msg ? copyToClipboard(msg.body || '', t('Copied #{seq}', { seq: msg.seq })) : copyMessageBySeq(seq);
       },
     }),
     ...Object.fromEntries(['[data-msg-menu]', '[data-cancel-edit]', '[data-edit-as-new]', '[data-save-edit]', '[data-rewind-seq]', '[data-toggle-handoff-fold]', '[data-switch-ch]']
@@ -11786,7 +11814,7 @@ function bindEvents() {
     if (state.uiMode === 'simple') return;
     const snap = runnerSnapshot();
     const chef = resolveActiveChef($('msgInput')?.value || '', { selectedChefId: state.selectedChefId, managedAgents: snap.agents });
-    if (!chef) return showToast('No agent to change.', 'info', 1800);
+    if (!chef) return showToast(t('No agent to change.'), 'info', 1800);
     const prov = (snap.info?.providers || []).find((p) => p.id === chef.config.provider);
     let choices = [];
     if (field === 'model') {
@@ -11802,7 +11830,7 @@ function bindEvents() {
     const next = choices[(choices.indexOf(String(chef.config[field] || '')) + 1) % choices.length];
     await withToast(async () => {
       await patchManagedAgent(chef.config.id, { [field]: next });
-      showToast(`@${chef.config.id} · ${field} → ${next || 'default'}`, 'success', 2000);
+      showToast(`@${chef.config.id} · ${field} → ${next || t('default')}`, 'success', 2000);
       repaintKitchenBar();
     });
   }
@@ -11812,32 +11840,32 @@ function bindEvents() {
   const fullOnly = () => noOpenDialog() && state.uiMode !== 'simple';
   const ownerFull = () => fullOnly() && !isTeammateSession();
   const keyRegistry = createKeyRegistry([
-    { id: 'settings', combo: 'mod+,', label: 'Settings', category: 'Tools', allowInInput: true, when: () => !isTeammateSession(), run: () => $('settingsDialog').open ? $('settingsDialog').close() : openSettingsDialog('general') },
-    { id: 'palette', combo: 'mod+k', label: 'Command palette', category: 'Navigation', allowInInput: true, run: () => $('paletteDialog').open ? $('paletteDialog').close() : openPalette() },
-    { id: 'files', combo: 'mod+p', label: 'Files', category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => fileViewer.toggle() },
-    { id: 'find-in-thread', combo: 'mod+shift+f', label: 'Find in this room', category: 'Navigation', allowInInput: true, when: noOpenDialog, run: () => openFindInThread() },
-    { id: 'diff-drawer', combo: 'mod+shift+d', label: 'Git Diff', category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => state.uiMode === 'simple' ? showGitChanges() : (state.diffOpen ? closeDiffDrawer() : openDiffDrawer()) },
-    { id: 'terminal-drawer', combo: ['mod+j', 'ctrl+`'], label: 'Terminal', category: 'Tools', allowInInput: true, when: ownerFull, run: () => toggleTerminalDrawer() },
-    { id: 'split-view', combo: 'mod+\\', label: 'Split view', category: 'Navigation', allowInInput: true, when: fullOnly, run: () => toggleSplitView() },
-    { id: 'next-blocked', combo: 'mod+shift+u', label: 'Go to the next agent waiting on you', category: 'Navigation', allowInInput: true, when: ownerFull, run: () => jumpToNextBlocked() },
-    { id: 'cycle-model', combo: 'mod+shift+m', label: 'Next model', category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('model') },
-    { id: 'cycle-effort', combo: 'mod+shift+e', label: 'Next reasoning effort', category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('effort') },
-    { id: 'cycle-mode', combo: 'mod+shift+a', label: 'Next permission mode', category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('approvalMode') },
-    { id: 'inspector', combo: 'mod+shift+l', label: 'MCP Inspector', category: 'Tools', allowInInput: true, when: () => state.uiMode !== 'simple' && !isTeammateSession(), run: () => toggleInspectorDialog() },
-    { id: 'sound', combo: 'mod+alt+m', label: 'Sounds', category: 'Tools', allowInInput: true, when: noOpenDialog, run: () => toggleSoundCues() },
-    { id: 'stop-all', combo: 'mod+shift+x', label: 'Stop all agents', category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => stopAllRunningAgents() },
-    { id: 'view-chat', combo: ['mod+1', 'alt+1'], label: 'Rooms', category: 'Navigation', allowInInput: true, when: noOpenDialog, run: () => switchView('chat') },
-    { id: 'view-board', combo: ['mod+2', 'alt+2', 'alt+0'], label: 'Board', category: 'Navigation', allowInInput: true, when: fullOnly, run: () => switchView('board') },
-    { id: 'view-claims', combo: ['mod+3', 'alt+3'], label: 'Scopes', category: 'Navigation', allowInInput: true, when: fullOnly, run: () => switchView('claims') },
-    { id: 'view-findings', combo: ['mod+4', 'alt+4'], label: 'Ledger', category: 'Navigation', allowInInput: true, when: noOpenDialog, run: () => switchView('findings') },
-    { id: 'view-radar', combo: ['mod+5', 'alt+5'], label: 'Radar', category: 'Navigation', allowInInput: true, when: fullOnly, run: () => switchView('radar') },
-    { id: 'view-automations', combo: ['mod+6', 'alt+6'], label: 'Routines', category: 'Navigation', allowInInput: true, when: ownerFull, run: () => switchView('automations') },
-    { id: 'shortcuts', combo: '?', label: 'Keyboard shortcuts', category: 'Help', when: noOpenDialog, run: () => openShortcutsDialog() },
-    { id: 'search', combo: '/', label: 'Search', category: 'Navigation', when: noOpenDialog, run: () => { if (!$('searchBox').offsetWidth) $('mobileSearchToggle').click(); $('searchBox').focus(); $('searchBox').select(); } },
-    { id: 'compose', combo: 'c', label: 'Write a message', category: 'Messaging', when: noOpenDialog, run: () => { if (state.view !== 'chat') switchView('chat'); $('msgInput')?.focus(); } },
-    { id: 'voice-dictation', combo: 'alt+v', label: 'Voice dictation', category: 'Composer', allowInInput: true, when: () => noOpenDialog() && state.view === 'chat' && (state.voice.prefs?.mode !== 'ptt' || state.voice.prefs?.pttKey !== 'Alt+V'), run: () => toggleVoiceDictation() },
+    { id: 'settings', combo: 'mod+,', label: t('Settings'), category: 'Tools', allowInInput: true, when: () => !isTeammateSession(), run: () => $('settingsDialog').open ? $('settingsDialog').close() : openSettingsDialog('general') },
+    { id: 'palette', combo: 'mod+k', label: t('Command palette'), category: 'Navigation', allowInInput: true, run: () => $('paletteDialog').open ? $('paletteDialog').close() : openPalette() },
+    { id: 'files', combo: 'mod+p', label: t('Files'), category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => fileViewer.toggle() },
+    { id: 'find-in-thread', combo: 'mod+shift+f', label: t('Find in this room'), category: 'Navigation', allowInInput: true, when: noOpenDialog, run: () => openFindInThread() },
+    { id: 'diff-drawer', combo: 'mod+shift+d', label: t('Git Diff'), category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => state.uiMode === 'simple' ? showGitChanges() : (state.diffOpen ? closeDiffDrawer() : openDiffDrawer()) },
+    { id: 'terminal-drawer', combo: ['mod+j', 'ctrl+`'], label: t('Terminal'), category: 'Tools', allowInInput: true, when: ownerFull, run: () => toggleTerminalDrawer() },
+    { id: 'split-view', combo: 'mod+\\', label: t('Split view'), category: 'Navigation', allowInInput: true, when: fullOnly, run: () => toggleSplitView() },
+    { id: 'next-blocked', combo: 'mod+shift+u', label: t('Go to the next agent waiting on you'), category: 'Navigation', allowInInput: true, when: ownerFull, run: () => jumpToNextBlocked() },
+    { id: 'cycle-model', combo: 'mod+shift+m', label: t('Next model'), category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('model') },
+    { id: 'cycle-effort', combo: 'mod+shift+e', label: t('Next reasoning effort'), category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('effort') },
+    { id: 'cycle-mode', combo: 'mod+shift+a', label: t('Next permission mode'), category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('approvalMode') },
+    { id: 'inspector', combo: 'mod+shift+l', label: t('MCP Inspector'), category: 'Tools', allowInInput: true, when: () => state.uiMode !== 'simple' && !isTeammateSession(), run: () => toggleInspectorDialog() },
+    { id: 'sound', combo: 'mod+alt+m', label: t('Sounds'), category: 'Tools', allowInInput: true, when: noOpenDialog, run: () => toggleSoundCues() },
+    { id: 'stop-all', combo: 'mod+shift+x', label: t('Stop all agents'), category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => stopAllRunningAgents() },
+    { id: 'view-chat', combo: ['mod+1', 'alt+1'], label: t('Rooms'), category: 'Navigation', allowInInput: true, when: noOpenDialog, run: () => switchView('chat') },
+    { id: 'view-board', combo: ['mod+2', 'alt+2', 'alt+0'], label: t('Board'), category: 'Navigation', allowInInput: true, when: fullOnly, run: () => switchView('board') },
+    { id: 'view-claims', combo: ['mod+3', 'alt+3'], label: t('Scopes'), category: 'Navigation', allowInInput: true, when: fullOnly, run: () => switchView('claims') },
+    { id: 'view-findings', combo: ['mod+4', 'alt+4'], label: t('Ledger'), category: 'Navigation', allowInInput: true, when: noOpenDialog, run: () => switchView('findings') },
+    { id: 'view-radar', combo: ['mod+5', 'alt+5'], label: t('Radar'), category: 'Navigation', allowInInput: true, when: fullOnly, run: () => switchView('radar') },
+    { id: 'view-automations', combo: ['mod+6', 'alt+6'], label: t('Routines'), category: 'Navigation', allowInInput: true, when: ownerFull, run: () => switchView('automations') },
+    { id: 'shortcuts', combo: '?', label: t('Keyboard shortcuts'), category: 'Help', when: noOpenDialog, run: () => openShortcutsDialog() },
+    { id: 'search', combo: '/', label: t('Search'), category: 'Navigation', when: noOpenDialog, run: () => { if (!$('searchBox').offsetWidth) $('mobileSearchToggle').click(); $('searchBox').focus(); $('searchBox').select(); } },
+    { id: 'compose', combo: 'c', label: t('Write a message'), category: 'Messaging', when: noOpenDialog, run: () => { if (state.view !== 'chat') switchView('chat'); $('msgInput')?.focus(); } },
+    { id: 'voice-dictation', combo: 'alt+v', label: t('Voice dictation'), category: 'Composer', allowInInput: true, when: () => noOpenDialog() && state.view === 'chat' && (state.voice.prefs?.mode !== 'ptt' || state.voice.prefs?.pttKey !== 'Alt+V'), run: () => toggleVoiceDictation() },
     {
-      id: 'escape', combo: 'escape', label: 'Close or cancel', category: 'Navigation', allowInInput: true,
+      id: 'escape', combo: 'escape', label: t('Close or cancel'), category: 'Navigation', allowInInput: true,
       when: () => noOpenDialog() && Boolean(
         state.speakingSeq != null || state.findInThread.open || state.voice.active || state.voice.wantActive || state.voice.stopping || state.editingSeq != null ||
         state.threadSeq != null || state.inspectedAgentId != null || state.diffOpen ||
@@ -11871,9 +11899,9 @@ function bindEvents() {
   const forOwner = new Set(['settings', 'diff-drawer', 'stop-all', 'inspector']);
   shortcuts = createShortcuts({
     registry: keyRegistry, storage: window.localStorage, desktop: isDesktopShell(window), toast: showToast, onChange: syncVoiceDictationUI,
-    nameOf: ({ id, label }) => (id === 'view-findings' && state.uiMode === 'simple' ? 'Notes' : label),
+    nameOf: ({ id, label }) => (id === 'view-findings' && state.uiMode === 'simple' ? t('Notes') : label),
     attrsOf: ({ id, when }) => `${forOwner.has(id) || when === ownerFull ? 'data-owner-only="1" ' : ''}${id === 'inspector' || when === ownerFull || when === fullOnly ? 'data-dev-only="1"' : ''}`,
-    taken: (e) => { const { mode, pttKey } = state.voice.prefs || {}; return mode === 'ptt' && pttKey !== 'Alt+V' && matchesPttKeyDown(e, pttKey) ? `${pttKey} is your key to talk. Voice Setup can change it.` : ''; },
+    taken: (e) => { const { mode, pttKey } = state.voice.prefs || {}; return mode === 'ptt' && pttKey !== 'Alt+V' && matchesPttKeyDown(e, pttKey) ? t('{key} is your key to talk. Voice Setup can change it.', { key: pttKey }) : ''; },
   });
   shortcuts.start();
 
@@ -11955,12 +11983,12 @@ async function bootstrap(attempt = 1) {
       return;
     }
     if (attempt < 3) {
-      if (banner && bannerText) { bannerText.textContent = `Connecting to local Utazora (attempt ${attempt + 1}/3)…`; banner.classList.remove('hidden'); }
+      if (banner && bannerText) { bannerText.textContent = t('Connecting to local Utazora (attempt {n}/3)…', { n: attempt + 1 }); banner.classList.remove('hidden'); }
       setTimeout(() => bootstrap(attempt + 1), 400 * Math.pow(2, attempt - 1));
     } else if (banner && bannerText) {
-      bannerText.textContent = 'Could not reach local Utazora server. Make sure the server is running and retry.';
+      bannerText.textContent = t('Could not reach local Utazora server. Make sure the server is running and retry.');
       banner.classList.remove('hidden');
-      setConnectionState('offline', 'Server unreachable');
+      setConnectionState('offline', t('Server unreachable'));
     }
   }
 }
@@ -11970,7 +11998,7 @@ function initPwaSupport() {
   if (isHttp && !isDesktopShell(window) && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   const offer = (prompt) => { state.installPrompt = prompt; if ($('settingsDialog').open && state.settingsTab === 'connections') renderSettingsModal(); };
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer(e); });
-  window.addEventListener('appinstalled', () => { offer(null); showToast('Utazora installed as a standalone app', 'success'); });
+  window.addEventListener('appinstalled', () => { offer(null); showToast(t('Utazora installed as a standalone app'), 'success'); });
 }
 
 async function installAsApp() {
@@ -11994,7 +12022,7 @@ function initToastEnhancer() {
     node.dataset.toastEnhanced = '1';
     node.dataset.toastKey = key;
     const iconName = variant === 'error' ? 'xCircle' : variant === 'success' ? 'checkCircle' : 'bell';
-    node.innerHTML = `<span class="toast-icon" aria-hidden="true">${iconSvg(iconName)}</span><span class="toast-body">${escHtml(rawMsg)}</span><button type="button" class="toast-close" aria-label="Dismiss notification">${iconSvg('close')}</button>`;
+    node.innerHTML = `<span class="toast-icon" aria-hidden="true">${iconSvg(iconName)}</span><span class="toast-body">${escHtml(rawMsg)}</span><button type="button" class="toast-close" aria-label="${t('Dismiss notification')}">${iconSvg('close')}</button>`;
   };
   delegate(region, { '.toast-close': (b) => b.closest('.toast')?.remove() });
   new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) enhance(n); }).observe(region, { childList: true });
@@ -12018,7 +12046,7 @@ initRunners({
     const aid = payload?.agent_id || payload?.agent || 'agent';
     const cap = Number(payload?.max_budget_usd ?? payload?.maxBudgetUsd ?? 0);
     playCue('alert');
-    showToast(`@${aid} reached its ${cap > 0 ? `$${cap.toFixed(2)}` : 'budget'} cap and is paused`, 'error', 5500);
+    showToast(cap > 0 ? t('@{name} reached its {amount} cap and is paused', { name: aid, amount: `$${cap.toFixed(2)}` }) : t('@{name} reached its budget cap and is paused', { name: aid }), 'error', 5500);
     loadUsageData().catch(() => {});
     loadNeedsYou();
     sendDesktopNotification('budget', payload || {}, () => payload?.seq ? jumpToMessageInChannel(Number(payload.seq), payload.channel || null) : openUsageDialog());
