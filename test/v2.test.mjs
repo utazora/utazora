@@ -1024,7 +1024,7 @@ test('Transcript exports honor limits above one read page across all formats', a
   // People share this file: it names who took part and carries nothing it does not show
   assert.deepEqual(replay.agents.map(a => a.id), ['author']);
   assert.deepEqual(Object.keys(replay).sort(), ['agents', 'exported_at', 'hub_name', 'messages', 'scope']);
-  assert.match(html, />250 messages · exported <time/);
+  assert.match(html, />250 messages, <time/);
   const audit = await (await get('audit-jsonl')).text();
   assert.equal(verifyAuditChainJsonl(audit).ok, true);
   assert.deepEqual(audit.trim().split('\n').slice(0, -1).map(line => JSON.parse(line).seq), expected);
@@ -2843,7 +2843,7 @@ test('v2.2.0 Open-File Editor Resolution: win32 3-parent lookup, POSIX shim excl
 //     schemas, ACP commands, A2A streaming:false, MCP _meta clientInfo & Replay HTML
 // ---------------------------------------------------------------------------
 
-test('v2.2.0 Verified Schemas & Fact Integrity: zero dead/retired IDs, exact setup formats, ACP flags, A2A streaming:false, MCP _meta clientInfo & Replay markdown/monograms', async () => {
+test('v2.2.0 Verified Schemas & Fact Integrity: zero dead/retired IDs, exact setup formats, ACP flags, A2A streaming:false, MCP _meta clientInfo & the replay page', async () => {
   // 17a. Zero hallucinated, retired, or shut-down IDs across presets & setup clients
   const banned = new Set([
     'gemini-3.5-pro',
@@ -3059,7 +3059,7 @@ test('v2.2.0 Verified Schemas & Fact Integrity: zero dead/retired IDs, exact set
     assert.ok(gemRow, 'gemini row must exist after server/discover');
     assert.equal(gemRow.client, 'mcp-2026-meta-client');
 
-    // 17f. exportReplayHtml: inline bold/code DOM renderer + Radar monograms + exact SHA-256 CSP
+    // 17f. The replay: replies as the room shows them, real logos, nothing from outside, exact SHA-256 CSP
     await fetch(`${ctx.url}/api/messages`, {
       method: 'POST',
       headers: ctx.bearer,
@@ -3087,15 +3087,13 @@ test('v2.2.0 Verified Schemas & Fact Integrity: zero dead/retired IDs, exact set
     assert.ok(replayHtml.includes(`'sha256-${expectedStyleHash}'`), 'Replay meta CSP style-src hash must match');
     assert.ok(replayHtml.includes(`'sha256-${expectedScriptHash}'`), 'Replay meta CSP script-src hash must match');
 
-    // Pure DOM inline markdown renderer (bold + code, zero innerHTML) & Radar monograms + Hub node
-    const replayJs = scriptBodies[0];
-    assert.equal(replayJs.includes('innerHTML'), false, 'Replay HTML must never use innerHTML');
-    assert.ok(replayJs.includes('appendInlineMarkdown'), 'Replay HTML must render inline markdown');
-    assert.ok(replayJs.includes('createElement("strong")') && replayJs.includes('inline-bold'));
-    assert.ok(replayJs.includes('createElement("code")') && replayJs.includes('inline-code'));
-    assert.ok(replayJs.includes('agentMonogram') && replayJs.includes('claude: "CL"') && replayJs.includes('codex: "CX"'));
-    assert.ok(replayJs.includes('radar-hub') && replayJs.includes('radar-glyph'));
-    assert.ok(replayHtml.includes('bold-check') && replayHtml.includes('inline_code_check()'));
+    const replayPage = replayHtml.slice(replayHtml.indexOf('<body>'), replayHtml.indexOf('<script id="replay-data"'));
+    assert.equal(/innerHTML|insertAdjacentHTML|document\.write/.test(scriptBodies[0]), false, 'The replay script must not write HTML');
+    assert.ok(replayPage.includes('<strong>bold-check</strong>') && replayPage.includes('<code>inline_code_check()</code>'), 'A reply must look like in the room');
+    assert.ok(replayPage.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), 'HTML in a message must show as text');
+    assert.match(replayPage, /<span class="face"[^>]*><svg[\s\S]*?href="data:image\/svg\+xml;base64,/, 'A logo must travel in the file');
+    assert.equal(/(?:src|href)="\/|url\("?(?!"?data:)/.test(replayHtml), false, 'The file must not ask for anything next to it');
+    assert.equal(/<button[^>]*data-(?:copy-code|open-file|show-image|jump-seq|diagram-source)/.test(replayPage), false, 'A button of the app must not stay in the file');
     assert.equal(replayHtml.includes('<script>alert(1)</script>'), false, 'Raw script tags in message body must be safely escaped in embedded JSON');
   } finally {
     if (ctx) await ctx.cleanup();
@@ -4123,7 +4121,7 @@ test('v2.4.0 Brand & Anti-Slop Integrity: one mark everywhere, concise README hy
   assert.ok(readme.includes('./docs/CLIENTS.md'), 'README.md must preserve ./docs/CLIENTS.md link');
   assert.ok(readme.includes('agent-hub-data:/data'), 'README.md must preserve agent-hub-data:/data Docker volume');
 
-  // 3. exportReplayHtml() brand favicon + header SVG + strict SHA-256 CSP + zero inline style=
+  // 3. exportReplayHtml() brand favicon + mark + strict SHA-256 CSP + zero inline style=
   const db = new HubDB(':memory:');
   try {
     db.ensureChannel('general');
@@ -4138,7 +4136,7 @@ test('v2.4.0 Brand & Anti-Slop Integrity: one mark everywhere, concise README hy
     assert.match(
       html,
       /<svg class="brand-mark"[\s\S]*?<circle[^>]*#ff3b2f[\s\S]*?<\/svg>/i,
-      'exportReplayHtml() must render the mark in its header',
+      'exportReplayHtml() must show the mark',
     );
 
     const styleBodies = extractExactTagBodies(html, 'style');

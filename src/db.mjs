@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { MAX_GALLERY_BYTES, MAX_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from './public/assets/chat-images.js';
+import { renderReplay } from './replay.mjs';
 import { looksLikeSecret, redactSecrets } from './runners/schema.mjs';
 import {
   DEFAULT_ALIASES,
@@ -402,10 +403,6 @@ function parseStringList(val, max = 50) {
   return out.slice(0, max);
 }
 
-const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const JSON_ESC = { '<': '\\u003c', '>': '\\u003e', '&': '\\u0026', '\u2028': '\\u2028', '\u2029': '\\u2029' };
-const escapeHtmlText = (str) => String(str ?? '').replace(/[&<>"']/g, (c) => HTML_ESC[c]);
-const safeEmbedJson = (obj) => JSON.stringify(obj).replace(/[<>&\u2028\u2029]/g, (c) => JSON_ESC[c]);
 
 function safeJsonParse(str, fallback) {
   if (!str) return fallback;
@@ -4593,208 +4590,7 @@ export class HubDB {
       })),
     };
 
-    const styleBody = [
-      ':root{--bg:#0d0c10;--panel:#1a181e;--border:#322e37;--text:#f4efe6;--muted:#b9b1a8;--accent:#ff3b2f;--btn:#d2301f;--warn:#eab448;--chip:#25222a;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}',
-      'html.light{--bg:#fbf8f0;--panel:#ffffff;--border:#ddd3c1;--text:#16141a;--muted:#665e56;--accent:#d2301f;--warn:#805600;--chip:#ece4d4}',
-      '*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--sans)}',
-      '.wrap{max-width:1040px;margin:0 auto;padding:20px 16px 48px}',
-      '.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:14px}',
-      '.brand-head{display:flex;align-items:center;gap:12px;min-width:0}.brand-mark{width:28px;height:28px;border-radius:6px;flex-shrink:0;display:block}',
-      '.title{font-size:17px;font-weight:700;margin:0}.sub{font-size:12px;color:var(--muted);margin-top:2px}',
-      '.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--chip);border:1px solid var(--border);color:var(--muted)}',
-      '.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:14px;position:sticky;top:10px;z-index:5}',
-      '.btn{background:var(--chip);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 11px;font:600 12px var(--sans);cursor:pointer}',
-      '.btn:hover{border-color:var(--accent)}.btn.active{background:var(--btn);border-color:var(--btn);color:#fff}',
-      '.scrubber{flex:1;min-width:160px;accent-color:var(--accent)}.counter{font:600 12px var(--mono);color:var(--muted);min-width:74px;text-align:right}',
-      '.radar-box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:14px}.radar-svg{width:100%;height:220px;display:block}',
-      '.radar-spoke{stroke:var(--border);stroke-width:1;stroke-dasharray:3 4;opacity:.45}',
-      '.radar-edge{fill:none;stroke:var(--accent);stroke-width:2.25;stroke-linecap:round;opacity:.9}.radar-edge-old{fill:none;stroke:var(--border);stroke-width:1.25;opacity:.45}',
-      '.radar-hub{fill:var(--chip);stroke:var(--accent);stroke-width:2}.radar-hub-title{fill:var(--text);font:700 11px var(--mono);text-anchor:middle;dominant-baseline:central;letter-spacing:.08em}',
-      '.radar-node{fill:var(--chip);stroke:var(--border);stroke-width:2}.radar-node-active{fill:var(--panel);stroke:var(--accent);stroke-width:3}',
-      '.radar-glyph{fill:var(--text);font:700 11px var(--mono);text-anchor:middle;dominant-baseline:central}.radar-glyph-active{fill:var(--accent)}',
-      '.radar-label{fill:var(--muted);font:600 11px var(--sans);text-anchor:middle}.radar-label-active{fill:var(--text)}',
-      '.feed{display:flex;flex-direction:column;gap:10px}.msg{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}',
-      '.msg-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px;font-size:12px;color:var(--muted)}',
-      '.sender{font-weight:700;color:var(--text)}.seq{font-family:var(--mono);font-size:11px}.subj{font-weight:600;margin:0 0 4px;font-size:14px}',
-      '.body{margin:0;white-space:pre-wrap;word-break:break-word;font-size:13.5px}',
-      '.inline-code{font:12.5px var(--mono);padding:1px 5px;border-radius:5px;background:var(--chip);border:1px solid var(--border)}.inline-bold{font-weight:700;color:var(--text)}',
-      '.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font:11px var(--mono);padding:2px 7px;border-radius:6px;background:var(--chip);border:1px solid var(--border);color:var(--muted)}',
-      '.proposal{margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--warn);background:var(--chip);font-size:12px}',
-      '.empty{text-align:center;color:var(--muted);padding:32px;background:var(--panel);border:1px dashed var(--border);border-radius:12px}',
-    ].join('\n');
-
-    const scriptBody = `(() => {
-  const $ = (id) => document.getElementById(id);
-  const el = (tag, cls, text, parent) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    if (parent) parent.appendChild(n);
-    return n;
-  };
-  const svgEl = (tag, attrs, text, parent) => {
-    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, String(v));
-    if (text != null) n.textContent = text;
-    if (parent) parent.appendChild(n);
-    return n;
-  };
-  const data = $("replay-data") ? JSON.parse($("replay-data").textContent || "{}") : { messages: [], agents: [] };
-  const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); };
-  const exported = $("exportedAt");
-  exported.textContent = when(exported.dateTime) || exported.textContent;
-  const msgs = Array.isArray(data.messages) ? data.messages : [], agents = Array.isArray(data.agents) ? data.agents : [];
-  const feed = $("feed"), radarSvg = $("radarSvg"), scrubber = $("scrubber"), counter = $("counter"), playBtn = $("playBtn");
-  const speedBtns = Array.from(document.querySelectorAll("[data-speed]"));
-  let idx = msgs.length, speed = 1, playing = false, timer = null;
-  scrubber.max = String(msgs.length); scrubber.value = String(idx);
-  const MONOGRAMS = {
-    claude: "CL", codex: "CX", gemini: "GM", antigravity: "AG", agy: "AG", cursor: "CR", human: "HU", system: "SY",
-    deepseek: "DS", qwen: "QW", kimi: "KM", grok: "GK", windsurf: "WS", copilot: "CP", opencode: "OC",
-    mistral: "MV", vibe: "MV", cline: "CN", goose: "GS", kiro: "KR", droid: "DR", auggie: "AU",
-    codebuddy: "CB", qoder: "QD", glm: "GL", minimax: "MM", doubao: "DB", ollama: "OL", omp: "OM"
-  };
-  function agentMonogram(agent) {
-    const rawId = String((agent && agent.id) || "?").trim().toLowerCase();
-    const hit = MONOGRAMS[rawId] || MONOGRAMS[rawId.replace(/[0-9]+$/, "")];
-    if (hit) return hit;
-    const parts = rawId.split(/[-_\\s]+/).filter(Boolean);
-    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : rawId.slice(0, 2).toUpperCase() || "?";
-  }
-  function appendInlineMarkdown(parent, rawText) {
-    const text = String(rawText || ""), re = /\`([^\`\\r\\n]+)\`|\\*\\*([^*\\r\\n]+?)\\*\\*/g;
-    let last = 0, m;
-    while ((m = re.exec(text)) !== null) {
-      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
-      if (m[1] !== undefined) { const n = document.createElement("code"); n.className = "inline-code"; n.textContent = m[1]; parent.appendChild(n); }
-      else if (m[2] !== undefined) { const n = document.createElement("strong"); n.className = "inline-bold"; n.textContent = m[2]; parent.appendChild(n); }
-      last = re.lastIndex;
-    }
-    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
-  }
-  const agentSet = new Map(agents.map((a) => [a.id, a]));
-  for (const m of msgs) {
-    for (const id of [m.sender, ...(m.mentions || []), ...(m.to || [])]) if (id && !agentSet.has(id)) agentSet.set(id, { id, display_name: id });
-  }
-  const nodeList = Array.from(agentSet.values()).slice(0, 12), pos = new Map();
-  const cx = 440, cy = 104, rx = 316, ry = 72;
-  nodeList.forEach((a, i) => {
-    const ang = (Math.PI * 2 * i) / Math.max(1, nodeList.length) - Math.PI / 2;
-    pos.set(a.id, { x: Math.round(cx + Math.cos(ang) * rx), y: Math.round(cy + Math.sin(ang) * ry) });
-  });
-  function renderRadar(visible) {
-    while (radarSvg.firstChild) radarSvg.removeChild(radarSvg.firstChild);
-    const latest = visible.length ? visible[visible.length - 1] : null;
-    for (const a of nodeList) { const p = pos.get(a.id); svgEl("line", { x1: cx, y1: cy, x2: p.x, y2: p.y, class: "radar-spoke" }, null, radarSvg); }
-    for (const m of visible.slice(-8)) {
-      const from = pos.get(m.sender);
-      if (!from) continue;
-      for (const t of new Set([...(m.mentions || []), ...(m.to || [])])) {
-        const to = pos.get(t);
-        if (!to || t === m.sender) continue;
-        const d = "M " + from.x + " " + from.y + " Q " + Math.round((from.x + to.x) / 2) + " " + Math.round((from.y + to.y) / 2 - 22) + " " + to.x + " " + to.y;
-        svgEl("path", { d, class: m === latest ? "radar-edge" : "radar-edge-old" }, null, radarSvg);
-      }
-    }
-    svgEl("circle", { cx, cy, r: 30, class: "radar-hub" }, null, radarSvg);
-    svgEl("text", { x: cx, y: cy, class: "radar-hub-title" }, "HUB", radarSvg);
-    for (const a of nodeList) {
-      const p = pos.get(a.id), active = latest && (latest.sender === a.id || (latest.mentions || []).includes(a.id) || (latest.to || []).includes(a.id));
-      const r = active ? 19 : 16;
-      svgEl("circle", { cx: p.x, cy: p.y, r, class: active ? "radar-node radar-node-active" : "radar-node" }, null, radarSvg);
-      svgEl("text", { x: p.x, y: p.y, class: active ? "radar-glyph radar-glyph-active" : "radar-glyph" }, agentMonogram(a), radarSvg);
-      svgEl("text", { x: p.x, y: p.y + r + 13, class: active ? "radar-label radar-label-active" : "radar-label" }, "@" + a.id, radarSvg);
-    }
-  }
-  function render() {
-    scrubber.value = String(idx); counter.textContent = idx + " / " + msgs.length;
-    const visible = msgs.slice(0, idx);
-    renderRadar(visible);
-    while (feed.firstChild) feed.removeChild(feed.firstChild);
-    if (!visible.length) {
-      el("div", "empty", msgs.length ? "Press Play, or drag the slider." : "No messages in this export.", feed);
-      return;
-    }
-    for (const m of visible) {
-      const card = el("article", "msg", null, feed), head = el("div", "msg-head", null, card);
-      el("span", "sender", "@" + m.sender, head);
-      el("span", "seq", "#" + m.seq + " · #" + m.channel + " · " + when(m.created_at), head);
-      if (m.kind && m.kind !== "chat") el("span", "badge", m.kind.toUpperCase(), head);
-      if (m.subject) el("div", "subj", m.subject, card);
-      appendInlineMarkdown(el("p", "body", null, card), m.body || "");
-      if (m.kind === "proposal" || m.proposal_status) {
-        const txt = "Proposal status: " + (m.proposal_status || "pending")
-          + (m.proposal_decided_by ? " by @" + m.proposal_decided_by : "")
-          + (m.proposal_decision_note ? " — " + m.proposal_decision_note : "");
-        el("div", "proposal", txt, card);
-      }
-      const chips = [...(m.files || []), ...(m.ack_required ? ["Needs an ack (" + (m.acks || []).length + " so far)"] : [])];
-      if (chips.length) { const row = el("div", "chips", null, card); for (const c of chips) el("span", "chip", c, row); }
-    }
-  }
-  function stopPlay() { playing = false; if (timer) { clearInterval(timer); timer = null; } playBtn.textContent = "Play"; }
-  function startPlay() {
-    if (!msgs.length) return;
-    if (idx >= msgs.length) idx = 0;
-    playing = true; playBtn.textContent = "Pause";
-    if (timer) clearInterval(timer);
-    timer = setInterval(() => { if (idx >= msgs.length) { stopPlay(); return; } idx += 1; render(); }, Math.max(180, Math.round(900 / speed)));
-  }
-  const on = (id, fn) => $(id).addEventListener("click", fn);
-  const step = (fn) => () => { stopPlay(); fn(); render(); };
-  on("playBtn", () => (playing ? stopPlay() : startPlay()));
-  on("prevBtn", step(() => { idx = Math.max(0, idx - 1); }));
-  on("nextBtn", step(() => { idx = Math.min(msgs.length, idx + 1); }));
-  on("resetBtn", step(() => { idx = 0; }));
-  scrubber.addEventListener("input", step(() => { idx = Number(scrubber.value) || 0; }));
-  on("themeBtn", () => document.documentElement.classList.toggle("light"));
-  speedBtns.forEach((b) => b.addEventListener("click", () => {
-    speed = Number(b.getAttribute("data-speed")) || 1;
-    speedBtns.forEach((x) => x.classList.toggle("active", x === b));
-    if (playing) startPlay();
-  }));
-  render();
-})();`;
-
-    const styleHash = crypto.createHash('sha256').update(styleBody, 'utf8').digest('base64');
-    const scriptHash = crypto.createHash('sha256').update(scriptBody, 'utf8').digest('base64');
-    const csp = `default-src 'none'; style-src 'sha256-${styleHash}'; script-src 'sha256-${scriptHash}'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'`;
-    const mark = fs.readFileSync(new URL('./public/favicon.svg', import.meta.url), 'utf8').trim();
-    const faviconHref = `data:image/svg+xml,${encodeURIComponent(mark)}`;
-    const brandMark = mark.replace('<svg ', '<svg class="brand-mark" width="28" height="28" aria-hidden="true" ');
-
-    return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
-<link rel="icon" type="image/svg+xml" href="${faviconHref}">
-<title>${escapeHtmlText(docTitle)}</title>
-<style>${styleBody}</style>
-</head>
-<body>
-<div class="wrap">
-  <header class="top">
-    <div class="brand-head">${brandMark}<div>
-      <h1 class="title">${escapeHtmlText(docTitle)}</h1>
-      <div class="sub">${messages.length} ${messages.length === 1 ? 'message' : 'messages'} · exported <time id="exportedAt" datetime="${safePayload.exported_at}">${safePayload.exported_at}</time> · known secret formats removed</div>
-    </div></div>
-    <button type="button" id="themeBtn" class="btn">Theme</button>
-  </header>
-  <section class="controls" aria-label="Replay playback controls">
-    <button type="button" id="playBtn" class="btn">Play</button><button type="button" id="prevBtn" class="btn">Prev</button>
-    <button type="button" id="nextBtn" class="btn">Next</button><button type="button" id="resetBtn" class="btn">Reset</button>
-    <button type="button" class="btn active" data-speed="1">1x</button><button type="button" class="btn" data-speed="2">2x</button><button type="button" class="btn" data-speed="4">4x</button>
-    <input type="range" id="scrubber" class="scrubber" min="0" max="0" value="0" aria-label="Position in the conversation">
-    <span id="counter" class="counter">0 / 0</span>
-  </section>
-  <section class="radar-box" aria-label="Who talks to whom"><svg id="radarSvg" class="radar-svg" viewBox="0 0 880 220" role="img" aria-label="Agent interaction graph"></svg></section>
-  <main id="feed" class="feed"></main>
-</div>
-<script id="replay-data" type="application/json">${safeEmbedJson(safePayload)}</script>
-<script>${scriptBody}</script>
-</body>
-</html>`;
+    return renderReplay(safePayload, { title: docTitle, people: agents });
   }
 
   // ---------------- Shared Secrets Vault (Metadata + Access Audit Only — Values Live in OS Keychain) ----------------
