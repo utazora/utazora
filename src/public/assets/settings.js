@@ -202,7 +202,7 @@ function summarizeAgentPermission(entry) {
   }
   let writable = 'None (chat only)';
   if (c.provider !== 'openai-compat') {
-    writable = mode === 'read-only' ? 'None (read-only)' : c.worktree ? (s.worktree?.path ? `Worktree: ${s.worktree.path}` : `Its own git worktree of ${c.cwd || 'the hub folder'}`) : c.cwd || 'Hub folder';
+    writable = mode === 'read-only' ? 'None (read-only)' : c.worktree ? (s.worktree?.path ? `Worktree: ${s.worktree.path}` : `Its own git worktree of ${c.cwd || 'the Utazora folder'}`) : c.cwd || 'Utazora folder';
     if (Array.isArray(c.readOnlyDirs) && c.readOnlyDirs.length) writable += ` · ${c.readOnlyDirs.length} pinned read-only`;
   }
   const network = c.provider === 'openai-compat' ? (c.baseUrl ? `API endpoint only (${c.baseUrl})` : 'API endpoint only (no shell)')
@@ -483,7 +483,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
           mainCls: 'remote-url-main',
           badgeHtml: '<span class="tag-pill st-active remote-url-badge">Quick Tunnel</span>',
           code: tunnelUrl,
-          meta: 'Temporary. Ends when you stop it or close the hub.',
+          meta: 'Temporary. Ends when you stop it or close Utazora.',
           copyLabel: 'Quick Tunnel HTTPS URL copied',
         })
       : '',
@@ -509,11 +509,11 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
       ? `is running. Run ${serveCmd}, then allow <code>${escHtml(tsHttpsUrl)}</code>.`
       : ts?.installed ? 'is installed but not running. Start it for a private address.' : 'was not found. Install it on both devices for a private address.'}`,
     // 0.0.0.0 keeps 127.0.0.1 working for the apps on this computer. The desktop app sets its own address.
-    lanAddress && !isDesktopShell() ? `<strong>Same network:</strong> restart the hub with <code>AGENT_HUB_HOST=0.0.0.0</code> and <code>AGENT_HUB_ALLOWED_ORIGINS=http://${escHtml(lanAddress)}:${port}</code>.` : '',
+    lanAddress && !isDesktopShell() ? `<strong>Same network:</strong> restart Utazora with <code>AGENT_HUB_HOST=0.0.0.0</code> and <code>AGENT_HUB_ALLOWED_ORIGINS=http://${escHtml(lanAddress)}:${port}</code>.` : '',
   ].filter(Boolean);
   // Not said before the hub has told where it answers, nor on a page that was opened at another address.
   const onlyHere = !phoneUrl && Array.isArray(ra?.lanUrls) && (typeof location === 'undefined' || LOOPBACK_URL_RE.test(location.origin));
-  const waysInHtml = !onlyHere ? '' : `<p class="remote-hint-text">Right now this hub only answers on this computer. Any one of these opens it to your phone:</p>
+  const waysInHtml = !onlyHere ? '' : `<p class="remote-hint-text">Right now Utazora only answers on this computer. Any one of these opens it to your phone:</p>
       <ul class="remote-hint-text remote-ways-in">${waysIn.map((way) => `<li>${way}</li>`).join('')}</ul>`;
   const tsHintHtml = tsAllowed ? `<p class="remote-hint-text">The Tailscale address needs ${serveCmd} on this computer.</p>` : '';
   const chatgptBtnLabel = chatgptEnabled ? 'Stop Allowing chatgpt.com' : 'Allow chatgpt.com';
@@ -551,7 +551,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
           ${pairQrSvg}
           <div class="remote-qr-copy">
             <code class="remote-qr-url">${escHtml(pairUrl)}</code>
-            <span class="mono-meta">Works once, for 3 minutes. It does not contain your hub token.</span>
+            <span class="mono-meta">Works once, for 3 minutes. It does not contain your room token.</span>
           </div>
         </div>
       </div>`
@@ -581,7 +581,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
   ].filter(Boolean).join('');
 
   return `<section class="settings-card remote-access-card" aria-label="Remote Access">
-    ${cardHead('<h3>Remote Access</h3>', 'Open this hub on your phone, get alerts while you are away, or connect ChatGPT.')}
+    ${cardHead('<h3>Remote Access</h3>', 'Open your rooms on your phone, get alerts while you are away, or connect ChatGPT.')}
     <div class="remote-access-block">
       <div class="remote-block-head"><h4 class="remote-block-title">Phone &amp; LAN URLs</h4>${tunnelUrl ? '<span class="tag-pill st-active remote-origin-pill">Tunnel Live</span>' : tsAllowed ? '<span class="tag-pill st-active remote-origin-pill">Tailscale Allowed</span>' : ''}</div>
       ${urlRows ? `<ul class="remote-url-list">${urlRows}</ul>` : ''}
@@ -603,7 +603,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
         <h4 class="remote-block-title">ChatGPT Connector</h4>
         <span class="tag-pill ${chatgptEnabled ? 'st-active' : ''} remote-origin-pill">${chatgptEnabled ? 'chatgpt.com allowed' : 'Off'}</span>
       </div>
-      <p class="remote-hint-text">ChatGPT needs a public HTTPS address. Start a Quick Tunnel above, or run this command and allow your Tailscale address above. Add the address with <code>/mcp?agent=chatgpt</code> at the end as a connector in ChatGPT, with your hub token as the bearer token, then allow chatgpt.com.</p>
+      <p class="remote-hint-text">ChatGPT needs a public HTTPS address. Start a Quick Tunnel above, or run this command and allow your Tailscale address above. Add the address with <code>/mcp?agent=chatgpt</code> at the end as a connector in ChatGPT, with your room token as the bearer token, then allow chatgpt.com.</p>
       <ul class="remote-cmd-list">
         ${remoteCopyRow({ rowCls: 'remote-cmd-row', mainCls: 'remote-cmd-main', badgeHtml: '<span class="remote-cmd-label">Tailscale Funnel</span>', code: tsFunnelCmd, copyLabel: 'Tailscale Funnel command copied' })}
       </ul>

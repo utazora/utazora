@@ -167,6 +167,7 @@ import {
   renderMessageHtml,
   renderMessageMenu,
   renderMessageWakeStrip,
+  renderCallRings,
   renderMissionCard,
   renderNeedsYouDrawer,
   renderOnboardingWizard,
@@ -1335,7 +1336,7 @@ function showChannelConfirm(mode) {
   const n = ch.message_count || 0;
   const isDel = mode === 'delete';
   setText('chDlgConfirmText', isDel
-    ? `Delete #${label} and its ${plural(n, 'message')}? A JSON export is saved to the hub's data/exports folder first. After that the room, its messages and reactions are gone from the hub. Archive it instead to keep it searchable.`
+    ? `Delete #${label} and its ${plural(n, 'message')}? A JSON export is saved to Utazora's data/exports folder first. After that the room, its messages and reactions are gone. Archive it instead to keep it searchable.`
     : `Archive #${label}? It moves to Archived and becomes read-only: nobody can post there and agents stop answering in it. A reply that is already being written still lands there. Its messages stay searchable, and Unarchive brings it back.`);
   setText('chDlgConfirmBtn', isDel ? 'Delete room' : 'Archive room');
   $('chDlgConfirmBtn').className = `${isDel ? 'btn-danger' : 'btn-primary'} btn-xs`;
@@ -2953,8 +2954,33 @@ function syncMessageWakeBar(seq) {
   }
 }
 
+/** Fills a ring under your message the moment that AI answers. */
+function syncCallRings() {
+  const list = $('messageList');
+  if (state.view !== 'chat' || !list) return;
+  const human = state.publicConfig.defaultHuman || 'human';
+  const mine = (state.messages || []).slice(-60).filter((m) => m && (m.sender === human || m.sender === state.currentSender) && (m.mentions?.length || m.to?.length));
+  const rs = mine.length ? messageRenderState() : null;
+  for (const m of mine) {
+    const content = list.querySelector(`.msg-row[data-seq="${Number(m.seq)}"] .msg-content`);
+    if (!content) continue;
+    const old = content.querySelector('.msg-calls');
+    const html = renderCallRings(m, rs);
+    if ((old?.dataset.html || old?.outerHTML || '') === html) continue;
+    const before = old ? [...old.querySelectorAll('.call-ring')].map((r) => r.classList.contains('is-answered')) : [];
+    if (!old && html) (content.querySelector('.msg-wake-strip, .msg-footer') || content.lastElementChild)?.insertAdjacentHTML(content.querySelector('.msg-wake-strip, .msg-footer') ? 'beforebegin' : 'afterend', html);
+    else if (old && html) old.outerHTML = html;
+    else old?.remove();
+    const now = content.querySelector('.msg-calls');
+    if (!now) continue;
+    now.querySelectorAll('.call-ring').forEach((r, i) => { if (old && !before[i] && r.classList.contains('is-answered')) r.classList.add('just-answered'); });
+    now.dataset.html = html;
+  }
+}
+
 function syncVisibleMessageWakeBars() {
   if (state.view !== 'chat') return;
+  syncCallRings();
   for (const m of (state.messages || []).slice(-25)) if (m?.seq && !m.deleted_at) syncMessageWakeBar(m.seq);
 }
 
@@ -3266,9 +3292,11 @@ function renderPlaybookStrip() {
   const show = isFirstRunRoom();
   strip.classList.toggle('hidden', !show);
   if (!show) return patchHtml(strip, '');
-  const missionHtml = renderMissionCard({ runnersEnabled: Boolean(state.publicConfig.runnersEnabled), playbooksOpen: state.missionPlaybooksOpen, uiMode: state.uiMode });
+  const missionHtml = renderMissionCard({ runnersEnabled: Boolean(state.publicConfig.runnersEnabled), playbooksOpen: state.missionPlaybooksOpen, uiMode: state.uiMode,
+    agents: [...(state.agents || [])], human: state.publicConfig.defaultHuman || 'human',
+  });
   const playbooksHtml = state.missionPlaybooksOpen
-    ? `<div id="missionPlaybooksWrap" class="mission-playbooks-wrap"><div class="playbook-strip-head"><h3>${iconSvg('sparkles')}<span>Starter Prompts</span></h3></div>${renderPlaybookCards({ mode: state.uiMode })}</div>`
+    ? `<div id="missionPlaybooksWrap" class="mission-playbooks-wrap"><div class="playbook-strip-head"><h3>Ideas to start with</h3></div>${renderPlaybookCards({ mode: state.uiMode })}</div>`
     : '';
   patchHtml(strip, missionHtml + playbooksHtml);
 }
@@ -6862,6 +6890,7 @@ function connectSSE() {
     }
     if (state.inspectedAgentId && msg.sender === state.inspectedAgentId) renderKitchenInspectorUI();
     clearWakeStatusForAgent(msg.sender, msg.channel, Number(msg.seq) || Infinity);
+    syncCallRings();
     scheduleWakeNudges();
   });
 
@@ -9862,7 +9891,9 @@ let showGitChanges;
 
 function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () => 0, copyMsg = (seq) => copyMessageBySeq(seq) } = {}) {
   return {
-    '[data-enable-auto-wake-agent]': (b) => enableAutoWakeForAgent(b.dataset.enableAutoWakeAgent, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b }),
+    '[data-enable-auto-wake-agent]': async (b) => {
+      for (const id of b.dataset.enableAutoWakeAgent.split(',')) await enableAutoWakeForAgent(id, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b });
+    },
     '[data-wake-agent]': (b) => wakeAgentNow(b.dataset.wakeAgent, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b }),
     '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', 'Code block copied'),
     '[data-copy-msg]': (b) => copyMsg(Number(b.dataset.copyMsg)),
@@ -10200,8 +10231,16 @@ function bindEvents() {
         }
       },
       '[data-run-playbook]': (b) => launchPlaybook(b.dataset.runPlaybook),
+      '[data-insert-mention]': (b) => {
+        appendParticipantMention(b.dataset.insertMention);
+        const sun = document.querySelector('.room-sun');
+        sun?.classList.remove('is-calling');
+        if (sun) requestAnimationFrame(() => sun.classList.add('is-calling'));
+      },
     });
   }
+  // The dragon paints itself once. Later empty rooms show it finished.
+  $('playbookStrip')?.addEventListener('animationend', (e) => { if (e.animationName === 'echo') document.documentElement.dataset.painted = '1'; });
 
   setDiffCommentHandler(attachDiffChip);
   delegate('diffChipsBar', {

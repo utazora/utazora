@@ -830,7 +830,7 @@ export async function openWorkflowsDialog() {
   const dlg = $('workflowsDialog');
   if (!dlg) return;
   if (wf.ctx?.isTeammate?.()) { showToast('Only the owner can start workflows.', 'info'); return; }
-  if (!wf.ctx?.runnersEnabled?.()) { showToast('Built-in agents are off on this hub, so workflows cannot run.', 'info'); return; }
+  if (!wf.ctx?.runnersEnabled?.()) { showToast('Built-in agents are off here, so workflows cannot run.', 'info'); return; }
   // Everything typed is still here, so closing the dialog by accident costs nothing.
   if (!wf.builder?.touched) { wf.builder = null; wf.mode = 'browse'; }
   wf.cwd = wf.folders.get(sessionId()) ?? (wf.ctx?.currentWorkspaceCwd?.() || '');

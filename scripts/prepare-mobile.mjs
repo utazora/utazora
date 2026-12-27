@@ -11,7 +11,7 @@ fs.mkdirSync(icons, { recursive: true });
 fs.copyFileSync(path.join(root, 'src/public/assets/app-icon-512.png'), path.join(icons, 'icon.png'));
 fs.copyFileSync(path.join(root, 'launcher/agent-hub.ico'), path.join(icons, 'icon.ico'));
 fs.copyFileSync(path.join(root, 'src/public/favicon.svg'), path.join(mobile, 'welcome/mark.svg'));
-fs.copyFileSync(path.join(root, 'src/public/assets/wordmark.svg'), path.join(mobile, 'welcome/wordmark.svg'));
+for (const file of ['wordmark.svg', 'dragon-dark.webp', 'dragon-light.webp']) fs.copyFileSync(path.join(root, 'src/public/assets', file), path.join(mobile, 'welcome', file));
 
 if (process.argv.includes('--android')) {
   const activity = path.join(mobile, 'gen/android/app/src/main/java/dev/agenthub/mobile/MainActivity.kt');

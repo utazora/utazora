@@ -10,6 +10,10 @@ const SHELL_ASSETS = [
   '/favicon.svg',
   '/assets/app.css',
   '/assets/wordmark.svg',
+  '/assets/you-call.svg',
+  '/assets/coil.svg',
+  '/assets/dragon-dark.webp',
+  '/assets/dragon-light.webp',
   '/assets/app-icon-192.png',
   '/assets/app-icon-512.png',
 ];

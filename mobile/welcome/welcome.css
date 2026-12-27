@@ -10,10 +10,7 @@
   --accent-focus: #ff7a68;
   --input-bg: #08070a;
   --secondary-hover: rgba(255, 255, 255, 0.06);
-  --shadow-card: 0 20px 56px rgba(0, 0, 0, 0.42);
   --err: #ff8e89;
-  --spinner-track: rgba(255, 255, 255, 0.16);
-  --spinner-head: #38c793;
   --badge-bg: rgba(56, 199, 147, 0.14);
   --badge-text: #38c793;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", sans-serif;
@@ -31,10 +28,7 @@
     --accent-focus: #d2301f;
     --input-bg: #ece4d4;
     --secondary-hover: rgba(20, 22, 26, 0.05);
-    --shadow-card: 0 12px 32px rgba(15, 20, 30, 0.08);
     --err: #b42823;
-    --spinner-track: rgba(20, 22, 26, 0.14);
-    --spinner-head: #0c6646;
     --badge-bg: rgba(12, 102, 70, 0.12);
     --badge-text: #0c6646;
   }
@@ -42,7 +36,7 @@
 
 * { box-sizing: border-box; }
 .wordmark { display: block; }
-@media (prefers-color-scheme: dark) { .wordmark { filter: invert(1) sepia(.12); } }
+@media (prefers-color-scheme: dark) { .wordmark { filter: invert(.95) sepia(.16); } }
 :focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
 
 [hidden] { display: none !important; }
@@ -57,37 +51,31 @@ body {
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   -webkit-font-smoothing: antialiased;
 }
-.card {
-  width: min(440px, 100%);
-  min-width: 0;
-  margin: auto;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow-card);
-  padding: 22px 24px 12px;
-  overflow-wrap: anywhere;
+/* The painting. Rings leave the sun while a saved room is opening. */
+.painting {
+  position: relative;
+  width: min(230px, 30vh);
+  aspect-ratio: 880 / 852;
+  margin: 0 auto;
+  background: url("dragon-dark.webp") center / contain no-repeat;
 }
-.heading, .saved-rooms-header, .saved-room-top, .feedback, .auto-status {
+.sun, .sun::after { position: absolute; border-radius: 50%; }
+.sun { left: 19.4%; top: 50.5%; width: 17.9%; aspect-ratio: 1; background: #ff3b2f; }
+.sun::after { content: ""; inset: 0; border: 1.5px solid #ff3b2f; animation: echo 1900ms cubic-bezier(0.16, 0.8, 0.3, 1) infinite; }
+@keyframes echo { from { opacity: 0.9; transform: none; } to { opacity: 0; transform: scale(3.4); } }
+@media (prefers-color-scheme: light) { .painting { background-image: url("dragon-light.webp"); } .sun { background: #e8352a; } }
+body:not(:has(#autoConnectPanel:not([hidden]))) .sun::after { animation: none; opacity: 0; }
+.card { width: min(400px, 100%); min-width: 0; margin: auto; overflow-wrap: anywhere; }
+.saved-rooms-header, .saved-room-top, .feedback {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.heading {
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
-}
-.mark { border-radius: 9px; }
 h1, h2, p { margin: 0; }
-h1 { font-size: 1.22rem; letter-spacing: -0.035em; }
+h1 { margin: 16px 0 22px; line-height: 0; }
+h1 .wordmark { margin: 0 auto; }
 h2 { font-size: 1.16rem; letter-spacing: -0.025em; }
-.version {
-  margin-left: auto;
-  font-size: 0.78rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
+.version { display: block; margin: 14px 0 8px; text-align: center; font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 p {
   color: var(--muted);
   font-size: 0.91rem;
@@ -119,19 +107,8 @@ button {
 }
 .text-button:hover { color: var(--text); text-decoration: underline; }
 
-.autoconnect { padding: 6px 0 10px; }
-.auto-status::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  flex: none;
-  border: 2px solid var(--spinner-track);
-  border-top-color: var(--spinner-head);
-  animation: mobile-spin 0.9s linear infinite;
-}
+.autoconnect { padding: 6px 0 10px; text-align: center; }
 .auto-target { margin: 8px 0 22px; }
-@keyframes mobile-spin { to { transform: rotate(360deg); } }
 
 .saved-rooms-header { justify-content: space-between; min-height: 44px; }
 .saved-rooms-list {
@@ -227,15 +204,13 @@ form, .field { display: flex; flex-direction: column; gap: 14px; }
   user-select: all;
 }
 @media (max-width: 480px) {
-  body { background: var(--card); }
+  body { background: var(--bg); }
   .card { padding: 8px 4px; border: 0; box-shadow: none; }
 }
 @media (max-width: 350px) {
   .card { padding-inline: 0; }
-  .heading { gap: 8px; }
-  .version { font-size: 0.73rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .auto-status::before { animation: none; border-color: var(--spinner-head); }
+  .sun::after { animation: none; opacity: 0; }
   button { transition: none; }
 }
