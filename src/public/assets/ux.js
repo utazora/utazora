@@ -1,5 +1,6 @@
 // Pure daily-driver UX helpers (draft persistence, window title badges, textarea sizing,
 // ArrowUp last-message lookup, safe 2-step delete arming) — unit-testable under Node.
+import { t } from './i18n.js';
 import { mentionPattern, mentionText } from './mentions.js';
 
 export const DRAFTS_STORAGE_KEY = 'ahub_drafts_v1';
@@ -534,23 +535,23 @@ export function mergeBlindRoundIntoMessages(messages = [], payload = {}, { revea
 }
 
 export function formatLeaseExpiry(expiresAt, nowMs = Date.now()) {
-  if (expiresAt === null || expiresAt === undefined || expiresAt === '') return { text: 'No expiry', tone: 'neutral' };
+  if (expiresAt === null || expiresAt === undefined || expiresAt === '') return { text: t('No expiry'), tone: 'neutral' };
   const expMs = typeof expiresAt === 'number'
     ? expiresAt : expiresAt instanceof Date ? expiresAt.getTime() : Date.parse(String(expiresAt).trim());
-  if (!Number.isFinite(expMs)) return { text: 'No expiry', tone: 'neutral' };
+  if (!Number.isFinite(expMs)) return { text: t('No expiry'), tone: 'neutral' };
   const diffMs = expMs - (Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now());
-  if (diffMs <= 0) return { text: 'Expired', tone: 'expired' };
+  if (diffMs <= 0) return { text: t('Expired'), tone: 'expired' };
   const mins = Math.floor(diffMs / 60000);
-  if (diffMs < 15 * 60000) return { text: `Expires in ${Math.max(1, mins)}m`, tone: 'soon' };
-  if (diffMs < 60 * 60000) return { text: `Expires in ${mins}m`, tone: 'ok' };
+  if (diffMs < 15 * 60000) return { text: t('Expires in {m}m', { m: Math.max(1, mins) }), tone: 'soon' };
+  if (diffMs < 60 * 60000) return { text: t('Expires in {m}m', { m: mins }), tone: 'ok' };
   const hours = Math.floor(mins / 60);
   const rem = mins % 60;
-  return { text: rem === 0 ? `Expires in ${hours}h` : `Expires in ${hours}h ${rem}m`, tone: 'ok' };
+  return { text: rem === 0 ? t('Expires in {h}h', { h: hours }) : t('Expires in {h}h {m}m', { h: hours, m: rem }), tone: 'ok' };
 }
 export const isActiveClaim = (claim) =>
   claim?.status === 'active' && !claim.expired && formatLeaseExpiry(claim.expires_at).tone !== 'expired';
 
-export const HEARS_TEXT = { now: 'hears this now', approval: 'hears this once its request is answered', after: 'reads this when it finishes' };
+export const HEARS_TEXT = { now: t('hears this now'), approval: t('hears this once its request is answered'), after: t('reads this when it finishes') };
 
 /** When an AI that is working reads a message sent now. The hub decides the same way (#fits in runners/manager.mjs). */
 export function hearsWhen(run, { channel, root = null, planMode = false, ownFolder = false, isOwner = false, blind = false } = {}) {

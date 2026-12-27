@@ -1,5 +1,6 @@
 import { api, copyToClipboard } from './api.js';
 import { getBlindRound, getCompareTargets } from './ux.js';
+import { t } from './i18n.js';
 import { escHtml, renderMarkdown } from './markdown.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,9 +34,9 @@ export function sameReview(first, current) {
 export function reviewCard(answer, index, pick, agents = []) {
   const selected = index === pick, author = pick < 0 ? null : agents.find((a) => a.id === answer.sender);
   const name = author?.display_name && author.display_name !== answer.sender ? author.display_name : '';
-  const heading = pick < 0 ? `Answer ${String.fromCharCode(65 + index)}` : [name, `@${answer.sender}`, author?.role].filter(Boolean).join(' · ');
+  const heading = pick < 0 ? t('Answer {letter}', { letter: String.fromCharCode(65 + index) }) : [name, `@${answer.sender}`, author?.role].filter(Boolean).join(' · ');
   return `<article class="answer-option${selected ? ' is-choice' : ''}"><div><strong>${escHtml(heading)}</strong>` +
-    `<button type="button" class="btn-secondary btn-xs" data-choose="${index}" aria-pressed="${selected}">${selected ? 'Selected' : 'Choose'}</button>` +
+    `<button type="button" class="btn-secondary btn-xs" data-choose="${index}" aria-pressed="${selected}">${selected ? t('Selected') : t('Choose')}</button>` +
     `</div><section class="msg-body" tabindex="0" aria-label="${escHtml(heading)}">${renderMarkdown(answer.body, agents.map((a) => a.id))}</section></article>`;
 }
 
@@ -50,25 +51,25 @@ export function openAnswerReview({ thread, winner, sender, current, notify, room
   function render() {
     list.innerHTML = answers.map((a, i) => reviewCard(a, i, pick, agents)).join('');
     status.textContent = pick < 0
-      ? 'The names stay hidden until you choose.'
-      : 'Your choice is private. Posting the instruction below may start an agent run.';
+      ? t('The names stay hidden until you choose.')
+      : t('Your choice is private. Posting the instruction below may start an agent run.');
     actions.replaceChildren();
     if (pick < 0) return;
     const target = answers[pick].sender;
-    actions.innerHTML = `<label for="reviewInstruction">Reply in #${escHtml(room)} as @${escHtml(sender)}</label>` +
+    actions.innerHTML = `<label for="reviewInstruction">${t('Reply in #{room} as @{name}', { room: escHtml(room), name: escHtml(sender) })}</label>` +
       `<textarea id="reviewInstruction" class="field-textarea" rows="2" maxlength="4000"></textarea>` +
-      `<div class="form-actions"><button type="button" class="btn-secondary btn-sm" data-copy-choice>Copy answer</button>` +
-      `<button type="button" class="btn-primary btn-sm" data-post-choice>Post to room</button></div>`;
+      `<div class="form-actions"><button type="button" class="btn-secondary btn-sm" data-copy-choice>${t('Copy answer')}</button>` +
+      `<button type="button" class="btn-primary btn-sm" data-post-choice>${t('Post to room')}</button></div>`;
     const input = $('reviewInstruction');
     input.value = drafts.get(target) ?? `@${target} Please go ahead with this approach.`;
     input.oninput = () => drafts.set(target, input.value);
     actions.querySelector('[data-copy-choice]').onclick = async () => {
-      if (await copyToClipboard(answers[pick].body, 'Answer copied')) return;
+      if (await copyToClipboard(answers[pick].body, t('Answer copied'))) return;
       const range = document.createRange(), sel = window.getSelection();
       range.selectNodeContents(list.querySelector('.is-choice .msg-body'));
       sel.removeAllRanges();
       sel.addRange(range);
-      status.textContent = 'Clipboard unavailable. Copy the selected answer manually.';
+      status.textContent = t('Clipboard unavailable. Copy the selected answer manually.');
     };
     actions.querySelector('[data-post-choice]').onclick = async () => {
       const body = input.value.trim();
@@ -79,7 +80,7 @@ export function openAnswerReview({ thread, winner, sender, current, notify, room
         const latest = thread.comparison_revision ? null : await api(`/api/messages/${root.seq}/thread`);
         if (!dialog.open || !input.isConnected) return;
         if (!current() || (latest && !sameReview(thread, latest))) {
-          status.textContent = 'This comparison changed. Reopen the thread to review the current replies.';
+          status.textContent = t('This comparison changed. Reopen the thread to review the current replies.');
           return;
         }
         await api('/api/messages', { method: 'POST', body: JSON.stringify({
@@ -87,9 +88,9 @@ export function openAnswerReview({ thread, winner, sender, current, notify, room
           comparison_revision: thread.comparison_revision,
         }) });
         if (input.isConnected) dialog.close();
-        notify(`Decision posted to #${room}`, 'success');
+        notify(t('Decision posted to #{room}', { room }), 'success');
       } catch (error) {
-        if (input.isConnected) status.textContent = error.message || 'Could not post the decision.';
+        if (input.isConnected) status.textContent = error.message || t('Could not post the decision.');
       } finally { controls.forEach((el) => { el.disabled = false; }); }
     };
   }

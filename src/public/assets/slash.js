@@ -1,4 +1,6 @@
 // Pure composer slash-command registry, parser, and autocomplete matcher.
+import { t } from './i18n.js';
+
 const cmd = (name, args, desc, flags = '') => {
   const entry = { name, usage: args ? `/${name} ${args}` : `/${name}`, desc };
   if (flags.includes('z')) entry.zeroArg = true;
@@ -9,61 +11,61 @@ const cmd = (name, args, desc, flags = '') => {
 };
 
 export const SLASH_COMMANDS = [
-  cmd('add', '@agent', 'Add an AI to this room', 'o'),
-  cmd('invite', '@agent', 'Same as /add', 'ao'),
-  cmd('kick', '@agent', 'Remove an AI from this room and stop its run here', 'o'),
-  cmd('remove', '@agent', 'Same as /kick', 'ao'),
-  cmd('members', '', 'Show who is in this room', 'z'),
-  cmd('workflows', '', 'Run a workflow with several agents', 'zo'),
-  cmd('model', '[@agent] <model-id>', 'Change an agent’s model (or "default")', 'o'),
-  cmd('effort', '[@agent] <low|medium|high|xhigh|ultra|max>', 'Change reasoning effort', 'do'),
-  cmd('speed', '[@agent] <standard|fast>', 'Switch between standard and fast', 'do'),
-  cmd('context', '[@agent] <default|1m>', 'Switch between the default and the 1M context window', 'do'),
-  cmd('mode', '[@agent] <ask|auto-safe|auto-edits|auto|plan|read-only>', 'Change what it may do without asking', 'do'),
-  cmd('compare', '[--blind] @a @b [@c] <prompt>', 'Run the same prompt on 2+ agents side by side', 'o'),
-  cmd('blind', '@a @b [@c] <prompt>', 'Ask 2+ AIs; their answers stay hidden until all are in'),
-  cmd('diff', '', 'Open Git Diff', 'zdo'),
-  cmd('terminal', '', 'Open or close the terminal', 'zdo'),
-  cmd('compact', '[@agent]', 'Shorten an agent’s context to save tokens', 'do'),
-  cmd('rewind', '', 'Go back to an earlier turn', 'zdo'),
-  cmd('fork', '[room-name]', 'Copy this room up to the latest turn', 'do'),
-  cmd('automations', '', 'Open Routines', 'zdo'),
-  cmd('skills', '', 'Browse and edit skills', 'zdo'),
-  cmd('new', '[@agent]', 'Start a new session for an agent', 'o'),
-  cmd('stop', '[@agent|all]', 'Stop an agent (/stop all stops everyone)', 'o'),
-  cmd('ram', '', 'Open RAM Guard', 'zo'),
-  cmd('inspect', '[@agent]', 'Show an agent’s details', 'd'),
-  cmd('board', '', 'Open the Board', 'zd'),
-  cmd('secrets', '', 'Open shared secrets', 'zdo'),
-  cmd('worktrees', '', 'Open worktrees', 'zdo'),
-  cmd('usage', '', 'Show tokens and spend', 'zd'),
-  cmd('claim', '<target>', 'Claim a file or task', 'd'),
-  cmd('memory', '[note]', 'Save a note for this room, or open Memory'),
-  cmd('keys', '', 'Show keyboard shortcuts', 'z'),
-  cmd('about', '', 'About Utazora and this system', 'z'),
-  cmd('feedback', '', 'Report a bug or suggest a feature', 'z'),
-  cmd('version', '', 'Same as /about', 'za'),
-  cmd('help', '', 'List all commands', 'z'),
+  cmd('add', '@agent', t('Add an AI to this room'), 'o'),
+  cmd('invite', '@agent', t('Same as {command}', { command: '/add' }), 'ao'),
+  cmd('kick', '@agent', t('Remove an AI from this room and stop its run here'), 'o'),
+  cmd('remove', '@agent', t('Same as {command}', { command: '/kick' }), 'ao'),
+  cmd('members', '', t('Show who is in this room'), 'z'),
+  cmd('workflows', '', t('Run a workflow with several agents'), 'zo'),
+  cmd('model', '[@agent] <model-id>', t('Change an agent’s model (or "default")'), 'o'),
+  cmd('effort', '[@agent] <low|medium|high|xhigh|ultra|max>', t('Change reasoning effort'), 'do'),
+  cmd('speed', '[@agent] <standard|fast>', t('Switch between standard and fast'), 'do'),
+  cmd('context', '[@agent] <default|1m>', t('Switch between the default and the 1M context window'), 'do'),
+  cmd('mode', '[@agent] <ask|auto-safe|auto-edits|auto|plan|read-only>', t('Change what it may do without asking'), 'do'),
+  cmd('compare', '[--blind] @a @b [@c] <prompt>', t('Run the same prompt on 2+ agents side by side'), 'o'),
+  cmd('blind', '@a @b [@c] <prompt>', t('Ask 2+ AIs; their answers stay hidden until all are in')),
+  cmd('diff', '', t('Open Git Diff'), 'zdo'),
+  cmd('terminal', '', t('Open or close the terminal'), 'zdo'),
+  cmd('compact', '[@agent]', t('Shorten an agent’s context to save tokens'), 'do'),
+  cmd('rewind', '', t('Go back to an earlier turn'), 'zdo'),
+  cmd('fork', '[room-name]', t('Copy this room up to the latest turn'), 'do'),
+  cmd('automations', '', t('Open Routines'), 'zdo'),
+  cmd('skills', '', t('Browse and edit skills'), 'zdo'),
+  cmd('new', '[@agent]', t('Start a new session for an agent'), 'o'),
+  cmd('stop', '[@agent|all]', t('Stop an agent (/stop all stops everyone)'), 'o'),
+  cmd('ram', '', t('Open RAM Guard'), 'zo'),
+  cmd('inspect', '[@agent]', t('Show an agent’s details'), 'd'),
+  cmd('board', '', t('Open the Board'), 'zd'),
+  cmd('secrets', '', t('Open shared secrets'), 'zdo'),
+  cmd('worktrees', '', t('Open worktrees'), 'zdo'),
+  cmd('usage', '', t('Show tokens and spend'), 'zd'),
+  cmd('claim', '<target>', t('Claim a file or task'), 'd'),
+  cmd('memory', '[note]', t('Save a note for this room, or open Memory')),
+  cmd('keys', '', t('Show keyboard shortcuts'), 'z'),
+  cmd('about', '', t('About Utazora and this system'), 'z'),
+  cmd('feedback', '', t('Report a bug or suggest a feature'), 'z'),
+  cmd('version', '', t('Same as {command}', { command: '/about' }), 'za'),
+  cmd('help', '', t('List all commands'), 'z'),
 ];
 
 const CMD_BY_NAME = new Map(SLASH_COMMANDS.map((c) => [c.name, c]));
 // /handoff has a parser of its own and is not in the list above.
 export const isOwnerCommand = (name) => name === 'handoff' || Boolean(CMD_BY_NAME.get(name)?.ownerOnly);
 // Only the owner saves notes, so a teammate's /memory just opens the list.
-const TEAMMATE_MEMORY = cmd('memory', '', 'Open Memory', 'z');
+const TEAMMATE_MEMORY = cmd('memory', '', t('Open Memory'), 'z');
 const ROOM_MEMBER_CMDS = new Set(['add', 'invite', 'kick', 'remove']);
 const cleanHandle = (tok) => String(tok || '').replace(/^@/, '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
 const skillSlug = (s) => String(s?.id || s?.slug || s?.name || '').trim();
 const mkSpec = (suggest, extra = [], opts = {}) => ({
   suggest,
   valid: new Set([...suggest, ...extra]),
-  hint: opts.hint || (suggest.length === 2 ? `Use ${suggest.join(' or ')}.` : `Try: ${suggest.join(', ')}.`),
+  hint: opts.hint || (suggest.length === 2 ? t('Use {a} or {b}.', { a: suggest[0], b: suggest[1] }) : t('Try: {options}.', { options: suggest.join(', ') })),
   ...opts,
 });
 
 const VALUE_SPECS = {
   effort: mkSpec(['low', 'medium', 'high', 'xhigh', 'ultra', 'max', 'minimal', 'default'], [''], {
-    hint: 'Try: low, medium, high, xhigh, max, default.',
+    hint: t('Try: {options}.', { options: 'low, medium, high, xhigh, max, default' }),
     norm: (v) => (v === 'default' ? '' : v),
   }),
   speed: mkSpec(['standard', 'fast']),
@@ -97,7 +99,7 @@ export function matchSlashCommands(rawInput, { skills = [], simpleMode = false, 
         const slug = skillSlug(s);
         return {
           insert: `/${slug} `, title: `/${slug}`, usage: `/${slug} [args]`,
-          hint: s.description ? `Skill · ${s.description}` : 'Skill', zeroArg: false, isSkill: true, skill: s,
+          hint: s.description ? `${t('Skill')} · ${s.description}` : t('Skill'), zeroArg: false, isSkill: true, skill: s,
         };
       });
     return [...builtIn, ...skillHits];
@@ -117,7 +119,7 @@ export function matchSlashCommands(rawInput, { skills = [], simpleMode = false, 
   const lead = hasAgent ? `/${name} ${parts[1]} ` : `/${name} `;
   return options
     .filter((v) => v.startsWith(prefix))
-    .map((v) => ({ insert: `${lead}${v}`, title: `${lead}${v}`, hint: `Set ${name} to ${v}`, usage: `${lead}${v}` }));
+    .map((v) => ({ insert: `${lead}${v}`, title: `${lead}${v}`, hint: t('Set {name} to {value}', { name, value: v }), usage: `${lead}${v}` }));
 }
 
 export function parseSlashCommand(rawInput, { defaultAgentId = null, managedIds = [] } = {}) {
@@ -134,11 +136,11 @@ export function parseSlashCommand(rawInput, { defaultAgentId = null, managedIds 
 
   if (ROOM_MEMBER_CMDS.has(command)) {
     const targetId = cleanHandle(tokens[0]);
-    return targetId ? { command, agentId: targetId, value: targetId, args: rawArgs } : { command, error: `Usage: /${command} @agent` };
+    return targetId ? { command, agentId: targetId, value: targetId, args: rawArgs } : { command, error: t('Usage: {command}', { command: `/${command} @agent` }) };
   }
   if (command === 'fork' || command === 'claim' || command === 'memory') {
     return !rawArgs && command === 'claim'
-      ? { command, error: `Usage: /${command} <text>` }
+      ? { command, error: t('Usage: {command}', { command: `/${command} <text>` }) }
       : { command, agentId: null, value: rawArgs, args: rawArgs };
   }
   if (command === 'compare' || command === 'blind') {
@@ -155,9 +157,9 @@ export function parseSlashCommand(rawInput, { defaultAgentId = null, managedIds 
     }
     const prompt = tokens.slice(i).join(' ').trim();
     if (agents.length < 2 || !prompt) {
-      return { command, blind, error: `Usage: /${command === 'blind' ? 'blind' : 'compare [--blind]'} @agent1 @agent2 [@agent3] <prompt>` };
+      return { command, blind, error: t('Usage: {command}', { command: `/${command === 'blind' ? 'blind' : 'compare [--blind]'} @agent1 @agent2 [@agent3] <prompt>` }) };
     }
-    if (agents.length > 6) return { command, error: `${blind ? 'Blind compare' : 'Compare'} supports up to 6 agents at once.` };
+    if (agents.length > 6) return { command, error: blind ? t('Blind compare supports up to 6 agents at once.') : t('Compare supports up to 6 agents at once.') };
     return { command, compare: true, blind, agentId: null, agents, value: prompt, args: rawArgs };
   }
 
@@ -168,11 +170,11 @@ export function parseSlashCommand(rawInput, { defaultAgentId = null, managedIds 
   const agentId = explicit ? tokens[0].slice(1).toLowerCase() : (defaultAgentId || managedIds[0] || null);
   const restJoined = (explicit ? tokens.slice(1) : tokens).join(' ');
   if (command === 'inspect' || command === 'compact') return { command, agentId, value: restJoined, args: restJoined };
-  if (!agentId) return { command, error: 'No managed agent selected. Pass @handle or add an agent first.' };
+  if (!agentId) return { command, error: t('No managed agent selected. Pass @handle or add an agent first.') };
   if (command === 'new' || command === 'stop') return { command, agentId, value: '', args: restJoined };
 
   const valueRaw = restJoined.trim();
-  if (!valueRaw) return { command, error: `Usage: /${command} [@agent] <value>` };
+  if (!valueRaw) return { command, error: t('Usage: {command}', { command: `/${command} [@agent] <value>` }) };
   if (command === 'model') {
     const normalized = valueRaw.toLowerCase() === 'default' ? '' : valueRaw;
     return { command, agentId, value: normalized, patch: { model: normalized } };
@@ -180,7 +182,7 @@ export function parseSlashCommand(rawInput, { defaultAgentId = null, managedIds 
   const spec = VALUE_SPECS[command];
   if (!spec) return null;
   const v = valueRaw.toLowerCase();
-  if (!spec.valid.has(v)) return { command, error: `Unknown ${command} "${valueRaw}". ${spec.hint}` };
+  if (!spec.valid.has(v)) return { command, error: t('Unknown {name} "{value}". {hint}', { name: command, value: valueRaw, hint: spec.hint }) };
   if (command === 'mode' && v === 'yolo') return { command, agentId, value: 'yolo', requiresConfirmation: true, error: null };
   const normalized = spec.norm ? spec.norm(v) : v;
   return { command, agentId, value: normalized, patch: { [spec.field || command]: normalized } };

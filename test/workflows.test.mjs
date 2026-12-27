@@ -14,6 +14,8 @@ import {
 } from '../src/runners/workflows.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { Keychain, memoryBackend } from '../src/runners/keychain.mjs';
+import { useWords } from '../src/public/assets/i18n.js';
+import { adviceWords, PATTERN_WORDS, TEMPLATE_WORDS } from '../src/public/assets/workflows.js';
 
 const TOKEN = 'ahub_test_workflows_token_0123456789abcdef0123456789';
 
@@ -212,6 +214,34 @@ test('The built-in workflows have nothing to fix', () => {
   for (const tpl of WORKFLOW_TEMPLATES) {
     assert.deepEqual(analyzeWorkflowHealth(tpl, fakeProviders(['claude', 'codex'])).checks.map((c) => c.title), ['Nothing to fix'], tpl.name);
   }
+});
+
+test('The screen has its own words for every built-in workflow, pattern and piece of advice, and in English they are the words of the hub', () => {
+  const rolesOf = (roles) => Object.fromEntries(roles.map((r) => [r.key, [r.label, r.roleHint]]));
+  assert.deepEqual(TEMPLATE_WORDS, Object.fromEntries(WORKFLOW_TEMPLATES.map(({ id, name, tagline, howItWorks, whenToUse, kickoffPlaceholder, roles }) => (
+    [id, { name, tagline, howItWorks, whenToUse, kickoffPlaceholder, roles: rolesOf(roles) }]))));
+  assert.deepEqual(PATTERN_WORDS, Object.fromEntries(WORKFLOW_PATTERNS.map(({ id, name, tagline, bestFor, starterRoles }) => (
+    [id, { name, tagline, bestFor, roles: rolesOf(starterRoles) }]))));
+
+  const role = (key, label, more) => ({ key, label, defaultHandle: key, approvalMode: 'auto-edits', provider: 'claude', model: 'sonnet', promptTemplate: 'Edit files.', ...more });
+  const endless = 'Build the change, run all of the tests, then mention {{a}}, {{b}} and {{c}}.';
+  const team = [role('a', 'Writer A'), role('b', 'Security reviewer'), role('c', 'Reviewer')];
+  const checks = [
+    { pattern: 'sequential', roles: team.slice(0, 1) },
+    { pattern: 'parallel-worktree', roles: team },
+    { pattern: 'sequential', roles: [...team, ...team].map((r, i) => ({ ...r, key: `k${i}` })) },
+    { pattern: 'sequential', roles: team.map((r) => ({ ...r, promptTemplate: endless })) },
+    { pattern: 'blind-council', blindKickoff: true, roles: team },
+  ].flatMap((spec) => analyzeWorkflowHealth(spec, fakeProviders(['claude', 'codex'])).checks);
+  assert.deepEqual([...new Set(checks.map((c) => c.id))].sort(), ['blind-council-writes', 'missing-handoff-exit', 'multi-writer-collision', 'reviewer-has-write', 'role-count-bloat', 'single-model-echo', 'too-few-roles', 'weak-instructions']);
+  assert.deepEqual(new Set(checks.filter((c) => c.id === 'missing-handoff-exit').map((c) => c.title.split(' ')[0])), new Set(['No', 'Nobody']));
+  for (const c of checks) assert.deepEqual(adviceWords(c), { title: `${c.title}.`, detail: c.detail, fixLabel: c.fixLabel });
+
+  const clash = checks.find((c) => c.id === 'reviewer-has-write');
+  useWords('ja', { '{names} can edit files.': '{names} はファイルを変更できます。' });
+  assert.equal(adviceWords(clash, (label) => (label === 'Reviewer' ? 'レビュー' : label)).title, 'Security reviewer, レビュー はファイルを変更できます。');
+  assert.equal(adviceWords({ id: 'later', title: 'A new rule', detail: 'Its detail.' }).title, 'A new rule.', 'advice without words of our own shows as the hub wrote it');
+  useWords('en', {});
 });
 
 async function withHub(t) {

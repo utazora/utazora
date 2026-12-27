@@ -1,4 +1,5 @@
 // Context menu for sidebar channels (right-click, ⋯ button, Shift+F10 / ContextMenu key).
+import { t } from './i18n.js';
 
 export function buildChannelMenuItems(channel, { unread = 0, muted = false, callbacks = {}, owner = true } = {}) {
   const isObj = Boolean(channel && typeof channel === 'object');
@@ -14,20 +15,20 @@ export function buildChannelMenuItems(channel, { unread = 0, muted = false, call
     : 'general';
 
   const items = [
-    [unread > 0 && callbacks.onMarkRead, 'mark-read', 'Mark as read', callbacks.onMarkRead],
-    [!archived && !isTemp && callbacks.onStartSubthread, 'start-subthread', 'Start sub-thread…', callbacks.onStartSubthread],
-    [!isGeneral && !archived && callbacks.onMergeBack, 'merge-back', `Pull back to #${parentLabel}…`, callbacks.onMergeBack],
-    [owner && !isGeneral && !archived && callbacks.onToggleKind, isTemp ? 'promote-main' : 'move-temp', isTemp ? 'Make it a main room' : `Make it a sub-thread of #${parentLabel}`, callbacks.onToggleKind],
-    [callbacks.onToggleMute, muted ? 'unmute' : 'mute', muted ? 'Unmute' : 'Mute', callbacks.onToggleMute],
+    [unread > 0 && callbacks.onMarkRead, 'mark-read', t('Mark as read'), callbacks.onMarkRead],
+    [!archived && !isTemp && callbacks.onStartSubthread, 'start-subthread', t('Start sub-thread…'), callbacks.onStartSubthread],
+    [!isGeneral && !archived && callbacks.onMergeBack, 'merge-back', t('Pull back to #{room}…', { room: parentLabel }), callbacks.onMergeBack],
+    [owner && !isGeneral && !archived && callbacks.onToggleKind, isTemp ? 'promote-main' : 'move-temp', isTemp ? t('Make it a main room') : t('Make it a sub-thread of #{room}', { room: parentLabel }), callbacks.onToggleKind],
+    [callbacks.onToggleMute, muted ? 'unmute' : 'mute', muted ? t('Unmute') : t('Mute'), callbacks.onToggleMute],
     // The owner changes name and topic in the room settings. A teammate may only change the topic.
-    [!owner && callbacks.onEditTopic, 'topic', 'Edit topic…', callbacks.onEditTopic],
-    [owner && !isGeneral && callbacks.onToggleArchive, archived ? 'unarchive' : 'archive', archived ? 'Unarchive' : 'Archive…', callbacks.onToggleArchive],
-    [callbacks.onCopyName, 'copy-name', `Copy #${(isObj && channel.display_name) || name}`, callbacks.onCopyName],
-    [callbacks.onExport, 'export-transcript', 'Export transcript…', callbacks.onExport],
-    [owner && callbacks.onSettings, 'settings', 'Room settings…', callbacks.onSettings],
+    [!owner && callbacks.onEditTopic, 'topic', t('Edit topic…'), callbacks.onEditTopic],
+    [owner && !isGeneral && callbacks.onToggleArchive, archived ? 'unarchive' : 'archive', archived ? t('Unarchive') : t('Archive…'), callbacks.onToggleArchive],
+    [callbacks.onCopyName, 'copy-name', t('Copy #{name}', { name: (isObj && channel.display_name) || name }), callbacks.onCopyName],
+    [callbacks.onExport, 'export-transcript', t('Export transcript…'), callbacks.onExport],
+    [owner && callbacks.onSettings, 'settings', t('Room settings…'), callbacks.onSettings],
   ].filter(([ok]) => ok).map(([, id, label, action]) => ({ id, label, action }));
   if (owner && !isGeneral && callbacks.onDelete) {
-    items.push({ id: 'delete', label: 'Delete…', danger: true, separatorBefore: items.length > 0, action: callbacks.onDelete });
+    items.push({ id: 'delete', label: t('Delete…'), danger: true, separatorBefore: items.length > 0, action: callbacks.onDelete });
   }
   return items;
 }
@@ -106,7 +107,7 @@ export function bindChannelMenu(list, callbacks) {
     }
 
     menu.el.replaceChildren(...nodes);
-    menu.open(anchorEl || row, `Actions for #${name}`, { x, y });
+    menu.open(anchorEl || row, t('Actions for #{name}', { name }), { x, y });
     return true;
   }
 

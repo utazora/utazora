@@ -1,6 +1,7 @@
 // Draws Mermaid flow charts and sequence diagrams as our own SVG. Anything it cannot draw correctly gives null, and the reply shows the source.
 // The source is untrusted: labels leave through escHtml, everything else is a number or a word from this file.
 import { escHtml } from './escape.js';
+import { tn } from './i18n.js';
 
 const LIMIT = { source: 12_000, line: 500, nodes: 80, edges: 140, groups: 24, label: 240, steps: 200, people: 14 };
 const LINE_H = 17, FONT = 13;
@@ -561,7 +562,7 @@ function drawFlow(plan) {
   }
   const view = { x: box.x0 - 6, y: box.y0 - 6, w: box.x1 - box.x0 + 12, h: box.y1 - box.y0 + 12 };
   if (!(view.w < 6000 && view.h < 8000)) return null;
-  return svgBox(view, parts.frames + parts.lines + parts.boxes + parts.labels, `Flow chart with ${real.length} ${real.length === 1 ? 'box' : 'boxes'}`);
+  return svgBox(view, parts.frames + parts.lines + parts.boxes + parts.labels, tn(real.length, 'Flow chart with {n} box', 'Flow chart with {n} boxes'));
 }
 
 function nodeSvg(n, x, y) {
@@ -734,7 +735,7 @@ function drawSequence({ people, steps, title }) {
   const heads = people.map((p) => box(p, top) + (twice ? box(p, bottom) : '')).join('');
   const lo = Math.min(x0, ...depthOf.map((b) => b.x0)) - 6, hi = Math.max(x1, ...depthOf.map((b) => b.x1), head ? lo + head.w + 12 : 0) + 6;
   const titleSvg = head ? textSvg(head, (lo + hi) / 2, head.h / 2, 'dg-title') : '';
-  return svgBox({ x: lo, y: -4, w: hi - lo, h: bottom + (twice ? boxH : 0) + 10 }, frames + life + body + lines + heads + notes + titleSvg, `Sequence diagram with ${people.length} participants`);
+  return svgBox({ x: lo, y: -4, w: hi - lo, h: bottom + (twice ? boxH : 0) + 10 }, frames + life + body + lines + heads + notes + titleSvg, tn(people.length, 'Sequence diagram with {n} participant', 'Sequence diagram with {n} participants'));
 }
 
 /* === Both === */

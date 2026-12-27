@@ -1,5 +1,6 @@
 // Zero-dependency ISO/IEC 18004 Byte-mode QR Code encoder (Versions 1..10, ECC-L)
 // rendered as a strict-CSP-safe inline SVG (single <path>, zero inline style=).
+import { t } from './i18n.js';
 
 // Version specs for Error Correction Level L: [totalCodewords, ecPerBlock, g1Blocks, g1Data, g2Blocks, g2Data, alignCenters]
 const VERSION_SPECS = [
@@ -342,7 +343,7 @@ export function encodeQrMatrix(text) {
   return { version, size, mask: bestMask, modules: bestModules };
 }
 
-export function renderQrSvg(text, { label = 'Scan QR code', className = 'remote-qr-svg', quiet = 4 } = {}) {
+export function renderQrSvg(text, { label = t('Scan QR code'), className = 'remote-qr-svg', quiet = 4 } = {}) {
   const qr = encodeQrMatrix(text);
   if (!qr) return '';
   const total = qr.size + quiet * 2;
@@ -352,7 +353,7 @@ export function renderQrSvg(text, { label = 'Scan QR code', className = 'remote-
       if (qr.modules[r][c]) parts.push(`M${c + quiet},${r + quiet}h1v1h-1z`);
     }
   }
-  const safeLabel = String(label || 'QR code').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const safeLabel = String(label || t('QR code')).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const safeCls = String(className || 'remote-qr-svg').replace(/[^a-z0-9 _-]/gi, '');
   return `<svg class="${safeCls}" viewBox="0 0 ${total} ${total}" role="img" aria-label="${safeLabel}" shape-rendering="crispEdges">`
     + `<rect class="qr-bg" width="${total}" height="${total}" rx="2"/>`

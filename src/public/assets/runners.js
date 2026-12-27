@@ -2,6 +2,7 @@
 // setup dialog (per-agent model / effort / speed / context / approval mode), and memory notes.
 import { contextReading } from './context-usage.js';
 import { api, showToast } from './api.js';
+import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml as esc, renderMarkdown } from './markdown.js';
 import { agentHueClass, APPROVAL_LABELS, approvalDeadline, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, memoryAuthor, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel } from './views.js';
@@ -33,24 +34,35 @@ const detailsHtml = (cls, attrs, open, summary, body) =>
 
 const DISMISSED_KEY = 'ahub_recovery_dismissed';
 const OPTION_LABELS = {
-  '': "Tool's default", standard: 'Standard', fast: 'Fast', ultrafast: 'Ultrafast',
-  default: "Model's default", '1m': 'Extended (1M tokens)', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra',
+  '': t("Tool's default"), standard: t('Standard'), fast: t('Fast'), ultrafast: t('Ultrafast'),
+  default: t("Model's default"), '1m': t('Extended (1M tokens)'),
+  minimal: t('Minimal'), low: t('Low'), medium: t('Medium'), high: t('High'), xhigh: t('Extra high'), max: t('Max'), ultra: t('Ultra'),
+};
+/** What each permission does. The hub sends it in English; test/languages.test.mjs checks that these are the same. */
+export const MODE_WORDS = {
+  ask: t('Each tool that needs permission shows an approval card in the room.'),
+  'auto-edits': t('File edits go through. Commands and other tools still ask.'),
+  auto_safe: t('Reads go through, and so do edits in its worktree, claimed files or working folder. Commands and anything outside ask.'),
+  auto: t("The provider's own safety check decides, and asks you when it is unsure."),
+  plan: t('Read-only until its plan is approved.'),
+  'read-only': t('Never asks. Anything that would need approval is refused.'),
+  yolo: t('Commands and edits run without asking, for a limited time. Push, publish, payments, submissions and on-chain transactions are never allowed automatically.'),
 };
 const ERROR_KIND_LABEL = {
-  quota: 'Quota exhausted', rate_limit: 'Rate limited', auth: 'Login / auth error',
-  model_unavailable: 'Model unavailable', timeout: 'Timed out', process_crash: 'Process exited', unknown: 'Run failed',
+  quota: t('Quota exhausted'), rate_limit: t('Rate limited'), auth: t('Login / auth error'),
+  model_unavailable: t('Model unavailable'), timeout: t('Timed out'), process_crash: t('Process exited'), unknown: t('Run failed'),
 };
 const STRUCTURAL_EVENTS = new Set([
   'run_started', 'run_finished', 'runners_updated', 'approval_requested', 'approval_resolved', 'runner_budget_exceeded',
 ]);
 const LEGACY_PRESET_ALIASES = { moonshot: 'kimi', zhipu: 'glm' };
 const PRESET_GROUPS = [
-  ['frontier', 'Global'], ['china', 'China'],
-  ['router', 'Routers'], ['local', 'Local'], ['other', 'Other'],
+  ['frontier', t('Global')], ['china', t('China')],
+  ['router', t('Routers')], ['local', t('Local')], ['other', t('Other')],
 ];
 const TRANSPORT_OPTS = {
-  codex: [['', 'App-server (interactive approvals)'], ['exec', 'Legacy exec (per-turn)']],
-  antigravity: [['', 'Auto (ACP for Ask, per-turn otherwise)'], ['acp', 'ACP (interactive approvals)'], ['per-turn', 'Per-turn stream-json']],
+  codex: [['', t('App-server (interactive approvals)')], ['exec', t('Legacy exec (per-turn)')]],
+  antigravity: [['', t('Auto (ACP for Ask, per-turn otherwise)')], ['acp', t('ACP (interactive approvals)')], ['per-turn', t('Per-turn stream-json')]],
 };
 const ADV_KEYS = ['channels', 'baseUrl', 'apiKeyEnv', 'autocompact', 'dailyBudgetUsd', 'transport', 'worktree', 'readOnlyDirs', 'inheritUserMcp', 'noChannels'];
 
@@ -102,7 +114,7 @@ function saveDismissed(set) {
 }
 function fmtElapsed(startIso) {
   const sec = Math.max(0, Math.floor((Date.now() - Date.parse(startIso)) / 1000));
-  return sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s`;
+  return sec < 60 ? t('{s}s', { s: sec }) : t('{m}m {s}s', { m: Math.floor(sec / 60), s: String(sec % 60).padStart(2, '0') });
 }
 async function runBtnAction(btn, fn) {
   btn.disabled = true;
@@ -211,7 +223,7 @@ export function savedContext(id, channel, workspace) {
 }
 
 export async function compactAgentSession(id, channel, revision) {
-  if (!revision) throw new Error('No matching session to restart. Reopen the context meter.');
+  if (!revision) throw new Error(t('No matching session to restart. Reopen the context meter.'));
   try {
     const result = await jsonApi(agentUrl(id, '/compact'), 'POST', { channel, expected_revision: revision });
     invalidateContexts(id);
@@ -230,8 +242,8 @@ export function getNextBlockedTarget(afterApprovalId = null) {
   const pending = sortedApprovals();
   if (pending.length) {
     const cur = afterApprovalId ? pending.findIndex((a) => a.id === afterApprovalId) : -1;
-    const t = pending[cur >= 0 ? (cur + 1) % pending.length : 0];
-    return { kind: 'approval', id: t.id, agentId: t.agent_id, channel: rs.live.get(t.run_id)?.channel || t.channel || '' };
+    const next = pending[cur >= 0 ? (cur + 1) % pending.length : 0];
+    return { kind: 'approval', id: next.id, agentId: next.agent_id, channel: rs.live.get(next.run_id)?.channel || next.channel || '' };
   }
   const w = [...rs.live.values()].find((r) => r.status === 'awaiting_approval');
   return w ? { kind: 'run', id: w.run_id, agentId: w.agent, channel: w.channel || '' } : null;
@@ -376,12 +388,13 @@ function renderRecovery() {
     const id = esc(r.id);
     const where = r.trigger_seq ? btnHtml('tag-pill clickable', `data-recovery-jump="${r.trigger_seq}"`, `#${r.trigger_seq}`) : '';
     const fresh = r.status === 'not_started';
-    const what = fresh ? `<span>never started${r.error ? `: ${esc(r.error)}` : ''}</span>` : '<span class="recovery-warn">stopped mid-run, so it may already have changed files</span>';
-    const retry = btnHtml(`${fresh ? 'btn-primary' : 'btn-secondary'} btn-xs`, `data-recovery-retry="${id}"${fresh ? '' : ' data-confirm="1"'}`, fresh ? 'Retry now' : 'Retry anyway');
-    return `<li><strong>@${esc(r.agent_id)}</strong> in #${esc(r.channel)} ${where} ${what} ${retry} ${btnHtml('ghost-icon-btn', `data-recovery-dismiss="${id}" aria-label="Dismiss"`, iconSvg('close'))}</li>`;
+    const what = fresh ? `<span>${r.error ? t('never started: {reason}', { reason: esc(r.error) }) : t('never started')}</span>` : `<span class="recovery-warn">${t('stopped mid-run, so it may already have changed files')}</span>`;
+    const retry = btnHtml(`${fresh ? 'btn-primary' : 'btn-secondary'} btn-xs`, `data-recovery-retry="${id}"${fresh ? '' : ' data-confirm="1"'}`, fresh ? t('Retry now') : t('Retry anyway'));
+    const who = t('{agent} in #{room}', { agent: `<strong>@${esc(r.agent_id)}</strong>`, room: esc(r.channel) });
+    return `<li>${who} ${where} ${what} ${retry} ${btnHtml('ghost-icon-btn', `data-recovery-dismiss="${id}" aria-label="${t('Dismiss')}"`, iconSvg('close'))}</li>`;
   }).join('');
-  el.innerHTML = `<div class="recovery-head"><strong>${n} ${n === 1 ? 'request' : 'requests'} did not finish</strong> `
-    + `${btnHtml('btn-secondary btn-xs', 'data-recovery-dismiss-all="1"', 'Dismiss all')}</div><ul>${items}</ul>`;
+  el.innerHTML = `<div class="recovery-head"><strong>${tn(n, '{n} request did not finish', '{n} requests did not finish')}</strong> `
+    + `${btnHtml('btn-secondary btn-xs', 'data-recovery-dismiss-all="1"', t('Dismiss all'))}</div><ul>${items}</ul>`;
   el.classList.remove('hidden');
 }
 
@@ -400,12 +413,12 @@ async function onRecoveryClick(e) {
   const retry = e.target.closest('[data-recovery-retry]');
   if (!retry) return;
   const confirmNeeded = retry.dataset.confirm === '1';
-  if (confirmNeeded && !window.confirm('This request was stopped mid-run and may already have changed files. Check its work first. Retry anyway?')) return;
+  if (confirmNeeded && !window.confirm(t('This request was stopped mid-run and may already have changed files. Check its work first. Retry anyway?'))) return;
   await runBtnAction(retry, async () => {
     await jsonApi(`/api/runner/runs/${encodeURIComponent(retry.dataset.recoveryRetry)}/retry`, 'POST', { confirm: confirmNeeded });
     rs.recovery = rs.recovery.filter((r) => r.id !== retry.dataset.recoveryRetry);
     renderRecovery();
-    showToast('Requeued', 'success', 1800);
+    showToast(t('Requeued'), 'success', 1800);
   });
 }
 
@@ -455,7 +468,7 @@ const RUN_EVENT_HANDLERS = {
   },
   usage_live(run, ev) {
     if (ev.autoCompactedAt && !run.usage_live?.autoCompactedAt && visibleRuns().includes(run)) {
-      showToast(`@${run.agent} · #${run.channel} · Automatically compacted by provider`, 'info', 4500);
+      showToast(`@${run.agent} · #${run.channel} · ${t('Automatically compacted by provider')}`, 'info', 4500);
     }
     run.usage_live = { ...ev, costUsd: ev.costUsd ?? ev.cost_usd ?? 0 };
     patchCard(ev.run_id);
@@ -481,7 +494,7 @@ export function attachRunnerSSE(es) {
       patchCard(approval.run_id);
     }
     rs.ctx.updateDocumentTitle();
-    if (added && !isTeammate() && document.visibilityState === 'visible') showToast(`@${approval.agent_id} needs approval: ${approval.tool_name}`, 'info', 3200);
+    if (added && !isTeammate() && document.visibilityState === 'visible') showToast(t('@{agent} needs approval: {tool}', { agent: approval.agent_id, tool: approval.tool_name }), 'info', 3200);
     notifyRunnerChange();
   };
   const handlers = {
@@ -536,7 +549,7 @@ export function attachRunnerSSE(es) {
         clearFailedFor(agent, channel);
         rs.failedRuns.set(run_id, {
           run_id, agent, channel, trigger_seq: payload.trigger_seq ?? prevRun?.trigger_seq ?? null,
-          model: payload.model || prevRun?.model || '', error: payload.error || 'Run failed',
+          model: payload.model || prevRun?.model || '', error: payload.error || t('Run failed'),
           error_kind: payload.error_kind || payload.recovery?.error_kind || 'unknown',
           recovery: payload.recovery || null, posted: Boolean(payload.message_seq), finished_at: new Date().toISOString(),
         });
@@ -628,11 +641,11 @@ export function renderRoomIndicators() {
   const chips = runs.filter((r) => !rs.cards.get(r.run_id)?.inView).map((r) => {
     const approval = r.approvals?.some((a) => a.status === 'pending');
     const step = r.activity?.findLast((a) => a.status === 'running');
-    const label = approval ? 'Needs approval' : step ? step.name : r.text ? 'Writing a reply' : r.status === 'queued' ? 'Queued' : 'Working';
+    const label = approval ? t('Needs approval') : step ? step.name : r.text ? t('Writing a reply') : r.status === 'queued' ? t('Queued') : t('Working');
     steps.push(label);
     const body = `${iconSvg(approval ? 'shield' : 'chat')}<strong>@${esc(r.agent)}</strong> <span class="activity-step"></span><span class="run-elapsed" data-started="${esc(r.started_at)}"></span>`;
-    return btnHtml(`activity-chip ${agentHueClass(r.agent)}${approval ? ' needs-approval' : ''}`, `data-view-run="${esc(r.run_id)}" title="${approval ? 'View pending approval' : 'View live activity'}"`, body)
-      + (isTeammate() ? '' : btnHtml('activity-stop', `data-stop-agent="${esc(r.agent)}" aria-label="Stop @${esc(r.agent)}"`, `${iconSvg('stop')}<span>Stop</span>`));
+    return btnHtml(`activity-chip ${agentHueClass(r.agent)}${approval ? ' needs-approval' : ''}`, `data-view-run="${esc(r.run_id)}" title="${approval ? t('View pending approval') : t('View live activity')}"`, body)
+      + (isTeammate() ? '' : btnHtml('activity-stop', `data-stop-agent="${esc(r.agent)}" aria-label="${t('Stop @{name}', { name: esc(r.agent) })}"`, `${iconSvg('stop')}<span>${t('Stop')}</span>`));
   }).join('');
   updateIndicator($('roomActivity'), chips, 'data-view-run');
   // The steps change many times a minute. The buttons stay the same ones, so a click on them always counts.
@@ -664,21 +677,21 @@ function failedCardHtml(f) {
   const altModel = models.find(([id]) => id !== f.model)?.[0] || f.model || '';
   const runIdEsc = esc(f.run_id);
   const modelSelect = models.length
-    ? `<select class="kitchen-select failed-model-select" data-failed-model-select="${runIdEsc}" aria-label="Switch model for @${esc(f.agent)}">${models.map(([id, label]) => optHtml(id, `${label}${id === f.model ? ' (failed)' : ''}`, id === altModel)).join('')}</select>`
+    ? `<select class="kitchen-select failed-model-select" data-failed-model-select="${runIdEsc}" aria-label="${t('Switch model for @{name}', { name: esc(f.agent) })}">${models.map(([id, label]) => optHtml(id, id === f.model ? t('{model} (failed)', { model: label }) : label, id === altModel)).join('')}</select>`
     : '';
   const canRetry = f.recovery?.can_retry !== false && Boolean(f.trigger_seq);
-  const retryLabel = models.length && altModel && altModel !== f.model ? 'Switch & Retry' : 'Retry';
+  const retryLabel = models.length && altModel && altModel !== f.model ? esc(t('Switch & Retry')) : t('Retry');
   const actions = isTeammate() ? '' : `<div class="failed-run-actions">
         ${modelSelect}${canRetry ? btnHtml('btn-primary btn-xs', `data-failed-retry="${runIdEsc}"`, `${iconSvg('zap')}<span>${retryLabel}</span>`) : ''}
-        ${btnHtml('btn-secondary btn-xs', `data-config-agent="${esc(f.agent)}"`, 'Edit Agent')}
+        ${btnHtml('btn-secondary btn-xs', `data-config-agent="${esc(f.agent)}"`, t('Edit Agent'))}
       </div>`;
   return `<article class="run-card run-card-failed ${agentHueClass(f.agent)}" data-failed-run-id="${runIdEsc}" role="alert">
     <div class="msg-avatar-col">${avatar({ id: f.agent }, { provider: provId, preset: agentObj?.config?.preset }, 'error', defaultHuman())}</div>
     <div class="run-main">
       <div class="msg-head">
-        <span class="msg-sender">@${esc(f.agent)}</span>${pill(ERROR_KIND_LABEL[f.error_kind] || 'Run failed', 'sev-high')}
+        <span class="msg-sender">@${esc(f.agent)}</span>${pill(ERROR_KIND_LABEL[f.error_kind] || ERROR_KIND_LABEL.unknown, 'sev-high')}
         ${f.model ? metaSpan(f.model) : ''}${f.trigger_seq ? btnHtml('tag-pill clickable', `data-jump-seq="${Number(f.trigger_seq)}"`, `↳ #${Number(f.trigger_seq)}`) : ''}
-        <span class="flex-1"></span>${btnHtml('ghost-icon-btn', `data-failed-dismiss="${runIdEsc}" title="Dismiss" aria-label="Dismiss failure card"`, iconSvg('close'))}
+        <span class="flex-1"></span>${btnHtml('ghost-icon-btn', `data-failed-dismiss="${runIdEsc}" title="${t('Dismiss')}" aria-label="${t('Dismiss failure card')}"`, iconSvg('close'))}
       </div>
       ${f.posted ? '' : `<div class="failed-run-error">${esc(String(f.error || '').slice(0, 420))}</div>`}
       ${f.recovery?.summary ? `<div class="mono-meta failed-run-hint">${esc(f.recovery.summary)}</div>` : ''}
@@ -769,13 +782,13 @@ function activityHtml(activity = [], runId = '') {
   const row = (a) => `<li class="run-act run-act-${esc(a.status)}"><span class="run-act-dot" aria-hidden="true"></span><span class="run-act-name">${esc(a.name)}</span><span class="run-act-sum">${esc(a.summary || '')}</span></li>`;
   const earlier = activity.slice(0, -1).slice(-30);
   const fold = earlier.length
-    ? detailsHtml('run-steps', `data-steps-run="${esc(runId)}"`, rs.openSteps.has(runId), `${earlier.length} earlier ${earlier.length === 1 ? 'step' : 'steps'}`, `<ul class="run-activity">${earlier.map(row).join('')}</ul>`)
+    ? detailsHtml('run-steps', `data-steps-run="${esc(runId)}"`, rs.openSteps.has(runId), tn(earlier.length, '{n} earlier step', '{n} earlier steps'), `<ul class="run-activity">${earlier.map(row).join('')}</ul>`)
     : '';
-  return `<div class="run-activity-wrap">${fold}<ul class="run-activity" aria-label="Current step">${row(activity[activity.length - 1])}</ul></div>`;
+  return `<div class="run-activity-wrap">${fold}<ul class="run-activity" aria-label="${t('Current step')}">${row(activity[activity.length - 1])}</ul></div>`;
 }
 
 function qaQuestionHtml(idEsc, q, qi) {
-  const question = `<div class="qa-question-text">${esc(String(q.question || q.prompt || q.header || `Question ${qi + 1}`))}</div>`;
+  const question = `<div class="qa-question-text">${esc(String(q.question || q.prompt || q.header || t('Question {n}', { n: qi + 1 })))}</div>`;
   if (isTeammate()) return `<li class="qa-question-item">${question}</li>`;
   const opts = Array.isArray(q.options) ? q.options : [];
   const optBtns = opts.length
@@ -786,13 +799,13 @@ function qaQuestionHtml(idEsc, q, qi) {
       }).join('')}</div>`
     : '';
   return `<li class="qa-question-item" data-qa-item="${qi}">${question}${optBtns}`
-    + `<input type="text" class="field-input compact qa-answer-input" data-qa-input="${idEsc}" data-qa-qidx="${qi}" data-qa-key="${esc(q.id || q.question || `q${qi}`)}" placeholder="Type answer or pick an option above…" maxlength="2000" /></li>`;
+    + `<input type="text" class="field-input compact qa-answer-input" data-qa-input="${idEsc}" data-qa-qidx="${qi}" data-qa-key="${esc(q.id || q.question || `q${qi}`)}" placeholder="${t('Type answer or pick an option above…')}" maxlength="2000" /></li>`;
 }
 
 function approvalVerdict(a) {
-  if (a.decided_by === 'timeout') return 'Denied · nobody answered in time';
-  if (a.decided_by === 'system') return 'Cancelled';
-  const verdict = a.status === 'allowed' ? 'Allowed' : a.status === 'denied' ? 'Denied' : 'Expired';
+  if (a.decided_by === 'timeout') return t('Denied · nobody answered in time');
+  if (a.decided_by === 'system') return t('Cancelled');
+  const verdict = a.status === 'allowed' ? t('Allowed') : a.status === 'denied' ? t('Denied') : t('Expired');
   return a.decided_by ? `${verdict} · @${a.decided_by}` : verdict;
 }
 
@@ -807,20 +820,20 @@ function approvalHtml(a) {
   const detail = isPlan && a.input?.plan
     ? `<div class="approval-plan msg-body">${renderMarkdown(String(a.input.plan).slice(0, 12000), knownAgents())}</div>`
     : isQuestion
-      ? (questions.length ? `<ul class="approval-questions qa-interactive-list">${questions.map((q, qi) => qaQuestionHtml(idEsc, q, qi)).join('')}</ul>` : isTeammate() ? '' : '<p class="approval-hint">Type your answer below and press Submit.</p>')
-      : detailsHtml('approval-input', '', false, 'Full input', `<pre>${esc(JSON.stringify(a.input || {}, null, 2).slice(0, 6000))}</pre>`);
-  const title = isPlan ? 'Approve this plan?' : isQuestion ? 'The agent has a question' : a.protected ? `Protected action: allow ${esc(a.tool_name)} once?` : `Allow ${esc(a.tool_name)}?`;
-  const actionsHtml = isTeammate() ? '<p class="approval-hint">Only the owner can answer this.</p>' : isQuestion
+      ? (questions.length ? `<ul class="approval-questions qa-interactive-list">${questions.map((q, qi) => qaQuestionHtml(idEsc, q, qi)).join('')}</ul>` : isTeammate() ? '' : `<p class="approval-hint">${t('Type your answer below and press Submit.')}</p>`)
+      : detailsHtml('approval-input', '', false, t('Full input'), `<pre>${esc(JSON.stringify(a.input || {}, null, 2).slice(0, 6000))}</pre>`);
+  const title = isPlan ? t('Approve this plan?') : isQuestion ? t('The agent has a question') : a.protected ? t('Protected action: allow {tool} once?', { tool: esc(a.tool_name) }) : t('Allow {tool}?', { tool: esc(a.tool_name) });
+  const actionsHtml = isTeammate() ? `<p class="approval-hint">${t('Only the owner can answer this.')}</p>` : isQuestion
     ? `<div class="approval-actions">
-        ${!questions.length ? `<input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="Your answer…" maxlength="2000" />` : metaSpan('Select options or type answers above', 'flex-1')}
-        ${btnHtml('btn-primary btn-xs', `data-submit-qa="${idEsc}"`, 'Submit answer')}${btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="deny"`, 'Dismiss')}
+        ${!questions.length ? `<input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Your answer…')}" maxlength="2000" />` : metaSpan(t('Select options or type answers above'), 'flex-1')}
+        ${btnHtml('btn-primary btn-xs', `data-submit-qa="${idEsc}"`, t('Submit answer'))}${btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="deny"`, t('Dismiss'))}
       </div>`
     : `<div class="approval-actions">
-        ${btnHtml('btn-primary btn-xs', `data-approve="${idEsc}" data-decision="allow"`, isPlan ? 'Approve plan' : 'Allow once')}
-        ${a.can_always && !a.protected && !isPlan ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow_always" title="Allow this until the agent starts a new session"`, 'Allow this session') : ''}
-        ${!a.protected && !isPlan ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow" data-save-rule="1" title="Allow this exact command in this folder from now on. You can revoke it in Settings."`, 'Always allow') : ''}
-        <input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="Optional: tell the agent what to do instead…" maxlength="2000" />
-        ${btnHtml('btn-danger btn-xs', `data-approve="${idEsc}" data-decision="deny"`, 'Deny')}
+        ${btnHtml('btn-primary btn-xs', `data-approve="${idEsc}" data-decision="allow"`, isPlan ? t('Approve plan') : t('Allow once'))}
+        ${a.can_always && !a.protected && !isPlan ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow_always" title="${t('Allow this until the agent starts a new session')}"`, t('Allow this session')) : ''}
+        ${!a.protected && !isPlan ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow" data-save-rule="1" title="${t('Allow this exact command in this folder from now on. You can revoke it in Settings.')}"`, t('Always allow')) : ''}
+        <input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Optional: tell the agent what to do instead…')}" maxlength="2000" />
+        ${btnHtml('btn-danger btn-xs', `data-approve="${idEsc}" data-decision="deny"`, t('Deny'))}
       </div>`;
   return `<div class="approval-card ${a.protected ? 'approval-protected' : ''}" data-approval-id="${idEsc}">
     <div class="approval-head">${iconSvg('shield')}<strong>${title}</strong>${isPlan || isQuestion ? '' : `<code class="approval-sum">${esc(a.summary || '')}</code>`}${approvalDeadline(a.expires_at)}</div>
@@ -832,8 +845,8 @@ function liveDiffChipsHtml(diffSummary) {
   const chips = (Array.isArray(diffSummary?.files) ? diffSummary.files : []).slice(0, 12).map((f) => {
     const fp = typeof f === 'string' ? f : f.path || '';
     if (!fp) return '';
-    const stat = f.untracked ? 'new' : `+${Number(f.added ?? f.additions ?? 0)} -${Number(f.deleted ?? f.deletions ?? 0)}`;
-    return btnHtml('diff-file-pill', `data-open-diff-file="${esc(fp)}" title="Open ${esc(fp)} in Diff Drawer"`, `${iconSvg('gitDiff')}<span>${esc(fp)}</span>${metaSpan(stat)}`);
+    const stat = f.untracked ? t('new') : `+${Number(f.added ?? f.additions ?? 0)} -${Number(f.deleted ?? f.deletions ?? 0)}`;
+    return btnHtml('diff-file-pill', `data-open-diff-file="${esc(fp)}" title="${t('Open {file} in Diff Drawer', { file: esc(fp) })}"`, `${iconSvg('gitDiff')}<span>${esc(fp)}</span>${metaSpan(stat)}`);
   }).join('');
   return chips ? `<div class="turn-diff-chips live-diff-chips" data-owner-only="1" data-dev-only="1">${chips}</div>` : '';
 }
@@ -841,7 +854,7 @@ function liveDiffChipsHtml(diffSummary) {
 function liveOutputHtml(run) {
   const chunks = Array.isArray(run.output_tail) ? run.output_tail : [];
   return chunks.length
-    ? detailsHtml('run-output-disclosure', `data-output-run="${esc(run.run_id)}" data-dev-only="1"`, rs.openOutput.has(run.run_id), `${iconSvg('terminal')}<span>Command output (${chunks.length}${run.output_truncated ? '+' : ''})</span>`, `<pre class="kitchen-term-code">${chunks.slice(-40).map((c) => esc(String(c.text || ''))).join('')}</pre>`)
+    ? detailsHtml('run-output-disclosure', `data-output-run="${esc(run.run_id)}" data-dev-only="1"`, rs.openOutput.has(run.run_id), `${iconSvg('terminal')}<span>${t('Command output ({n})', { n: `${chunks.length}${run.output_truncated ? '+' : ''}` })}</span>`, `<pre class="kitchen-term-code">${chunks.slice(-40).map((c) => esc(String(c.text || ''))).join('')}</pre>`)
     : '';
 }
 
@@ -851,11 +864,11 @@ function cardHtml(run) {
   const metaParts = [PROVIDER_NAMES[run.provider] || run.provider, run.model, fullAuto ? '' : APPROVAL_LABELS[run.approvalMode] || run.approvalMode];
   const context = contextReading(run.usage_live);
   if (context) metaParts.push(`${context.kind} ${context.label}`);
-  if (run.usage_live?.autoCompactedAt) metaParts.push('Automatically compacted');
+  if (run.usage_live?.autoCompactedAt) metaParts.push(t('Automatically compacted'));
   if (run.usage_live?.costUsd >= 0.0001) metaParts.push(`$${Number(run.usage_live.costUsd).toFixed(run.usage_live.costUsd < 0.01 ? 4 : 2)}`);
-  const text = run.text ? renderMarkdown(run.text, knownAgents()) : run.status === 'awaiting_approval' ? '' : '<span class="run-thinking">Thinking…</span>';
+  const text = run.text ? renderMarkdown(run.text, knownAgents()) : run.status === 'awaiting_approval' ? '' : `<span class="run-thinking">${t('Thinking…')}</span>`;
   const thinkingBlock = run.thinking
-    ? detailsHtml('turn-thinking', `data-thinking-run="${runIdEsc}"`, rs.openThinking.has(run.run_id), `${iconSvg('brain')}<span>${uiMode === 'simple' ? 'Show thinking' : 'Thinking'}</span>`, `<div class="turn-thinking-body" data-thinking-body="${runIdEsc}">${esc(String(run.thinking).slice(0, 8000))}</div>`)
+    ? detailsHtml('turn-thinking', `data-thinking-run="${runIdEsc}"`, rs.openThinking.has(run.run_id), `${iconSvg('brain')}<span>${uiMode === 'simple' ? t('Show thinking') : t('Thinking')}</span>`, `<div class="turn-thinking-body" data-thinking-body="${runIdEsc}">${esc(String(run.thinking).slice(0, 8000))}</div>`)
     : '';
   const toolsBlock = Array.isArray(run.timeline) && run.timeline.length ? renderStructuredToolCards(run.timeline, { uiMode, open: rs.openSteps.has(run.run_id) }) : activityHtml(run.activity, run.run_id);
   return `<article class="run-card ${agentHueClass(run.agent)} ${run.status === 'awaiting_approval' ? 'needs-approval' : ''}" data-run-id="${runIdEsc}">
@@ -863,10 +876,10 @@ function cardHtml(run) {
     <div class="run-main">
       <div class="msg-head">
         <span class="msg-sender">@${esc(run.agent)}</span>${statusPill(run.status)}
-        <span class="run-elapsed mono-meta" data-started="${esc(run.started_at)}" title="Time since it started">${fmtElapsed(run.started_at)}</span>
+        <span class="run-elapsed mono-meta" data-started="${esc(run.started_at)}" title="${t('Time since it started')}">${fmtElapsed(run.started_at)}</span>
         ${fullAuto ? pill(APPROVAL_LABELS.yolo, 'yolo-pill') : ''}${metaSpan(metaParts.filter(Boolean).join(' · '))}
         ${run.reply_to ? btnHtml('tag-pill clickable', `data-jump-seq="${run.reply_to}"`, `↳ #${run.reply_to}`) : ''}
-        <span class="flex-1"></span>${isTeammate() ? '' : btnHtml('btn-secondary btn-xs', `data-stop-agent="${esc(run.agent)}" title="Interrupt this agent"`, `${iconSvg('stop')}<span>Stop</span>`)}
+        <span class="flex-1"></span>${isTeammate() ? '' : btnHtml('btn-secondary btn-xs', `data-stop-agent="${esc(run.agent)}" title="${t('Interrupt this agent')}"`, `${iconSvg('stop')}<span>${t('Stop')}</span>`)}
       </div>
       ${thinkingBlock}${toolsBlock}${liveDiffChipsHtml(run.diff_summary)}${liveOutputHtml(run)}
       <div class="msg-body run-text">${text}</div>
@@ -924,7 +937,7 @@ async function decide(id, decision, message = '', { saveRule = false, updatedInp
       decision, message, by: rs.ctx.state.currentSender || defaultHuman(),
       ...(saveRule ? { save_rule: true } : {}), ...(updatedInput ? { updatedInput } : {}),
     });
-    if (res?.saved_rule) showToast(`Allowed & saved hub rule (${res.saved_rule.pattern})`, 'success', 2600);
+    if (res?.saved_rule) showToast(t('Allowed & saved hub rule ({rule})', { rule: res.saved_rule.pattern }), 'success', 2600);
     return true;
   } catch (err) { showToast(err.message, 'error'); return false; }
 }
@@ -947,7 +960,7 @@ async function onLiveClick(e) {
     const chosenModel = String(el.closest('[data-failed-run-id]')?.querySelector('[data-failed-model-select]')?.value || '').trim();
     return runBtnAction(el, async () => {
       const res = await retryFailedRun(d.failedRetry, { model: chosenModel, persistModel: Boolean(chosenModel) });
-      showToast(chosenModel ? `Switched to ${chosenModel} & retried` : `Retried @${res.agent || 'agent'}`, 'success', 2400);
+      showToast(chosenModel ? t('Switched to {model} & retried', { model: chosenModel }) : t('Retried @{name}', { name: res.agent || 'agent' }), 'success', 2400);
     });
   }
   if (d.qaPick) {
@@ -979,12 +992,12 @@ async function onLiveClick(e) {
 
 const stopAgent = (el) => runBtnAction(el, async () => {
   await jsonApi(agentUrl(el.dataset.stopAgent, '/interrupt'), 'POST');
-  showToast(`Interrupting @${el.dataset.stopAgent}…`, 'info', 1800);
+  showToast(t('Interrupting @{name}…', { name: el.dataset.stopAgent }), 'info', 1800);
 });
 
 function updateAgentsBadge() {
   const working = rs.agents.filter((a) => a.state.status === 'running').length;
-  $('agentsBtnStatus').textContent = `${working} working`;
+  $('agentsBtnStatus').textContent = t('{n} working', { n: working });
   show('agentsBtnStatus', working > 0);
 }
 
@@ -998,17 +1011,17 @@ async function loadProviders(refresh = false) {
 }
 
 function renderTermsBox(pid) {
-  const t = rs.presets?.terms?.[pid];
-  if (!t) { $('acTermsBox').innerHTML = ''; return; }
-  const lines = [`<span class="terms-ok">${esc(t.signIn)}</span>`];
-  const block = findAgent(rs.editingId)?.state?.terms?.block || (pid === 'antigravity' && !['cloud-project', 'enterprise'].includes(val('acAgyAccount')) ? t.forbidden[0] : '');
-  if (block) lines.push(`<span class="terms-block">Will not start: ${esc(block)}</span>`);
-  for (const w of t.warnings || []) lines.push(`<span class="terms-warn">${esc(w)}</span>`);
-  if (t.sources?.length) {
+  const terms = rs.presets?.terms?.[pid];
+  if (!terms) { $('acTermsBox').innerHTML = ''; return; }
+  const lines = [`<span class="terms-ok">${esc(terms.signIn)}</span>`];
+  const block = findAgent(rs.editingId)?.state?.terms?.block || (pid === 'antigravity' && !['cloud-project', 'enterprise'].includes(val('acAgyAccount')) ? terms.forbidden[0] : '');
+  if (block) lines.push(`<span class="terms-block">${t('Will not start: {reason}', { reason: esc(block) })}</span>`);
+  for (const w of terms.warnings || []) lines.push(`<span class="terms-warn">${esc(w)}</span>`);
+  if (terms.sources?.length) {
     const lbl = (u) => { const x = new URL(u); const tail = x.pathname.split('/').filter(Boolean).pop() || ''; return `${x.host}${tail ? `/…/${tail}` : ''}`; };
-    lines.push(`<span>Terms: ${t.sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(lbl(u))}</a>`).join(' · ')}</span>`);
+    lines.push(`<span>${t('Terms: {links}', { links: terms.sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(lbl(u))}</a>`).join(' · ') })}</span>`);
   }
-  $('acTermsBox').innerHTML = detailsHtml(`terms-disclosure${block ? ' has-block' : ''}`, '', Boolean(block), esc(block ? 'Action required: sign-in & terms' : 'Sign-in & plan terms'), `<div class="terms-disclosure-body">${lines.join('')}</div>`);
+  $('acTermsBox').innerHTML = detailsHtml(`terms-disclosure${block ? ' has-block' : ''}`, '', Boolean(block), esc(block ? t('Action required: sign-in & terms') : t('Sign-in & plan terms')), `<div class="terms-disclosure-body">${lines.join('')}</div>`);
 }
 
 const presetFor = (id) => (rs.presets?.presets || []).find((p) => p.id === (LEGACY_PRESET_ALIASES[id] || id)) || null;
@@ -1018,11 +1031,11 @@ function syncByoCapBadge() {
   const badge = $('acByoCapBadge');
   if (!badge) return;
   const on = Boolean($('acHubTools')?.checked);
-  badge.textContent = on ? 'Room tools' : 'Chat only';
+  badge.textContent = on ? t('Room tools') : t('Chat only');
   badge.className = `tag-pill ${on ? 'hub-tools-pill' : 'chat-only-pill'}`;
   badge.title = on
     ? HUB_TOOLS_TIP
-    : `${CHAT_ONLY_TIP} Turn on Utazora tools below to change this.`;
+    : `${CHAT_ONLY_TIP} ${t('Turn on Utazora tools below to change this.')}`;
 }
 
 function renderPresetTiles(selected) {
@@ -1031,7 +1044,7 @@ function renderPresetTiles(selected) {
   const query = String(rs.presetFilter || '').trim().toLowerCase();
   const terms = query ? query.split(/\s+/).filter(Boolean) : [];
   const filtered = terms.length
-    ? presets.filter((p) => terms.every((t) => `${p.id || ''} ${p.label || ''} ${p.group || ''} ${p.region || ''} ${p.note || ''} ${p.baseUrl || ''} ${(p.models || []).join(' ')} ${p.defaultModel || ''}`.toLowerCase().includes(t)))
+    ? presets.filter((p) => terms.every((term) => `${p.id || ''} ${p.label || ''} ${p.group || ''} ${p.region || ''} ${p.note || ''} ${p.baseUrl || ''} ${(p.models || []).join(' ')} ${p.defaultModel || ''}`.toLowerCase().includes(term)))
     : presets;
   const tile = (p) => btnHtml('preset-tile', `data-preset="${esc(p.id)}" aria-pressed="${p.id === cleanSelected}" title="${esc(p.note || p.baseUrl || p.label)}"`, `<span>${esc(p.label)}</span>${p.region === 'china' ? '<span class="preset-region">CN</span>' : ''}`);
   const buckets = new Map(PRESET_GROUPS.map(([id]) => [id, []]));
@@ -1040,9 +1053,9 @@ function renderPresetTiles(selected) {
     const items = buckets.get(id) || [];
     return items.length ? `<fieldset class="preset-group"><legend>${esc(label)} ${metaSpan(items.length)}</legend><div class="preset-group-grid">${items.map(tile).join('')}</div></fieldset>` : '';
   }).join('');
-  const fallbackCustom = !presets.some((p) => p.id === 'custom') && !terms.length ? `<div class="preset-group-grid">${tile({ id: '', label: 'Custom endpoint' })}</div>` : '';
+  const fallbackCustom = !presets.some((p) => p.id === 'custom') && !terms.length ? `<div class="preset-group-grid">${tile({ id: '', label: t('Custom endpoint') })}</div>` : '';
   const emptyHtml = terms.length && !filtered.length
-    ? `<div class="preset-empty mono-meta"><span>No providers match "${esc(query)}".</span> ${btnHtml('btn-secondary btn-xs', 'data-clear-preset-filter="1"', 'Clear filter')}</div>`
+    ? `<div class="preset-empty mono-meta"><span>${t('No providers match "{query}".', { query: esc(query) })}</span> ${btnHtml('btn-secondary btn-xs', 'data-clear-preset-filter="1"', t('Clear filter'))}</div>`
     : '';
   const gallery = $('acPresetTiles');
   const restoreFocus = gallery.contains(document.activeElement);
@@ -1077,17 +1090,17 @@ function renderAcpPresetChips() {
   const groupHtml = (list, label, kind) => list.length
     ? `<div class="acp-preset-group"><span class="acp-preset-group-label">${label}</span><div class="acp-preset-row">${list.map((p) => {
         const [cmdLine, detected] = [presetCommandLine(p), isCliPresetDetected(p)];
-        const tip = [p.vendor ? `${p.label} (${p.vendor})` : p.label, cmdLine, p.note, p.install ? `Install: ${p.install}` : ''].filter(Boolean).join(' · ');
+        const tip = [p.vendor ? `${p.label} (${p.vendor})` : p.label, cmdLine, p.note, p.install ? t('Install: {command}', { command: p.install }) : ''].filter(Boolean).join(' · ');
         return btnHtml(`acp-preset-chip${detected ? ' is-detected' : ''}`, `data-acp-preset-kind="${esc(kind)}" data-acp-preset-id="${esc(p.id)}" aria-pressed="${Boolean(currentCmd && cmdLine && currentCmd === cmdLine)}" title="${esc(tip)}"`, `${detected ? '<span class="acp-preset-dot" aria-hidden="true"></span>' : ''}<span>${esc(p.label)}</span>`);
       }).join('')}</div></div>`
     : '';
-  chipsEl.innerHTML = groupHtml(acpList, 'ACP v1 CLIs', 'acp') + groupHtml(cliList, 'Native Headless CLIs', 'cli');
+  chipsEl.innerHTML = groupHtml(acpList, t('ACP v1 CLIs'), 'acp') + groupHtml(cliList, t('Native Headless CLIs'), 'cli');
   box.classList.remove('hidden');
   if (noteEl) {
     const matched = [...acpList, ...cliList].find((p) => presetCommandLine(p) === currentCmd);
     noteEl.textContent = matched
-      ? [matched.note, matched.install ? `Install: ${matched.install}` : ''].filter(Boolean).join(' · ')
-      : 'Click any preset to prefill its command & arguments (green dot = detected on this machine).';
+      ? [matched.note, matched.install ? t('Install: {command}', { command: matched.install }) : ''].filter(Boolean).join(' · ')
+      : t('Click any preset to prefill its command & arguments (green dot = detected on this machine).');
   }
 }
 
@@ -1102,7 +1115,7 @@ function applyPreset(id, cfg = {}) {
   const current = cfg.baseUrl || p?.baseUrl || (cleanId === 'custom' ? '' : val('acBaseUrl'));
   const opts = urls.map((u) => optHtml(u.baseUrl, `${u.label} · ${u.baseUrl}`));
   if (current && !urls.some((u) => u.baseUrl === current)) opts.push(optHtml(current, current));
-  opts.push('<option value="__custom">Other URL…</option>');
+  opts.push(optHtml('__custom', t('Other URL…')));
   $('acBaseAlt').innerHTML = opts.join('');
   const isLocal = p?.group === 'local' || p?.isLocal === true;
   setVals([
@@ -1114,7 +1127,9 @@ function applyPreset(id, cfg = {}) {
   const models = [...new Set([p?.defaultModel, ...(p?.models || [])].filter(Boolean))];
   $('acModelList').innerHTML = models.map((m) => optHtml(m)).join('');
   if (!cfg.model && models.length && !val('acModel')) setVal('acModel', p?.defaultModel || models[0]);
-  $('acPresetNote').textContent = [p?.note, p?.baseUrl ? `Models checked ${rs.presets?.checked || 'recently'}; Detect models asks the server for its current list.` : "Any OpenAI-compatible endpoint: base URL ending in /v1 (or the provider's equivalent)."].filter(Boolean).join(' ');
+  $('acPresetNote').textContent = [p?.note, !p?.baseUrl ? t("Any OpenAI-compatible endpoint: base URL ending in /v1 (or the provider's equivalent).")
+    : rs.presets?.checked ? t('Models checked {date}; Detect models asks the server for its current list.', { date: rs.presets.checked })
+      : t('Models checked recently; Detect models asks the server for its current list.')].filter(Boolean).join(' ');
   const keyEnv = p?.keyEnv || p?.envKey || '';
   if (!cfg.apiKeyEnv && keyEnv) $('acKeyEnv').placeholder = keyEnv;
   rs.preset = cleanId;
@@ -1129,9 +1144,9 @@ function syncKeyMode() {
   const known = (rs.keys || []).some((k) => k.name === keyName);
   $('acKeyHint').textContent = mode === 'keychain'
     ? known
-      ? `Key "${keyName}" is saved in ${rs.presets?.keyStore || 'the keychain'}. Paste a new one to replace it.`
-      : `Paste the key and press Save key. It goes to ${rs.presets?.keyStore || 'the OS keychain'} and is never shown again.`
-    : mode === 'env' ? 'Name of an environment variable set before Utazora starts.' : 'Local servers usually need no key.';
+      ? t('Key "{name}" is saved in {store}. Paste a new one to replace it.', { name: keyName, store: rs.presets?.keyStore || t('the keychain') })
+      : t('Paste the key and press Save key. It goes to {store} and is never shown again.', { store: rs.presets?.keyStore || t('the OS keychain') })
+    : mode === 'env' ? t('Name of an environment variable set before Utazora starts.') : t('Local servers usually need no key.');
 }
 const loadKeys = () => api('/api/runner/keys').then((r) => { rs.keys = r.keys || []; }).catch(() => { rs.keys = []; });
 function byoKeyFields() {
@@ -1146,8 +1161,8 @@ function bindByo() {
     const version = ++probeVersion;
     const out = $('acTestResult');
     const setRes = (cls, msg) => { out.className = cls ? `test-result ${cls}` : 'test-result'; out.textContent = msg; };
-    if (val('acKeyMode') === 'keychain' && val('acKeyValue')) return setRes('', 'Save the new key before testing this connection.');
-    setRes('', kind === 'test' ? 'Testing…' : 'Asking for models…');
+    if (val('acKeyMode') === 'keychain' && val('acKeyValue')) return setRes('', t('Save the new key before testing this connection.'));
+    setRes('', kind === 'test' ? t('Testing…') : t('Asking for models…'));
     try {
       const body = { baseUrl: trimVal('acBaseUrl'), model: trimVal('acModel'), ...byoKeyFields() };
       if (!body.apiKeyRef) delete body.apiKeyRef;
@@ -1157,9 +1172,12 @@ function bindByo() {
       if (kind === 'models') {
         const ok = Boolean(r.models?.length);
         if (ok) $('acModelList').innerHTML = r.models.map((m) => optHtml(m)).join('');
-        setRes(ok ? 'ok' : 'bad', ok ? `${r.models.length} models found: pick one in Model.` : `No model list: ${r.error || 'empty'}. Type the model id.`);
+        setRes(ok ? 'ok' : 'bad', ok ? tn(r.models.length, '{n} model found: pick one in Model.', '{n} models found: pick one in Model.') : t('No model list: {reason}. Type the model id.', { reason: r.error || t('empty') }));
       } else {
-        setRes(r.ok ? 'ok' : 'bad', r.ok ? `Connected: the model replied "${r.reply}" in ${r.ms} ms (${$('acHubTools')?.checked ? 'room tools on' : 'chat only'}).` : `${r.blocked ? 'Not allowed' : 'Failed'}: ${r.error}`);
+        const { ok, reply, ms, error } = r;
+        setRes(ok ? 'ok' : 'bad', ok
+          ? $('acHubTools')?.checked ? t('Connected: the model replied "{reply}" in {ms} ms (room tools on).', { reply, ms }) : t('Connected: the model replied "{reply}" in {ms} ms (chat only).', { reply, ms })
+          : r.blocked ? t('Not allowed: {reason}', { reason: error }) : t('Failed: {reason}', { reason: error }));
       }
     } catch (err) { if (version === probeVersion) setRes('bad', err.message); }
   };
@@ -1172,15 +1190,15 @@ function bindByo() {
       if (e.target.closest('[data-clear-preset-filter]')) {
         rs.presetFilter = ''; setVal('acPresetSearch', ''); $('acPresetSearch')?.focus(); return renderPresetTiles(rs.preset || '');
       }
-      const t = e.target.closest('[data-preset]');
-      if (!t || (t.dataset.preset === rs.preset && t.dataset.preset !== 'custom')) return;
-      const [prev, next, prevModel] = [presetFor(rs.preset), presetFor(t.dataset.preset), trimVal('acModel')];
+      const tile = e.target.closest('[data-preset]');
+      if (!tile || (tile.dataset.preset === rs.preset && tile.dataset.preset !== 'custom')) return;
+      const [prev, next, prevModel] = [presetFor(rs.preset), presetFor(tile.dataset.preset), trimVal('acModel')];
       const prevKnown = new Set([prev?.defaultModel, ...(prev?.models || [])].filter(Boolean));
       const nextModels = [...new Set([next?.defaultModel, ...(next?.models || [])].filter(Boolean))];
       const localOrCustom = next?.group === 'local' || next?.isLocal === true || next?.id === 'custom' || !nextModels.length;
       if (localOrCustom) { if ((!prevModel || prevKnown.has(prevModel)) && next?.defaultModel) setVal('acModel', next.defaultModel); }
       else if (!prevModel || prevKnown.has(prevModel)) setVal('acModel', '');
-      applyPreset(t.dataset.preset, {});
+      applyPreset(tile.dataset.preset, {});
     }],
     ['acHubTools', 'change', syncByoCapBadge],
     ['acCommand', 'input', () => { if (val('acProvider') === 'acp') renderAcpPresetChips(); }],
@@ -1193,7 +1211,7 @@ function bindByo() {
       if (kind === 'cli' && p.provider && p.provider !== 'acp' && provider(p.provider) && !rs.editingId) {
         setVals([['acProvider', p.provider], ['acModel', '']]);
         applyProviderToForm(p.provider, {});
-        return showToast(`Selected ${p.label} native CLI runner`, 'info', 2200);
+        return showToast(t('Selected {name} native CLI runner', { name: p.label }), 'info', 2200);
       }
       const cmdLine = presetCommandLine(p);
       if (cmdLine) setVal('acCommand', cmdLine);
@@ -1213,13 +1231,13 @@ function bindByo() {
     ['acSaveKey', 'click', async () => {
       resetProviderTest();
       const [preset, name, value] = [rs.preset, trimVal('acKeyName'), val('acKeyValue')];
-      if (!name || !value) { $('acKeyHint').textContent = 'Give the key a name and paste the key.'; return; }
+      if (!name || !value) { $('acKeyHint').textContent = t('Give the key a name and paste the key.'); return; }
       try {
         await jsonApi(`/api/runner/keys/${encodeURIComponent(name)}`, 'PUT', { value, provider: rs.preset || 'custom' });
         if (rs.preset === preset && trimVal('acKeyName') === name && val('acKeyValue') === value) { setVal('acKeyValue', ''); resetProviderTest(); }
         await loadKeys();
         syncKeyMode();
-        showToast(`Key "${name}" saved to ${rs.presets?.keyStore || 'the keychain'}`, 'success');
+        showToast(t('Key "{name}" saved to {store}', { name, store: rs.presets?.keyStore || t('the keychain') }), 'success');
       } catch (err) { $('acKeyHint').textContent = err.message; }
     }],
     ['acTestConn', 'click', () => probe('test')],
@@ -1234,7 +1252,7 @@ async function openAgentsDialog(agentId = null, quickProvider = null) {
   $('agentsDialog').showModal();
   try {
     rs.ctx?.refreshUsageTelemetry?.();
-    if (!rs.info) { $('providerStrip').innerHTML = metaSpan('Detecting installed AI tools…'); await loadProviders(); }
+    if (!rs.info) { $('providerStrip').innerHTML = metaSpan(t('Detecting installed AI tools…')); await loadProviders(); }
     await loadKeys();
     renderProviderStrip();
     renderManagedList();
@@ -1250,26 +1268,27 @@ function renderProviderStrip() {
     const tip = [p.label, d.version ? d.version.replace(/\(.*\)/, '').trim() : '', p.notes].filter(Boolean).join(' · ');
     return btnHtml(`provider-pill provider-${state}`, `data-quick-provider="${esc(p.id)}" title="${esc(tip)}"`, `<span class="provider-pill-dot" aria-hidden="true"></span><span>${esc(PROVIDER_NAMES[p.id] || p.label)}</span>`);
   }).join('');
-  $('providerStrip').innerHTML = `${metaSpan('Quick add', 'provider-strip-label')}${chips}${btnHtml('ghost-icon-btn', 'data-refresh-providers="1" title="Detect installed tools again" aria-label="Detect installed tools again"', iconSvg('refresh'))}`;
+  $('providerStrip').innerHTML = `${metaSpan(t('Quick add'), 'provider-strip-label')}${chips}${btnHtml('ghost-icon-btn', `data-refresh-providers="1" title="${t('Detect installed tools again')}" aria-label="${t('Detect installed tools again')}"`, iconSvg('refresh'))}`;
 }
 
-const yoloLeft = (c) => (c.approvalMode === 'yolo' && c.yoloExpiresAt ? ` (${Math.max(0, Math.round((Date.parse(c.yoloExpiresAt) - Date.now()) / 60000))} min left)` : '');
+const EFFORT_IN_LIST = { minimal: t('minimal'), low: t('low'), medium: t('medium'), high: t('high'), xhigh: t('xhigh'), max: t('max'), ultra: t('ultra') };
+const yoloLeft = (c) => (c.approvalMode === 'yolo' && c.yoloExpiresAt ? ` (${t('{n} min left', { n: Math.max(0, Math.round((Date.parse(c.yoloExpiresAt) - Date.now()) / 60000)) })})` : '');
 
 function renderManagedList() {
   const list = $('managedAgentList');
-  if (!rs.agents.length) { list.innerHTML = '<div class="empty-state compact"><p>No agents yet. Pick a detected tool above to add one in one click.</p></div>'; return; }
+  if (!rs.agents.length) { list.innerHTML = `<div class="empty-state compact"><p>${t('No agents yet. Pick a detected tool above to add one in one click.')}</p></div>`; return; }
   const human = defaultHuman();
   list.innerHTML = rs.agents.map(({ config: c, state: s }) => {
     const isBudgetPaused = s.status === 'budget_paused' || Boolean(s.budget_paused);
-    const statusBadge = isBudgetPaused ? pill('Budget paused', 'sev-medium budget-paused-pill') : s.status === 'idle' ? '' : pill(rosterStatusLabel(s.status));
-    const capMeta = c.maxBudgetUsd > 0 ? ` · $${Number(c.maxBudgetUsd).toFixed(2)} cap` : '';
-    const subMeta = `${c.model || 'default'}${c.effort ? ` · ${c.effort}` : ''} · ${APPROVAL_LABELS[c.approvalMode] || c.approvalMode}${yoloLeft(c)}${capMeta}${s.queue ? ` · ${s.queue} queued` : ''}`;
+    const statusBadge = isBudgetPaused ? pill(t('Budget paused'), 'sev-medium budget-paused-pill') : s.status === 'idle' ? '' : pill(rosterStatusLabel(s.status));
+    const capMeta = c.maxBudgetUsd > 0 ? ` · ${t('{amount} cap', { amount: `$${Number(c.maxBudgetUsd).toFixed(2)}` })}` : '';
+    const subMeta = `${c.model || t('default')}${c.effort ? ` · ${EFFORT_IN_LIST[c.effort] || c.effort}` : ''} · ${APPROVAL_LABELS[c.approvalMode] || c.approvalMode}${yoloLeft(c)}${capMeta}${s.queue ? ` · ${t('{n} queued', { n: s.queue })}` : ''}`;
     return btnHtml(
       `managed-row ${agentHueClass(c.id)} ${c.id === rs.editingId ? 'active' : ''}`, `data-edit-agent="${esc(c.id)}"`,
       `${avatar({ id: c.id }, c, isBudgetPaused ? 'budget_paused' : s.status === 'running' ? 'working' : s.status, human)}`
       + `<span class="managed-row-main"><span class="managed-row-title">@${esc(c.id)}</span>`
       + `${metaSpan(`${provider(c.provider)?.label || c.provider}${c.role && c.role !== c.id ? ` · ${c.role}` : ''}`)}${metaSpan(subMeta)}`
-      + `<span class="managed-row-status">${s.terms?.block ? '<span class="terms-flag" title="Blocked by the provider\'s terms; open to see why">Blocked</span>' : ''}${statusBadge}</span></span>`,
+      + `<span class="managed-row-status">${s.terms?.block ? `<span class="terms-flag" title="${t("Blocked by the provider's terms; open to see why")}">${t('Blocked')}</span>` : ''}${statusBadge}</span></span>`,
     );
   }).join('');
 }
@@ -1280,7 +1299,7 @@ async function checkHandleField() {
   if (rs.editingId || !handle) { hint.textContent = ''; hint.className = 'field-hint mono-meta'; return null; }
   try {
     const r = await api(`/api/runner/handles/${encodeURIComponent(handle)}?base=${encodeURIComponent(trimVal('acRole') || handle)}`);
-    hint.textContent = r.free ? `@${r.handle} is free` : `${r.detail}. Try @${r.suggestion}`;
+    hint.textContent = r.free ? t('@{name} is free', { name: r.handle }) : t('{reason}. Try @{name}', { reason: r.detail, name: r.suggestion });
     hint.className = `field-hint mono-meta ${r.free ? 'hint-ok' : 'hint-bad'}`;
     show('acReclaimWrap', r.kind === 'retired');
     if (r.kind !== 'retired') setChk('acReclaim', false);
@@ -1292,7 +1311,7 @@ function setOptions(select, values, current, wrapId = null) {
   select.disabled = values.length <= 1;
   select.replaceChildren(...values.map((v) => {
     const label = OPTION_LABELS[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
-    return new Option(select.disabled ? `${label} (fixed)` : label, v);
+    return new Option(select.disabled ? t('{option} (fixed)', { option: label }) : label, v);
   }));
   select.value = values.includes(current) ? current : values[0];
   if (wrapId) show(wrapId, values.length > 1);
@@ -1314,9 +1333,9 @@ function syncModelOptionsUI(pid, currentModel, cfg = {}, { preserveCustom = fals
   const cur = String(currentModel ?? inp.value ?? '').trim();
   if (sel && !isByo && catalog.length > 0) {
     sel.replaceChildren(
-      new Option("Tool's default", ''),
-      ...catalog.map((m) => new Option(`${m.label && m.label !== m.id ? `${m.label} (${m.id})` : m.id}${m.isDefault ? ' · default' : ''}`, m.id)),
-      new Option('Custom model ID…', '__custom'),
+      new Option(t("Tool's default"), ''),
+      ...catalog.map((m) => new Option(`${m.label && m.label !== m.id ? `${m.label} (${m.id})` : m.id}${m.isDefault ? ` · ${t('default')}` : ''}`, m.id)),
+      new Option(t('Custom model ID…'), '__custom'),
     );
     sel.classList.remove('hidden');
     const isCustom = preserveCustom || (Boolean(cur) && !catalog.some((m) => m.id === cur));
@@ -1329,10 +1348,10 @@ function syncModelOptionsUI(pid, currentModel, cfg = {}, { preserveCustom = fals
   setOptions($('acSpeed'), modelMeta?.speeds?.length ? modelMeta.speeds : p.speeds, val('acSpeed') || cfg.speed || 'standard', 'acSpeedWrap');
   if (hint) {
     hint.textContent = isByo ? ''
-      : live?.source === 'cli' && catalog.length ? modelMeta?.description || `${catalog.length} models, listed by ${p.command || pid}`
-        : p.supportsLiveModels && !live ? `Loading the model list from ${p.command || pid}…`
-          : live?.error ? `Could not load the model list (${live.error}). Type a model ID, or leave it empty for the tool's default.`
-            : `"Tool's default" uses the model that the tool itself is set to.`;
+      : live?.source === 'cli' && catalog.length ? modelMeta?.description || tn(catalog.length, '{n} model, listed by {tool}', '{n} models, listed by {tool}', { tool: p.command || pid })
+        : p.supportsLiveModels && !live ? t('Loading the model list from {tool}…', { tool: p.command || pid })
+          : live?.error ? t("Could not load the model list ({reason}). Type a model ID, or leave it empty for the tool's default.", { reason: live.error })
+            : t('"Tool\'s default" uses the model that the tool itself is set to.');
   }
 }
 
@@ -1340,7 +1359,7 @@ async function fetchLiveCliModels(pid, { refresh = false, cfg = {} } = {}) {
   const p = provider(pid);
   if (!p?.supportsLiveModels) return;
   const seq = ++rs.modelLoadSeq;
-  if ($('acModelHint') && refresh) $('acModelHint').textContent = `Loading the model list from ${p.command || pid}…`;
+  if ($('acModelHint') && refresh) $('acModelHint').textContent = t('Loading the model list from {tool}…', { tool: p.command || pid });
   try {
     const res = await api(`/api/runner/providers/${encodeURIComponent(pid)}/models${refresh ? '?refresh=true' : ''}`);
     if (seq !== rs.modelLoadSeq || val('acProvider') !== pid) return;
@@ -1367,7 +1386,7 @@ function applyProviderToForm(pid, cfg = {}) {
   const mode = p.approvalModes.includes(cfg.approvalMode) ? cfg.approvalMode : (preferred && p.approvalModes.includes(preferred) ? preferred : p.approvalModes[0]);
   $('acApprovalModes').innerHTML = p.approvalModes.map((m) =>
     `<label class="mode-option ${m === 'yolo' ? 'mode-danger' : ''}"><input type="radio" name="acMode" value="${esc(m)}" ${m === mode ? 'checked' : ''} />`
-    + `<span class="mode-title">${esc(APPROVAL_LABELS[m] || m)}</span><span class="mode-desc">${esc(rs.info.approvalModes[m] || '')}</span></label>`,
+    + `<span class="mode-title">${esc(APPROVAL_LABELS[m] || m)}</span><span class="mode-desc">${esc(MODE_WORDS[m] || rs.info.approvalModes[m] || '')}</span></label>`,
   ).join('');
 
   const [isClaude, isByo, isOmp, isAcp] = ['claude', 'openai-compat', 'omp', 'acp'].map((k) => pid === k);
@@ -1392,8 +1411,8 @@ function applyProviderToForm(pid, cfg = {}) {
     $('acTransport').replaceChildren(...transportOpts.map(([v, l]) => new Option(l, v)));
     setVal('acTransport', transportOpts.some(([v]) => v === (cfg.transport || '')) ? cfg.transport || '' : '');
   }
-  $('acBaseUrl').placeholder = isByo ? 'https://openrouter.ai/api/v1' : isOmp ? 'Optional: local Ollama/LM Studio URL' : 'Optional: custom gateway URL';
-  $('acKeyEnv').placeholder = isByo ? 'OPENROUTER_API_KEY' : isOmp ? 'Required unless local base URL (e.g. OPENAI_API_KEY)' : 'Optional: env var holding the key';
+  $('acBaseUrl').placeholder = isByo ? 'https://openrouter.ai/api/v1' : isOmp ? t('Optional: local Ollama/LM Studio URL') : t('Optional: custom gateway URL');
+  $('acKeyEnv').placeholder = isByo ? 'OPENROUTER_API_KEY' : isOmp ? t('Required unless local base URL (e.g. OPENAI_API_KEY)') : t('Optional: env var holding the key');
   (isByo ? $('acByoFields') : $('acAdvancedGrid')).append($('acBaseUrlWrap'), $('acKeyEnvWrap'));
   if (isByo) applyPreset(cfg.preset ?? rs.preset ?? 'deepseek', cfg);
   syncByoCapBadge();
@@ -1414,8 +1433,8 @@ function renderTakeOver(pid, cfg) {
   const others = rs.agents.filter((a) => a.config.id !== cfg.id && (a.config.id === chosen || !onSameVendorPlan(a, { ...cfg, provider: pid })));
   show('acTakeOverWrap', Boolean(others.length));
   $('acTakeOver').replaceChildren(
-    new Option(provider(pid)?.accountFolderEnv && !cfg.apiKeyEnv ? 'Wait, then continue by itself' : 'Stop and tell me', ''),
-    ...others.map(({ config: c }) => new Option(`Hand over to @${c.id}`, c.id)),
+    new Option(provider(pid)?.accountFolderEnv && !cfg.apiKeyEnv ? t('Wait, then continue by itself') : t('Stop and tell me'), ''),
+    ...others.map(({ config: c }) => new Option(t('Hand over to @{name}', { name: c.id }), c.id)),
   );
   setVal('acTakeOver', others.some(({ config: c }) => c.id === chosen) ? chosen : '');
 }
@@ -1449,16 +1468,16 @@ function fillForm(cfg, quickProvider = null) {
   $('acId').disabled = $('acProvider').disabled = Boolean(cfg);
   if (!cfg) {
     checkHandleField().then((r) => { if (r && !r.free && r.kind !== 'retired' && r.suggestion) { setVal('acId', r.suggestion); checkHandleField(); } });
-  } else { $('acIdHint').textContent = 'The handle and the tool cannot be changed later.'; $('acIdHint').className = 'field-hint'; }
+  } else { $('acIdHint').textContent = t('The handle and the tool cannot be changed later.'); $('acIdHint').className = 'field-hint'; }
   refreshRecentFolders();
   show('acNoChannelsWrap', Boolean(cfg?.noChannels));
-  $('acChannels').placeholder = cfg?.noChannels ? 'No rooms' : 'All rooms';
+  $('acChannels').placeholder = cfg?.noChannels ? t('No rooms') : t('All rooms');
   if ($('acPromptDrawer')) $('acPromptDrawer').open = Boolean(cfg?.systemPrompt?.trim());
   applyProviderToForm(pid, cfg || {});
   $('acAdvanced').open = Boolean(
     pid === 'omp' || (cfg && (cfg.trigger !== 'mention' || cfg.hubTools === false || (cfg.role && cfg.role !== provider(cfg.provider)?.defaultRole) || cfg.env?.[provider(cfg.provider)?.accountFolderEnv] || ADV_KEYS.some((k) => (Array.isArray(cfg[k]) ? cfg[k].length : cfg[k])))),
   );
-  $('acSaveBtn').textContent = cfg ? 'Save changes' : 'Create agent';
+  $('acSaveBtn').textContent = cfg ? t('Save changes') : t('Create agent');
   setVis([['acDeleteBtn', Boolean(cfg)], ['acResetBtn', Boolean(cfg)], ['acMemorySection', Boolean(cfg)]]);
   $('acError').textContent = '';
   renderManagedList();
@@ -1501,13 +1520,13 @@ async function saveForm(e) {
   $('acError').textContent = '';
   const [body, editing] = [readForm(), rs.editingId];
   if (body.approvalMode === 'yolo' && !$('acYoloWrap').classList.contains('hidden') && !body.confirmYolo) {
-    $('acError').textContent = 'Tick the box to confirm timed full auto.';
+    $('acError').textContent = t('Tick the box to confirm timed full auto.');
     return;
   }
   try {
     const { agent: saved } = editing ? await jsonApi(agentUrl(editing), 'PATCH', body) : await jsonApi('/api/runner/agents', 'POST', body);
     upsertAgent(saved);
-    showToast(editing ? `Saved @${saved.config.id}` : `@${saved.config.id} is ready. Mention it in any room.`, 'success');
+    showToast(editing ? t('Saved @{name}', { name: saved.config.id }) : t('@{name} is ready. Mention it in any room.', { name: saved.config.id }), 'success');
     if (saved.warning) showToast(saved.warning, 'info', 6000);
     fillForm(saved.config);
     rememberWorkingFolder(saved.config.cwd);
@@ -1522,9 +1541,9 @@ async function loadMemory(id) {
   try {
     const { memory } = await api(agentUrl(id, '/memory'));
     $('acMemoryList').innerHTML = memory.length
-      ? memory.map((m) => `<li class="memory-item"><span class="memory-text">${m.scope === 'shared' ? `${pill('shared')} ` : ''}${esc(m.content)}</span>`
-          + `${metaSpan(`${formatRelativeTime(m.created_at)}${m.source ? ` · ${memoryAuthor(m.source)}` : ''}`)}${btnHtml('ghost-icon-btn', `data-del-memory="${m.id}" aria-label="Delete note"`, iconSvg('trash'))}</li>`).join('')
-      : '<li class="mono-meta">No notes yet. Agents with hub tools can also save their own.</li>';
+      ? memory.map((m) => `<li class="memory-item"><span class="memory-text">${m.scope === 'shared' ? `${pill(t('shared'))} ` : ''}${esc(m.content)}</span>`
+          + `${metaSpan(`${formatRelativeTime(m.created_at)}${m.source ? ` · ${memoryAuthor(m.source)}` : ''}`)}${btnHtml('ghost-icon-btn', `data-del-memory="${m.id}" aria-label="${t('Delete note')}"`, iconSvg('trash'))}</li>`).join('')
+      : `<li class="mono-meta">${t('No notes yet. Agents with hub tools can also save their own.')}</li>`;
   } catch (err) { $('acMemoryList').innerHTML = `<li class="form-error">${esc(err.message)}</li>`; }
 }
 
@@ -1558,7 +1577,7 @@ function bindDialog() {
     ['managedAgentList', 'click', (e) => { const f = findAgent(e.target.closest('[data-edit-agent]')?.dataset.editAgent); if (f) fillForm(f.config); }],
     ['providerStrip', 'click', async (e) => {
       if (e.target.closest('[data-refresh-providers]')) {
-        $('providerStrip').innerHTML = metaSpan('Detecting…');
+        $('providerStrip').innerHTML = metaSpan(t('Detecting…'));
         await loadProviders(true);
         renderProviderStrip();
         if (val('acProvider') === 'acp') renderAcpPresetChips();
@@ -1570,7 +1589,7 @@ function bindDialog() {
       $(qp === 'acp' ? 'acCommand' : qp === 'openai-compat' ? 'acPresetSearch' : 'acModel')?.focus();
     }],
     onEditClick('acDeleteBtn', async (id) => {
-      if (!window.confirm(`Delete managed agent @${id}? Its messages stay in the room.`)) return;
+      if (!window.confirm(t('Delete managed agent @{name}? Its messages stay in the room.', { name: id }))) return;
       await jsonApi(agentUrl(id), 'DELETE');
       rs.agents = rs.agents.filter((a) => a.config.id !== id);
       fillForm(rs.agents[0]?.config || null);
@@ -1579,7 +1598,7 @@ function bindDialog() {
     onEditClick('acResetBtn', async (id) => {
       await jsonApi(agentUrl(id, '/reset'), 'POST');
       invalidateContexts(id);
-      showToast(`@${id} will start a fresh conversation next time`, 'success');
+      showToast(t('@{name} will start a fresh conversation next time', { name: id }), 'success');
     }),
     onEditClick('acMemoryAddBtn', async (id) => {
       const content = trimVal('acMemoryInput');

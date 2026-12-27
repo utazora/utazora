@@ -1,4 +1,5 @@
 // What the buttons inside a reply do: unfold long code, show the source of a diagram, load a picture from another site.
+import { t } from './i18n.js';
 import { allowImage, imageHtml, renderCodeBlock, setBlockOpen } from './markdown.js';
 
 const toNode = (html) => {
@@ -32,7 +33,7 @@ function fitImage(frame) {
   if (!img?.naturalWidth) {
     const note = document.createElement('span');
     note.className = 'md-image-failed';
-    note.textContent = 'This image could not be loaded.';
+    note.textContent = t('This image could not be loaded.');
     return frame.replaceWith(note);
   }
   const ratio = img.naturalWidth / img.naturalHeight;
