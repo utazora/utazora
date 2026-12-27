@@ -2,6 +2,7 @@
 import { copyToClipboard, showToast } from './api.js';
 import { createActionMenu } from './channel-menu.js';
 import { iconSvg } from './icons.js';
+import { isLocalPage } from './browser-live.js';
 import { detectMac, matchesKeyCombo } from './keys.js';
 import { escHtml } from './markdown.js';
 import { redactSecrets } from './redact.js';
@@ -134,6 +135,7 @@ export function createTerminalPanel(room) {
     rows: (from, to) => say({ type: 'rows', from, to, epoch: view.view.epoch }),
     used: () => say({ type: 'size', cols: view.cols, rows: view.lines, lead: true }),
     copy: (text) => copy(text),
+    link: (uri) => isLocalPage(uri) && (room.preview(uri), true),
     selection: () => {
       const some = Boolean(view.selection);
       $('[data-tty-ask] > span').innerHTML = some ? t('Ask<span class="tty-wide"> about the selection</span>') : t('Ask<span class="tty-wide"> about this output</span>');

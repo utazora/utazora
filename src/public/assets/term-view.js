@@ -903,7 +903,7 @@ export class TerminalView {
   }
 
   open(uri) {
-    window.open(uri, '_blank', 'noopener,noreferrer');
+    if (!this.on.link?.(uri)) window.open(uri, '_blank', 'noopener,noreferrer');
   }
 
   wheel(event) {

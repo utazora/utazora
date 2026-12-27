@@ -48,10 +48,22 @@ const CHROME_LAUNCH_FLAGS = [
   '--headless=new', '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check',
   '--disable-background-networking', '--disable-sync', '--metrics-recording-only',
   '--disable-default-apps', '--disable-extensions', '--mute-audio',
+  // The live picture is drawn at twice the size, so text stays sharp. Pages and screenshots keep their own pixels.
+  '--force-device-scale-factor=2',
+  '--disable-back-forward-cache', // A page from there comes back without asking, so nobody could say no.
 ];
 
 const isRegularFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
-const rmDirSafe = (dir) => { if (dir) { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 }); } catch { /* ignore */ } } };
+/** Chrome lets go of its files a moment after it is gone. */
+const dropProfile = async (dir) => { if (dir) await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }).catch(() => {}); };
+const isAlive = (pid) => { try { return process.kill(pid, 0); } catch (err) { return err.code === 'EPERM'; } };
+/** Profiles hold sign-ins. What a room left behind that was cut off goes with the next one. */
+const dropOldProfiles = async () => {
+  for (const name of await fs.promises.readdir(os.tmpdir()).catch(() => [])) {
+    const pid = Number(/^agent-hub-cdp-(\d+)-/.exec(name)?.[1]);
+    if (pid && !isAlive(pid)) await dropProfile(path.join(os.tmpdir(), name));
+  }
+};
 const clampInt = (val, min, max, fallback) => (Number.isFinite(Number(val)) ? Math.max(min, Math.min(max, Math.round(Number(val)))) : fallback);
 const delay = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); });
 const stripIpv6Brackets = (host) => (host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host);
@@ -116,7 +128,7 @@ export function validateBrowserUrl(rawUrl, { allowRemote = false, blockedPorts =
     throw statusError(400, `Disallowed URL scheme '${parsed.protocol}' (only http: and https: are permitted)`);
   }
   if (parsed.username || parsed.password) throw statusError(400, 'URLs with embedded credentials are not allowed');
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, ''); // `localhost.` is the same place.
   const bareHost = stripIpv6Brackets(host);
   if (isBlockedBrowserHost(bareHost)) throw statusError(400, `Blocked target address '${host}'`);
   if (!allowRemote && !isLoopbackHost(bareHost)) {
@@ -129,6 +141,13 @@ export function validateBrowserUrl(rawUrl, { allowRemote = false, blockedPorts =
     }
   }
   return parsed.href;
+}
+
+/** Addresses that nothing on a page may reach, not even a picture or a script. One rule for each, in Chromium's own words. */
+export function blockedHostRules(ports = []) {
+  const hosts = ['0.0.0.0', '[::]', '169.254.*', '[::ffff:a9fe:*', '[fe80:*', 'metadata.google.internal', 'metadata.google.internal.', 'metadata.goog', 'metadata.goog.'];
+  for (const port of ports) if (Number(port) > 0) hosts.push(...['localhost', 'localhost.', '*.localhost', '*.localhost.', '127.*', '[::1]', '[::ffff:7f*]'].map((host) => `${host}:${Number(port)}`));
+  return hosts.map((host) => `MAP ${host} ~NOTFOUND`).join(',');
 }
 
 function validateLoopbackWsUrl(rawWsUrl) {
@@ -169,7 +188,18 @@ function formatRemoteArg(arg) {
   return arg.description || arg.unserializableValue || String(arg.type || '');
 }
 
-const DOM_SELECTOR_HELPER = `
+// What somebody types into a password field stays theirs, also after "show password" made it plain text, and in the
+// address when a form puts it there.
+const SECRET_NAME = 'passw|passcode|passphrase|pwd|secret|(^|[^a-z])otp|cvc|cvv|^pass$|^pin$';
+const isSecretParam = new RegExp(`${SECRET_NAME}|token`, 'i');
+export const SECRET_FIELD_HELPER = `
+  const secretName = /${SECRET_NAME}/i;
+  const kept = (window[Symbol.for('ahub.secret')] ||= new WeakSet());
+  document.querySelectorAll('input[type="password"]').forEach((el) => kept.add(el));
+  const isSecret = (el) => el?.tagName === 'INPUT' && (el.type === 'password' || kept.has(el) || secretName.test(el.name) || secretName.test(el.id)
+    || /password|one-time-code|\\bcc-/.test(el.getAttribute('autocomplete') || ''));`;
+
+const DOM_SELECTOR_HELPER = `${SECRET_FIELD_HELPER}
   const esc = (s) => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
     ? CSS.escape(s) : String(s).replace(/([^a-zA-Z0-9_-])/g, '\\\\$1');
   const roundRect = (r) => ({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) });
@@ -201,7 +231,7 @@ const buildSnapshotExpression = (maxNodes) => `/* ahub:snapshot */ ((maxNodes) =
     const st = window.getComputedStyle?.(el);
     if (st && (st.display === 'none' || st.visibility === 'hidden')) continue;
     const txt = (
-      el.innerText || (typeof el.value === 'string' ? el.value : '') ||
+      el.innerText || (typeof el.value === 'string' && !isSecret(el) ? el.value : '') ||
       el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.textContent || ''
     ).replace(/\\s+/g, ' ').trim().slice(0, 160);
     nodes.push({
@@ -220,6 +250,13 @@ const buildSnapshotExpression = (maxNodes) => `/* ahub:snapshot */ ((maxNodes) =
 const buildInspectAtExpression = (nx, ny) => `/* ahub:inspectAt */ ((x, y) => {${DOM_SELECTOR_HELPER}
   const el = document.elementFromPoint(x, y);
   if (!el) return { found: false };
+  const fields = (root) => [root, ...root.querySelectorAll('input')];
+  let shown = el;
+  if (fields(el).some(isSecret)) {
+    shown = el.cloneNode(true);
+    const from = fields(el);
+    fields(shown).forEach((copy, i) => { if (isSecret(from[i])) copy.removeAttribute('value'); });
+  }
   const cs = window.getComputedStyle(el), styles = {};
   for (const k of ['display', 'position', 'fontFamily', 'fontSize', 'fontWeight', 'color', 'backgroundColor', 'padding', 'margin', 'borderRadius', 'width', 'height', 'gap', 'zIndex']) styles[k] = cs[k] || '';
   return {
@@ -227,7 +264,7 @@ const buildInspectAtExpression = (nx, ny) => `/* ahub:inspectAt */ ((x, y) => {$
     classes: el.classList ? Array.from(el.classList).slice(0, 16) : [],
     selector: buildSelector(el, false), role: el.getAttribute('role') || '',
     text: (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 400),
-    outerHtml: String(el.outerHTML || '').slice(0, 800), rect: roundRect(el.getBoundingClientRect()), styles,
+    outerHtml: String(shown.outerHTML || '').slice(0, 800), rect: roundRect(el.getBoundingClientRect()), styles,
   };
 })(${nx}, ${ny})`;
 
@@ -244,7 +281,7 @@ const buildClickTargetExpression = (selector) =>
     'clickTarget',
     selector,
     '',
-    'const r = el.getBoundingClientRect(); return { found: true, x: r.left + r.width / 2, y: r.top + r.height / 2 };',
+    'const r = el.getBoundingClientRect(); return { found: true, x: r.left + r.width / 2, y: r.top + r.height / 2, from: { x: scrollX, y: scrollY } };',
   );
 
 const buildTypeTargetExpression = (selector, clear) =>
@@ -257,7 +294,7 @@ const buildTypeTargetExpression = (selector, clear) =>
     if ('value' in el) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
     else if (el.isContentEditable) el.textContent = '';
   }
-  return { found: true };`,
+  const r = el.getBoundingClientRect(); return { found: true, x: r.left + Math.min(r.width / 2, 24), y: r.top + r.height / 2, from: { x: scrollX, y: scrollY } };`,
     `, ${Boolean(clear)}`,
   );
 
@@ -284,6 +321,15 @@ export function createBrowserCdpManager({
   let idleTimer = null;
   let connectPromise = null;
   let closingPromise = null;
+  let tabGuard = null;
+  let remoteAllowed = false;
+  let refused = null;
+  let asking = null; // The question a page stands still for.
+  let passed = ''; // One that nobody answered.
+  const secretNames = new Set();
+  // Who watches the page live, see browser-live.mjs.
+  let live = { event() {}, watched: () => false, permit: async () => {}, mark: async () => {}, turn: async (by, run) => run?.() };
+  const childFrames = new Set();
   const pending = new Map();
   const loadWaiters = new Set();
   const consoleEntries = [];
@@ -294,7 +340,10 @@ export function createBrowserCdpManager({
   const countConsoleErrors = () => consoleEntries.reduce((n, e) => n + (e.level === 'error' ? 1 : 0), 0);
   // For an address that does not load, Chromium shows a page of its own. People and agents need the address.
   const notePageUrl = (url) => { if (typeof url === 'string' && url && !url.startsWith('chrome-error:')) currentUrl = url; };
-  const pageState = () => ({ url: currentUrl, title: currentTitle, viewport: { ...viewport } });
+  /** Without the passwords that a form put into an address. */
+  const hideParams = (text) => String(text ?? '').replace(/([?&#;]([^=&\s#?]+)=)[^&\s#"'<>)]+/g, (all, start, name) => (isSecretParam.test(name) || secretNames.has(name) ? `${start}•••` : all));
+  const hide = (text) => redactSecrets(hideParams(text));
+  const pageState = () => ({ url: hideParams(currentUrl), title: currentTitle, viewport: { ...viewport } });
   const errorCounts = () => ({ console_error_count: countConsoleErrors(), network_error_count: networkErrors.length });
 
   const resetBuffers = () => {
@@ -316,7 +365,10 @@ export function createBrowserCdpManager({
     clearIdleTimer();
     const timeout = Number(idleTimeoutMs);
     if (!Number.isFinite(timeout) || timeout <= 0) return;
-    idleTimer = setTimeout(() => { void close().catch(() => {}); }, timeout);
+    idleTimer = setTimeout(() => {
+      if (live.watched()) touchIdleTimer();
+      else void close().catch(() => {});
+    }, timeout);
     idleTimer.unref?.();
   }
 
@@ -329,12 +381,12 @@ export function createBrowserCdpManager({
   }
 
   const pushConsole = (level, rawText, source) =>
-    pushRing(consoleEntries, { level, text: redactSecrets(String(rawText || '').trim().slice(0, 2000)), ts: nowIso(), source }, MAX_CONSOLE_ENTRIES);
+    pushRing(consoleEntries, { level, text: hide(String(rawText || '').trim().slice(0, 2000)), ts: nowIso(), source }, MAX_CONSOLE_ENTRIES);
 
   const pushNetError = (url, status, errorText) =>
     pushRing(
       networkErrors,
-      { url: redactSecrets(String(url || '').slice(0, 1000)), status, errorText: redactSecrets(String(errorText || '').slice(0, 500)), ts: nowIso() },
+      { url: hide(String(url || '').slice(0, 1000)), status, errorText: redactSecrets(String(errorText || '').slice(0, 500)), ts: nowIso() },
       MAX_NETWORK_ERRORS,
     );
 
@@ -347,8 +399,82 @@ export function createBrowserCdpManager({
     resolveLoadWaiters(false);
   }
 
+  const collectBlockedPorts = () => {
+    const ext = typeof getBlockedPorts === 'function' ? getBlockedPorts() : [];
+    const list = Array.isArray(ext) ? [...ext] : [];
+    if (activeDebugPort > 0) list.push(activeDebugPort);
+    return list;
+  };
+
+  /** Every page and frame that is about to load, also after a click, a redirect or a script, passes here. */
+  function judgeNavigation({ requestId, frameId, request = {} }) {
+    const top = !childFrames.has(frameId);
+    const url = String(request.url || '');
+    try {
+      const target = new URL(url);
+      Object.assign(target, { pathname: '/', search: '', hash: '' });
+      validateBrowserUrl(target.href, { allowRemote: !top || remoteAllowed, blockedPorts: collectBlockedPorts() });
+      sendCdp('Fetch.continueRequest', { requestId }).catch(() => {});
+    } catch (err) {
+      // An aborted page leaves the one that is open as it is.
+      sendCdp('Fetch.failRequest', { requestId, errorReason: top ? 'Aborted' : 'BlockedByClient' }).catch(() => {});
+      if (top) refuse(url, /allowRemote/.test(err.message) ? 'remote' : 'blocked', err.message);
+    }
+  }
+
+  function refuse(url, why, reason) {
+    refused = { url: hide(url.slice(0, MAX_URL_LENGTH)), why, reason };
+    pushConsole('warn', `Not opened: ${refused.url} (${reason})`, 'room');
+    live.event('room.refused', refused);
+  }
+
+  /** For an agent: what it did would have left the pages it may open. */
+  function assertNotRefused() {
+    if (refused) throw statusError(400, `This leads to ${refused.url}, which was not opened. ${refused.reason}`);
+  }
+
+  /** A page that asks something stands still until it gets an answer. When nobody gives one, this is the harmless one. */
+  function passDialog() {
+    if (!asking) return;
+    const { type: kind, message = '' } = asking;
+    const accept = kind === 'alert' || kind === 'beforeunload';
+    asking = null;
+    sendCdp('Page.handleJavaScriptDialog', { accept }).catch(() => {});
+    if (kind === 'beforeunload') return;
+    passed = hide(`The page asked "${message.slice(0, 300)}" and got ${accept ? 'OK' : 'Cancel'}, as nobody answered`);
+    pushConsole('info', passed, 'room');
+  }
+
+  /** There is one page. What would open in a new tab opens here instead. */
+  function openHere({ url, userGesture }) {
+    if (userGesture && /^https?:/i.test(url)) sendCdp('Page.navigate', { url }).catch(() => {});
+  }
+
   function handleCdpEvent(method, p) {
+    live.event(method, p);
     switch (method) {
+      case 'Fetch.requestPaused':
+        judgeNavigation(p);
+        break;
+      case 'Page.javascriptDialogOpening':
+        asking = p;
+        if (!live.watched() || p.type === 'beforeunload') passDialog();
+        break;
+      case 'Page.javascriptDialogClosed':
+        asking = null;
+        break;
+      case 'Page.windowOpen':
+        openHere(p);
+        break;
+      case 'Page.frameAttached':
+        childFrames.add(p.frameId);
+        break;
+      case 'Page.frameDetached':
+        if (p.reason !== 'swap') childFrames.delete(p.frameId); // swapped: it goes on in a process of its own
+        break;
+      case 'Page.downloadWillBegin':
+        refuse(String(p.url || ''), 'download', 'Downloads are off in this browser');
+        break;
       case 'Runtime.consoleAPICalled':
         pushConsole(normalizeConsoleLevel(p.type), (Array.isArray(p.args) ? p.args : []).map(formatRemoteArg).join(' '), 'console');
         break;
@@ -462,6 +588,7 @@ export function createBrowserCdpManager({
           ws = null;
           clearIdleTimer();
           rejectAllPending('Browser CDP WebSocket closed');
+          live.event('room.closed', {});
         }
       });
     });
@@ -488,6 +615,34 @@ export function createBrowserCdpManager({
     throw statusError(504, 'Timed out waiting for headless browser DevTools endpoint');
   }
 
+  /**
+   * A new tab would be a page without any of the rules here, so it is closed before it asks for anything.
+   * Only the browser itself can hold a new tab back, which takes a second connection.
+   */
+  async function closeNewTabs(debugPort) {
+    const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${debugPort}/json/version`, { signal: AbortSignal.timeout(3_000) })).json();
+    const socket = new globalThis.WebSocket(validateLoopbackWsUrl(webSocketDebuggerUrl));
+    let id = 0;
+    await new Promise((resolve, reject) => {
+      const send = (method, params) => socket.send(JSON.stringify({ id: ++id, method, params }));
+      socket.addEventListener('open', () => send('Target.setAutoAttach', {
+        autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'page' }, { exclude: true }],
+      }));
+      socket.addEventListener('message', ({ data }) => {
+        const message = JSON.parse(data);
+        if (message.id === 1) return message.error ? reject(new Error(message.error.message)) : resolve();
+        if (message.method === 'Target.attachedToTarget' && message.params.waitingForDebugger) send('Target.closeTarget', { targetId: message.params.targetInfo.targetId });
+        return undefined;
+      });
+      socket.addEventListener('error', () => reject(new Error('no connection')));
+      socket.addEventListener('close', () => reject(new Error('closed')));
+    }).catch((err) => {
+      socket.close();
+      throw statusError(502, `The browser cannot hold back new tabs: ${err.message}`);
+    });
+    tabGuard = socket;
+  }
+
   async function ensureConnected(initialViewport = viewport) {
     if (isWsOpen()) return;
     if (connectPromise) return connectPromise;
@@ -505,12 +660,14 @@ export function createBrowserCdpManager({
           }
           const debugPort = await allocateFreePort();
           activeDebugPort = debugPort;
-          tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-hub-cdp-'));
+          dropOldProfiles();
+          tempDir = fs.mkdtempSync(path.join(os.tmpdir(), `agent-hub-cdp-${process.pid}-`));
           const args = [
             ...CHROME_LAUNCH_FLAGS,
             `--remote-debugging-port=${debugPort}`,
             `--user-data-dir=${tempDir}`,
             `--window-size=${initialViewport.width},${initialViewport.height}`,
+            `--host-resolver-rules=${blockedHostRules(collectBlockedPorts())}`,
             'about:blank',
           ];
           const stderrChunks = [];
@@ -523,11 +680,18 @@ export function createBrowserCdpManager({
         }
         await openWebSocket(wsUrl);
         currentUrl = ''; // a new browser has no page open yet
+        asking = null;
+        childFrames.clear();
         for (const domain of ['Page', 'Runtime', 'Log', 'Network']) await sendCdp(`${domain}.enable`);
+        await sendCdp('Fetch.enable', { patterns: [{ resourceType: 'Document', requestStage: 'Request' }] });
+        await sendCdp('Browser.setDownloadBehavior', { behavior: 'deny' });
+        await sendCdp('Page.setInterceptFileChooserDialog', { enabled: true });
+        if (!mockCdpWsUrl) await closeNewTabs(activeDebugPort);
         touchIdleTimer();
+        live.event('room.connected', {});
       } catch (err) {
         if (spawnedProc) { killTree(spawnedProc); if (child === spawnedProc) child = null; }
-        rmDirSafe(tempDir);
+        dropProfile(tempDir);
         if (profileDir === tempDir) profileDir = '';
         throw err;
       } finally {
@@ -537,7 +701,12 @@ export function createBrowserCdpManager({
     return connectPromise;
   }
 
-  const requireRunning = () => { if (!isWsOpen()) throw statusError(400, 'The browser is not running. It closes after a while without use. Open the page again.'); };
+  const requireRunning = () => {
+    if (!isWsOpen()) throw statusError(400, 'The browser is not running. It closes after a while without use. Open the page again.');
+    if (asking) throw statusError(409, `The page asks "${hide(String(asking.message || '').slice(0, 300))}" and stands still until the owner answers it in the browser panel. Try again in a moment.`);
+  };
+  /** For an agent: a question of the page that got the harmless answer during its step. */
+  const asked = () => (passed ? { page_asked: passed } : {});
 
   function assertViewportCoords(x, y, errMsg) {
     const [nx, ny] = [Number(x), Number(y)];
@@ -548,6 +717,7 @@ export function createBrowserCdpManager({
   }
 
   async function evaluateValue(expression) {
+    if (asking) throw statusError(409, 'The page stands still and waits for an answer');
     const res = await sendCdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: false });
     if (res?.exceptionDetails) {
       const msg = res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Evaluation error';
@@ -598,28 +768,22 @@ export function createBrowserCdpManager({
       binaryName: bin?.name || (mockCdpWsUrl ? 'Mock CDP' : null),
       running: isWsOpen(),
       ...pageState(),
+      url: currentUrl, // for the owner's address bar
       consoleErrorCount: countConsoleErrors(),
       networkErrorCount: networkErrors.length,
     };
   }
 
-  async function open({ url, viewport: reqViewport, width, height, allowRemote = false } = {}) {
-    const collectBlockedPorts = () => {
-      const ext = typeof getBlockedPorts === 'function' ? getBlockedPorts() : [];
-      const list = Array.isArray(ext) ? [...ext] : [];
-      if (activeDebugPort > 0) list.push(activeDebugPort);
-      return list;
-    };
+  async function open({ url, viewport: reqViewport, width, height, allowRemote = false, by = '' } = {}) {
     const safeUrl = validateBrowserUrl(url, { allowRemote: Boolean(allowRemote), blockedPorts: collectBlockedPorts() });
-    const nextViewport = {
-      width: clampInt(reqViewport?.width ?? width, 320, 1920, viewport.width || DEFAULT_VIEWPORT.width),
-      height: clampInt(reqViewport?.height ?? height, 320, 1200, viewport.height || DEFAULT_VIEWPORT.height),
-    };
+    const nextViewport = fitViewport(reqViewport?.width ?? width, reqViewport?.height ?? height);
+    await live.permit(by);
     await ensureConnected(nextViewport);
+    passDialog();
     // Re-validate after Chromium launch so newly allocated debugPort is also blocked.
     validateBrowserUrl(safeUrl, { allowRemote: Boolean(allowRemote), blockedPorts: collectBlockedPorts() });
-    await sendCdp('Emulation.setDeviceMetricsOverride', { ...nextViewport, deviceScaleFactor: 1, mobile: false });
-    viewport = nextViewport;
+    await live.turn(by);
+    await setViewport(nextViewport);
 
     // Chromium loads nothing for an address with a # when that page is already open. It only moves within the page.
     const samePage = !showsErrorPage && safeUrl.includes('#') && safeUrl.split('#')[0] === currentUrl.split('#')[0];
@@ -628,13 +792,23 @@ export function createBrowserCdpManager({
 
     // Each page load starts with an empty console, or an error that is already fixed would still count.
     if (loadsPage) resetBuffers();
+    await live.mark(by, { kind: 'open' });
     const loadWait = waitForLoadEvent(Math.min(commandTimeoutMs, 8000));
+    const before = remoteAllowed;
+    remoteAllowed = Boolean(allowRemote);
+    refused = null;
     let errorText;
     try {
       ({ errorText } = await (reload ? sendCdp('Page.reload') : sendCdp('Page.navigate', { url: safeUrl })));
     } catch (err) { loadWait.cancel(); throw err; }
     if (errorText || !loadsPage) loadWait.cancel();
     else await loadWait.promise;
+    // The page before is still open, with what it may do.
+    if (errorText && (refused || errorText.includes('ERR_ABORTED'))) {
+      remoteAllowed = before;
+      assertNotRefused();
+      throw statusError(502, `${hide(safeUrl)} answered without a page, so the one before is still open.`);
+    }
     // Only Page.navigate says why it failed.
     if (reload && showsErrorPage) errorText = networkErrors[0]?.errorText || 'the page did not load';
     if (errorText) {
@@ -682,45 +856,62 @@ export function createBrowserCdpManager({
     return { ok: true, x: nx, y: ny, element, cropBase64, cropDataUrl, consoleErrors: getRecentErrors(10) };
   }
 
-  async function click({ selector, x, y } = {}) {
+  async function click({ selector, x, y, by = '' } = {}) {
     requireRunning();
+    await live.permit(by);
     const cleanSel = typeof selector === 'string' ? selector.trim() : '';
     let cx;
     let cy;
     let clicked;
+    let from;
     if (cleanSel) {
       const target = await evaluateValue(buildClickTargetExpression(cleanSel));
       if (!target?.found || !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.y))) {
         throw statusError(404, `Element not found for selector '${cleanSel}'`);
       }
-      [cx, cy, clicked] = [Number(target.x), Number(target.y), cleanSel];
+      [cx, cy, clicked, from] = [Number(target.x), Number(target.y), cleanSel, target.from];
     } else {
       [cx, cy] = assertViewportCoords(x, y, 'click requires a selector or finite (x, y) coordinates within the viewport');
       clicked = `(${Math.round(cx)}, ${Math.round(cy)})`;
     }
-    for (const [type, button, clickCount] of [['mouseMoved', 'none', 0], ['mousePressed', 'left', 1], ['mouseReleased', 'left', 1]]) {
-      await sendCdp('Input.dispatchMouseEvent', { type, x: cx, y: cy, button, clickCount });
-    }
+    await live.mark(by, { kind: 'click', x: cx, y: cy, from });
+    await live.turn(by, async () => {
+      [refused, passed] = [null, ''];
+      for (const [type, button, clickCount] of [['mouseMoved', 'none', 0], ['mousePressed', 'left', 1], ['mouseReleased', 'left', 1]]) {
+        await sendCdp('Input.dispatchMouseEvent', { type, x: cx, y: cy, button, clickCount });
+      }
+    });
     await settleAndRefresh();
-    return { ok: true, clicked, x: Math.round(cx), y: Math.round(cy), url: currentUrl, title: currentTitle, console_error_count: countConsoleErrors() };
+    if (by) assertNotRefused();
+    return { ok: true, clicked, x: Math.round(cx), y: Math.round(cy), url: hideParams(currentUrl), title: currentTitle, console_error_count: countConsoleErrors(), ...asked() };
   }
 
-  async function type({ selector, text = '', clear = false, submit = false } = {}) {
+  async function type({ selector, text = '', clear = false, submit = false, by = '' } = {}) {
     requireRunning();
     const cleanSel = typeof selector === 'string' ? selector.trim() : '';
     if (!cleanSel) throw statusError(400, 'selector is required for type');
     const strText = String(text ?? '');
-    if (!(await evaluateValue(buildTypeTargetExpression(cleanSel, Boolean(clear))))?.found) {
-      throw statusError(404, `Element not found for selector '${cleanSel}'`);
-    }
-    if (strText.length > 0) await sendCdp('Input.insertText', { text: strText });
-    if (submit) {
-      const enterKey = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
-      await sendCdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enterKey, text: '\r' });
-      await sendCdp('Input.dispatchKeyEvent', { type: 'keyUp', ...enterKey });
-    }
+    await live.permit(by);
+    const find = async (expression) => {
+      const target = await evaluateValue(expression);
+      if (!target?.found) throw statusError(404, `Element not found for selector '${cleanSel}'`);
+      return target;
+    };
+    if (by) await live.mark(by, { kind: 'type', ...await find(buildClickTargetExpression(cleanSel)) });
+    // The field gets the focus and the text in one go, so neither ends up between the owner's.
+    await live.turn(by, async () => {
+      [refused, passed] = [null, ''];
+      await find(buildTypeTargetExpression(cleanSel, Boolean(clear)));
+      if (strText.length > 0) await sendCdp('Input.insertText', { text: strText });
+      if (submit) {
+        const enterKey = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
+        await sendCdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enterKey, text: '\r' });
+        await sendCdp('Input.dispatchKeyEvent', { type: 'keyUp', ...enterKey });
+      }
+    });
     await settleAndRefresh();
-    return { ok: true, selector: cleanSel, typedLength: strText.length, submitted: Boolean(submit), url: currentUrl, title: currentTitle };
+    if (by) assertNotRefused();
+    return { ok: true, selector: cleanSel, typedLength: strText.length, submitted: Boolean(submit), url: hideParams(currentUrl), title: currentTitle, ...asked() };
   }
 
   async function screenshot({ fullPage = false, clip = null } = {}) {
@@ -744,8 +935,8 @@ export function createBrowserCdpManager({
     const rawLevel = String(level || 'all').trim().toLowerCase();
     const normLevel = rawLevel === 'warning' ? 'warn' : rawLevel || 'all';
     const filtered = normLevel === 'all' ? consoleEntries : consoleEntries.filter((e) => e.level === normLevel);
-    const entries = filtered.slice(-cappedLimit).map((e) => ({ level: e.level, text: redactSecrets(e.text), ts: e.ts, source: e.source }));
-    const netErrors = networkErrors.map((e) => ({ url: redactSecrets(e.url), status: e.status, errorText: redactSecrets(e.errorText), ts: e.ts }));
+    const entries = filtered.slice(-cappedLimit).map((e) => ({ level: e.level, text: hide(e.text), ts: e.ts, source: e.source }));
+    const netErrors = networkErrors.map((e) => ({ url: hide(e.url), status: e.status, errorText: redactSecrets(e.errorText), ts: e.ts }));
     if (clear) resetBuffers();
     return { ok: true, count: entries.length, entries, network_errors: netErrors };
   }
@@ -758,6 +949,9 @@ export function createBrowserCdpManager({
       const activeWs = ws;
       ws = null;
       try { activeWs?.close(); } catch { /* ignore */ }
+      tabGuard?.close();
+      tabGuard = null;
+      remoteAllowed = false;
       const activeChild = child;
       child = null;
       if (activeChild && activeChild.exitCode === null && activeChild.signalCode === null) {
@@ -771,22 +965,62 @@ export function createBrowserCdpManager({
       const activeDir = profileDir;
       profileDir = '';
       activeDebugPort = 0;
-      rmDirSafe(activeDir);
+      await Promise.race([dropProfile(activeDir), delay(2_500)]);
       currentUrl = '';
       currentTitle = '';
       resetBuffers();
+      live.event('room.closed', {});
       return { ok: true, closed: true };
     })();
     try { return await closingPromise; } finally { closingPromise = null; }
   }
 
   const getPid = () => (child && child.exitCode === null && child.signalCode === null && Number.isInteger(child.pid) ? child.pid : null);
-  const isBusy = () => Boolean(connectPromise || closingPromise || pending.size > 0 || loadWaiters.size > 0);
+  const isBusy = () => Boolean(connectPromise || closingPromise || pending.size > 0 || loadWaiters.size > 0 || live.watched());
+
+  const fitViewport = (width, height) => ({
+    width: clampInt(width, 320, 1920, viewport.width || DEFAULT_VIEWPORT.width),
+    height: clampInt(height, 320, 1200, viewport.height || DEFAULT_VIEWPORT.height),
+  });
+  async function setViewport(next) {
+    const same = next.width === viewport.width && next.height === viewport.height;
+    // The wheel and the finger scroll. A bar would only look like a part of the page.
+    await sendCdp('Emulation.setScrollbarsHidden', { hidden: true }).catch(() => {});
+    await sendCdp('Emulation.setDeviceMetricsOverride', { ...next, deviceScaleFactor: 1, mobile: false });
+    viewport = next;
+    if (!same) live.event('room.resized', {});
+  }
+  /** Another size for the open page, without loading it again. */
+  async function resize({ width, height } = {}) {
+    const next = fitViewport(width, height);
+    if (next.width === viewport.width && next.height === viewport.height) return;
+    await setViewport(next);
+  }
+
+  /** The page as in the window of a normal browser: its place in the history, and one step in it. */
+  async function history() {
+    const { currentIndex = 0, entries = [] } = await sendCdp('Page.getNavigationHistory');
+    const near = (step) => entries[currentIndex + step]?.url !== 'about:blank' && entries[currentIndex + step];
+    return { title: String(entries[currentIndex]?.title || ''), back: near(-1) || null, forward: near(1) || null };
+  }
+  async function go(to) {
+    if (to === 'reload') {
+      resetBuffers();
+      return sendCdp('Page.reload');
+    }
+    const entry = (await history())[to];
+    return entry && sendCdp('Page.navigateToHistoryEntry', { entryId: entry.id });
+  }
   async function closeIfIdle() {
     if (!isWsOpen() && !getPid()) return { ok: true, closed: false, reason: 'not_running' };
     if (isBusy()) return { ok: true, closed: false, reason: 'busy' };
     return close();
   }
 
-  return { status, open, snapshot, inspectAt, click, type, screenshot, console: consoleLogs, close, getPid, isBusy, closeIfIdle };
+  return {
+    status, open, snapshot, inspectAt, click, type, screenshot, console: consoleLogs, close, getPid, isBusy, closeIfIdle,
+    // For the live page only. What goes through `send` is never logged.
+    history, go, resize, send: sendCdp, evaluate: evaluateValue, passDialog, hideParams, setLive: (watcher) => { live = watcher; },
+    keepSecret: (name) => { if (name) secretNames.add(name); },
+  };
 }

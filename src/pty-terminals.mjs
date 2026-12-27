@@ -94,7 +94,7 @@ const commandShell = (command, { env, platform }) => (platform === 'win32'
   : { file: ['/bin/bash', '/bin/sh'].find((file) => fs.existsSync(file)) || '/bin/sh', args: ['-c', command] });
 
 /** Browsers always say where a WebSocket comes from, so a request that does not is no page of ours. */
-function sameOrigin(req) {
+export function sameOrigin(req) {
   try {
     return new URL(req.headers.origin).host === String(req.headers.host).toLowerCase();
   } catch {
@@ -452,6 +452,9 @@ export function createPtyTerminals({
     },
 
     list: () => [...terminals.values()].map(view),
+
+    /** What the running terminals show now, for finding the dev servers among them. */
+    screens: () => [...terminals.values()].filter((term) => term.running).map((term) => term.screen.lastOutput()),
 
     async shutdown() {
       closed = true;

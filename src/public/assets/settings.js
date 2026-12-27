@@ -608,6 +608,16 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
       <div class="remote-action-row">${btn('btn-secondary btn-xs', terminals.remote ? t('Turn Off') : t('Turn On'), `data-terminals-remote="${terminals.remote ? 'off' : 'on'}"`)}</div>
     </div>`;
 
+  const page = opts?.livePage;
+  const livePageHtml = !page?.local || page.reason === 'node' ? '' : `<div class="remote-access-block">
+      <div class="remote-block-head">
+        <h4 class="remote-block-title">${escHtml(t('Live Page on Other Devices'))}</h4>
+        <span class="tag-pill ${page.remote ? 'st-active' : ''} remote-origin-pill">${escHtml(page.remote ? t('On') : t('Off'))}</span>
+      </div>
+      <p class="remote-hint-text">${escHtml(t('Lets you use the page in the browser panel from your phone. Whoever gets into your room as the owner can then click and type in the sites that run on this computer. Off, other devices get still pictures.'))}</p>
+      <div class="remote-action-row">${btn('btn-secondary btn-xs', escHtml(page.remote ? t('Turn Off') : t('Turn On')), `data-browser-remote="${page.remote ? 'off' : 'on'}"`)}</div>
+    </div>`;
+
   return `<section class="settings-card remote-access-card" aria-label="${t('Remote Access')}">
     ${cardHead(`<h3>${t('Remote Access')}</h3>`, t('Open your rooms on your phone, get alerts while you are away, or connect ChatGPT.'))}
     <div class="remote-access-block">
@@ -617,7 +627,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
       <div class="remote-action-row">${tunnelBtn}${tsBtn}${pairBtn}</div>
       ${pairBoxHtml}${phoneQrHtml}
     </div>
-    ${terminalsHtml}
+    ${terminalsHtml}${livePageHtml}
     <div class="remote-access-block">
       <div class="remote-block-head">
         <h4 class="remote-block-title">${t('Push Alerts')}</h4>
@@ -652,7 +662,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
 
 export function renderConnectionsSettingsTab({
   effective = {}, activeWorkspace = null, invites = [], createdInvite = null, creatingInvite = false,
-  inviteError = '', isOwner = true, nowMs = Date.now(), remoteAccess = null, terminals = null, togglingChatGPT = false,
+  inviteError = '', isOwner = true, nowMs = Date.now(), remoteAccess = null, terminals = null, livePage = null, togglingChatGPT = false,
   remoteTunnelBusy = false, remotePairBusy = false, remotePairCode = null, webPushBusy = false, webPushStatusMsg = '', canInstallApp = false,
 } = {}) {
   const origins = Array.isArray(remoteAccess?.allowedOrigins) ? remoteAccess.allowedOrigins : Array.isArray(effective.allowedOrigins) ? effective.allowedOrigins : [];
@@ -676,7 +686,7 @@ export function renderConnectionsSettingsTab({
     </section>
     ${renderTeammateInvitesSection({ invites, createdInvite, creating: creatingInvite, error: inviteError, isOwner, baseUrl: effective.baseUrl || '', reachableUrl: reachableHubUrl({ ...remoteAccess, allowedOrigins: origins }), nowMs })}
     ${renderRemoteAccessSection(remoteAccess, {
-      isOwner, terminals, busy: togglingChatGPT, fallbackBaseUrl: effective.baseUrl || '', fallbackOrigins: origins,
+      isOwner, terminals, livePage, busy: togglingChatGPT, fallbackBaseUrl: effective.baseUrl || '', fallbackOrigins: origins,
       tunnelBusy: remoteTunnelBusy, pairBusy: remotePairBusy, pairCode: remotePairCode,
       pushBusy: webPushBusy, pushStatusMsg: webPushStatusMsg,
     })}`;

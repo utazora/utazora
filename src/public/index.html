@@ -1025,12 +1025,12 @@
       </div>
       <div class="browser-drawer-head-right">
         <div id="browserModeTabs" class="segmented-toggle browser-mode-tabs" role="tablist" aria-label="Browser preview modes">
-          <button type="button" class="segmented-btn active" data-browser-mode="inspect" role="tab" aria-selected="true">Inspect</button>
+          <button type="button" class="segmented-btn active" data-browser-mode="interact" role="tab" aria-selected="true">Use</button>
+          <button type="button" class="segmented-btn" data-browser-mode="inspect" role="tab" aria-selected="false">Point</button>
           <button type="button" class="segmented-btn" data-browser-mode="annotate" role="tab" aria-selected="false">
             <span>Annotate</span>
             <span id="browserAnnotateBadge" class="browser-tab-count hidden">0</span>
           </button>
-          <button type="button" class="segmented-btn" data-browser-mode="interact" role="tab" aria-selected="false">Interact</button>
           <button type="button" class="segmented-btn" data-browser-mode="console" role="tab" aria-selected="false">
             <span>Console</span>
             <span id="browserConsoleBadge" class="browser-tab-count is-error hidden">0</span>
@@ -1043,19 +1043,20 @@
     </header>
 
     <form id="browserUrlForm" class="browser-toolbar" autocomplete="off">
+      <div class="browser-nav">
+        <button type="button" id="browserBackBtn" class="ghost-icon-btn hidden" title="Back (Alt+Left)" aria-label="Back"><span data-icon="chevronLeft"></span></button>
+        <button type="button" id="browserForwardBtn" class="ghost-icon-btn is-forward hidden" title="Forward (Alt+Right)" aria-label="Forward"><span data-icon="chevronLeft"></span></button>
+        <button type="button" id="browserReloadBtn" class="ghost-icon-btn hidden" title="Reload (F5)" aria-label="Reload"><span data-icon="refresh"></span></button>
+      </div>
       <label class="sr-only" for="browserUrlInput">Preview URL</label>
-      <input id="browserUrlInput" class="field-input compact mono-input browser-url-input" type="text" inputmode="url" spellcheck="false" value="http://localhost:3000" placeholder="http://localhost:3000" aria-label="Preview URL" />
+      <datalist id="browserAddresses"></datalist>
+      <input list="browserAddresses" id="browserUrlInput" class="field-input compact mono-input browser-url-input" type="text" inputmode="url" spellcheck="false" value="http://localhost:3000" placeholder="http://localhost:3000" aria-label="Preview URL" />
       <button type="submit" id="browserOpenBtn" class="btn-primary btn-xs">Open</button>
-      <label class="sr-only" for="browserViewportSelect">Viewport preset</label>
-      <select id="browserViewportSelect" class="field-select compact browser-viewport-select" aria-label="Viewport preset">
-        <option value="1280x800" selected>Desktop 1280×800</option>
-        <option value="768x1024">Tablet 768×1024</option>
-        <option value="390x844">Mobile 390×844</option>
-      </select>
       <button type="button" id="browserRefreshBtn" class="btn-secondary btn-xs" title="Show the page as it is now, without reloading it">
         <span data-icon="image"></span>
         <span>New Screenshot</span>
       </button>
+      <a id="browserOutsideLink" class="ghost-icon-btn hidden" target="_blank" rel="noopener noreferrer" title="Open in Your Browser" aria-label="Open in Your Browser"><span data-icon="externalLink"></span></a>
       <button type="button" id="browserStopBtn" class="btn-ghost-danger btn-xs" title="Close the page and stop the browser">
         <span data-icon="stop"></span>
         <span>Stop</span>
@@ -1063,15 +1064,28 @@
     </form>
 
     <div class="browser-stage-wrap">
-      <div id="browserStage" class="browser-stage" data-mode="inspect">
+      <div id="browserStage" class="browser-stage" data-mode="interact">
         <canvas id="browserCanvas" class="browser-canvas hidden" width="1280" height="800" aria-label="Page preview"></canvas>
         <div id="browserStagePlaceholder" class="browser-stage-placeholder" role="status" aria-live="polite">
           <span class="browser-stage-icon" data-icon="eye" aria-hidden="true"></span>
           <strong id="browserStageTitle" class="browser-stage-title">No page open yet</strong>
-          <p id="browserStageDesc" class="browser-stage-desc">Enter the address of your app and click Open. You can inspect elements, mark up the screenshot and send both to a room.</p>
+          <p id="browserStageDesc" class="browser-stage-desc">Enter the address of your app and click Open. Use the page here, or point at something and say what should change.</p>
+          <div id="browserSites" class="browser-sites hidden" role="group" aria-label="Pages on this computer"></div>
         </div>
         <div id="browserLoadingBar" class="browser-loading-bar hidden" role="status" aria-live="polite">Loading the page…</div>
       </div>
+    </div>
+
+    <div id="browserLineBar" class="browser-line hidden">
+      <div id="browserLine" class="browser-line-text" role="status"></div>
+      <label class="sr-only" for="browserViewportSelect">Viewport preset</label>
+      <select id="browserViewportSelect" class="field-select compact browser-viewport-select" aria-label="Viewport preset">
+        <option value="fit">Fits the Panel</option>
+        <option value="1280x800" selected>Desktop 1280×800</option>
+        <option value="768x1024">Tablet 768×1024</option>
+        <option value="390x844">Mobile 390×844</option>
+        <option id="browserOtherSize" value="" hidden></option>
+      </select>
     </div>
 
     <div id="browserInspectorPane" class="browser-inspector-pane" aria-label="Browser inspector and annotation controls"></div>

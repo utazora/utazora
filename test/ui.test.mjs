@@ -4221,7 +4221,7 @@ test('v3.7.0 API helpers (all 9 endpoints), index.html strict CSP, app.js canvas
   assert.match(appJs, /canvas\.toDataURL\('image\/png'\)/);
   assert.match(appJs, /sendBrowserToChat\(/);
   assert.match(html, /id="browserDrawerBtn" data-owner-only="1"/);
-  assert.match(appJs, /if \(isTeammateSession\(\) \|\| state\.uiMode === 'simple'\) return;/);
+  assert.match(appJs, /if \(isTeammateSession\(\) \|\| \(state\.uiMode === 'simple' && !livePage\.running && !url\)\) return;/);
   assert.match(appJs, /group:\s*'Tools',\s*icon:\s*'eye',\s*label:\s*(?:t\()?'Browser'/);
   assert.match(appJs, /bindBrowserDrawerEvents\(\)/);
 

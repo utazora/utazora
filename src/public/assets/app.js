@@ -132,6 +132,7 @@ import {
   renderAnsiChunks,
   renderTerminalDrawer,
 } from './terminal-drawer.js';
+import { completeAddress, createLivePage, isLocalPage } from './browser-live.js';
 import { askAbout, createTerminalPanel, missingTerminal } from './terminal-panel.js';
 import {
   CONNECT_APPS,
@@ -628,7 +629,7 @@ const state = {
     open: false,
     loading: false,
     sending: false,
-    mode: 'inspect',
+    mode: 'interact',
     annotateTool: 'pin',
     status: null,
     url: 'http://localhost:3000',
@@ -804,7 +805,7 @@ function applyWorkspaceMode(mode, { persist = true, silent = false } = {}) {
     if (state.inspectedAgentId) closeKitchenInspector();
     if (state.diffOpen) closeDiffDrawer();
     if (state.terminalOpen) closeTerminalDrawer();
-    if (state.browser.open) closeBrowserDrawer();
+    if (state.browser.open && !livePage.running) closeBrowserDrawer();
     if (state.splitMode !== 'off') setSplitMode('off', { persist: false });
     setHidden('agentForm', true);
     setHidden('filesRow', true);
@@ -4383,7 +4384,7 @@ async function handleProjectScriptClick(e) {
   const previewBtn = e.target.closest('[data-open-preview-url]');
   if (previewBtn) {
     const url = !isTeammateSession() ? String(previewBtn.dataset.openPreviewUrl || '').trim() : '';
-    if (url) { await openBrowserDrawer(); await openBrowserUrl(url); }
+    if (url) await previewInBrowser(url);
     return true;
   }
   const scriptBtn = e.target.closest('[data-run-project-script]');
@@ -4393,7 +4394,7 @@ async function handleProjectScriptClick(e) {
       if (!state.terminalOpen && state.splitMode !== 'terminal') await openTerminalDrawer({ start: false });
       await runTerminalCommand(cmd, String(scriptBtn.dataset.projectScriptName || '').trim() || cmd.slice(0, 40));
       const previewUrl = String(scriptBtn.dataset.projectScriptPreview || '').trim();
-      if (scriptBtn.dataset.projectScriptAutoPreview === '1' && previewUrl) { await openBrowserDrawer(); await openBrowserUrl(previewUrl); }
+      if (scriptBtn.dataset.projectScriptAutoPreview === '1' && previewUrl) await previewInBrowser(previewUrl);
     }
     return true;
   }
@@ -4821,7 +4822,7 @@ const terminals = createTerminalPanel({
     $('terminalToggleBtn').title = running ? tn(running, 'Terminal (Ctrl+J), {n} running', 'Terminal (Ctrl+J), {n} running') : t('Terminal (Ctrl+J)');
     if (state.terminalOpen || state.splitMode === 'terminal') renderTerminalDrawerUI();
   },
-  preview: async (url) => { await openBrowserDrawer(); await openBrowserUrl(url); },
+  preview: (url) => previewInBrowser(url),
 });
 
 function renderTerminalDrawerUI() {
@@ -4981,15 +4982,69 @@ function bindTerminalContainerEvents(container) {
 let browserCanvasImage = null;
 let browserCanvasImageSrc = '';
 let browserDragBox = null;
+let browserSizeByAgent = false;
+
+const agentTitle = (id) => state.agents.find((a) => a.id === id)?.display_name || (id === 'system' ? t('An AI') : id);
+const livePage = createLivePage({
+  stage: $('browserStage'), canvas: $('browserCanvas'), call: api, mode: () => state.browser.mode, nameOf: agentTitle,
+  draw: () => drawBrowserCanvas(),
+  changed: applyLivePage,
+  moved: () => { if (state.browser.inspectedElement) { Object.assign(state.browser, { inspectedElement: null, cropDataUrl: '' }); renderBrowserInspectorUI(); } },
+  leave: () => { $('browserUrlInput').focus(); $('browserUrlInput').select(); },
+});
+const isSmallScreen = () => matchMedia('(max-width: 780px)').matches;
+const browserHasPage = () => Boolean(livePage.picture || state.browser.screenshotDataUrl);
+
+/** What the live page says about itself: its address, its size, and who works in it. */
+function applyLivePage({ page, running, agent, reason }) {
+  const b = state.browser;
+  for (const id of ['browserDrawerBtn', 'mobileBrowserBtn', 'browserDrawer']) $(id)?.classList.toggle('has-page', running || (id === 'browserDrawer' && b.open));
+  $('browserDrawerBtn').dataset.agent = running ? agent : '';
+  for (const cls of [...$('browserDrawerBtn').classList]) if (cls.startsWith('hue-')) $('browserDrawerBtn').classList.remove(cls);
+  if (running && agent) $('browserDrawerBtn').classList.add(agentHueClass(agent));
+  if (!b.open || reason !== '') return;
+  b.screenshotDataUrl = '';
+  let redraw = false;
+  if (page?.running) {
+    redraw = page.viewport.width !== b.viewport.width || page.viewport.height !== b.viewport.height;
+    Object.assign(b, { url: page.url, title: page.title, viewport: page.viewport });
+    const input = $('browserUrlInput');
+    if (document.activeElement !== input) input.value = page.url;
+    // An AI that asked for a size keeps it.
+    if (redraw && livePage.fit && page.agent && !livePage.fits(page.viewport)) { setBrowserFit(false); browserSizeByAgent = true; }
+    // On a phone that is too small to read, so the page fits again once the AI is done.
+    else if (browserSizeByAgent && !page.agent && isSmallScreen()) setBrowserFit(true);
+    const errors = b.status?.consoleErrorCount;
+    b.status = { ...b.status, available: true, running, consoleErrorCount: page.errors, networkErrorCount: 0 };
+    if (b.mode === 'console' && errors !== page.errors) loadBrowserConsole();
+  } else if (page) clearBrowserPage();
+  syncBrowserUi({ redraw });
+}
+
+function setBrowserFit(on) {
+  browserSizeByAgent = false;
+  livePage.setFit(on);
+  $('browserStage').parentElement.classList.toggle('is-fit', on);
+}
+
+async function loadBrowserConsole() {
+  const res = await getBrowserConsole().catch(() => null);
+  if (Array.isArray(res?.entries)) state.browser.consoleEntries = res.entries;
+  if (Array.isArray(res?.network_errors)) state.browser.networkErrors = res.network_errors;
+  syncBrowserHeaderAndStage();
+  if (state.browser.mode === 'console') renderBrowserInspectorUI();
+}
 
 function parseBrowserViewportPreset(presetValue) {
+  if (presetValue === 'fit') {
+    return livePage.room();
+  }
   const m = /^(\d{3,4})x(\d{3,4})$/i.exec(String(presetValue || '').trim());
   return m ? { width: Number(m[1]), height: Number(m[2]) } : { width: 1280, height: 800 };
 }
 
 function normalizeBrowserUrl(raw) {
-  const trimmed = String(raw || '').trim();
-  return !trimmed ? 'http://localhost:3000' : /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  return completeAddress(raw);
 }
 
 const isErrLevel = (e) => ['error', 'exception', 'pageerror', 'uncaught', 'assert'].includes(String(e?.level || e?.type || '').trim().toLowerCase());
@@ -5013,8 +5068,9 @@ function mapBrowserCanvasCoords(canvas, clientX, clientY, viewport = state.brows
 
 function drawBrowserPinBadge(ctx, cx, cy, num, scale = 1) {
   const r = Math.round(13 * scale);
-  const x = Math.max(r + 2, Math.min(ctx.canvas.width - r - 2, cx));
-  const y = Math.max(r + 2, Math.min(ctx.canvas.height - r - 2, cy));
+  const { width, height } = state.browser.viewport;
+  const x = Math.max(r + 2, Math.min(width - r - 2, cx));
+  const y = Math.max(r + 2, Math.min(height - r - 2, cy));
   ctx.save();
   Object.assign(ctx, { shadowColor: 'rgba(0, 0, 0, 0.45)', shadowBlur: 4 * scale, shadowOffsetY: 1.5 * scale, fillStyle: '#ff3b2f' });
   ctx.beginPath();
@@ -5040,22 +5096,36 @@ function drawHighlightedBox(ctx, x, y, w, h, s, alpha = 0.14) {
   ctx.restore();
 }
 
-function drawBrowserCanvas() {
+function drawBrowserCanvas({ sharp = true } = {}) {
   const canvas = $('browserCanvas');
   const ctx = canvas?.getContext('2d');
   if (!ctx) return;
   const vw = Math.max(1, Number(state.browser.viewport?.width || 1280));
   const vh = Math.max(1, Number(state.browser.viewport?.height || 800));
-  if (canvas.width !== vw) canvas.width = vw;
-  if (canvas.height !== vh) canvas.height = vh;
+  // What is drawn on it would not fit a page that moves on.
+  livePage.hold(state.browser.mode === 'annotate' && Boolean(browserDragBox || state.browser.annotations?.length));
+  const { picture } = livePage;
+  const dense = picture && sharp ? picture.width / vw : 1;
+  if (canvas.width !== Math.round(vw * dense)) canvas.width = Math.round(vw * dense);
+  if (canvas.height !== Math.round(vh * dense)) canvas.height = Math.round(vh * dense);
+  canvas.parentElement.style.setProperty('--page-w', `${vw}px`);
+  ctx.setTransform(dense, 0, 0, dense, 0, 0);
   ctx.clearRect(0, 0, vw, vh);
-  if (browserCanvasImage?.complete && browserCanvasImage.naturalWidth > 0) ctx.drawImage(browserCanvasImage, 0, 0, vw, vh);
+  if (picture) ctx.drawImage(picture, 0, 0, vw, vh);
+  else if (browserCanvasImage?.complete && browserCanvasImage.naturalWidth > 0) ctx.drawImage(browserCanvasImage, 0, 0, vw, vh);
   else { ctx.fillStyle = '#14161b'; ctx.fillRect(0, 0, vw, vh); }
 
   const s = Math.max(1, vw / 640);
   const inspected = state.browser.inspectedElement;
+  const over = state.browser.mode === 'inspect' && livePage.outline;
+  if (over) {
+    ctx.strokeStyle = '#ff3b2f';
+    ctx.lineWidth = 1.25 * s;
+    ctx.strokeRect(over.x, over.y, over.width, over.height);
+  }
   if (state.browser.mode === 'inspect' && inspected && inspected.found !== false && inspected.rect) {
-    const rx = Number(inspected.rect.x || 0), ry = Number(inspected.rect.y || 0);
+    const from = picture && state.browser.inspectedScroll || livePage.scroll;
+    const rx = Number(inspected.rect.x || 0) + from.x - livePage.scroll.x, ry = Number(inspected.rect.y || 0) + from.y - livePage.scroll.y;
     const rw = Math.max(2, Number(inspected.rect.width || 0)), rh = Math.max(2, Number(inspected.rect.height || 0));
     drawHighlightedBox(ctx, rx, ry, rw, rh, s, 0.14);
     ctx.save();
@@ -5112,7 +5182,8 @@ const sameUrl = (a, b) => { try { return new URL(a).href === new URL(b).href; } 
 
 function syncBrowserHeaderAndStage() {
   const b = state.browser;
-  const hasShot = Boolean(b.screenshotDataUrl);
+  const hasShot = browserHasPage();
+  const live = livePage.reason === '';
   const badge = $('browserPageBadge');
   if (badge) {
     if (b.status?.available === false) { badge.textContent = t('Unavailable'); badge.title = t('No local Chromium browser detected'); }
@@ -5127,6 +5198,8 @@ function syncBrowserHeaderAndStage() {
       badge.title = b.status?.binaryName ? t('Detected {browser}', { browser: b.status.binaryName }) : t('No page open');
     }
   }
+  setHidden(badge, live && hasShot);
+  syncLiveControls(hasShot, live);
   $('browserModeTabs')?.querySelectorAll('[data-browser-mode]').forEach((btn) => {
     const active = btn.dataset.browserMode === b.mode;
     btn.classList.toggle('active', active);
@@ -5139,29 +5212,73 @@ function syncBrowserHeaderAndStage() {
   const errCount = countBrowserConsoleErrors();
   for (const id of ['browserConsoleBadge', 'browserErrorBadge']) { setText(id, String(errCount)); setHidden(id, errCount === 0); }
 
-  for (const id of ['browserModeTabs', 'browserRefreshBtn', 'browserStopBtn']) setHidden(id, !hasShot);
-  setText('browserOpenBtn', hasShot && sameUrl(normalizeBrowserUrl($('browserUrlInput')?.value), b.url) ? t('Reload') : t('Open'));
+  for (const id of ['browserModeTabs', 'browserStopBtn']) setHidden(id, !hasShot);
+  setHidden('browserRefreshBtn', !hasShot || live);
+  const same = hasShot && sameUrl(normalizeBrowserUrl($('browserUrlInput')?.value), b.url);
+  setText('browserOpenBtn', same ? t('Reload') : t('Open'));
+  setHidden('browserOpenBtn', same && live);
   setHidden('browserCanvas', !hasShot);
   setHidden('browserStagePlaceholder', hasShot);
-  setHidden('browserLoadingBar', !b.loading || !hasShot);
+  setHidden('browserLoadingBar', !b.loading || !hasShot || live);
   if (!hasShot) {
     const missing = b.status?.available === false;
-    setText('browserStageTitle', missing ? t('No browser found') : b.loading ? t('Opening the page…') : b.error ? t('The page did not open') : t('No page open yet'));
+    const opening = b.loading || (live && livePage.running && !b.error);
+    setText('browserStageTitle', missing ? t('No browser found') : opening ? t('Opening the page…') : b.error ? t('The page did not open') : t('No page open yet'));
     setText('browserStageDesc', missing
       ? t('Install Chrome or Edge, or set AGENT_HUB_BROWSER_PATH to a Chromium browser.')
-      : b.loading ? b.url : b.error || t('Enter the address of your app and click Open. You can inspect elements, mark up the screenshot and send both to a room.'));
+      : opening ? b.url : b.error || t('Enter the address of your app and click Open. Use the page here, or point at something and say what should change.'));
   }
   const vpKey = `${b.viewport?.width || 1280}x${b.viewport?.height || 800}`;
   const vpSel = $('browserViewportSelect');
-  if (vpSel && [...vpSel.options].some((o) => o.value === vpKey)) vpSel.value = vpKey;
+  if (vpSel) {
+    const known = [...vpSel.options].some((o) => o.value === vpKey && !o.hidden);
+    const other = $('browserOtherSize');
+    if (!known) Object.assign(other, { value: vpKey, textContent: vpKey.replace('x', '×') });
+    vpSel.value = livePage.fit ? 'fit' : vpKey;
+  }
   const unavailable = b.status?.available === false;
   if ($('browserOpenBtn')) $('browserOpenBtn').disabled = b.loading || unavailable;
   if ($('browserRefreshBtn')) $('browserRefreshBtn').disabled = b.loading || unavailable;
   if ($('browserStopBtn')) $('browserStopBtn').disabled = b.loading;
 }
 
+/** Back, forward and reload, and the line under the page: who works in it, or what it is called. */
+function syncLiveControls(hasPage, live) {
+  const { page, hands, reason } = livePage;
+  for (const [id, on] of [['browserBackBtn', page?.back], ['browserForwardBtn', page?.forward], ['browserReloadBtn', true]]) {
+    setHidden(id, !hasPage || !live);
+    $(id).disabled = !on;
+  }
+  setHidden('browserOutsideLink', !hasPage || !live);
+  if (hasPage && /^https?:/i.test(state.browser.url)) $('browserOutsideLink').href = state.browser.url;
+  const name = hands.agent ? agentTitle(hands.agent) : '';
+  const dot = `<span class="browser-line-dot ${agentHueClass(hands.agent)}" aria-hidden="true"></span>`;
+  const back = `<button type="button" class="btn-secondary btn-xs" data-hand-back="1">${escHtml(t('Hand Back to {name}', { name }))}</button>`;
+  let line = '';
+  if (live && (hasPage || livePage.running || state.browser.loading)) {
+    const { notice } = livePage;
+    line = notice ? `<span class="is-notice">${escHtml(notice.words)}${notice.url ? ` <a href="${escHtml(notice.url)}" target="_blank" rel="noopener noreferrer">${escHtml(t('Open in Your Browser'))}</a>` : ''}</span>`
+      : state.browser.mode === 'annotate' && state.browser.annotations.length ? `<span>${escHtml(t('The picture stands still while you mark it.'))}</span>`
+      : hands.who === 'ai' ? `${dot}<span>${escHtml(isSmallScreen() ? t('{name} is working. Tap to take over.', { name }) : t('{name} is working here. Click the page to take over.', { name }))}</span>`
+        : hands.who === 'you' ? `${dot}<span>${escHtml(hands.waiting ? t('You have the page. {name} is waiting.', { name }) : t('You have the page.'))}</span>${back}`
+          : `<span>${escHtml(state.browser.title || state.browser.url)}</span>`;
+  } else if (reason === 'remote') line = `<span class="is-notice">${escHtml(t('Still pictures only. The computer can allow the live page here, in Settings under Connections.'))}</span>`;
+  else if (reason === 'node') line = `<span class="is-notice">${escHtml(t('Still pictures only. The live page needs Node.js 22.21 or 24.9.'))}</span>`;
+  patchHtml('browserLine', line);
+  setHidden('browserLineBar', !line && !hasPage);
+}
+
+/** The pages that run on this computer, as choices while none is open. */
+async function loadBrowserSites() {
+  const sites = livePage.reason === '' ? await livePage.sites() : [];
+  patchHtml('browserAddresses', sites.map((site) => `<option value="${escHtml(site.url)}">${escHtml(site.title)}</option>`).join(''));
+  patchHtml('browserSites', sites.map((site) => `<button type="button" class="browser-site" data-browser-site="${escHtml(site.url)}">
+    <strong>${escHtml(site.title || new URL(site.url).host)}</strong><span>${escHtml(new URL(site.url).host)}</span></button>`).join(''));
+  setHidden('browserSites', !sites.length);
+}
+
 function renderBrowserInspectorUI() {
-  patchHtml('browserInspectorPane', renderBrowserInspectorPane(state.browser, { agents: availableGitHubAgents(), defaultHuman: state.publicConfig.defaultHuman || 'human' }));
+  patchHtml('browserInspectorPane', renderBrowserInspectorPane({ ...state.browser, live: Boolean(livePage.picture) }, { agents: availableGitHubAgents(), defaultHuman: state.publicConfig.defaultHuman || 'human' }));
 }
 
 function syncBrowserUi({ redraw = false } = {}) {
@@ -5176,7 +5293,7 @@ function applyBrowserSnapshot(res, { clearAnnotations = false } = {}) {
   if (res.url) b.url = String(res.url);
   if (res.title !== undefined) b.title = String(res.title || '');
   if (Number(res.viewport?.width) > 0 && Number(res.viewport?.height) > 0) b.viewport = { width: Math.round(Number(res.viewport.width)), height: Math.round(Number(res.viewport.height)) };
-  if (typeof res.screenshotDataUrl === 'string') b.screenshotDataUrl = res.screenshotDataUrl;
+  if (typeof res.screenshotDataUrl === 'string') b.screenshotDataUrl = livePage.reason === '' ? '' : res.screenshotDataUrl;
   if (Array.isArray(res.console?.entries)) b.consoleEntries = res.console.entries;
   if (Array.isArray(res.console?.network_errors)) b.networkErrors = res.console.network_errors;
   b.status = { ...(b.status || {}), available: true, running: true, url: b.url, title: b.title, viewport: b.viewport, consoleErrorCount: res.console_error_count ?? b.status?.consoleErrorCount ?? 0, networkErrorCount: res.network_error_count ?? b.status?.networkErrorCount ?? 0 };
@@ -5205,6 +5322,21 @@ async function withBrowserBusy(fn, errMsg, { renderBefore = false } = {}) {
 
 async function loadBrowserStatus() {
   if (isTeammateSession()) return null;
+  await livePage.start();
+  if (livePage.reason === '') {
+    $('browserModeTabs').querySelector('[data-browser-mode="interact"]').classList.remove('hidden');
+    state.browser.status = await getBrowserStatus().catch(() => state.browser.status);
+    const { width = 0, height = 0 } = state.browser.status?.viewport || {};
+    const chosen = [...$('browserViewportSelect').options].some((o) => o.value === `${width}x${height}` && !o.hidden);
+    setBrowserFit(!livePage.running || (!livePage.agent && (isSmallScreen() || !chosen)));
+    browserSizeByAgent = Boolean(livePage.agent);
+    applyLivePage(livePage);
+    if (!livePage.running) loadBrowserSites();
+    return state.browser.status;
+  }
+  // On another device that may not use the page, it can only be looked at.
+  $('browserModeTabs').querySelector('[data-browser-mode="interact"]').classList.toggle('hidden', livePage.reason === 'remote');
+  if (state.browser.mode === 'interact') state.browser.mode = 'inspect';
   try {
     const st = await getBrowserStatus();
     if (st && typeof st === 'object') {
@@ -5228,23 +5360,31 @@ async function loadBrowserStatus() {
   return state.browser.status;
 }
 
-async function openBrowserDrawer() {
-  if (isTeammateSession() || state.uiMode === 'simple') return;
+/** In Simple mode the browser is there only for a page: one that an AI opened, or a link to this computer. */
+async function openBrowserDrawer(url = '') {
+  if (isTeammateSession() || (state.uiMode === 'simple' && !livePage.running && !url)) return;
   rememberOpener('browser');
   closeMobileOverflowMenu();
   if (window.innerWidth <= 1120) closeMobileDrawers();
   state.browser.open = true;
   state.browser.error = '';
   if ($('browserDrawer')) $('browserDrawer').hidden = false;
+  $('browserDrawer')?.classList.add('has-page');
   $('browserDrawerBtn')?.setAttribute('aria-pressed', 'true');
   $('browserDrawerBtn')?.classList.add('active-toggle');
   syncBrowserUi({ redraw: true });
-  focusPanel($('browserUrlInput'));
+  if (!url) focusPanel($('browserUrlInput'));
   await loadBrowserStatus();
+}
+
+async function previewInBrowser(url) {
+  if (!state.browser.open) await openBrowserDrawer(url);
+  await openBrowserUrl(url);
 }
 
 function closeBrowserDrawer() {
   state.browser.open = false;
+  livePage.stop();
   browserDragBox = null;
   state.browser.screenshotDataUrl = '';
   state.browser.cropDataUrl = '';
@@ -5255,7 +5395,6 @@ function closeBrowserDrawer() {
 }
 
 function toggleBrowserDrawer() {
-  if (isTeammateSession() || state.uiMode === 'simple') return;
   if (state.browser.open) closeBrowserDrawer(); else openBrowserDrawer();
 }
 
@@ -5267,7 +5406,8 @@ function clearBrowserPage() {
 async function openBrowserUrl(rawUrl, viewportOverride = null) {
   if (isTeammateSession() || state.browser.loading) return;
   const url = normalizeBrowserUrl(rawUrl ?? $('browserUrlInput')?.value ?? state.browser.url);
-  const viewport = viewportOverride || state.browser.viewport || { width: 1280, height: 800 };
+  if (livePage.fit) setHidden('browserLineBar', false); // It takes its place before the page is measured.
+  const viewport = viewportOverride || (livePage.fit ? parseBrowserViewportPreset('fit') : state.browser.viewport) || { width: 1280, height: 800 };
   const shownUrl = state.browser.url;
   Object.assign(state.browser, { url, viewport });
   await withBrowserBusy(async () => {
@@ -5279,6 +5419,7 @@ async function openBrowserUrl(rawUrl, viewportOverride = null) {
       throw err;
     }
   }, t('Could not open preview URL'), { renderBefore: true });
+  if (!state.browser.error) { $('browserUrlInput').value = state.browser.url; livePage.focus(); }
 }
 
 async function refreshBrowserPreview() {
@@ -5296,13 +5437,16 @@ async function stopBrowserSession() {
   await withBrowserBusy(async () => {
     await closeBrowserPreview();
     clearBrowserPage();
+    loadBrowserSites();
     if (state.browser.status) state.browser.status = { ...state.browser.status, running: false, consoleErrorCount: 0, networkErrorCount: 0 };
   }, t('Could not stop browser session'));
 }
 
 async function handleBrowserInspectAt(x, y) {
-  if (state.browser.loading || !state.browser.screenshotDataUrl) return;
+  if (state.browser.loading || !browserHasPage()) return;
   await withBrowserBusy(async () => {
+    state.browser.inspectedScroll = livePage.scroll;
+    if (!state.browser.targetAgent) state.browser.targetAgent = livePage.lastAgent;
     const res = await inspectBrowserAt({ x, y });
     state.browser.inspectedElement = res?.element || { found: false };
     state.browser.cropDataUrl = typeof res?.cropDataUrl === 'string' ? res.cropDataUrl : '';
@@ -5361,16 +5505,17 @@ async function handleBrowserSendToChat(kind) {
     payload = { ...base, ...(b.note.trim() ? { note: b.note.trim() } : {}), element: b.inspectedElement, includeScreenshot: true, ...(b.cropDataUrl ? { annotatedImageDataUrl: b.cropDataUrl } : {}) };
   } else if (kind === 'annotated') {
     const canvas = $('browserCanvas');
-    drawBrowserCanvas();
+    drawBrowserCanvas({ sharp: false });
     let annotatedImageDataUrl = '';
     try { annotatedImageDataUrl = canvas ? canvas.toDataURL('image/png') : ''; } catch { annotatedImageDataUrl = b.screenshotDataUrl || ''; }
+    drawBrowserCanvas();
     const annotations = (b.annotations || []).map((a, idx) => ({
       num: idx + 1, kind: a.kind === 'box' ? 'box' : 'pin', x: Math.round(Number(a.x || 0)), y: Math.round(Number(a.y || 0)),
       ...(a.kind === 'box' ? { w: Math.round(Number(a.w || 0)), h: Math.round(Number(a.h || 0)) } : {}), note: String(a.note || '').trim(),
     }));
     payload = { ...base, ...(b.note.trim() ? { note: b.note.trim() } : {}), includeScreenshot: true, annotations, ...(annotatedImageDataUrl ? { annotatedImageDataUrl } : {}) };
   } else if (kind === 'console') {
-    payload = { ...base, note: formatBrowserConsoleErrorsNote(), includeScreenshot: Boolean(b.screenshotDataUrl) };
+    payload = { ...base, note: formatBrowserConsoleErrorsNote(), includeScreenshot: browserHasPage() };
   }
   if (!payload) return;
   b.sending = true;
@@ -5379,6 +5524,7 @@ async function handleBrowserSendToChat(kind) {
   try {
     await sendBrowserToChat(payload);
     b.note = '';
+    if (kind === 'annotated' && livePage.picture) { b.annotations = []; syncBrowserUi({ redraw: true }); }
     const where = { room: `#${channelLabel(channel)}${to ? ` (@${to})` : ''}` };
     showToast(kind === 'element' ? t('Sent the element to {room}', where) : kind === 'annotated' ? t('Sent the screenshot to {room}', where) : t('Sent the console output to {room}', where), 'success', 2800);
   } catch (err) {
@@ -5399,20 +5545,17 @@ function bindBrowserDrawerEvents() {
     if (!['inspect', 'annotate', 'interact', 'console'].includes(nextMode)) return;
     state.browser.mode = nextMode;
     browserDragBox = null;
+    livePage.modeChanged();
     syncBrowserUi({ redraw: true });
-    if (nextMode === 'console' && state.browser.status?.running) {
-      getBrowserConsole().then((res) => {
-        if (Array.isArray(res?.entries)) state.browser.consoleEntries = res.entries;
-        if (Array.isArray(res?.network_errors)) state.browser.networkErrors = res.network_errors;
-        syncBrowserHeaderAndStage();
-        if (state.browser.mode === 'console') renderBrowserInspectorUI();
-      }).catch(() => {});
-    }
+    if (nextMode === 'console' && state.browser.status?.running) loadBrowserConsole();
   }]]);
   on('browserUrlForm', 'submit', (e) => { e.preventDefault(); openBrowserUrl($('browserUrlInput')?.value, parseBrowserViewportPreset($('browserViewportSelect')?.value)); });
   on('browserUrlInput', 'input', syncBrowserHeaderAndStage);
   on('browserViewportSelect', 'change', (e) => {
-    const vp = parseBrowserViewportPreset(e.target.value);
+    const preset = e.target.value;
+    setBrowserFit(preset === 'fit'); // The panel has more room for it then.
+    const vp = parseBrowserViewportPreset(preset);
+    if (livePage.picture) return void livePage.resize(vp);
     state.browser.viewport = vp;
     if (state.browser.screenshotDataUrl) openBrowserUrl($('browserUrlInput')?.value || state.browser.url, vp);
     else { syncBrowserHeaderAndStage(); drawBrowserCanvas(); }
@@ -5427,7 +5570,7 @@ function bindBrowserDrawerEvents() {
   const canvas = $('browserCanvas');
   if (canvas) {
     on(canvas, 'pointerdown', (e) => {
-      if (e.button !== 0 || !state.browser.screenshotDataUrl || state.browser.mode !== 'annotate' || state.browser.annotateTool !== 'box') return;
+      if (e.button !== 0 || !browserHasPage() || state.browser.mode !== 'annotate' || state.browser.annotateTool !== 'box') return;
       const pt = mapBrowserCanvasCoords(canvas, e.clientX, e.clientY);
       browserDragBox = { startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y };
       canvas.setPointerCapture?.(e.pointerId);
@@ -5452,13 +5595,27 @@ function bindBrowserDrawerEvents() {
     on(canvas, 'pointercancel', () => { if (browserDragBox) { browserDragBox = null; drawBrowserCanvas(); } });
     on(canvas, 'click', (e) => {
       const mode = state.browser.mode;
-      if (!state.browser.screenshotDataUrl || (mode === 'annotate' && state.browser.annotateTool === 'box')) return;
+      if (!browserHasPage() || (mode === 'annotate' && state.browser.annotateTool === 'box')) return;
       const pt = mapBrowserCanvasCoords(canvas, e.clientX, e.clientY);
       if (mode === 'inspect') handleBrowserInspectAt(pt.x, pt.y);
-      else if (mode === 'interact') handleBrowserInteractClick(pt.x, pt.y);
+      else if (mode === 'interact' && !livePage.picture) handleBrowserInteractClick(pt.x, pt.y);
       else if (mode === 'annotate' && state.browser.annotateTool === 'pin') pushAnnotation({ kind: 'pin', x: pt.x, y: pt.y });
     });
   }
+
+  onClick('browserBackBtn', () => livePage.go('back'));
+  onClick('browserForwardBtn', () => livePage.go('forward'));
+  onClick('browserReloadBtn', () => livePage.go('reload'));
+  delegate('browserLine', 'click', [['[data-hand-back]', () => livePage.give()]]);
+  delegate('browserSites', 'click', [['[data-browser-site]', (site) => openBrowserUrl(site.dataset.browserSite)]]);
+  // A link to a page on this computer opens beside the chat. With Ctrl it goes to a tab, as any link.
+  on(document, 'click', (e) => {
+    const link = e.target.closest?.('a[href]');
+    if (!link || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (link.closest('#browserDrawer') || isTeammateSession() || !isLocalPage(link.href)) return;
+    e.preventDefault();
+    previewInBrowser(link.href);
+  });
 
   const pane = $('browserInspectorPane');
   if (pane) {
@@ -7365,6 +7522,7 @@ function connectSSE() {
     refreshInboxSoon();
   });
   es.addEventListener('terminals_changed', () => terminals.load());
+  es.addEventListener('browser_changed', (ev) => { Object.assign(livePage, safeJson(ev)); applyLivePage(livePage); });
   es.addEventListener('term_start', (ev) => {
     const run = safeJson(ev);
     if (!run?.id) return;
@@ -9931,7 +10089,7 @@ function renderSettingsModal() {
       effective: data.effective || state.publicConfig, activeWorkspace: currentWorkspace(),
       invites: state.settingsInvites || [], createdInvite: state.createdInvite || null,
       creatingInvite: Boolean(state.creatingInvite), inviteError: state.inviteError || '',
-      isOwner: !isTeammateSession(), remoteAccess: state.remoteAccess || null, terminals,
+      isOwner: !isTeammateSession(), remoteAccess: state.remoteAccess || null, terminals, livePage,
       togglingChatGPT: Boolean(state.remoteOriginsBusy),
       remoteTunnelBusy: Boolean(state.remoteTunnelBusy),
       remotePairBusy: Boolean(state.remotePairBusy),
@@ -10226,6 +10384,11 @@ function bindSettingsDialog() {
     '[data-terminals-remote]': (b) => withBtnBusy(b, null, () => withToast(async () => {
       await api('/api/terminals/remote', { method: 'PUT', body: JSON.stringify({ on: b.dataset.terminalsRemote === 'on' }) });
       await terminals.load();
+      renderSettingsModal();
+    })),
+    '[data-browser-remote]': (b) => withBtnBusy(b, null, () => withToast(async () => {
+      await api('/api/browser/live/remote', { method: 'PUT', body: JSON.stringify({ on: b.dataset.browserRemote === 'on' }) });
+      await livePage.load();
       renderSettingsModal();
     })),
     '[data-remote-tunnel]': (b) => handleRemoteTunnel(b.dataset.remoteTunnel),
@@ -12115,7 +12278,7 @@ async function bootstrap(attempt = 1) {
     loadNeedsYou();
     loadUsageData();
     loadMcpTraces();
-    if (!isTeammateSession()) terminals.load();
+    if (!isTeammateSession()) { terminals.load(); livePage.load().then(applyLivePage); }
     loadWorkspaceRepos().then(() => loadGitStatus()).catch(() => {});
     loadWorkspaceSkills().catch(() => {});
     loadReachability().catch(() => {});
