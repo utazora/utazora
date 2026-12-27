@@ -110,6 +110,9 @@ export class AcpSession extends StdioSession {
     }
   }
 
+  // No steer(): in ACP v1 a client may send the next prompt once the turn has completed. In v2 it may send one
+  // during a turn, but whether the agent reads it then "is up to the Agent", and nothing tells which.
+  // https://agentclientprotocol.com/protocol/v1/prompt-turn and /protocol/v2/prompt-lifecycle
   async sendTurn(rawText, turnOpts = {}) {
     if (!this.alive) this.start();
     this.busy = true;

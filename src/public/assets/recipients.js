@@ -1,7 +1,7 @@
 // "Will notify" preview: mirrors server delivery (extractMentions + RunnerManager.onMessage + AutoWakeEngine).
 import { escHtml } from './markdown.js';
 import { mentionPattern, mentionText } from './mentions.js';
-import { getAgentChannelMembership, normalizeChannelRoster } from './ux.js';
+import { getAgentChannelMembership, hearsWhen, HEARS_TEXT, normalizeChannelRoster } from './ux.js';
 import { PROVIDER_NAMES } from './views.js';
 
 const REACH_STATES = new Set(['listening', 'push', 'auto_wake', 'manual']);
@@ -52,7 +52,7 @@ export function resolveRecipients(
   {
     agents = [], managed = {}, aliases = {}, defaultHuman = 'human', sender = '', teammate = false,
     channel = 'general', channelLabel = '', reachability = null, channelRoster = null,
-    channelAutoNotify = false, runnersPaused = false, deliveryMode = 'steer', liveRuns = [], askFirst = [],
+    channelAutoNotify = false, runnersPaused = false, deliveryMode = 'steer', liveRuns = [], askFirst = [], draft = {},
   } = {},
 ) {
   const byId = new Map();
@@ -130,9 +130,10 @@ export function resolveRecipients(
       : budgetPaused ? 'spending cap reached: raise it in Agents'
       : authPaused ? 'needs sign-in: sign in to its CLI or check its API key, then ask it again' : '';
     const run = m ? (blockedInChannel || pauseNote ? false : (runHint !== undefined ? runHint : eligible(m))) : null;
-    const note = m && run === false
-      ? (blockedInChannel ? reasonFor(m) : pauseNote || reasonFor(m))
-      : m && run === true && isBusy ? `busy · will ${modeVal === 'queue' ? 'queue after current' : 'steer active'} turn` : '';
+    const canHear = m && run === true && isBusy
+      ? hearsWhen(liveByAgent.get(low), { ...draft, channel, isOwner: !teammate && senderLower === humanLower }) : '';
+    const hears = canHear && modeVal === 'queue' ? 'after' : canHear;
+    const note = m && run === false ? (blockedInChannel ? reasonFor(m) : pauseNote || reasonFor(m)) : HEARS_TEXT[hears] || '';
     const reachState = run === false || blockedInChannel ? null
       : REACH_STATES.has(reach?.state) ? reach.state
       : (m && run === true) || a?.status === 'waiting' ? 'listening'
@@ -146,7 +147,7 @@ export function resolveRecipients(
       inboxOnly: Boolean(reach?.inbox_only), reachDetail: reach?.detail || '',
       cliId: reach?.cli_id || null, managedId: reach?.managed_id || null,
       autoWake: reach ? reach.auto_wake !== false : null, circuitOpen: Boolean(reach?.circuit_open),
-      authPaused, budgetPaused, runnersPaused: isRunnersPaused, isBusy, deliveryMode: modeVal, externalApp,
+      authPaused, budgetPaused, runnersPaused: isRunnersPaused, isBusy, canHear, hears, externalApp,
       blockedInChannel, blockedChannel: blockedInChannel ? channel : '', blockedChannelLabel: blockedInChannel ? displayChannel : '',
     };
   };
@@ -301,9 +302,7 @@ function reachabilityPresentation(r) {
   if (r.authPaused) return mk('failed', 'needs sign-in', 'It is not signed in. Sign in to its CLI, or check its API key in Agents, then ask it again.');
   if (r.budgetPaused) return mk('failed', 'budget paused', 'It reached its spending cap. Raise or clear the cap in Agents.');
   if (r.runnersPaused) return mk('manual', 'agents paused', 'All agents are paused. The message waits until you resume them.');
-  if (r.isBusy && r.run === true) {
-    return mk('listening', r.deliveryMode === 'queue' ? 'busy · will queue' : 'busy · will steer', 'Working now. It gets this when its turn ends.');
-  }
+  if (r.hears) return mk(r.hears === 'now' ? 'listening' : 'manual', HEARS_TEXT[r.hears], 'Working now');
   if (r.inboxOnly) return mk('manual', 'inbox', r.reachDetail || 'It sees this when it next checks Utazora.');
   const known = REACH_META[r.reachState];
   if (known) return mk(known[0], known[1], r.reachState === 'auto_wake' ? known[2] : r.reachDetail || known[2]);
@@ -313,6 +312,14 @@ function reachabilityPresentation(r) {
     return mk('manual', 'manual', r.reachDetail || 'Auto-Wake is off for this AI. Click Wake after sending.');
   }
   return mk('manual', 'offline', r.reachDetail || 'Its app is not connected. It sees this when it next checks Utazora.');
+}
+
+/** Now or later, for the AIs that are working and could hear the message now. */
+export function renderHearSwitch(result, later = false) {
+  const ids = [...new Set([...result.recipients, ...result.everyoneTargets].filter((r) => r.canHear && r.canHear !== 'after').map((r) => r.id))];
+  if (!ids.length) return '';
+  const who = ids.length > 1 ? 'them' : `@${escHtml(ids[0])}`;
+  return `<button type="button" class="notify-later" data-toggle-later="1">${later ? `Tell ${who} now` : `Let ${who} finish first`}</button>`;
 }
 
 export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) {

@@ -9,6 +9,8 @@
 //   NEED_APPROVAL: <cmd>  -> sends item/commandExecution/requestApproval
 //   EDIT_FILE: <path>     -> sends item/fileChange/requestApproval + turn/diff/updated
 // FAKE_LOST_SESSION=<id> makes `thread/resume` fail for that thread.
+// It answers `turn/steer` as a server that does not know the method. With FAKE_CODEX_STEER set it takes the message,
+// reads it before the turn ends, and says so with a userMessage item (`no-echo`: without one, as before clientId).
 // While the file FAKE_SIGNED_OUT_FILE names `codex`, it behaves as Codex 0.177.4 does after its login
 // was revoked: `login status` still says it is logged in, `account/read` and every turn say it is not.
 // FAKE_LIMITS_FILE is JSON, read again each time: { codex: { <CODEX_HOME folder or 'default'>: { read: the answer to
@@ -148,6 +150,17 @@ if (argv[0] === 'app-server') {
       return;
     }
 
+    if (msg.method === 'turn/steer') {
+      const { clientUserMessageId, expectedTurnId, input } = msg.params || {};
+      const refuse = (message) => out({ id: msg.id, error: { code: -32600, message } });
+      if (!process.env.FAKE_CODEX_STEER) return refuse('Invalid request: unknown variant `turn/steer`, expected one of `initialize`, `thread/start`, `turn/start`');
+      if (!activeTurn) return refuse('no active turn to steer');
+      if (activeTurn.id !== expectedTurnId) return refuse(`expected active turn id \`${expectedTurnId}\` but found \`${activeTurn.id}\``);
+      activeTurn.steers.push({ id: clientUserMessageId, text: (input || []).map((x) => x.text || '').join('\n') });
+      out({ id: msg.id, result: { turnId: activeTurn.id } });
+      return;
+    }
+
     if (msg.method === 'turn/start') {
       const turnId = `turn_${++turnCounter}`;
       const startedAt = Date.now();
@@ -171,12 +184,20 @@ if (argv[0] === 'app-server') {
         return;
       }
 
-      const turnState = { id: turnId, interrupted: false, timer: null, finish: null };
+      const turnState = { id: turnId, interrupted: false, timer: null, finish: null, steers: [] };
       activeTurn = turnState;
 
       const finish = (status = 'completed', replyText = '') => {
         if (activeTurn !== turnState) return;
         activeTurn = null;
+        if (status === 'completed' && turnState.steers.length) {
+          for (const steer of process.env.FAKE_CODEX_STEER === 'no-echo' ? [] : turnState.steers) {
+            const item = { id: `user_${steer.id}`, type: 'userMessage', clientId: steer.id, content: [{ type: 'text', text: steer.text }] };
+            out({ method: 'item/started', params: { threadId, turnId, item } });
+            out({ method: 'item/completed', params: { threadId, turnId, item } });
+          }
+          replyText += ` heard=${turnState.steers.map((s) => s.text.split('\n').at(-1).replace(/@/g, '')).join(' | ')}`;
+        }
         if (replyText) {
           out({ method: 'item/agentMessage/delta', params: { threadId, turnId, itemId: `msg_${turnId}`, delta: replyText } });
           out({ method: 'item/completed', params: { threadId, turnId, completedAtMs: Date.now(), item: { id: `msg_${turnId}`, type: 'agentMessage', text: replyText } } });

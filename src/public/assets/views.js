@@ -13,6 +13,8 @@ import {
   getBlindRound,
   getChannelDraft,
   getCompareTargets,
+  hearsWhen,
+  HEARS_TEXT,
   isAgentInChannelRoom,
   isChannelMuted,
   normalizeChannelRoster,
@@ -1052,9 +1054,32 @@ function computeMessageWakeState(m, state) {
       managed: state?.managed || {},
       defaultHuman: state?.publicConfig?.defaultHuman || 'human',
       currentSender: state?.currentSender || '',
+      followups: state?.followups || null,
       nowMs: state?._nowMs ?? Date.now(),
     }),
   };
+}
+
+/** What became of a message that was sent while an AI was working. */
+function followupChip(m, f, state, owner) {
+  const run = (state.liveRuns || []).find((r) => r.agent === f.agent);
+  const who = `<strong>@${escHtml(f.agent)}</strong>`;
+  const unread = ['cancelled', 'not_started', 'retried'].includes(f.status);
+  let text = '', btns = '';
+  if (unread) text = `${who} did not read this`;
+  else if (f.followup === 'read') text = `${who} read this while working`;
+  else if (f.followup === 'late') text = `Too late for that answer.${f.status === 'done' ? ` ${who} answered this on its own.` : ['queued', 'running'].includes(f.status) ? ` ${who} answers this next.` : ''}`;
+  else if (f.followup === 'handed') text = run?.status === 'awaiting_approval' ? `${who} ${HEARS_TEXT.approval}` : `${who} reads this at its next step`;
+  else if (f.followup === 'waiting') {
+    text = `${who} ${HEARS_TEXT.after}`;
+    const { overrides } = m.meta || {};
+    const later = m.delivery_mode === 'queue' && hearsWhen(run, {
+      channel: m.channel, root: m.reply_to, planMode: overrides?.planMode, ownFolder: overrides?.worktreeCwd, isOwner: m.sender === (state.publicConfig?.defaultHuman || 'human'),
+    }) !== 'after';
+    const act = (name, label) => btn('btn-secondary btn-xs msg-wake-btn', `data-followup-${name}="${escHtml(f.run_id)}" data-followup-agent="${escHtml(f.agent)}"`, label);
+    if (owner) btns = (later ? act('now', 'Send now') : '') + act('remove', 'Remove');
+  }
+  return text ? wakeChip(`msg-followup ${agentHueClass(f.agent)}${f.followup === 'read' && !unread ? ' is-read' : ''}`, '', text, ` data-followup="${escHtml(unread ? 'unread' : f.followup)}"`, btns) : '';
 }
 
 const wakeChip = (cls, dot, textHtml, attrs = '', btns = '') =>
@@ -1116,7 +1141,8 @@ export function renderCallRings(m, state) {
 export function renderMessageWakeStrip(m, state) {
   const { entries, nudgeTargets } = computeMessageWakeState(m, state);
   const delivery = deliveryForSeq(state, m.seq);
-  if (!entries.length && !nudgeTargets.length && !delivery) return '';
+  const followups = [...(state.followups?.get(Number(m.seq))?.values() || [])];
+  if (!entries.length && !nudgeTargets.length && !delivery && !followups.length) return '';
   const owner = !isTeammateView(state);
   const ch = m.channel || '';
   const seq = Number(m.seq);
@@ -1128,6 +1154,10 @@ export function renderMessageWakeStrip(m, state) {
   const ringed = new Set(called.map((c) => c.id.toLowerCase()));
   const handedOver = new Set();
   const shownAgents = new Set(answered);
+  for (const f of followups) {
+    shownAgents.add(f.agent.toLowerCase());
+    chips.push(followupChip(m, f, state, owner));
+  }
 
   for (const entry of entries) {
     const phase = String(entry.phase || '').toLowerCase();
@@ -1200,7 +1230,7 @@ export function renderMessageWakeStrip(m, state) {
     chips.push(wakeChip('is-nudge', '', '', ` data-wake-phase="nudge" data-wake-chip-agent="${ea}"`, nudgeBtn));
   }
   if (ownApp.length) chips.push(ownAppLine(ownApp, seq, ch, state, owner));
-  return chips.length ? `<div class="msg-wake-strip" data-wake-strip-seq="${seq}" role="status" aria-live="polite">${chips.join('')}</div>` : '';
+  return chips.some(Boolean) ? `<div class="msg-wake-strip" data-wake-strip-seq="${seq}" role="status" aria-live="polite">${chips.join('')}</div>` : '';
 }
 
 export function renderMessageHtml(
@@ -1223,7 +1253,6 @@ export function renderMessageHtml(
   const chBadge = !inThread && state.channel === 'all' ? `<button type="button" class="tag-pill clickable" data-switch-ch="${escHtml(m.channel)}">#${escHtml(msgCh?.display_name || m.channel)}</button>` : '';
   const kindBadge = m.kind && m.kind !== 'chat' && m.kind !== 'proposal' && m.kind !== m.sender ? pill(m.kind, `tag-kind-${escHtml(m.kind)}`) : '';
   const pinnedBadge = m.pinned ? '<span class="tag-pill tag-kind-pinned">pinned</span>' : '';
-  const deliveryBadge = m.delivery_mode === 'queue' ? '<span class="tag-pill tag-delivery-queue" title="Queued for delivery after current turn">queued</span>' : '';
 
   const blindRound = getBlindRound(m);
   const compareAgents = getCompareTargets(m);
@@ -1368,7 +1397,7 @@ export function renderMessageHtml(
       <div class="thread-item-head">
         <div class="msg-head">
           ${senderIdentity(m.sender, state)}<span class="mono-meta">${btn('seq-link', `data-jump-seq="${m.seq}" data-jump-ch="${escHtml(m.channel)}" title="Show #${m.seq} in the room"`, `#${m.seq}`)} · ${escHtml(formatTime(m.created_at))}</span>
-          ${direction}${kindBadge}${severityBadge}${deliveryBadge}${compareBadge}${editedDetail(m)}
+          ${direction}${kindBadge}${severityBadge}${compareBadge}${editedDetail(m)}
         </div>
         <div class="thread-actions" role="toolbar" aria-label="Thread message actions">
           ${readAloudBtn}${ackActBtn}${copyMsgBtn}${moreBtn}
@@ -1379,7 +1408,7 @@ export function renderMessageHtml(
     </article>`;
   }
 
-  const hideHead = grouped && !m.subject && !kindBadge && !chBadge && !pinnedBadge && !deliveryBadge && !compareBadge && !m.ack_required && !m.edited_at;
+  const hideHead = grouped && !m.subject && !kindBadge && !chBadge && !pinnedBadge && !compareBadge && !m.ack_required && !m.edited_at;
   const msgMeta = m.meta || {};
   const msgCpRef = String(msgMeta.checkpoint_before || msgMeta.checkpoint_after || '');
   const canUndo = !isBlindSealedReply && !isTeammateView(state) && isAiMessage(m, state) && (msgCpRef || Number(msgMeta.diff_files || 0) > 0);
@@ -1404,7 +1433,7 @@ export function renderMessageHtml(
   const msgHeadHtml = hideHead ? '' : `<div class="msg-head">
     ${senderIdentity(m.sender, state)}
     <span class="mobile-seq-meta"><span class="mobile-seq-num">#${m.seq} · </span>${escHtml(formatTime(m.created_at))}</span>
-    ${direction}${chBadge}${kindBadge}${severityBadge}${pinnedBadge}${deliveryBadge}${compareBadge}${editedDetail(m)}
+    ${direction}${chBadge}${kindBadge}${severityBadge}${pinnedBadge}${compareBadge}${editedDetail(m)}
   </div>`;
   return `<article class="${rowClasses}" data-seq="${m.seq}">
     <div class="msg-rail">
@@ -3999,7 +4028,6 @@ export function renderPromptQueueStrip(queues = {}, { editingQueueKey = null, ow
     const ei = escHtml(id);
     const key = `${agentId}:${id}`;
     const isEditing = editingQueueKey === key;
-    const mode = item?.mode === 'steer' ? 'steer' : 'queue';
     const text = String(item?.text || '');
     const bodyPart = isEditing
       ? `<form class="queue-edit-form" data-queue-edit-form="${ea}" data-queue-item="${ei}">
@@ -4009,6 +4037,7 @@ export function renderPromptQueueStrip(queues = {}, { editingQueueKey = null, ow
         </form>`
       : `<span class="queue-item-text" title="${escHtml(text)}">${escHtml(text.slice(0, 140))}${text.length > 140 ? '…' : ''}</span>`;
     const itemActions = isEditing || !owner ? '' : `<div class="queue-item-actions">
+      ${item?.joins ? btn('btn-secondary btn-xs', `data-queue-now="${ea}" data-queue-item="${ei}"`, 'Send now') : ''}
       ${btn('ghost-icon-btn', `data-queue-edit="${escHtml(key)}" title="Edit queued prompt" aria-label="Edit queued prompt"`, iconSvg('edit'))}
       ${btn('ghost-icon-btn', `data-queue-move="${ea}" data-queue-item="${ei}" data-dir="-1" title="Move up" aria-label="Move up"${idx === 0 ? ' disabled' : ''}`, iconSvg('chevronUp'))}
       ${btn('ghost-icon-btn', `data-queue-move="${ea}" data-queue-item="${ei}" data-dir="1" title="Move down" aria-label="Move down"${idx === total - 1 ? ' disabled' : ''}`, iconSvg('chevronDown'))}
@@ -4016,7 +4045,6 @@ export function renderPromptQueueStrip(queues = {}, { editingQueueKey = null, ow
     </div>`;
     return `<div class="queue-strip-row">
       ${pill(`@${agentId}`)}
-      ${owner ? btn('tag-pill clickable', `data-queue-toggle-mode="${ea}" data-queue-item="${ei}" data-mode="${mode}" title="Click to toggle Steer vs Queue"`, mode) : pill(mode)}
       ${bodyPart}${itemActions}
     </div>`;
   }).join('');

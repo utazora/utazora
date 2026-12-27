@@ -1,5 +1,6 @@
 // Per-turn process adapters: Codex (`codex exec --json`), Antigravity (`agy -p`),
 // and Chinese coding CLIs (Qwen Code, Kimi Code, CodeBuddy, Qoder).
+// They get one prompt per process and no more input after it, so a message sent meanwhile waits for the next turn.
 import { EventEmitter } from 'node:events';
 import { killTree } from '../env.mjs';
 import { estimateTurnCost, resolveContextWindow } from '../presets.mjs';

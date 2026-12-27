@@ -250,9 +250,11 @@ export class OpenAICompatSession extends EventEmitter {
     this.busy = false;
     this.abort = null;
     this.sessionId = null;
+    this.inbox = []; // messages for the running turn: { id, text, content }
   }
 
   get alive() { return true; }
+  get canSteer() { return true; }
   start() {}
   supportsLiveOverride(changedKeys = []) { return Array.isArray(changedKeys) && changedKeys.every((k) => ['model', 'effort', 'approvalMode', 'planMode'].includes(k)); }
   #key() { return this.apiKey || (this.config.apiKeyEnv ? this.env[this.config.apiKeyEnv] || '' : ''); }
@@ -298,6 +300,20 @@ export class OpenAICompatSession extends EventEmitter {
     return { ...parsed, model: reqModel };
   }
 
+  #content(text, given) {
+    const images = Array.isArray(given) ? given.filter((i) => i?.base64 && i?.mime) : [];
+    return images.length
+      ? [{ type: 'text', text }, ...images.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.base64}` } }))]
+      : text;
+  }
+
+  /** This loop is ours: a message that comes during a turn goes along with the next request of that turn. */
+  async steer(id, text, { images } = {}) {
+    if (!this.busy || !this.abort || this.abort.signal.aborted) return false;
+    this.inbox.push({ id, text, content: this.#content(text, images) });
+    return true;
+  }
+
   async sendTurn(text, turnOpts = {}) {
     this.busy = true;
     const ac = new AbortController();
@@ -305,15 +321,13 @@ export class OpenAICompatSession extends EventEmitter {
     const overrides = turnOpts?.overrides && typeof turnOpts.overrides === 'object' ? turnOpts.overrides : {};
     const primaryModel = overrides.model || this.config.model;
     const effortOverride = overrides.effort !== undefined ? overrides.effort : undefined;
-    const images = Array.isArray(turnOpts?.images) ? turnOpts.images.filter((i) => i?.base64 && i?.mime) : [];
-    const userContent = images.length
-      ? [{ type: 'text', text }, ...images.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.base64}` } }))]
-      : text;
+    this.inbox = [];
+    const userTexts = [text];
 
     const messages = [
       ...(this.systemPrompt ? [{ role: 'system', content: this.systemPrompt }] : []),
       ...this.history.slice(-MAX_HISTORY_TURNS * 2),
-      { role: 'user', content: userContent },
+      { role: 'user', content: this.#content(text, turnOpts?.images) },
     ];
     if (!this.#key() && this.config.apiKeyEnv) {
       this.busy = false;
@@ -408,12 +422,15 @@ export class OpenAICompatSession extends EventEmitter {
       recordRound(r);
 
       let round = 0;
-      while (r.toolCalls.length > 0 && this.toolExecutor && activeTools.length > 0 && round < this.maxToolRounds) {
+      for (;;) {
+        const calls = r.toolCalls.length > 0 && this.toolExecutor && activeTools.length > 0 && round < this.maxToolRounds;
+        if (!calls && !this.inbox.length) break;
         if (ac.signal.aborted) throw new Error('aborted');
-        messages.push({ role: 'assistant', content: r.text || '', tool_calls: r.toolCalls.map((tc) => ({ id: tc.id, type: 'function', function: { name: tc.function.name, arguments: tc.function.arguments } })) });
+        if (!calls && r.text) messages.push({ role: 'assistant', content: r.text });
+        if (calls) messages.push({ role: 'assistant', content: r.text || '', tool_calls: r.toolCalls.map((tc) => ({ id: tc.id, type: 'function', function: { name: tc.function.name, arguments: tc.function.arguments } })) });
         needParagraphBreak = true;
 
-        for (const tc of r.toolCalls) {
+        for (const tc of calls ? r.toolCalls : []) {
           if (ac.signal.aborted) throw new Error('aborted');
           const toolName = tc.function.name;
           const parsed = parseToolArgs(tc.function.arguments);
@@ -434,14 +451,27 @@ export class OpenAICompatSession extends EventEmitter {
         }
 
         round++;
+        const steers = this.inbox.splice(0);
+        if (steers.length) round = 0; // a person asked for more
+        const beforeSteers = messages.length;
+        for (const s of steers) messages.push({ role: 'user', content: s.content });
+        const noteRead = () => { for (const s of steers.splice(0)) { userTexts.push(s.text); this.emit('steered', { id: s.id }); } };
         const nextTools = round < this.maxToolRounds ? activeTools : null;
         let roundDelta = false;
-        try { r = await runReq(lastModel, nextTools, () => { roundDelta = true; }); }
+        const onDelta = () => { roundDelta = true; noteRead(); };
+        try { r = await runReq(lastModel, nextTools, onDelta); noteRead(); }
         catch (roundErr) {
-          if (!ac.signal.aborted && !roundDelta && isFallbackRetryableStatus(roundErr?.httpStatus)) {
+          const refused = steers.length && !ac.signal.aborted;
+          if (refused && !calls) break; // The answer is complete. What the provider did not take gets its own turn.
+          if (refused && (roundErr?.httpStatus === 400 || roundErr?.httpStatus === 422)) {
+            messages.length = beforeSteers;
+            steers.length = 0;
+            r = await runReq(lastModel, nextTools);
+          } else if (!ac.signal.aborted && !roundDelta && isFallbackRetryableStatus(roundErr?.httpStatus)) {
             this.emit('log', { stream: 'retry', text: `Transient HTTP ${roundErr.httpStatus} on tool round ${round}; retrying once` });
             await sleepAbortable(roundErr.retryAfterMs ?? Math.max(this.fallbackDelayMs, 250), ac.signal);
-            r = await runReq(lastModel, nextTools);
+            r = await runReq(lastModel, nextTools, onDelta);
+            noteRead();
           } else throw roundErr;
         }
         recordRound(r);
@@ -449,7 +479,7 @@ export class OpenAICompatSession extends EventEmitter {
 
       if (turnThinking.trim()) this.emit('thinking', { text: turnThinking.trim() });
       const finalText = full || r.text || '';
-      this.history.push({ role: 'user', content: text }, { role: 'assistant', content: finalText });
+      this.history.push({ role: 'user', content: userTexts.join('\n\n') }, { role: 'assistant', content: finalText });
       emitTurnEnd(true, finalText, null, usedIdx > 0 ? { fallbackFrom: chain[0], fallbackReason: lastReason } : null);
     } catch (err) {
       emitTurnEnd(false, full, ac.signal.aborted ? 'Interrupted by the human.' : err.message);

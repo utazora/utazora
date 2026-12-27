@@ -350,7 +350,7 @@ export function findUnansweredWakeTargets(
   msg,
   {
     messages = [], liveRuns = [], wakeStatusForSeq = null, reachability = null,
-    channelRoster = null, managed = {}, defaultHuman = 'human', currentSender = '',
+    channelRoster = null, managed = {}, defaultHuman = 'human', currentSender = '', followups = null,
     nowMs = Date.now(), nudgeDelayMs = 6000, maxAgeMs = 30 * 60 * 1000,
   } = {},
 ) {
@@ -377,6 +377,7 @@ export function findUnansweredWakeTargets(
       .map((o) => low(o.sender)).filter(Boolean),
   );
   for (const id of getBlindRound(msg)?.submitted || []) replied.add(low(id));
+  for (const [id, f] of followups?.get(seqNum) || []) if (f.followup) replied.add(low(id)); // its own line says what became of it
   const running = new Set(
     asArr(liveRuns)
       .filter((r) => r?.agent && inCh(r) && LIVE_RUN_STATUSES.has(String(r.status || 'running').toLowerCase()))
@@ -548,3 +549,13 @@ export function formatLeaseExpiry(expiresAt, nowMs = Date.now()) {
 }
 export const isActiveClaim = (claim) =>
   claim?.status === 'active' && !claim.expired && formatLeaseExpiry(claim.expires_at).tone !== 'expired';
+
+export const HEARS_TEXT = { now: 'hears this now', approval: 'hears this once its request is answered', after: 'reads this when it finishes' };
+
+/** When an AI that is working reads a message sent now. The hub decides the same way (#fits in runners/manager.mjs). */
+export function hearsWhen(run, { channel, root = null, planMode = false, ownFolder = false, isOwner = false, blind = false } = {}) {
+  const who = planMode ? run?.hears_plan : run?.hears;
+  const sameThread = root ? root === run?.reply_to : run?.reply_to === run?.trigger_seq;
+  if (blind || !who || (who === 'owner' && !isOwner) || run.channel !== channel || !sameThread || Boolean(run.own_folder) !== Boolean(ownFolder)) return 'after';
+  return run.status === 'awaiting_approval' ? 'approval' : 'now';
+}

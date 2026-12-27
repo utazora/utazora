@@ -215,7 +215,7 @@ import {
   updateQueuedTurn,
 } from './runners.js';
 import { initWorkflows, openWorkflowsDialog } from './workflows.js';
-import { blindDraftPlan, renderNotifyBar, resolveRecipients } from './recipients.js';
+import { blindDraftPlan, renderHearSwitch, renderNotifyBar, resolveRecipients } from './recipients.js';
 import { replyHandlers } from './reply-actions.js';
 import { starterDraft, starterParticipants } from './starters.js';
 import {
@@ -582,6 +582,7 @@ const state = {
   lastBlockedId: null,
   offlineGraceTimer: null,
   blindCompose: false,
+  sendLater: { room: false, thread: false }, // the next message waits until the AIs that are working finish
   blindNeedsAgents: false,
   // v3.4.0 Needs You, Controlled Relay Gate & GitHub Issues/PRs state
   needsYou: null,
@@ -1914,6 +1915,7 @@ function selectChannel(nextChannel, { resetPinned = true } = {}) {
   if (prevChannel && prevChannel !== nextChannel) persistCurrentDraft(prevChannel);
   state.channel = nextChannel;
   state.blindCompose = false;
+  state.sendLater.room = false;
   if (prevChannel !== nextChannel) { $('rosterSearch').value = ''; state.diffTurnEnd = ''; }
   state.rosterAddSectionOpen = state.rosterOfflineSectionOpen = false;
   if (resetPinned) {
@@ -2591,6 +2593,7 @@ function messageRenderState() {
     editingSeq: state.editingIn === 'messageList' ? state.editingSeq : null,
     managed: managedAgentStates(),
     liveRuns: Array.isArray(snap?.liveRuns) ? snap.liveRuns : Array.isArray(snap?.live) ? snap.live : [],
+    followups: snap.followups,
     runsUnknown: Boolean(state.publicConfig.runnersEnabled) && !snap.loaded,
   };
 }
@@ -2987,17 +2990,24 @@ async function updateAutoWakeConfig(patch, { silentToast = false } = {}) {
 }
 
 function syncMessageWakeBar(seq) {
-  const seqNum = Number(seq);
-  const row = seqNum ? $('messageList')?.querySelector(`.msg-row[data-seq="${seqNum}"]`) : null;
-  const msg = row ? state.messages.find((m) => Number(m.seq) === seqNum) : null;
+  paintMessageWakeBar('messageList', state.messages, Number(seq));
+  if (state.threadData) paintMessageWakeBar('threadMessages', [state.threadData.root, ...state.threadData.replies], Number(seq));
+}
+
+function paintMessageWakeBar(listId, messages, seqNum) {
+  const row = seqNum ? $(listId)?.querySelector(`:is(.msg-row, .thread-item)[data-seq="${seqNum}"]`) : null;
+  const msg = row ? messages.find((m) => Number(m.seq) === seqNum) : null;
   if (!msg || msg.deleted_at) return;
 
   const rs = messageRenderState();
   const stripHtml = renderMessageWakeStrip(msg, rs);
 
-  const content = row.querySelector('.msg-content');
+  const content = row.querySelector('.msg-content') || (row.matches('.thread-item') ? row : null);
   if (content) {
     const existing = content.querySelector('.msg-wake-strip');
+    // Runs report many times a second. Its buttons stay the same ones as long as nothing in it changed.
+    if ((lastHtmlCache.get(content) ?? '') === stripHtml && Boolean(existing) === Boolean(stripHtml)) return;
+    lastHtmlCache.set(content, stripHtml);
     if (stripHtml) {
       if (existing) existing.outerHTML = stripHtml;
       else if (content.querySelector('.msg-footer')) content.querySelector('.msg-footer').insertAdjacentHTML('beforebegin', stripHtml);
@@ -3033,7 +3043,8 @@ function syncCallRings() {
 function syncVisibleMessageWakeBars() {
   if (state.view !== 'chat') return;
   syncCallRings();
-  for (const m of (state.messages || []).slice(-25)) if (m?.seq && !m.deleted_at) syncMessageWakeBar(m.seq);
+  const thread = state.threadData ? [state.threadData.root, ...state.threadData.replies.slice(-25)] : [];
+  for (const m of [...(state.messages || []).slice(-25), ...thread]) if (m?.seq && !m.deleted_at) syncMessageWakeBar(m.seq);
 }
 
 let wakeNudgeTimer = null;
@@ -5509,7 +5520,7 @@ function bindPromptQueueEvents() {
     ['[data-send-all-queue-agent]', (b) => sendAllQueuedPromptsForAgent(b.dataset.sendAllQueueAgent, b)],
     ['[data-queue-edit]', (b) => { state.editingQueueKey = b.dataset.queueEdit; renderPromptQueueUI(); strip.querySelector('.queue-edit-form input')?.focus(); }],
     ['[data-queue-cancel-edit]', () => { state.editingQueueKey = null; renderPromptQueueUI(); }],
-    ['[data-queue-toggle-mode]', (b) => withToast(() => updateQueuedTurn(b.dataset.queueToggleMode, b.dataset.queueItem, { mode: b.dataset.mode === 'steer' ? 'queue' : 'steer' }))],
+    ['[data-queue-now]', (b) => withToast(() => updateQueuedTurn(b.dataset.queueNow, b.dataset.queueItem, { mode: 'steer' }))],
     ['[data-queue-move]', (b) => {
       const aid = b.dataset.queueMove, list = (runnerSnapshot().queues?.[aid] || []).slice();
       const idx = list.findIndex((x) => String(x.id) === String(b.dataset.queueItem)), targetIdx = idx + Number(b.dataset.dir || 0);
@@ -6689,6 +6700,7 @@ function selectThreadDraft(nextSeq) {
   threadDrafts.delete(nextSeq);
   syncComposerRows(input, 2, 6);
   clearScreenshot('thread');
+  if (state.threadSeq !== nextSeq) state.sendLater.thread = false;
   state.threadSeq = nextSeq;
 }
 
@@ -6802,6 +6814,7 @@ function flushSseBurstPaint() {
   if (flags.has('roster')) renderRoster();
   if (flags.has('channels')) renderChannels();
   if (flags.has('kitchenBar')) { resetHtmlCache('kitchenBar'); renderKitchenBarUI(); }
+  if (flags.has('notify')) { updateNotifyBar(); if (state.threadData) updateThreadNotifyBar(); }
   if (flags.has('promptQueue')) renderPromptQueueUI();
   if (flags.has('board')) renderBoard();
   if (flags.has('radar')) renderRadar();
@@ -7555,7 +7568,7 @@ async function sendCurrentMessage() {
   }
 
   const ackRequired = Boolean($('reqAckToggle')?.checked);
-  const deliveryMode = $('deliveryModeSelect')?.value === 'queue' ? 'queue' : 'steer';
+  const deliveryMode = state.sendLater.room ? 'queue' : 'steer';
   const isPlanOn = Boolean(state.planModeByChannel[channel]);
   const chWt = state.channelWorktrees[channel];
   const overrides = isPlanOn || chWt?.worktree_path
@@ -7590,7 +7603,7 @@ async function sendCurrentMessage() {
     if (chips.length) { state.diffChips = state.diffChips.filter((c) => !chips.includes(c)); renderDiffChipsBar(); }
     if (!clearSubmittedDraft()) return;
     if ($('reqAckToggle')) $('reqAckToggle').checked = false;
-    if ($('deliveryModeSelect')) $('deliveryModeSelect').value = 'steer';
+    state.sendLater.room = false;
     $('subjectInput').value = '';
     updateNotifyBar();
     renderKitchenBarUI();
@@ -7626,7 +7639,10 @@ function composerRecipients(body, thread = null) {
     defaultHuman: state.publicConfig.defaultHuman || 'human', sender: thread ? state.currentSender : $('senderSelect').value || state.currentSender, teammate: isTeammateSession(),
     channel: ch, channelLabel: channelLabel(ch), reachability: other ? other.reachability : state.reachability, channelRoster: other ? other.roster : activeChannelRoster(ch),
     channelAutoNotify: Boolean(chMeta?.auto_notify), askFirst,
-    runnersPaused: Boolean(snap?.paused), deliveryMode: !thread && $('deliveryModeSelect')?.value === 'queue' ? 'queue' : 'steer',
+    runnersPaused: Boolean(snap?.paused), deliveryMode: state.sendLater[thread ? 'thread' : 'room'] ? 'queue' : 'steer',
+    draft: thread ? { root: thread.root.seq } : {
+      root: state.replyTo, blind: state.blindCompose || /^\s*\/(?:blind|compare)\b/i.test(body), planMode: Boolean(state.planModeByChannel[ch]), ownFolder: Boolean(state.channelWorktrees[ch]?.worktree_path),
+    },
     liveRuns: Array.isArray(snap?.liveRuns) ? snap.liveRuns : Array.isArray(snap?.live) ? snap.live : [],
   });
 }
@@ -7634,7 +7650,8 @@ function composerRecipients(body, thread = null) {
 function updateThreadNotifyBar() {
   const room = state.threadData?.root.channel, elsewhere = room && room !== composerChannel();
   if (state.threadRoom?.channel !== (elsewhere ? room : undefined)) loadThreadRoom();
-  const html = room && (!elsewhere || state.threadRoom.roster) ? renderNotifyBar(composerRecipients($('threadReplyInput').value, state.threadData), { uiMode: state.uiMode, owner: !isTeammateSession() }) : '';
+  const result = room && (!elsewhere || state.threadRoom.roster) ? composerRecipients($('threadReplyInput').value, state.threadData) : null;
+  const html = result ? renderNotifyBar(result, { uiMode: state.uiMode, owner: !isTeammateSession() }) + renderHearSwitch(result, state.sendLater.thread) : '';
   patchHtml('threadNotifyBar', html);
   setHidden('threadNotifyBar', !html);
 }
@@ -7667,10 +7684,12 @@ function updateNotifyBar() {
       });
   const quotaHtml = renderComposerQuotaStrip(quotaWarnings);
   const count = targetIds.length;
+  const hearing = new Set([...result.recipients, ...result.everyoneTargets].filter((r) => r.hears === 'now').map((r) => r.id)).size;
+  const hearSwitch = missingForBlind ? '' : renderHearSwitch(result, state.sendLater.room);
   const summary = count > 1
-    ? `<button type="button" class="notify-count btn-secondary btn-xs" data-toggle-notify-list aria-controls="notifyList" aria-expanded="false">${result.everyone ? 'Everyone · ' : ''}${count} recipients ${iconSvg('chevronDown')}</button>`
+    ? `<button type="button" class="notify-count btn-secondary btn-xs" data-toggle-notify-list aria-controls="notifyList" aria-expanded="false">${result.everyone ? 'Everyone · ' : ''}${count} recipients${hearing ? ` · ${hearing} hear${hearing === 1 ? 's' : ''} this now` : ''} ${iconSvg('chevronDown')}</button>`
     : '';
-  const baseHtml = summary ? `${summary}<div class="notify-list" id="notifyList">${preview}</div>${blindControlHtml}${blindHint}` : preview + blindControlHtml + blindHint;
+  const baseHtml = summary ? `${summary}<div class="notify-list" id="notifyList">${preview}</div>${hearSwitch}${blindControlHtml}${blindHint}` : preview + hearSwitch + blindControlHtml + blindHint;
   const html = baseHtml + renderPlanLines(targetIds, managedAgentStates()) + quotaHtml;
   patchHtml(bar, html);
   state.blindNeedsAgents = missingForBlind;
@@ -7822,7 +7841,6 @@ function updateMentionAutocomplete() {
   const snap = runnerSnapshot();
   const liveRunList = Array.isArray(snap?.liveRuns) ? snap.liveRuns : Array.isArray(snap?.live) ? snap.live : [];
   const busyAgents = new Set(liveRunList.map((r) => String(r?.agent || '').toLowerCase()).filter(Boolean));
-  const deliveryModeVal = $('deliveryModeSelect')?.value === 'queue' ? 'queue' : 'steer';
   const reachStatusText = (r, id = '') => {
     const low = String(id || r?.id || '').toLowerCase();
     const m = managedMap[id] || managedMap[low] || null;
@@ -7830,7 +7848,7 @@ function updateMentionAutocomplete() {
       if (snap?.paused) return 'agents paused';
       if (m.state?.budget_paused || m.state?.status === 'budget_paused') return 'budget paused';
       if (m.state?.auth_paused) return 'needs sign-in';
-      if (busyAgents.has(low) || m.state?.status === 'running' || m.state?.status === 'awaiting_approval') return `busy · will ${deliveryModeVal}`;
+      if (busyAgents.has(low) || m.state?.status === 'running' || m.state?.status === 'awaiting_approval') return composerRecipients(`@${id}`).recipients[0]?.note || 'working';
     }
     if (!r) return '';
     if (r.auth_paused) return 'needs sign-in';
@@ -9959,6 +9977,8 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-enable-auto-wake-agent]': async (b) => {
       for (const id of b.dataset.enableAutoWakeAgent.split(',')) await enableAutoWakeForAgent(id, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b });
     },
+    '[data-followup-now]': (b) => withBtnBusy(b, null, () => withToast(() => updateQueuedTurn(b.dataset.followupAgent, b.dataset.followupNow, { mode: 'steer' }))),
+    '[data-followup-remove]': (b) => withBtnBusy(b, null, () => withToast(() => removeQueuedTurn(b.dataset.followupAgent, b.dataset.followupRemove))),
     '[data-wake-agent]': (b) => wakeAgentNow(b.dataset.wakeAgent, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b }),
     '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', 'Code block copied'),
     '[data-copy-msg]': (b) => copyMsg(Number(b.dataset.copyMsg)),
@@ -10591,12 +10611,13 @@ function bindEvents() {
         await api('/api/messages', {
           method: 'POST',
           ...(draft ? { headers: { 'Content-Type': 'application/json', 'X-Hub-Screenshot': '1' } } : {}),
-          body: JSON.stringify({ channel: root.channel, sender: state.currentSender, reply_to: root.seq, body, ...screenshotPayload(draft), wake: true }),
+          body: JSON.stringify({ channel: root.channel, sender: state.currentSender, reply_to: root.seq, body, delivery_mode: state.sendLater.thread ? 'queue' : 'steer', ...screenshotPayload(draft), wake: true }),
         });
       }
       if (state.threadSeq === root.seq && $('threadReplyInput').value === submittedText) {
         $('threadReplyInput').value = '';
         syncComposerRows($('threadReplyInput'), 2, 6);
+        state.sendLater.thread = false;
         updateThreadNotifyBar();
       } else if (threadDrafts.get(root.seq) === submittedText) threadDrafts.delete(root.seq);
       if (draft && screenshotDrafts.thread === draft) clearScreenshot('thread');
@@ -10905,6 +10926,12 @@ function bindEvents() {
     '[data-resume-agents]': () => withToast(async () => { await togglePauseRunners(false); showToast('Agents resumed', 'success'); await loadChannelMembers(); refresh(); $(boxId)?.focus(); }),
     '[data-add-agent]': async (b) => { await setChannelMember(b.dataset.addAgent, 'add', b.dataset.addChannel || composerChannel(), { triggerBtn: b }); refresh(); $(boxId)?.focus(); },
     '[data-open-room-roster]': (b) => openRoomRoster({ expandAdd: b.dataset.openRoomRoster === 'add' }),
+    '[data-toggle-later]': () => {
+      const at = boxId === 'msgInput' ? 'room' : 'thread';
+      state.sendLater[at] = !state.sendLater[at];
+      refresh();
+      $(boxId)?.focus();
+    },
     '[data-fix-token]': (b) => {
       const box = $(boxId), tok = b.dataset.fixToken, idx = box.value.toLowerCase().indexOf(tok.toLowerCase());
       if (idx >= 0) box.value = (box.value.slice(0, idx) + b.dataset.fixTo + box.value.slice(idx + tok.length)).replace(/ {2,}/g, ' ');
@@ -11795,7 +11822,7 @@ initRunners({
       runnersWerePaused = snap.paused;
       loadChannelMembers(); // who can answer in this room
     }
-    scheduleSseBurstPaint({ kitchenBar: true, promptQueue: true, channels: true, board: true, radar: true, kitchenInspector: true, docTitle: true, wakeBarsAll: true, limits: true });
+    scheduleSseBurstPaint({ kitchenBar: true, notify: true, promptQueue: true, channels: true, board: true, radar: true, kitchenInspector: true, docTitle: true, wakeBarsAll: true, limits: true });
   },
 });
 initWorkflows({
