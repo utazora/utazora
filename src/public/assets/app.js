@@ -254,6 +254,7 @@ import {
   saveSplitMode,
   saveWorkspaceMode,
   toggleMutedChannel,
+  starAsk,
 } from './ux.js';
 
 const $ = (id) => document.getElementById(id);
@@ -6890,6 +6891,7 @@ function connectSSE() {
     if (isNew) {
       const actor = activeActor(), mentioned = messageMentionsActor(msg, actor);
       if (msg.sender !== actor) {
+        if (msg.meta?.managed && !isTeammateSession()) setHidden('starAsk', !starAsk(window.localStorage, { answered: true }));
         if (msg.kind === 'proposal') {
           playCue('proposal');
           // The inbox leaves out a proposal that is addressed only to other agents.
@@ -10024,6 +10026,8 @@ function bindEvents() {
   // Simple buttons & dialogs
   onClick('markAllReadBtn', markAllChannelsRead);
   onClick('shortcutsBtn', openShortcutsDialog);
+  setHidden('starAsk', isTeammateSession() || !starAsk(window.localStorage));
+  for (const id of ['starAskLink', 'starAskClose']) onClick(id, () => setHidden('starAsk', !starAsk(window.localStorage, { close: true })));
   onClick('versionBadge', () => openAboutDialog());
   onClick('feedbackBtn', openFeedbackDialog);
   onClick('settingsAboutBtn', () => openAboutDialog());

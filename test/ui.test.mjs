@@ -158,6 +158,7 @@ import {
   saveWorkspaceMode,
   scopeChannelKey,
   toggleMutedChannel,
+  starAsk,
 } from '../src/public/assets/ux.js';
 import { channelContext, contextReading } from '../src/public/assets/context-usage.js';
 import { renderDetectedClients, renderKitchenBar, renderKitchenInspector, renderRunDiff, renderRunOutput, renderSetupDetectedBar, resolveActiveChef } from '../src/public/assets/kitchen.js';
@@ -5738,4 +5739,15 @@ test('A paused AI is called Paused and gets no Wake button', () => {
   assert.doesNotMatch(menu({ agents_paused: true }), /data-wake-agent/);
   assert.equal(label({ external_app: true, auto_wake: false, agents_paused: true }), 'Manual');
   assert.equal(label({ external_app: true, auto_wake: true, agents_paused: true }), 'Paused', 'with its own Auto-Wake on, the pause holds it back');
+});
+
+test('The room asks for a GitHub star once: after 30 answers over two days, and never again', () => {
+  const kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const day = 24 * 60 * 60 * 1000;
+  for (let i = 0; i < 40; i += 1) assert.equal(starAsk(storage, { answered: true, now: i }), false, 'a busy first day is not enough');
+  assert.equal(starAsk(storage, { now: day }), false);
+  assert.equal(starAsk(storage, { now: 2 * day }), true);
+  assert.equal(starAsk(storage, { close: true, now: 2 * day }), false);
+  assert.equal(starAsk(storage, { answered: true, now: 9 * day }), false);
+  assert.equal(starAsk(null, { answered: true }), false, 'no storage, no ask');
 });

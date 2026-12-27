@@ -107,6 +107,10 @@
       <div id="channelList" class="channel-list" role="navigation" aria-label="Rooms"></div>
 
       <div class="sidebar-footer">
+        <div id="starAsk" class="star-ask hidden">
+          <a id="starAskLink" href="https://github.com/ichikuruma22-star/agent-hub" target="_blank" rel="noopener noreferrer"><span data-icon="star"></span>Star Utazora on GitHub</a>
+          <button type="button" id="starAskClose" class="ghost-icon-btn" aria-label="Don’t ask again"><span data-icon="close"></span></button>
+        </div>
         <div id="bridgeFooterRow" class="bridge-row hidden">
           <span id="bridgeStat" class="mono-meta">bus: 0 in / 0 out</span>
           <button type="button" id="syncBtn" class="btn-secondary btn-xs" title="Scan configured file-bus inbox">Sync Bus</button>
@@ -1871,7 +1875,7 @@
         <button type="button" data-thread-filter="recent" aria-pressed="true">Recent</button>
         <button type="button" data-thread-filter="review" aria-pressed="false">Needs review</button>
         <button type="button" data-thread-filter="saved" aria-pressed="false">Saved</button>
-        <button type="button" data-thread-filter="apps" aria-pressed="false" hidden>From your other apps</button>
+        <button type="button" data-thread-filter="apps" aria-pressed="false" hidden>Other apps</button>
         <button type="button" id="threadsRefresh" class="ghost-icon-btn" aria-label="Refresh threads"><span data-icon="refresh"></span></button>
       </div>
       <div id="threadResults" aria-label="Matching threads" role="region" tabindex="0"></div>
