@@ -28,8 +28,8 @@ async function agySignIn(cmd, { env }) {
 
 // `check` is left out where a CLI can only show its sign-in by spending a turn.
 const SIGN_IN = {
-  claude: { command: 'claude auth login', check: claudeSignIn },
-  codex: { command: 'codex login', check: codexSignIn },
+  claude: { command: 'claude auth login', check: claudeSignIn, out: ['auth', 'logout'] },
+  codex: { command: 'codex login', check: codexSignIn, out: ['logout'] },
   antigravity: { command: 'agy login', check: agySignIn },
   opencode: { command: 'opencode auth login' },
   kimi: { command: 'kimi login' },
@@ -58,6 +58,12 @@ export async function checkSignIn(cli, cmd, { env = process.env } = {}) {
   const check = signInOf(cli)?.check;
   if (!check || !cmd?.file) return 'unknown';
   return check(cmd, { env }).catch(() => 'unknown');
+}
+
+/** The vendor's own logout. Only for an account whose folder is deleted right after. */
+export async function signOut(cli, cmd, { env = process.env } = {}) {
+  const args = signInOf(cli)?.out;
+  if (args && cmd?.file) await spawnCapture(cmd.file, [...(cmd.prefixArgs || []), ...args], { env, timeoutMs: 15_000 });
 }
 
 const ownKey = (c) => Boolean(c.apiKeyRef || c.apiKeyEnv || c.provider === 'openai-compat');

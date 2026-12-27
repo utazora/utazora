@@ -516,7 +516,7 @@ Rules, in code in `src/runners/terms.mjs`:
 2. **API keys are bring-your-own.** Each key is an env var name or an OS keychain entry: Windows Credential Manager, macOS Keychain, or Secret Service (`src/runners/keychain.mjs`). Only key names are stored.
 3. **Forbidden means blocked** (the agent refuses to start and cites the page). **Discouraged means a warning** in the agent card.
 4. **Plan limits come from the vendor's own tool**: Claude Code's `rate_limit_event` and `get_usage` in stream-json, Codex app-server's `account/rateLimits/*`, and `agy usage --json` (`src/runners/plan-limits.mjs`). Everybody else is shown as "Not reported". No login file is read and no private address is called.
-5. **A second account is a second folder** (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), for example work and private. It is not a way around a limit: at a limit, work is never handed over by itself to another account of the same vendor. Antigravity has no documented folder setting, so it has no such field.
+5. **A second account is a second folder** (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), for example work and private. The app makes the folder in its own data folder, opens the vendor's sign-in for it, and never opens what the program keeps in it (`src/accounts.mjs`). A login in the environment is not passed on to an AI with its own folder. It is not a way around a limit: at a limit, work is never handed over by itself to another account of the same vendor. Antigravity has no documented folder setting, so it has no such field.
 
 | Provider | Allowed | Not allowed (blocked) | Warning | Sources |
 |---|---|---|---|---|

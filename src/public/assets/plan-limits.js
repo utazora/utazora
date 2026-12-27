@@ -78,12 +78,12 @@ export function renderPlanTable(agents, now = Date.now()) {
   for (const { config, state } of agents) {
     const plan = state?.plan_limits;
     if (!plan) continue;
-    const key = JSON.stringify([plan.name, plan.reports ? [plan.at, plan.windows, plan.reached] : '']);
+    const key = JSON.stringify([plan.name, state.account || '', plan.reports ? [plan.at, plan.windows, plan.reached] : '']);
     if (plans.has(key)) plans.get(key).ids.push(config.id);
-    else plans.set(key, { plan, ids: [config.id] });
+    else plans.set(key, { plan, name: state.account ? `${plan.name} (${state.account})` : plan.name, ids: [config.id] });
   }
   if (!plans.size) return '';
-  const rows = [...plans.values()].sort((a, b) => b.plan.reports - a.plan.reports).map(({ plan, ids }) => {
+  const rows = [...plans.values()].sort((a, b) => b.plan.reports - a.plan.reports).map(({ plan, name, ids }) => {
     const reached = plan.reached && !(Date.parse(plan.reached.opensAt) <= now) ? plan.reached : null;
     const windows = live(plan.windows, now);
     if (reached && !windows.some((w) => w.label === reached.label)) windows.unshift({ label: reached.label, used: 100, resetsAt: reached.opensAt });
@@ -92,10 +92,10 @@ export function renderPlanTable(agents, now = Date.now()) {
       const label = w.label ? `${w.label[0].toUpperCase()}${w.label.slice(1)}` : 'Limit';
       return `<div class="spend-budget-cell">
         <div class="spend-budget-head"><span class="mono-meta">${escHtml(label + resets(w.resetsAt, now))}</span><span class="mono-meta spend-limit-status${near}">${Number(w.used)}%</span></div>
-        <progress class="usage-meter${near}" value="${Number(w.used)}" max="100" aria-label="${escHtml(`${plan.name}: ${label} limit used`)}"></progress>
+        <progress class="usage-meter${near}" value="${Number(w.used)}" max="100" aria-label="${escHtml(`${name}: ${label} limit used`)}"></progress>
       </div>`;
     }).join('') || `<span class="mono-meta">${plan.reports ? 'Appears after its next turn' : `Not reported by ${escHtml(plan.name)}`}</span>`;
-    return `<tr><td><strong>${escHtml(plan.name)}</strong> <span class="mono-meta">${ids.map((id) => `@${escHtml(id)}`).join(', ')}${plan.at && windows.length ? ` · read ${escHtml(clockTime(plan.at, now))}` : ''}</span></td><td>${cells}</td></tr>`;
+    return `<tr><td><strong>${escHtml(name)}</strong> <span class="mono-meta">${ids.map((id) => `@${escHtml(id)}`).join(', ')}${plan.at && windows.length ? ` · read ${escHtml(clockTime(plan.at, now))}` : ''}</span></td><td>${cells}</td></tr>`;
   }).join('');
   return `<div class="spend-breakdown"><section class="spend-section plan-section"><h3 class="spend-section-title">Plan limits</h3>
     <div class="spend-table-wrap"><table class="spend-table"><thead><tr><th scope="col">Plan</th><th scope="col">Used</th></tr></thead><tbody>${rows}</tbody></table></div></section></div>`;

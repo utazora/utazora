@@ -11,12 +11,13 @@ import { URL, fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { buildAgentCard, buildAgentsDirectory, handleA2aRpc, handleA2aStream } from './a2a.mjs';
+import { Accounts } from './accounts.mjs';
 import {
   createAutomationEngine, deleteWorkspaceSkill, invalidateFileCache,
   listWorkspaceFiles, loadWorkspaceSkills, saveWorkspaceSkill, validateCron,
 } from './automations.mjs';
 import { appStatus } from './app-status.mjs';
-import { AutoWakeEngine } from './auto-wake.mjs';
+import { AutoWakeEngine, pickApprovalModeForProvider } from './auto-wake.mjs';
 import { AgentBusBridge, TELEGRAM_TOKEN_KEY, TelegramBridge } from './bridge.mjs';
 import { createBrowserCdpManager } from './browser-cdp.mjs';
 import { createKeepAwake } from './keep-awake.mjs';
@@ -58,6 +59,7 @@ import {
 import { discoverWorkspaceRepos, initProjectConfig, loadProjectConfig, resolveWorkspaceRepo } from './project-config.mjs';
 import { AiSetup } from './runners/ai-setup.mjs';
 import { clearPresetBinaryCache } from './runners/cli-tools.mjs';
+import { buildChildEnv, resolveCommand } from './runners/env.mjs';
 import { Keychain, KEY_NAME_RE } from './runners/keychain.mjs';
 import { createRamGuard, normalizeRamMode, RAM_MODES } from './ram-guard.mjs';
 import { prepareHandoff, RunnerManager } from './runners/manager.mjs';
@@ -67,10 +69,11 @@ import { branchPull, listIssues, listPulls, openNewPull, readFeedback } from './
 import { quoted } from './pull-watch.mjs';
 import { ONBOARDING_STARTERS } from './public/assets/starters.js';
 import { createPastSessions, parseSessionKey, PAST_SESSION_APPS, sessionHome, sessionHomeId, sessionHomes } from './past-sessions.mjs';
+import { accountEnv, accountFolder } from './runners/plan-limits.mjs';
 import { ACP_PRESETS, CLI_PRESETS, MODEL_PRESETS } from './runners/presets.mjs';
 import { eligibleRecentFolders } from './runners/recent-folders.mjs';
 import { redactSecrets } from './runners/schema.mjs';
-import { canCheckSignIn } from './runners/sign-in.mjs';
+import { canCheckSignIn, signOut } from './runners/sign-in.mjs';
 import { isInsideDir } from './runners/workspace.mjs';
 import { isOwnerEvent, roomOfEvent, teammateView } from './teammate-view.mjs';
 import { createTerminalManager, detectPresets } from './terminal.mjs';
@@ -1621,8 +1624,11 @@ function createOwnedHubServer(options, config, roomLock) {
   const appHomes = {
     env: options.runnerEnv || (options.setupHomeDir ? {} : process.env), homeDir: options.setupHomeDir || '',
   };
+  let accounts = null; // second accounts of the same AI, such as Work and Private
   const managedConfigs = () => (runner ? [...runner.agents.values()].map((st) => st.config) : []);
-  const pastSessions = createPastSessions({ homes: () => sessionHomes({ ...appHomes, agents: managedConfigs() }) });
+  const pastSessions = createPastSessions({
+    homes: () => sessionHomes({ ...appHomes, agents: [...managedConfigs(), ...(accounts?.all() || []).map((a) => accounts.cliOf(a))] }),
+  });
   const agentSessionHome = (c) => sessionHomeId(sessionHome(c.provider, { ...appHomes, own: c.env }));
 
   if (config.runners.enabled) {
@@ -1632,6 +1638,7 @@ function createOwnedHubServer(options, config, roomLock) {
       getBaseUrl: () => `http://${localHost}:${serverPort}`,
       maxHops: config.runners.maxHops,
       sessionFactory: options.runnerSessionFactory || null,
+      accountName: (c) => accounts?.nameFor(c) || '',
       checkSignIn: options.runnerCheckSignIn, signInPollMs: options.runnerSignInPollMs, limitClock: options.runnerLimitClock,
       env: runnerEnv,
       keychain: secretKeychain, // shared OS keychain (or test in-memory keychain)
@@ -1706,7 +1713,11 @@ function createOwnedHubServer(options, config, roomLock) {
     checkSignIn: async (cli, opts) => runner && canCheckSignIn(cli) ? runner.cliSignIn(cli, opts) : 'unknown',
     onChange: (id) => broadcastEvent('ai_setup_updated', { id }, null, true),
     onInstalled: () => { clearPresetBinaryCache(); autoWake.listDetectedClis({ refresh: true }); autoWake.broadcastReachability(); },
-    onSignedIn: (cli) => runner?.cliSignedIn(cli),
+    onSignedIn: (cli, id) => {
+      runner?.cliSignedIn(cli);
+      try { accounts?.signedIn(id); } catch (err) { console.warn('[accounts] the new AI could not join', err?.message); }
+    },
+    accounts: () => (accounts?.all() || []).map((a) => ({ id: a.id, of: a.provider, label: a.label, cli: accounts.cliOf(a) })),
   });
   if (runner) runner.onAgentDeleted = (id) => autoWake?.onRunnerDeleted?.(id);
 
@@ -1780,6 +1791,31 @@ function createOwnedHubServer(options, config, roomLock) {
       key, JSON.stringify(val),
     );
   };
+  if (runner) {
+    accounts = new Accounts({
+      dataDir: config.dataDir, env: runner.baseEnv, configs: managedConfigs, setup: aiSetup,
+      load: () => readHubMetaJson('accounts_v1'), save: (list) => writeHubMetaJson('accounts_v1', list),
+      checkSignIn: (cli, opts) => runner.cliSignIn(cli, opts),
+      signOut: (cli) => signOut(cli, resolveCommand(cli.command, { env: runner.baseEnv }), { env: buildChildEnv(accountEnv(cli), runner.baseEnv) }),
+      join: (input, workspace) => {
+        const { free, kind, suggestion } = runner.checkHandle(input.id);
+        const id = free || kind === 'retired' ? input.id : suggestion;
+        runner.createAgent({
+          ...input, id, role: id, trigger: 'mention', channels: [], approvalMode: pickApprovalModeForProvider(input.provider),
+          cwd: db.getWorkspace(workspace)?.cwd || config.rootDir, ...(kind === 'retired' ? { reclaim: true } : {}),
+        });
+      },
+      turnOn: (id) => runner.updateAgent(id, { enabled: true }),
+      leave: (id) => {
+        const st = runner.agents.get(id);
+        runner.deleteAgent(id);
+        return st.stopped;
+      },
+      onRemoved: (cli) => runner.limits.forget(cli),
+      onChange: () => broadcastEvent('ai_setup_updated', { accounts: true }, null, true),
+    });
+    runner.refreshAccounts();
+  }
 
   const allowedOriginSet = new Set();
   const allowedHostPorts = new Set();
@@ -2330,6 +2366,11 @@ function createOwnedHubServer(options, config, roomLock) {
   const ownerWeb = (what) => `${what} is limited to the owner in the web UI`;
   const AI_SETUP_OWNER = 'Installing and signing in AIs is limited to the local owner in the web UI';
   const AI_SETUP_REMOTE = 'AIs can only be installed and signed in on the computer running Utazora';
+  const withAccounts = (fn) => withLocalOwner('Your accounts are only for the local owner in the web UI', 'Accounts can only be changed on the computer running Utazora', (c, m) => {
+    if (!accounts) throw new HttpError(503, 'AIs are switched off here');
+    return fn(c, m);
+  });
+  const accountsView = (check = false) => accounts.view({ check, paused: (id) => Boolean(runner.agents.get(id)?.authPaused) });
   const ownerApi = (what) => `${what} is limited to the owner in the web UI (set AGENT_HUB_API_ADMIN=1 for automation)`;
   const withOwner = (msg, fn) => (c, m) => { c.requireOwner(msg); return fn(c, m); };
   const withLocalOwner = (msg, remoteMsg, fn) => (c, m) => { c.requireLocalOwner(c.req, msg, remoteMsg); return fn(c, m); };
@@ -2348,13 +2389,13 @@ function createOwnedHubServer(options, config, roomLock) {
     }
     return messages.slice(from);
   };
-  // The AI that carries on: the one that already did, else one of the same app and sign-in folder, else one of the same app.
+  // The AI that carries on: the one that already did, else one on the same account, else the first account of that app.
   const pickPastSessionAgent = async ({ provider, home }, claimedBy = '') => {
     const same = managedConfigs().filter((a) => a.provider === provider && a.enabled !== false);
     const holder = same.find((a) => a.uid === claimedBy);
     if (holder) return holder;
     for (const a of same) if ((await agentSessionHome(a)) === home) return a;
-    return same[0] || null;
+    return same.find((a) => !accountFolder(a)) || (callableApp(provider) ? null : same[0]) || null;
   };
   // No AI of that app was added yet, but calling its name would start it.
   const callableApp = (provider) => (autoWake?.getReachability().agents.some((a) => a.id === provider && a.state === 'auto_wake') ? provider : null);
@@ -3757,8 +3798,9 @@ function createOwnedHubServer(options, config, roomLock) {
       const setupOpts = buildLocalSetupOptions({ scope: 'user' });
       const clients = await listEnrichedSetupClients(setupOpts);
       const apps = clients.filter((cl) => cl.detected && cl.installed);
+      const second = new Set((accounts?.all() || []).flatMap((a) => accounts.usersOf(a)).map((a) => a.id));
       const facts = {
-        apps, reach: autoWake ? autoWake.getReachability().agents : [], agents: db.listAgents(getActiveWaiters()),
+        apps, reach: autoWake ? autoWake.getReachability().agents.filter((r) => !second.has(r.managed_id)) : [], agents: db.listAgents(getActiveWaiters()),
         signIn: (cli) => !runner ? 'unknown' : c.sp.get('check') === '1' || !canCheckSignIn(cli) ? runner.cliSignIn(cli) : null,
       };
       const statuses = new Map(await Promise.all(apps.map(async (app) => [app.id, await appStatus(app, facts)])));
@@ -3782,7 +3824,8 @@ function createOwnedHubServer(options, config, roomLock) {
         isFreshRoom, messageCount: db.getTotalMessageCount(), nonSystemMessageCount: nonSystemMessages,
         detectedClients, detectedClis, unconnectedCount,
         // Only who sits at this computer can install and sign in here. Everyone else gets no buttons for it.
-        aiSetup: runner && c.actor === 'human' && !c.boundAgent && isDirectLoopbackRequest(c.req) ? aiSetup.list() : null,
+        ...(runner && c.actor === 'human' && !c.boundAgent && isDirectLoopbackRequest(c.req)
+          ? { aiSetup: aiSetup.list(), accounts: await accountsView(c.sp.get('check') === '1') } : { aiSetup: null, accounts: null }),
         hooksAvailable: { claudeCode: claudeDetected, cursor: cursorDetected },
         hooksStatus: { claudeCode: hooksStatus.clients?.['claude-code'] || null, cursor: hooksStatus.clients?.cursor || null },
         starterPrompts: ONBOARDING_STARTERS,
@@ -3860,12 +3903,32 @@ function createOwnedHubServer(options, config, roomLock) {
     'POST /api/setup/ai': withLocalOwner(AI_SETUP_OWNER, AI_SETUP_REMOTE, async (c) => {
       const body = await readJsonObject(c.req);
       if (Object.keys(body).some((key) => key !== 'id' && key !== 'step')) throw new HttpError(400, 'Only id and step are accepted');
-      await aiSetup.start(body.id, body.step);
+      if (body.step === 'sign_in' && accounts?.all().some((a) => a.id === body.id)) await accounts.signIn(body.id);
+      else await aiSetup.start(body.id, body.step);
       return { ok: true, ais: aiSetup.list() };
     }),
     'POST /api/setup/ai/cancel': withLocalOwner(AI_SETUP_OWNER, AI_SETUP_REMOTE, async (c) => {
-      await aiSetup.cancel((await readJsonObject(c.req)).id);
+      const { id } = await readJsonObject(c.req);
+      await aiSetup.cancel(id);
+      await accounts?.stopped(id);
       return { ok: true, ais: aiSetup.list() };
+    }),
+
+    // Second accounts of the same AI. Nothing here takes or gives a login: that stays between the vendor's program and its folder.
+    'GET /api/accounts': withAccounts(async (c) => ({ accounts: await accountsView(c.sp.get('check') === '1'), apps: accounts.apps(), folders: accounts.spareFolders() })),
+    'POST /api/accounts': withAccounts(async (c) => {
+      const { provider, name, folder, workspace_id } = await readJsonObject(c.req);
+      const id = await accounts.add({ provider, name, folder, workspace: wsDefault(workspace_id) });
+      return c.json(201, { id, accounts: await accountsView() });
+    }),
+    'POST /api/accounts/enter': withAccounts(async (c) => {
+      accounts.enter((await readJsonObject(c.req)).id);
+      return { accounts: await accountsView() };
+    }),
+    'POST /api/accounts/remove': withAccounts(async (c) => {
+      const { id, delete_folder } = await readJsonObject(c.req);
+      await accounts.remove(id, { deleteFolder: delete_folder === true });
+      return { accounts: await accountsView() };
     }),
 
     'GET /api/setup/clients': async (c) => {
@@ -5100,7 +5163,8 @@ function createOwnedHubServer(options, config, roomLock) {
         q: (c.sp.get('q') || '').slice(0, 160), after: (c.sp.get('after') || '').slice(0, 100), signal: gone.signal,
       });
       const rooms = new Map(db.listChannelOrigins().map((o) => [`${o.provider}.${o.session_id}.${o.home}`, o.channel]));
-      return { sessions: sessions.map((s) => ({ ...s, app: PAST_SESSION_APPS[s.provider], room: rooms.get(s.key) || null })), next };
+      const accountOf = new Map(await Promise.all((accounts?.all() || []).map(async (a) => [await sessionHomeId(a.folder), a.name])));
+      return { sessions: sessions.map((s) => ({ ...s, app: PAST_SESSION_APPS[s.provider], account: accountOf.get(s.home) || '', room: rooms.get(s.key) || null })), next };
     }),
     'GET /api/past-sessions/apps': withPastSessions(async () => ({
       apps: db.hasConversations() ? [] : (await pastSessions.apps()).map((p) => PAST_SESSION_APPS[p]), // offered on the first run only

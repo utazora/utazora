@@ -8,7 +8,8 @@ import path from 'node:path';
 import { resolveCliSpec } from '../auto-wake.mjs';
 import { stripAnsi } from './cli-tools.mjs';
 import { buildChildEnv, getStandardCliDirs, killTree, resolveCommand } from './env.mjs';
-import { redactSecrets } from './schema.mjs';
+import { accountEnv } from './plan-limits.mjs';
+import { PROVIDERS, redactSecrets } from './schema.mjs';
 import { signInCommand } from './sign-in.mjs';
 
 const irm = (url) => ({ shell: 'powershell', command: `irm ${url} | iex` });
@@ -138,9 +139,10 @@ function systemShell(kind, { env, platform }) {
 export class AiSetup {
   /**
    * `checkSignIn(cli, { fresh })`: 'signed_in', 'signed_out' or 'unknown'. `onChange(id)`: a step moved on.
-   * `onInstalled()` and `onSignedIn(cli)`: tell the rest of the app. `shellFor` and `openPage` are replaced in tests.
+   * `onInstalled()` and `onSignedIn(cli, id)`: tell the rest of the app. `shellFor` and `openPage` are replaced in tests.
+   * `accounts()`: second accounts of these AIs, each with its own `id`, the AI it is `of`, a `label` and its `cli`.
    */
-  constructor({ env = process.env, platform = process.platform, shellFor = systemShell, openPage = openInBrowser, checkSignIn, onChange, onInstalled, onSignedIn, limits } = {}) {
+  constructor({ env = process.env, platform = process.platform, shellFor = systemShell, openPage = openInBrowser, checkSignIn, onChange, onInstalled, onSignedIn, accounts, limits } = {}) {
     this.env = env;
     this.platform = platform;
     this.shellFor = (kind) => shellFor(kind, { env, platform });
@@ -149,6 +151,7 @@ export class AiSetup {
     this.onChange = onChange || (() => {});
     this.onInstalled = onInstalled || (() => {});
     this.onSignedIn = onSignedIn || (() => {});
+    this.accounts = accounts || (() => []);
     this.limits = { ...LIMITS, ...limits };
     this.jobs = new Map(); // id -> the running step, or how the last one ended
     this.closed = false;
@@ -156,17 +159,23 @@ export class AiSetup {
 
   #installOf(ai) { return ai.install?.[this.platform === 'win32' ? 'win32' : 'posix'] || null; }
   #commandOf(ai) { return resolveCommand(ai.cli, { env: this.env, platform: this.platform }); }
+  #cliOf(ai) { return ai.own?.cli || resolveCliSpec(ai.cli); }
 
-  /** Every AI with what can be done for it here, and the step that is running or ended last. */
+  /** The AIs, and after them their second accounts. Those sign in like the first one, in a folder of their own. */
+  #rows() {
+    return [...AI_SETUP, ...this.accounts().map((own) => ({ ...AI_SETUP.find((ai) => ai.id === own.of), id: own.id, name: own.label, call: own.label, install: null, account: '', own }))];
+  }
+
+  /** Every AI with what can be done for it here (`accounts`: it can have more than one), and the step that is running or ended last. */
   list() {
-    return AI_SETUP.map((ai) => {
+    return this.#rows().map((ai) => {
       const install = this.#installOf(ai);
       const job = this.jobs.get(ai.id);
       if (job?.endedAt && Date.now() - job.endedAt > this.limits.keepMs) this.jobs.delete(ai.id);
       return {
-        id: ai.id, name: ai.name, call: ai.call, account: ai.account || '', found: Boolean(this.#commandOf(ai)),
+        id: ai.id, ...(ai.own ? { of: ai.own.of } : PROVIDERS[ai.id]?.accountFolderEnv ? { accounts: true } : {}), name: ai.name, call: ai.call, account: ai.account || '', found: Boolean(this.#commandOf(ai)),
         install: install && { command: install.command, source: ai.source, ...(install.shell === 'npm' && !this.shellFor('npm') ? { needs: 'Node.js' } : {}) },
-        signIn: Boolean(ai.signIn), command: signInCommand(resolveCliSpec(ai.cli)),
+        signIn: Boolean(ai.signIn), command: signInCommand(this.#cliOf(ai)),
         job: this.jobs.has(ai.id) ? { step: job.step, state: job.state, line: job.line, page: job.page, code: job.code, opened: job.opened, error: job.error, endedAt: job.endedAt } : null,
       };
     });
@@ -174,7 +183,7 @@ export class AiSetup {
 
   /** Starts a step. A second click while it runs changes nothing. */
   async start(id, step) {
-    const ai = AI_SETUP.find((a) => a.id === id);
+    const ai = this.#rows().find((a) => a.id === id);
     if (!ai) throw fail(400, 'Utazora does not know this AI');
     if (step !== 'install' && step !== 'sign_in') throw fail(400, "step must be 'install' or 'sign_in'");
     while (this.jobs.get(id)?.state === 'stopping') await this.jobs.get(id).over;
@@ -190,7 +199,7 @@ export class AiSetup {
       if (!shell) throw fail(409, `${ai.name} needs Node.js first. Install it from nodejs.org, then try again.`);
       run = cmd ? async () => '' : (job) => this.#install(job, install, shell);
     } else {
-      if (!ai.signIn) throw fail(400, `${ai.name} can only be signed in from a terminal: ${signInCommand(resolveCliSpec(ai.cli))}`);
+      if (!ai.signIn) throw fail(400, `${ai.name} can only be signed in from a terminal: ${signInCommand(this.#cliOf(ai))}`);
       if (!cmd) throw fail(409, `${ai.name} is not installed yet`);
       run = (job) => this.#signIn(job, cmd);
     }
@@ -210,6 +219,12 @@ export class AiSetup {
     return job.over;
   }
 
+  /** Stops what runs and forgets how the last step ended, for an account that goes away. */
+  async forget(id) {
+    await this.cancel(id);
+    this.jobs.delete(id);
+  }
+
   async close() {
     this.closed = true;
     await Promise.all([...this.jobs.keys()].map((id) => this.cancel(id)));
@@ -223,7 +238,7 @@ export class AiSetup {
     if (cancelled) this.jobs.delete(job.ai.id);
     if (!this.closed && !cancelled && !error) {
       if (job.step === 'install') this.onInstalled();
-      else await this.onSignedIn(resolveCliSpec(job.ai.cli));
+      else await this.onSignedIn(this.#cliOf(job.ai), job.ai.id);
     }
     if (!this.closed) this.onChange(job.ai.id);
   }
@@ -257,7 +272,7 @@ export class AiSetup {
 
   async #signIn(job, cmd) {
     const { ai } = job;
-    const cli = resolveCliSpec(ai.cli);
+    const cli = this.#cliOf(ai);
     // The sign-in may also be done elsewhere, such as in a terminal. A CLI that says yes from the start proves nothing.
     const before = await this.checkSignIn(cli, { fresh: true });
     if (job.state !== 'running') return '';
@@ -277,7 +292,7 @@ export class AiSetup {
             this.#readPage(job, text);
           },
         };
-      const { code, text, late } = await this.#run(job, cmd, ai.signIn.args, { limitMs: this.limits.signInMs, ...options });
+      const { code, text, late } = await this.#run(job, cmd, ai.signIn.args, { extra: accountEnv(cli), limitMs: this.limits.signInMs, ...options });
       if (worked) return '';
       if (late) return `Nobody signed in within ${late}, so it was stopped.`;
       if (trouble) return trouble;

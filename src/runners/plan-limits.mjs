@@ -197,6 +197,23 @@ export function accountFolder(config, baseEnv = {}) {
   return (name && (config.env?.[name] || baseEnv[name])) || '';
 }
 
+// A sign-in in one of these comes before the one in the folder, so a second account would quietly run on the first.
+// https://code.claude.com/docs/en/authentication and https://learn.chatgpt.com/docs/config-file/environment-variables
+const LOGIN_ENV = {
+  claude: [
+    'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_PROFILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_ORGANIZATION_ID',
+    'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
+  ],
+  codex: ['CODEX_API_KEY', 'CODEX_ACCESS_TOKEN', 'CODEX_SQLITE_HOME'],
+};
+
+/** The variables an agent's program gets on top of this computer's. Null takes one away: with a folder of its own, only the sign-in in there counts. */
+export function accountEnv(config) {
+  const own = config.env || {};
+  const alone = accountFolder(config) ? LOGIN_ENV[config.provider] || [] : [];
+  return { ...Object.fromEntries(alone.map((name) => [name, null])), ...own };
+}
+
 /** Agents on one sign-in share one plan. A different account folder is a different plan, and so is an API key. */
 export function accountKey(config, baseEnv = {}) {
   const env = { ...baseEnv, ...(config.env || {}) };

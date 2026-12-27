@@ -486,7 +486,7 @@ test('The first screen says what is true of each app: ready, signed out, not che
 
     // The answer follows a sign-in in the terminal; a "no" is not kept for long.
     codexSignIn = 'signed_in';
-    ctx.hub.runtime.runner.signInAnswers.get('codex').until = 0;
+    for (const [login, answer] of ctx.hub.runtime.runner.signInAnswers) if (login.startsWith('codex|')) answer.until = 0;
     assert.deepEqual((await statuses('?check=1')).codex, { state: 'ready', handle: 'codex' });
   } finally {
     if (ctx) await ctx.close();
