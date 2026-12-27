@@ -52,7 +52,7 @@ function waitingRows(s, rooms, channel) {
 
 function chatLists(s, rooms, channel) {
   const label = (name) => rooms.find((r) => r.channel === name)?.label || name;
-  const bot = s.service === 'slack' ? 'AI Room' : s.team || t('your bot');
+  const bot = s.service === 'slack' ? 'Utazora' : s.team || t('your bot');
   const start = s.places.length && s.people.length ? '' : s.service === 'slack'
     ? `<p class="outside-next">${t('In a Slack channel, type <code>/invite @{bot}</code>, then write <code>@{bot} claude hello</code>. You then show up here.', { bot: escHtml(bot) })}</p>`
     : `<p class="outside-next">${web(s.invite_url) ? `${link(s.invite_url, 'btn-secondary btn-xs', t('Invite the Bot'))} ` : ''}${t('Then write <code>@{bot} claude hello</code> in a channel. You then show up here.', { bot: escHtml(bot) })}</p>`;

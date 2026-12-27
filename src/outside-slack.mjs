@@ -21,16 +21,16 @@ const BAD_TOKEN = new Set(['invalid_auth', 'not_authed', 'account_inactive', 'to
 const TAKEN = new Set([undefined, 'file_share', 'thread_broadcast']);
 
 const MANIFEST = {
-  display_information: { name: 'AI Room' },
-  features: { bot_user: { display_name: 'AI Room', always_online: false } },
+  display_information: { name: 'Utazora' },
+  features: { bot_user: { display_name: 'Utazora', always_online: false } },
   oauth_config: { scopes: { bot: [...NEEDS, ...NAMES] } },
   settings: { event_subscriptions: { bot_events: ['message.channels', 'message.groups'] }, interactivity: { is_enabled: false }, org_deploy_enabled: false, socket_mode_enabled: true, token_rotation_enabled: false },
 };
 export const SLACK_SETUP_URL = `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(JSON.stringify(MANIFEST))}`;
 
 const PROBLEMS = {
-  not_in_channel: 'The bot is not in this channel. Type /invite @AI Room there',
-  channel_not_found: 'The bot cannot see this channel. Type /invite @AI Room there',
+  not_in_channel: 'The bot is not in this channel. Type /invite @Utazora there',
+  channel_not_found: 'The bot cannot see this channel. Type /invite @Utazora there',
   is_archived: 'This channel is archived in Slack',
   restricted_action: 'Slack lets only some people write in this channel',
 };
