@@ -817,6 +817,7 @@
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg>
           </button>
           <textarea id="msgInput" class="composer-box" rows="2" aria-autocomplete="list" aria-controls="mentionPopup" aria-label="Message room" placeholder="Message or @mention"></textarea>
+          <div class="talk-way"><button type="button" id="talkBtn" class="talk-btn" title="Talk with your AIs (Alt+T)"><span class="talk-btn-sun" aria-hidden="true"></span><span>Talk</span></button></div>
           <button type="button" id="composerOptionsBtn" class="ghost-icon-btn composer-opt-btn" aria-expanded="false" aria-controls="composerOptions" title="More options: post as, category, subject, files, voice" aria-label="More options">
             <span data-icon="sliders"></span>
           </button>
@@ -2058,6 +2059,37 @@
         </div>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="talkDialog" class="talk" aria-labelledby="talkRoom" data-view="ask">
+    <header class="talk-head">
+      <h2 id="talkRoom" translate="no"></h2>
+      <select id="talkLang" class="field-select compact" aria-label="The language you speak" translate="no"></select>
+      <button type="button" id="talkClose" class="ghost-icon-btn" aria-label="End"><span data-icon="close"></span></button>
+    </header>
+    <div class="talk-mid">
+      <div class="room-painting"><button type="button" id="talkSun" class="room-sun" aria-label="Talk now"></button></div>
+      <div class="talk-first">
+        <p id="talkAsk"></p>
+        <div class="talk-keys">
+          <button type="button" id="talkYes" class="btn-primary" hidden></button>
+          <button type="button" id="talkOther" class="btn-secondary" hidden></button>
+        </div>
+      </div>
+      <div class="talk-now">
+        <div id="talkWho" class="talk-who" role="group" aria-label="Who you talk with"></div>
+        <p id="talkState" class="talk-state"></p>
+        <p id="talkHeard" class="talk-heard" translate="no"></p>
+        <p id="talkNote" class="talk-note" role="status"></p>
+        <p id="talkNeeds" class="talk-needs" hidden><span id="talkNeedsText"></span> <button type="button" id="talkShow" class="btn-secondary btn-sm" data-owner-only="1">Show it</button></p>
+        <div id="talkAnswer" class="talk-answer" translate="no" tabindex="0" role="region" aria-label="Last answer"></div>
+      </div>
+    </div>
+    <footer class="talk-keys">
+      <button type="button" id="talkMore" class="btn-secondary" hidden>Read on</button>
+      <button type="button" id="talkPause" class="btn-secondary">Pause</button>
+      <button type="button" id="talkEnd" class="btn-secondary">End</button>
+    </footer>
   </dialog>
 
   <dialog id="aboutDialog" class="modal-dialog" aria-labelledby="aboutTitle">

@@ -70,12 +70,14 @@ import { openFeedback } from './feedback.js';
 import { prReviewMessage } from './pr-review.js';
 import { filesInScope, renderDiffDrawer, renderProjectScriptsBar } from './diff-drawer.js';
 import { bindSwarmGraphEvents, renderSwarmGraph } from './graph.js';
+import { t } from './i18n.js';
 import { hydrateIcons, iconSvg } from './icons.js';
 import { createThreadLibrary } from './thread-library.js';
 import { bindGitChanges } from './git-changes.js';
 import { askText, fileRef } from './file-tools.js';
 import { createFileViewer } from './file-viewer.js';
 import { bindPulls } from './pull-requests.js';
+import { bindTalk, whyNoAnswer } from './talk.js';
 import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
 import { createKeyRegistry } from './keys.js';
@@ -110,6 +112,7 @@ import { renderLimitWait, renderPlanLines, renderPlanTable } from './plan-limits
 import { isOwnerCommand, matchSlashCommands, parseSlashCommand } from './slash.js';
 import { isSoundEnabled, playClap, playCue, setSoundEnabled } from './sound.js';
 import {
+  applyVoiceAliases,
   applyVoicePostProcess,
   composeVoiceDraft,
   formatAliasLines,
@@ -6890,6 +6893,7 @@ function connectSSE() {
   const es = new EventSource(state.latestSeq > 0 ? `/events?since_seq=${state.latestSeq}` : '/events');
   state.es = es;
   attachRunnerSSE(es);
+  talk.listen(es);
 
   const notifyOnce = (key, kind, payload, onOpen) => {
     if (key && state.notifiedEventKeys.has(key)) return;
@@ -7534,6 +7538,15 @@ async function executeSlashCommand(parsed) {
   return false;
 }
 
+/** What this room is set to for the next run: plan only, or its own worktree. */
+function roomOverrides(channel) {
+  const isPlanOn = Boolean(state.planModeByChannel[channel]);
+  const chWt = state.channelWorktrees[channel];
+  return isPlanOn || chWt?.worktree_path
+    ? { ...(isPlanOn ? { planMode: true, approvalMode: 'plan' } : {}), ...(chWt?.worktree_path ? { worktreeCwd: chWt.worktree_path } : {}) }
+    : undefined;
+}
+
 async function sendCurrentMessage() {
   if (sendingMessage || $('msgInput').disabled) return;
   clearScreenshotForOtherChannel();
@@ -7602,11 +7615,7 @@ async function sendCurrentMessage() {
 
   const ackRequired = Boolean($('reqAckToggle')?.checked);
   const deliveryMode = state.sendLater.room ? 'queue' : 'steer';
-  const isPlanOn = Boolean(state.planModeByChannel[channel]);
-  const chWt = state.channelWorktrees[channel];
-  const overrides = isPlanOn || chWt?.worktree_path
-    ? { ...(isPlanOn ? { planMode: true, approvalMode: 'plan' } : {}), ...(chWt?.worktree_path ? { worktreeCwd: chWt.worktree_path } : {}) }
-    : undefined;
+  const overrides = roomOverrides(channel);
   const blind = draftBlind ? blindDraftPlan(composerRecipients(body), state.publicConfig.defaultHuman) : null;
   if (blind?.hint) { hideMentionPopup(); updateNotifyBar(); $('msgInput').focus(); return; }
 
@@ -9365,6 +9374,11 @@ function initPopoutMode() {
     if (params.get('popout') === '1') { state.isPopoutMode = true; document.body.classList.add('is-popout-mode'); }
     const reqCh = String(params.get('channel') || '').trim();
     if (reqCh && (reqCh === 'all' || /^[a-z0-9][a-z0-9_-]{0,79}$/i.test(reqCh))) state.requestedInitialChannel = reqCh;
+    if (params.get('talk') === '1') {
+      state.requestedTalk = true;
+      params.delete('talk');
+      window.history.replaceState(null, '', params.size ? `/?${params}` : '/');
+    }
   } catch { /* ignore */ }
 }
 
@@ -9521,6 +9535,7 @@ function buildPaletteItems(query) {
     ...(!isTeammate ? [{ group: 'Tools', icon: 'activity', label: 'RAM Guard', meta: state.ram.data ? `${Math.round(state.ram.data.effective_pct || 0)}%` : '/ram', keywords: '/ram memory free hibernate watchdog crash', run: () => openRamDialog() }] : []),
     { group: 'Tools', icon: 'book', label: 'Memory', keywords: 'add note remember', run: () => openMemoryDialog(null, 'notes') },
     ...(!isTeammate ? [{ group: 'Tools', icon: 'book', label: 'About Me profile', keywords: 'memory user preferences', run: () => openMemoryDialog(null, 'user') }] : []),
+    { group: 'Tools', icon: 'volume', label: t('Talk with your AIs'), shortcut: formatKeyCombo('alt+t'), keywords: 'voice speak speech microphone hands-free listen aloud conversation', run: () => { switchView('chat'); talk.open(); } },
     { group: 'Tools', icon: 'zap', label: state.voice.active ? 'Stop voice dictation' : 'Start voice dictation', shortcut: state.voice.prefs?.mode === 'ptt' ? pttKeyName(state.voice.prefs) : formatKeyCombo('alt+v'), keywords: 'speech microphone push to talk ptt', run: () => { switchView('chat'); toggleVoiceDictation(); } },
     { group: 'Tools', icon: 'sliders', label: 'Voice settings', keywords: 'push to talk ptt vocabulary aliases auto send', run: () => openVoiceSettingsDialog() },
     { group: 'Tools', icon: 'search', label: state.mentionsOnly ? 'Show all messages' : 'Only messages that mention me', keywords: 'filter mentions @me', run: () => { state.mentionsOnly = !state.mentionsOnly; updateChatFilters(); switchView('chat'); loadMessages(); } },
@@ -10094,7 +10109,48 @@ function bindSettingsDialog() {
 
 // ---------------- Event Wiring ----------------
 
-let showGitChanges, fileViewer, pulls;
+let showGitChanges, fileViewer, pulls, talk;
+
+/** Talking aloud (talk.js) asks the room for these. */
+function bindTalkWindow() {
+  const human = () => state.publicConfig.defaultHuman || 'human';
+  const everyone = () => composerRecipients('@all').everyoneTargets.map((r) => r.id);
+  const agents = () => {
+    const first = everyone(), rank = ({ id }) => (first.includes(id) ? first.indexOf(id) : first.length);
+    return state.agents.filter((a) => a.id !== 'system' && a.id !== human() && !a.metadata?.removed_at && !a.metadata?.retired_at && !a.metadata?.teammate)
+      .map((a) => ({ id: a.id, name: a.display_name || a.id })).sort((a, b) => rank(a) - rank(b));
+  };
+  const agent = (id) => state.agents.find((a) => a.id === id) || { id };
+  const live = () => runnerSnapshot().live;
+  talk = bindTalk({
+    desktop: isDesktopShell(window), channel: composerChannel, label: channelLabel, agents,
+    name: (id) => agent(id).display_name || id, hue: agentHueClass, badge: (id) => avatar(agent(id), managedAgentStates()[id]?.config, 'idle', human()),
+    lastWith: () => { const here = agents().map((a) => a.id), id = recentAuthors(composerChannel()).find((a) => here.includes(a)) || composerRecipients('.').askable[0]; return id ? [id] : []; },
+    fix: (text) => applyVoiceAliases(text, loadVoicePrefs(window.localStorage).aliases),
+    hears: (body) => { const r = composerRecipients(body); return [...new Map([...r.recipients, ...r.everyoneTargets].map((one) => [one.id, { id: one.id, why: whyNoAnswer(one) }])).values()]; },
+    working: (id) => live().some((r) => r.agent === id), roomOfRun: (id) => live().find((r) => r.run_id === id)?.channel,
+    quiet: () => { stopReadAloud(); if (state.voice.active || state.voice.wantActive || state.voice.stopping) stopVoiceDictation({ immediate: true }); },
+    send: async (channel, body) => (await postJson('/api/messages', { channel, sender: $('senderSelect').value, kind: 'chat', body, delivery_mode: 'steer', overrides: roomOverrides(channel), wake: true })).message.seq,
+    pending: () => {
+      const inbox = state.needsYou || {}, here = composerChannel();
+      return [['approval', inbox.pending_approvals, 'agent_id', 'id'], ['proposal', inbox.pending_proposals, 'sender', 'seq'], ['relay', inbox.pending_relays, 'from_agent', 'id']]
+        .flatMap(([kind, rows, who, key]) => (rows || []).filter((r) => r.channel === here).map((r) => ({ key: `${kind}:${r[key]}`, id: r[who] })));
+    },
+    keepWords: (text) => {
+      const box = $('msgInput');
+      if (box.value.trim()) return false;
+      box.value = text;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    },
+    openDecisions: () => { openNeedsYouDrawer(); return $('needsYouDrawer'); },
+    openInBrowser: async () => {
+      const room = `channel=${encodeURIComponent(composerChannel())}&talk=1`, pair = await createRemotePairCode(window.location.origin).catch(() => null);
+      window.open(pair?.pair_url ? `${pair.pair_url}&${room}` : `${window.location.origin}/?${room}`, '_blank', 'noopener,noreferrer');
+    },
+  });
+  onClick('talkBtn', () => talk.open());
+}
 
 function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () => 0, copyMsg = (seq) => copyMessageBySeq(seq) } = {}) {
   return {
@@ -10160,6 +10216,7 @@ function bindEvents() {
     openMessage: async (m) => { if (m.channel !== state.channel) await selectChannel(m.channel); else switchView('chat'); openThread(m.reply_to || m.seq); },
   });
   state.handoverAgents = handoverAgents;
+  bindTalkWindow();
   onClick('pullsBtn', () => { closeMobileOverflowMenu(); pulls.open(); });
   onClick('changesBtn', () => { closeMobileOverflowMenu(); showGitChanges(); });
   threadLibrary = createThreadLibrary({
@@ -10716,7 +10773,7 @@ function bindEvents() {
   };
   delegate('messageList', messageRoutes);
   const inReplies = ['[data-copy-code]', '[data-open-file]', '[data-code-more]', '[data-diagram-source]', '[data-show-image]'];
-  for (const id of ['liveRuns', 'compareReviewList', 'pullsBody']) delegate(id, Object.fromEntries(inReplies.map((sel) => [sel, messageRoutes[sel]])));
+  for (const id of ['liveRuns', 'compareReviewList', 'pullsBody', 'talkAnswer']) delegate(id, Object.fromEntries(inReplies.map((sel) => [sel, messageRoutes[sel]])));
   delegate(messageMenu.el, messageRoutes);
   on('messageList', 'click', (e) => {
     if (window.innerWidth > 780 || e.target.closest('button, a, input, textarea, select, summary, pre, code')) return;
@@ -11780,6 +11837,7 @@ function bindEvents() {
     { id: 'shortcuts', combo: '?', label: 'Keyboard shortcuts', category: 'Help', when: noOpenDialog, run: () => openShortcutsDialog() },
     { id: 'search', combo: '/', label: 'Search', category: 'Navigation', when: noOpenDialog, run: () => { if (!$('searchBox').offsetWidth) $('mobileSearchToggle').click(); $('searchBox').focus(); $('searchBox').select(); } },
     { id: 'compose', combo: 'c', label: 'Write a message', category: 'Messaging', when: noOpenDialog, run: () => { if (state.view !== 'chat') switchView('chat'); $('msgInput')?.focus(); } },
+    { id: 'talk', combo: 'alt+t', label: t('Talk with your AIs'), category: 'Composer', allowInInput: true, when: () => talk.isOpen() || (noOpenDialog() && state.view === 'chat'), run: () => talk.toggle() },
     { id: 'voice-dictation', combo: 'alt+v', label: 'Voice dictation', category: 'Composer', allowInInput: true, when: () => noOpenDialog() && state.view === 'chat' && (state.voice.prefs?.mode !== 'ptt' || state.voice.prefs?.pttKey !== 'Alt+V'), run: () => toggleVoiceDictation() },
     {
       id: 'escape', combo: 'escape', label: 'Close or cancel', category: 'Navigation', allowInInput: true,
@@ -11892,6 +11950,7 @@ async function bootstrap(attempt = 1) {
     loadRamSnapshot({ refresh: false }).catch(() => {});
     checkOnboardingAutoOpen().catch(() => {});
     connectSSE();
+    if (state.requestedTalk) { state.requestedTalk = false; talk.open({ pressed: false }); }
   } catch (err) {
     if (err?.status === 401) {
       banner?.classList.add('hidden');

@@ -8462,3 +8462,96 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
 .connect-app-chip.is-plain { min-height: 24px; padding: 2px 0; border-color: transparent; background: transparent; color: var(--text-secondary); }
 .connect-app-chip.is-plain:is(:hover, .active) { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 780px) { .connect-app-chip.is-plain { min-height: 40px; } }
+
+/* === Talking with your AIs (talk.js) === */
+/* It stands in the empty box, whatever the buttons beside the box are called. */
+.talk-way { position: relative; align-self: flex-end; width: 0; margin-inline-start: -8px; }
+.talk-btn {
+  position: absolute;
+  inset-inline-end: 22px;
+  bottom: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 140ms var(--ease), border-color 140ms var(--ease);
+}
+.talk-btn:hover { color: var(--text-primary); border-color: var(--text-muted); }
+.talk-btn-sun { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+/* It makes room for your words. */
+#msgInput:not(:placeholder-shown) ~ .talk-way, #msgInput:disabled ~ .talk-way { display: none; }
+
+.talk {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+.talk[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.talk::backdrop { background: var(--bg-canvas); }
+.talk-head { display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 8px 18px; }
+.talk-head h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.talk-head .field-select { width: auto; max-width: 46vw; border-color: transparent; background-color: transparent; color: var(--text-secondary); }
+.talk-mid { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 24px; min-height: 0; padding: 0 20px; overflow-y: auto; }
+.talk .room-painting { flex: none; width: min(400px, 36vh, 74vw); min-width: 200px; }
+.talk-first, .talk-now { flex: none; display: flex; flex-direction: column; align-items: center; width: min(620px, 100%); height: 40vh; text-align: center; }
+.talk[data-view="talk"] #talkClose, .talk[data-view="ask"] .talk-now, .talk[data-view="talk"] .talk-first { display: none; }
+.talk[data-view="ask"] footer { visibility: hidden; } /* the painting stays where it is when you start */
+.talk-first p { max-width: 46ch; min-height: 3em; margin: 0 0 18px; font-size: 16px; line-height: 1.5; text-wrap: balance; }
+.talk-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+footer.talk-keys { padding: 16px 18px max(22px, env(safe-area-inset-bottom)); }
+.talk-keys button { min-width: 108px; min-height: 42px; }
+.talk-keys [hidden], .talk-needs[hidden] { display: none; }
+
+/* The sun is the microphone: full while it hears you, and it grows with your voice. Otherwise only its line is left. */
+.talk .room-sun { --voice: 0; scale: calc(1 + var(--voice) * .28); background: transparent; box-shadow: inset 0 0 0 2px var(--accent); transition: scale 90ms linear, background 200ms var(--ease), transform 140ms var(--ease); }
+.talk[data-phase="listening"] .room-sun { background: var(--accent); }
+
+.talk-who { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.talk-ai { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 12px 4px 4px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--text-secondary); font-size: 14px; font-weight: 600; cursor: pointer; transition: color 140ms var(--ease), border-color 140ms var(--ease), background 140ms var(--ease); }
+.talk-ai .agent-badge { width: 28px; height: 28px; border-radius: 50%; }
+@media (hover: hover) { .talk-ai:hover { color: var(--text-primary); } }
+.talk-ai[aria-pressed="true"] { border-color: var(--border-strong); background: var(--bg-surface); color: var(--text-primary); }
+.talk-ai.is-speaking { border-color: var(--agent-hue); }
+.talk-ai.is-working::after { content: ""; position: absolute; left: 27px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--agent-hue); animation: run-pulse 1600ms ease-in-out infinite; }
+.talk-state { margin: 14px 0 0; font-size: 19px; font-weight: 650; }
+.talk-heard { display: -webkit-box; flex: none; width: 100%; min-height: 1.5em; margin: 6px 0 0; overflow: hidden; color: var(--text-secondary); font-size: 15px; line-height: 1.5; text-wrap: balance; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.talk-heard.is-hint { color: var(--text-muted); }
+.talk-note { margin: 6px 0 0; font-size: 14px; }
+.talk-note:empty { display: none; }
+.talk-needs { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 12px 0 0; font-weight: 600; }
+.talk-answer { flex: 1; width: 100%; min-height: 0; margin-top: 16px; padding-top: 14px; overflow-y: auto; border-top: 1px solid var(--border); text-align: start; }
+.talk-answer:empty { display: none; }
+.talk-by { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.talk-by .agent-badge { width: 24px; height: 24px; }
+@media (max-width: 600px) {
+  .talk-way { position: absolute; inset: 0 0 auto auto; margin: 0; } /* out of the grid, so Send keeps its place */
+  .talk-btn { inset-inline-end: 9px; bottom: auto; top: 8px; min-height: 40px; padding-inline: 12px 14px; }
+  .talk-head { min-height: 64px; padding: 10px 12px; }
+  .talk-head .field-select { font-size: 16px; }
+  .talk-head .ghost-icon-btn { min-width: 44px; min-height: 44px; }
+  .talk-mid { gap: 18px; padding: 0 16px; }
+  .talk-keys button { flex: 1; min-height: 48px; }
+  .talk[data-phase="speaking"] .talk-ai[aria-pressed="false"] { display: none; } /* the answer needs the room */
+}
+/* A phone on its side: the painting stands beside the words. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .talk-mid { flex-direction: row; justify-content: center; }
+  .talk .room-painting { width: min(260px, 60vh); }
+  .talk-first, .talk-now { flex: 0 1 460px; width: auto; height: 100%; }
+  .talk-first { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .talk .room-sun { scale: none; } .talk-ai.is-working::after { animation: none; } }
