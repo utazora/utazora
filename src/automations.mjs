@@ -23,7 +23,8 @@ import { worktreeEnv } from './worktrees.mjs';
 const IS_WIN = process.platform === 'win32';
 const FILE_CACHE_TTL_MS = 15_000;
 const FILE_CACHE_MAX_ENTRIES = 64;
-const MAX_INDEXED_FILES = 15_000;
+const MAX_INDEXED_FILES = 200_000; // git answers in one go
+const MAX_WALKED_FILES = 15_000; // without git every folder is read
 const MAX_WALK_DEPTH = 16;
 const SAFE_SKILL_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const IGNORED_DIRS = new Set([
@@ -33,7 +34,7 @@ const IGNORED_DIRS = new Set([
 
 // ---------------- 1. @file Workspace Search with TTL Cache & Fuzzy Scorer ----------------
 
-const workspaceFileCache = new Map(); // normCwd -> { at, files, source }
+const workspaceFileCache = new Map(); // normCwd -> { at, scan: Promise<{ files, source }> }
 
 export function invalidateFileCache(cwd = '') {
   if (!cwd || !String(cwd).trim()) return workspaceFileCache.clear();
@@ -47,13 +48,13 @@ export function invalidateFileCache(cwd = '') {
 
 async function walkWorkspaceFilesBounded(rootDir) {
   const files = [], queue = [{ abs: rootDir, rel: '', depth: 0 }];
-  while (queue.length > 0 && files.length < MAX_INDEXED_FILES) {
+  while (queue.length > 0 && files.length < MAX_WALKED_FILES) {
     const cur = queue.shift();
     if (cur.depth > MAX_WALK_DEPTH) continue;
     const entries = await fsp.readdir(cur.abs, { withFileTypes: true }).catch(() => null);
     if (!entries) continue;
     for (const entry of entries) {
-      if (files.length >= MAX_INDEXED_FILES) break;
+      if (files.length >= MAX_WALKED_FILES) break;
       const { name } = entry;
       if (!name || name === '.' || name === '..' || entry.isSymbolicLink()) continue;
       const relPosix = cur.rel ? `${cur.rel}/${name}` : name;
@@ -69,7 +70,7 @@ async function walkWorkspaceFilesBounded(rootDir) {
 
 async function scanWorkspaceFiles(resolvedCwd, env = process.env) {
   const gitRes = await execGit(['ls-files', '--cached', '--others', '--exclude-standard', '-z'], resolvedCwd, {
-    env, timeout: 10_000, maxBuffer: 16 * 1024 * 1024,
+    env, timeout: 20_000, maxBuffer: 64 * 1024 * 1024,
   });
   if (!gitRes.ok) return { files: await walkWorkspaceFilesBounded(resolvedCwd), source: 'fs' };
   const seen = new Set(), files = [];
@@ -124,25 +125,27 @@ export function fuzzyScorePath(filePath, rawQuery) {
   return pathSub > 0 ? 100 + pathSub - depthPenalty : 0;
 }
 
+/** Every file of a folder that git does not ignore, kept for `ttlMs`. Questions asked while it is being read share one scan. */
+export async function workspaceIndex(cwd, { env = process.env, ttlMs = FILE_CACHE_TTL_MS } = {}) {
+  const key = normPathCompare(cwd), now = Date.now();
+  const known = workspaceFileCache.get(key);
+  if (known && now >= known.at && now - known.at < ttlMs) return { ...(await known.scan), cached: true };
+  const scan = scanWorkspaceFiles(cwd, env);
+  workspaceFileCache.set(key, { at: now, scan });
+  if (workspaceFileCache.size > FILE_CACHE_MAX_ENTRIES) {
+    const oldestKey = workspaceFileCache.keys().next().value;
+    if (oldestKey !== undefined) workspaceFileCache.delete(oldestKey);
+  }
+  return { ...(await scan), cached: false };
+}
+
 /** List and fuzzy-search workspace files using a per-cwd 15s TTL cache backed by `git ls-files` (with async fs fallback). */
 export async function listWorkspaceFiles(cwd, query = '', limit = 30, { env = process.env, ttlMs = FILE_CACHE_TTL_MS } = {}) {
   const resolvedCwd = path.resolve(String(cwd || process.cwd()));
   if (!(await fsp.stat(resolvedCwd).catch(() => null))?.isDirectory()) {
     return { ok: false, cwd: resolvedCwd, query: String(query || ''), total: 0, cached: false, files: [] };
   }
-  const key = normPathCompare(resolvedCwd);
-  const now = Date.now();
-  let entry = workspaceFileCache.get(key);
-  const cached = Boolean(entry && now >= entry.at && now - entry.at < ttlMs);
-  if (!cached) {
-    entry = { at: now, ...(await scanWorkspaceFiles(resolvedCwd, env)) };
-    workspaceFileCache.set(key, entry);
-    if (workspaceFileCache.size > FILE_CACHE_MAX_ENTRIES) {
-      const oldestKey = workspaceFileCache.keys().next().value;
-      if (oldestKey !== undefined) workspaceFileCache.delete(oldestKey);
-    }
-  }
-
+  const entry = await workspaceIndex(resolvedCwd, { env, ttlMs });
   const maxResults = Math.max(1, Math.min(200, Number(limit) || 30));
   const cleanQuery = String(query || '').trim();
   const toItem = (relPath, score) => {
@@ -157,7 +160,7 @@ export async function listWorkspaceFiles(cwd, query = '', limit = 30, { env = pr
         .sort((a, b) => b.score - a.score || a.relPath.length - b.relPath.length || a.relPath.localeCompare(b.relPath))
         .slice(0, maxResults)
         .map((s) => toItem(s.relPath, s.score));
-  return { ok: true, cwd: resolvedCwd, query: cleanQuery, total: entry.files.length, cached, source: entry.source, files };
+  return { ok: true, cwd: resolvedCwd, query: cleanQuery, total: entry.files.length, cached: entry.cached, source: entry.source, files };
 }
 
 // ---------------- 2. Custom Slash Skills & Prompt Template Loader ----------------

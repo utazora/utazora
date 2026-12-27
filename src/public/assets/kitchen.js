@@ -311,7 +311,7 @@ export function renderRunDiff(diff, { runId = '' } = {}) {
   if (!diff || (!diff.patch && !arr(diff.files).length)) return `<div class="kitchen-diff-box">${metaSpan('No file changes recorded for this run.')}</div>`;
   const files = arr(diff.files);
   const filesHtml = files.slice(0, 20).map((f) =>
-    btn('diff-file-pill', { 'data-open-file': f.path, 'data-copy-text': f.path, title: `Open ${f.path} in editor or copy path` },
+    btn('diff-file-pill', { 'data-open-file': f.path, 'data-copy-text': f.path, title: `Open ${f.path}` },
       `<span>${escHtml(f.path)}</span>${metaSpan(f.untracked ? 'new' : `+${Number(f.added || 0)} -${Number(f.deleted || 0)}`)}`),
   ).join('');
   const parsed = diff.patch ? parseDiffLines(diff.patch, files[0]?.path || 'diff', 160) : [], colours = highlightDiff(parsed);

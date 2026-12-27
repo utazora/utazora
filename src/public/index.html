@@ -248,6 +248,7 @@
         </div>
 
         <div class="topbar-end">
+          <button type="button" id="filesBtn" data-owner-only="1" class="ghost-icon-btn topbar-ghost-btn" title="Files of this project (Ctrl+P)" aria-label="Files"><span data-icon="folder"></span></button>
           <button type="button" id="rosterToggleBtn" class="ghost-icon-btn topbar-ghost-btn roster-toggle-all" title="Show or hide the people in this room" aria-label="Show or hide the people in this room">
             <span data-icon="users"></span>
             <span id="onlineCountPill" class="mini-count"></span>
@@ -971,6 +972,9 @@
 
         <div id="diffBody" class="diff-mode-body"></div>
       </div>
+
+      <!-- FILE VIEWER MODE (file-viewer.js) -->
+      <div id="fileMode" class="right-panel-body file-mode hidden" data-owner-only="1" aria-label="Files"></div>
     </aside>
 
     <!-- MOBILE BOTTOM QUICK-VIEW BAR (<= 780px) -->
@@ -1907,7 +1911,10 @@
             <p id="changesStatus" role="status"></p>
             <button type="button" id="changesMerge" class="btn-primary btn-xs hidden"></button>
           </div>
-          <select class="field-select" aria-label="Changed file" id="changesFile" hidden></select>
+          <div class="changes-file-row">
+            <select class="field-select" aria-label="Changed file" id="changesFile" hidden></select>
+            <button type="button" id="changesOpenFile" class="btn-secondary btn-sm" hidden>Open file</button>
+          </div>
           <div id="changesPreview"></div>
         </div>
       </div>

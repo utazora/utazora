@@ -16,7 +16,7 @@ import { captureGitBaseline, captureGitDiff, gitFolderKey, redactDiffForDisplay,
 import { buildChildEnv, killTree, resolveAgentCommand, resolveCommand } from './env.mjs';
 import { handleStatus, newInstanceUid, parseRoleMentions, suggestHandle } from './identity.mjs';
 import { JobSupervisor } from './jobs.mjs';
-import { collectInputPaths, evaluateAutoSafe, matchesApprovalRule, normalizeApprovalRule, planModeBlockReason, protectedReason, readOnlyDirReason } from './protected.mjs';
+import { collectInputPaths, evaluateAutoSafe, matchesApprovalRule, normalizeApprovalRule, planModeBlockReason, protectedReason, readOnlyDirReason, SECRET_FILE_RE } from './protected.mjs';
 import { eligibleRecentFolders } from './recent-folders.mjs';
 import { buildPrecompactedBrief, evaluatePrecompactThresholds } from './precompact.mjs';
 import { PROVIDERS, describeProviders, normalizeAgentConfig, redactSecrets } from './schema.mjs';
@@ -60,8 +60,6 @@ const LIMITS = {
 };
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const EDIT_TOOL_RE = /^(Edit|Write|MultiEdit|NotebookEdit|file_change|apply_patch|edit_file|write_file|CreateFile|Replace|DeleteFile)$/i;
-const SECRET_FILE_RE =
-  /(?:^|[\\/])(?:\.env(?:\.[^\\/]*)?|id_rsa(?:\.pub)?|id_ed25519(?:\.pub)?|.*\.pem|.*\.key|.*\.p12|.*\.pfx|secret\.token|credentials\.json)$/i;
 const FATAL_AUTH_ERROR_RE =
   /(?:\b(?:not (?:logged|signed) in|please run \/login|authentication_error|invalid[_ ]api[_ ]key|401 unauthorized|login required|sign(?:ing)? in again|(?:access|refresh|authentication|oauth) token (?:is|was|has|has been|could not be) (?:expired|revoked|refreshed)|token_(?:expired|revoked))\b|\bunauthorized\s*\(401\))/i;
 /** Only an answer this short can be the error itself. In a longer one, "sign in again" is what the agent wrote about. */

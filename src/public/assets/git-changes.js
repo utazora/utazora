@@ -30,9 +30,9 @@ export function checkoutButton(wt, selected) {
 const withProblem = (problem, msg) => (problem ? `${problem.replace(/[^.!?]$/, '$&.')} ${msg}` : msg);
 
 // Read and merge a workspace's changes without closing the thread or changing editor mode.
-export function bindGitChanges({ workspace, isOwner, merge }) {
-  const [dialog, checkouts, note, files, preview, mergeBtn] =
-    ['changesDialog', 'changesCheckouts', 'changesStatus', 'changesFile', 'changesPreview', 'changesMerge'].map($);
+export function bindGitChanges({ workspace, isOwner, merge, openFile }) {
+  const [dialog, checkouts, note, files, preview, mergeBtn, openBtn] =
+    ['changesDialog', 'changesCheckouts', 'changesStatus', 'changesFile', 'changesPreview', 'changesMerge', 'changesOpenFile'].map($);
   let scope, selected, shown, request, trees = [], parts = [];
 
   const valid = (sig) => !sig.aborted && dialog.open && scope === workspace().id && isOwner();
@@ -40,7 +40,7 @@ export function bindGitChanges({ workspace, isOwner, merge }) {
   const clearPreview = (msg) => {
     note.textContent = msg;
     mergeBtn.classList.add('hidden');
-    files.hidden = true;
+    files.hidden = openBtn.hidden = true;
     files.replaceChildren();
     parts = [];
     preview.replaceChildren();
@@ -84,6 +84,7 @@ export function bindGitChanges({ workspace, isOwner, merge }) {
       parts.forEach((p, i) => files.add(new Option(p.file, String(i))));
       files.selectedIndex = Math.max(0, parts.findIndex((p) => p.file === keepFile));
       files.hidden = false;
+      openBtn.hidden = !openFile || Boolean(shown.prunable);
       displayFile();
     } catch { if (valid(signal)) clearPreview(say('Could not read this diff. Refresh to try again.')); }
   }
@@ -122,6 +123,11 @@ export function bindGitChanges({ workspace, isOwner, merge }) {
     if (document.activeElement === document.body) checkouts.querySelector('[aria-pressed="true"]')?.focus(); // the button was disabled
   });
   files.addEventListener('change', displayFile);
+  openBtn.addEventListener('click', () => {
+    const file = parts[Number(files.value)]?.file, tree = shown?.is_main ? '' : selected;
+    dialog.close();
+    openFile(file, tree);
+  });
   $('changesRefresh').addEventListener('click', () => refresh());
   $('changesClose').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { request?.abort(); clearPreview(''); checkouts.replaceChildren(); trees = []; });

@@ -2,6 +2,10 @@
 // read-only pinned folder guards, saved approval rule matching, plan-mode gating, and auto_safe evaluation.
 import { findReadOnlyMatch, isInsideDir } from './workspace.mjs';
 
+/** Files whose content never goes to an AI or onto the page. */
+export const SECRET_FILE_RE =
+  /(?:^|[\\/])(?:\.env(?:\.[^\\/]*)?|id_rsa(?:\.pub)?|id_ed25519(?:\.pub)?|.*\.pem|.*\.key|.*\.p12|.*\.pfx|secret\.token|credentials\.json)$/i;
+
 export const PROTECTED_BASH_PREFIXES = [
   'git push', 'gh pr create', 'gh pr merge', 'gh release create', 'gh repo create', 'gh gist create',
   'npm publish', 'pnpm publish', 'yarn npm publish', 'bun publish', 'cargo publish', 'twine upload',
