@@ -1085,10 +1085,11 @@ export function calledAgents(m, state) {
     .map((id) => byId.get(id))
     .filter((a) => a && a.id !== human && a.id !== me && !isTeammateAgent(a))
     .map((a) => {
-      const from = later.filter((o) => o.sender === a.id);
+      const here = (state.reachability?.agents || []).find((r) => r.id === a.id)?.managed_id;
+      const from = later.filter((o) => o.sender === a.id || (here && o.sender === here));
       // An answer to a later message of yours is not an answer to this one.
       const answer = from.find((o) => Number(o.reply_to) === seq) || from.find((o) => !o.reply_to || Number(o.reply_to) < seq || later.some((x) => x.seq === o.reply_to && x.sender !== me && x.sender !== human));
-      return { id: a.id, name: a.display_name || a.id, status: answer ? 'answered' : live.has(a.id.toLowerCase()) ? 'working' : 'waiting', seq: answer?.seq || 0 };
+      return { id: a.id, name: a.display_name || a.id, status: answer ? 'answered' : live.has(a.id.toLowerCase()) || live.has(String(here || '').toLowerCase()) ? 'working' : 'waiting', seq: answer?.seq || 0 };
     });
 }
 
@@ -1132,10 +1133,10 @@ export function renderMessageWakeStrip(m, state) {
     const baseAttr = ` data-wake-phase="${phase}" data-wake-chip-agent="${ea}"`;
     shownAgents.add(agentId.toLowerCase());
     if (phase === 'grace') {
-      const wakeNow = owner ? btn('btn-secondary btn-xs msg-wake-btn', `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${escHtml(targetCh)}"`, 'Wake now') : '';
-      chips.push(wakeChip('is-grace', 'auto_wake', `Waiting for open session, then waking <strong>@${ea}</strong>…`, baseAttr, wakeNow));
+      const wakeNow = owner ? btn('btn-secondary btn-xs msg-wake-btn', `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${escHtml(targetCh)}"`, 'Answer now') : '';
+      chips.push(wakeChip('is-grace', 'auto_wake', `Calling <strong>@${ea}</strong>…`, baseAttr, wakeNow));
     } else if (phase === 'waking') {
-      chips.push(wakeChip('is-waking', 'auto_wake', `Waking <strong>@${ea}</strong>…`, baseAttr));
+      chips.push(wakeChip('is-waking', 'auto_wake', `Starting <strong>@${ea}</strong>…`, baseAttr));
     } else if (phase === 'blocked') {
       const rawReason = String(entry.reason || '').trim();
       if (rawReason === 'external_app_protected') {
@@ -1208,7 +1209,7 @@ export function renderMessageHtml(
   const currentActor = state.currentSender || state.publicConfig.defaultHuman || 'human';
   const msgCh = channelsByName ? channelsByName.get(m.channel) : (state.channels || []).find((c) => c.name === m.channel);
   const chBadge = !inThread && state.channel === 'all' ? `<button type="button" class="tag-pill clickable" data-switch-ch="${escHtml(m.channel)}">#${escHtml(msgCh?.display_name || m.channel)}</button>` : '';
-  const kindBadge = m.kind && m.kind !== 'chat' && m.kind !== m.sender ? pill(m.kind, `tag-kind-${escHtml(m.kind)}`) : '';
+  const kindBadge = m.kind && m.kind !== 'chat' && m.kind !== 'proposal' && m.kind !== m.sender ? pill(m.kind, `tag-kind-${escHtml(m.kind)}`) : '';
   const pinnedBadge = m.pinned ? '<span class="tag-pill tag-kind-pinned">pinned</span>' : '';
   const deliveryBadge = m.delivery_mode === 'queue' ? '<span class="tag-pill tag-delivery-queue" title="Queued for delivery after current turn">queued</span>' : '';
 

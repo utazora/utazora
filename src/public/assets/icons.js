@@ -74,8 +74,13 @@ const PATHS = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 };
 
-export const iconSvg = (name) =>
-  `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;
+/** One-colour logos, turned light on a dark page. */
+const INK_LOGOS = new Set(['ai-cursor', 'ai-opencode', 'ai-ollama']);
+
+/** `ai-…` is the real logo of an AI, kept as its own file. Everything else is drawn here in the text colour. */
+export const iconSvg = (name) => /^ai-[a-z]+$/.test(name)
+  ? `<svg class="icon ai-logo ${INK_LOGOS.has(name) ? 'is-ink' : ''}" viewBox="0 0 24 24" aria-hidden="true"><image href="/assets/${name}.svg" width="24" height="24"/></svg>`
+  : `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;
 
 export function hydrateIcons(root = document) {
   root.querySelectorAll('[data-icon]').forEach((el) => {
@@ -84,15 +89,16 @@ export function hydrateIcons(root = document) {
   });
 }
 
-/** The symbol each AI carries everywhere: chat, rings and Radar. */
+/** The logo or symbol each AI carries everywhere: chat, rings and Radar. */
 const EMBLEMS = new Map(Object.entries({
-  claude: 'sun', codex: 'terminal', antigravity: 'prism', gemini: 'prism', deepseek: 'wave',
+  claude: 'ai-claude', anthropic: 'ai-claude', codex: 'ai-codex', openai: 'ai-codex', gemini: 'ai-gemini', google: 'ai-gemini',
+  cursor: 'ai-cursor', opencode: 'ai-opencode', ollama: 'ai-ollama', antigravity: 'prism', agy: 'prism', deepseek: 'wave',
   qwen: 'cloud', 'qwen-cn': 'cloud', moonshot: 'moon', kimi: 'moon', 'kimi-cn': 'moon',
   zhipu: 'prism', glm: 'prism', 'glm-cn': 'prism', minimax: 'sparkles', 'minimax-cn': 'sparkles',
   doubao: 'cloud', 'doubao-intl': 'cloud', stepfun: 'wave', siliconflow: 'grid', 'siliconflow-cn': 'grid',
   xai: 'zap', grok: 'zap', 'meta-llama': 'sparkles', mistral: 'zap', vibe: 'zap',
   cohere: 'prism', openrouter: 'grid', groq: 'zap', together: 'users', fireworks: 'sparkles',
-  lmstudio: 'bot', ollama: 'bot', llamacpp: 'bot', openai: 'terminal',
+  lmstudio: 'bot', llamacpp: 'bot',
 }));
 
 export const emblemFor = (agent, provider = agent.metadata?.provider) =>

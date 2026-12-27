@@ -3,7 +3,14 @@
    Zero external dependencies · Obsidian Dark & Slate Light · Strict CSP safe
    ========================================================================== */
 
+@font-face {
+  font-family: Inter;
+  src: url("inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 :root {
+  --ink-logo: invert(.92);
   --bg-canvas: #0d0c10;
   --bg-rail: #121116;
   --bg-subtle: #141318;
@@ -44,7 +51,7 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 10px;
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --rail-w: 248px;
   --right-w: 296px;
@@ -66,6 +73,7 @@
   --text-primary: #16141a;
   --text-secondary: #4a443f;
   --text-muted: #665e56;
+  --ink-logo: none;
   --accent: #d2301f;
   --accent-text: #b32413;
   --accent-btn: #d2301f;
@@ -922,7 +930,8 @@ svg.icon {
   color: var(--text-primary);
   font-family: var(--font-mono);
 }
-.channel-btn.active, .md-task.is-done .md-check, .browser-tag-pill {
+.channel-btn.active { background: var(--bg-surface-hover); }
+.md-task.is-done .md-check, .browser-tag-pill {
   background: var(--accent-soft);
   border-color: var(--accent-border);
 }
@@ -1432,9 +1441,8 @@ svg.icon {
   outline: none;
   transition: border-color 140ms var(--ease);
 }
-.field-input:focus, .field-select:focus, .field-textarea:focus, .composer-box:focus {
-  border-color: var(--accent);
-}
+.field-input:focus, .field-select:focus, .field-textarea:focus { border-color: var(--accent); }
+.composer-box:focus { border-color: var(--text-muted); }
 .field-input.compact, .field-select.compact { padding: 4px 8px; font-size: 12px; }
 .field-textarea {
   padding: 7px 10px;
@@ -3057,8 +3065,7 @@ svg.icon {
 .thread-pending { color: var(--amber); flex-shrink: 0; }
 .thread-tools button, #threadSaveBtn { width: 34px; height: 34px; }
 .thread-tools [aria-pressed="true"], #threadSaveBtn[aria-pressed="true"],
-.answer-option.is-choice strong, .connect-cat-pill.active .connect-cat-count,
-.tag-kind-proposal {
+.answer-option.is-choice strong, .connect-cat-pill.active .connect-cat-count {
   color: var(--accent-text);
 }
 .thread-tools [aria-pressed="true"] svg, #threadSaveBtn[aria-pressed="true"] svg { fill: currentColor; }
@@ -3835,6 +3842,7 @@ svg.icon {
   stroke-dasharray: 3 3;
   opacity: 0.72;
 }
+.ai-logo.is-ink { filter: var(--ink-logo); }
 .radar-node-emblem { color: var(--agent-hue, var(--text-primary)); pointer-events: none; }
 .radar-node.node-offline .radar-node-emblem { color: var(--text-muted); }
 .radar-node-glyph {
@@ -5995,8 +6003,8 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
 .remote-audit-copy { flex: 1 1 240px; }
 .msg-own-app { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; color: var(--text-secondary); font-size: 12.5px; line-height: 1.5; }
 .msg-own-app strong { color: var(--text-primary); font-weight: 600; }
-.msg-own-app-btn { padding: 2px 0; border: 0; background: none; color: var(--accent-text); font-size: 12.5px; cursor: pointer; }
-.msg-own-app-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.msg-own-app-btn { padding: 2px 0; border: 0; background: none; color: var(--text-primary); font-size: 12.5px; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; }
+.msg-own-app-btn:hover { text-decoration-color: currentColor; }
 
 /* === v3.7.0: Browser Preview, Design Mode & Screenshot Annotator === */
 .browser-err-badge {

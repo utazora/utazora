@@ -1,10 +1,17 @@
 # Changelog
 
-All notable changes to Agent Hub are documented here.
+All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0.
 
 ## [Unreleased]
 
+### Changed
+- **Agent Hub is now Utazora**: New name, mark, colours and lettering in the app, on the website and in the installers. Your rooms, settings and connected apps stay as they are. The `agent-hub` command, the MCP server name, the `AGENT_HUB_*` settings and the data folder keep working, and `utazora` starts the same program.
+- **One app after the update**: The Windows installer removes the installed Agent Hub before it puts Utazora in place.
+
 ### Improved
+- **Call an AI and it answers**: Naming Claude, Codex or another AI starts it in the room, also when you connected it from its own app. It is left alone while it works in its own window, and you can still switch it off per AI.
+- **You see who heard you**: A mention shows a ring for each AI you called. It fills when that AI answers.
+- **Real logos**: Claude, Codex, Gemini, Cursor, OpenCode and Ollama show their own logo in the room, the message rings and Radar.
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.
 - **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.
 

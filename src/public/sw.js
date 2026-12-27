@@ -4,11 +4,12 @@
  *   - NEVER caches /api/*, /events, /mcp, /health, or any non-GET / credentialed dynamic response.
  *   - Uses network-first so server upgrades take effect immediately without sticky stale bundles.
  */
-const CACHE_NAME = 'ahub-shell-v5';
+const CACHE_NAME = 'ahub-shell-v6';
 const SHELL_ASSETS = [
   '/manifest.webmanifest',
   '/favicon.svg',
   '/assets/app.css',
+  '/assets/inter.woff2',
   '/assets/wordmark.svg',
   '/assets/you-call.svg',
   '/assets/coil.svg',
