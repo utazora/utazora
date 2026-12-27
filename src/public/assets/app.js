@@ -70,6 +70,8 @@ import { bindSwarmGraphEvents, renderSwarmGraph } from './graph.js';
 import { hydrateIcons, iconSvg } from './icons.js';
 import { createThreadLibrary } from './thread-library.js';
 import { bindGitChanges } from './git-changes.js';
+import { askText, fileRef } from './file-tools.js';
+import { createFileViewer } from './file-viewer.js';
 import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
 import { createKeyRegistry, formatKeyCombo } from './keys.js';
@@ -912,6 +914,7 @@ function syncActorSession() {
     renderedInbox = null;
     Object.assign(state, { needsYou: null, usageWindows: null, computerStatus: null, workspaceRepos: [], diffSelectedRepo: '', projectConfig: null });
     renderNeedsYouPill();
+    fileViewer?.close();
     closeBrowserDrawer();
     if ($('browserDrawer')) $('browserDrawer').hidden = true;
   }
@@ -1051,6 +1054,7 @@ async function selectWorkspace(nextWsId, { load = true } = {}) {
     renderNeedsYouDrawerUI();
     renderUsageTelemetry();
     for (const id of ['changesDialog', 'threadsDialog', 'compareReviewDialog']) $(id)?.close();
+    fileViewer?.close();
     closeThread();
   }
   Object.assign(state, {
@@ -2869,6 +2873,7 @@ function openRoomRoster({ expandAdd = false, expandOffline = false } = {}) {
   if (state.inspectedAgentId) closeKitchenInspector();
   if (state.diffOpen) closeDiffDrawer();
   if (state.browser.open) closeBrowserDrawer();
+  fileViewer.close({ keepFocus: true });
   setHidden('rosterMode', false);
   if (window.innerWidth <= 1120) openRightDrawer();
   else setDesktopRosterVisible(true);
@@ -2987,6 +2992,7 @@ function syncMessageWakeBar(seq) {
 
 /** Fills a ring under your message the moment that AI answers. */
 function syncCallRings() {
+  fileViewer?.syncAsked();
   const list = $('messageList');
   if (state.view !== 'chat' || !list) return;
   const human = state.publicConfig.defaultHuman || 'human';
@@ -4052,11 +4058,11 @@ function renderDiffChipsBar() {
   if (!bar) return;
   if (!state.diffChips.length) { patchHtml(bar, ''); return bar.classList.add('hidden'); }
   const chipsHtml = state.diffChips.map((chip) => {
-    const ref = `${chip.file}:L${chip.line}`;
+    const ref = fileRef(chip);
     const note = chip.comment ? `<span class="diff-chip-comment" title="${escHtml(chip.comment)}">${escHtml(chip.comment)}</span>` : '';
-    return `<span class="diff-chip"><button type="button" class="diff-chip-ref" data-open-file="${escHtml(ref)}" title="Open ${escHtml(ref)} in editor">${escHtml(ref)}</button>${note}<button type="button" class="diff-chip-remove" data-remove-diff-chip="${escHtml(chip.id)}" aria-label="Remove ${escHtml(ref)} review chip">&times;</button></span>`;
+    return `<span class="diff-chip"><button type="button" class="diff-chip-ref" data-open-file="${escHtml(ref)}" title="Open ${escHtml(ref)}">${escHtml(ref)}</button>${note}<button type="button" class="diff-chip-remove" data-remove-diff-chip="${escHtml(chip.id)}" aria-label="Remove ${escHtml(ref)}">&times;</button></span>`;
   }).join('');
-  patchHtml(bar, `<span class="diff-chips-head">Code comments</span><div class="diff-chips-list">${chipsHtml}</div>${state.diffChips.length > 1 ? '<button type="button" class="btn-secondary btn-xs" data-clear-diff-chips="1">Clear</button>' : ''}`);
+  patchHtml(bar, `<span class="diff-chips-head">${state.diffChips.every((c) => c.ask) ? 'About' : 'Code comments'}</span><div class="diff-chips-list">${chipsHtml}</div>${state.diffChips.length > 1 ? '<button type="button" class="btn-secondary btn-xs" data-clear-diff-chips="1">Clear</button>' : ''}`);
   bar.classList.remove('hidden');
 }
 
@@ -4068,6 +4074,18 @@ function attachDiffChip({ file, line, lineText = '', comment = '' } = {}) {
   showToast(`Added ${chip.file}:L${chip.line} to your message`, 'success', 2400);
 }
 
+/** Shows a file beside the chat. A teammate cannot read the files of the owner and gets the name. */
+const openFile = (spec, e = null, more = {}) => (e?.shiftKey || isTeammateSession() ? copyToClipboard(spec, `Copied ${spec}`) : fileViewer.open(spec, { more }));
+
+function askAboutFile(what, { cover = false } = {}) {
+  state.diffChips = state.diffChips.filter((c) => !c.ask || fileRef(c) !== fileRef(what));
+  state.diffChips.push({ ...what, id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, ask: true });
+  renderDiffChipsBar();
+  if (state.view !== 'chat') switchView('chat');
+  if (cover) closeMobileDrawers();
+  $('msgInput').focus();
+}
+
 async function openFileInEditor(fileSpec) {
   const raw = String(fileSpec || '').trim();
   if (!raw) return;
@@ -4077,8 +4095,8 @@ async function openFileInEditor(fileSpec) {
   try {
     const res = await postJson('/api/open-file', { file, path: file, ...(line ? { line } : {}), workspace_id: state.workspaceId || 'default' });
     showToast(`Opened ${file}${line ? `:${line}` : ''}${res?.editor ? ` in ${res.editor}` : ''}`, 'success', 2200);
-  } catch {
-    await copyToClipboard(raw, `Copied ${raw}`);
+  } catch (err) {
+    await copyToClipboard(raw, `${err.status === 404 && err.data?.available_editors ? 'No editor found here. ' : ''}Copied ${raw}`);
   }
 }
 
@@ -4169,7 +4187,7 @@ const isCompareThreadWide = () => Boolean(state.threadData && getCompareTargets(
 function applyRightPanelWidth({ expand = false, customWidth = null } = {}) {
   const shell = $('appShell');
   if (!shell) return;
-  const isWide = Boolean(expand || state.diffOpen || isCompareThreadWide());
+  const isWide = Boolean(expand || state.diffOpen || fileViewer?.isOpen() || isCompareThreadWide());
   shell.classList.toggle('right-is-wide', isWide);
   if (window.innerWidth <= 1120) return document.documentElement.style.removeProperty('--right-w');
   const maxAllowed = Math.max(360, Math.min(820, window.innerWidth - ($('leftSidebar')?.offsetWidth || 0) - 420));
@@ -4202,7 +4220,7 @@ function initRightPanelSplitter() {
     document.body.classList.remove('is-resizing-panel');
     try { handle.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
     const w = $('rightPanel')?.getBoundingClientRect().width;
-    if (w && !state.diffOpen && !isCompareThreadWide()) state.rightPanelWidth = saveRightPanelWidth(window.localStorage, w);
+    if (w && !state.diffOpen && !fileViewer.isOpen() && !isCompareThreadWide()) state.rightPanelWidth = saveRightPanelWidth(window.localStorage, w);
   };
   on(handle, 'pointerup', endDrag);
   on(handle, 'pointercancel', endDrag);
@@ -4617,7 +4635,7 @@ function bindDiffContainerEvents(container) {
       ['[data-diff-view]', (b) => { state.diffViewMode = b.dataset.diffView; renderDiffDrawerUI(); }],
       ['[data-diff-select-file]', (b) => { state.diffSelectedFile = b.dataset.diffSelectFile; return refreshDiffDrawer(); }],
       ['[data-diff-refresh]', () => refreshDiffDrawer({ loadAux: true })],
-      ['[data-open-file]', (b) => openFileInEditor(b.dataset.openFile)],
+      ['[data-open-file]', (b, e) => openFile(b.dataset.openFile, e, { repo: state.diffSelectedRepo })],
       ['[data-diff-stage]', (b) => gitAction('stage', { files: [b.dataset.diffStage] })],
       ['[data-diff-stage-all]', () => gitAction('stage', { files: [] })],
       ['[data-diff-unstage]', (b) => gitAction('unstage', { files: [b.dataset.diffUnstage] })],
@@ -7198,6 +7216,7 @@ function connectSSE() {
       playCue('alert');
       sendDesktopNotification('run_error', data, () => { if (data.message_seq) { switchView('chat'); jumpToMessage(Number(data.message_seq)); } });
     } else if (data?.status === 'done') playCue('done');
+    fileViewer.refresh();
     flushSseBurstPaintNow();
     loadUsageData().catch(() => {});
     refreshInboxSoon();
@@ -7519,10 +7538,11 @@ async function sendCurrentMessage() {
   }
 
   const typedFiles = $('filesInput').value.split(',').map((s) => s.trim()).filter(Boolean);
-  const files = [...new Set([...typedFiles, ...chips.map((c) => `${c.file}:L${c.line}`)])];
-  let body = rawBody;
-  if (chips.length) {
-    const block = `**Review comments:**\n${chips.map((c) => {
+  const files = [...new Set([...typedFiles, ...chips.map(fileRef)])];
+  const asks = chips.filter((c) => c.ask), comments = chips.filter((c) => !c.ask);
+  let body = [rawBody, askText(asks)].filter(Boolean).join('\n\n');
+  if (comments.length) {
+    const block = `**Review comments:**\n${comments.map((c) => {
       const ref = `\`${c.file}:L${c.line}\``;
       return c.comment ? `- ${ref}: ${c.comment}` : c.lineText ? `- ${ref}: \`${c.lineText.slice(0, 120)}\`` : `- ${ref}`;
     }).join('\n')}`;
@@ -9925,7 +9945,7 @@ function bindSettingsDialog() {
 
 // ---------------- Event Wiring ----------------
 
-let showGitChanges;
+let showGitChanges, fileViewer;
 
 function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () => 0, copyMsg = (seq) => copyMessageBySeq(seq) } = {}) {
   return {
@@ -9946,7 +9966,7 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-reveal-blind]': (b) => revealBlindRound(b.dataset.revealBlind, b),
     '[data-crosscheck-blind]': (b) => prefillBlindCrosscheck(b.dataset.crosscheckBlind, b.dataset.crosscheckTargets || ''),
     '[data-pick-compare-winner]': (b) => handlePickCompareWinner(b.dataset.pickCompareWinner, Number(b.dataset.compareRoot || getRootSeq() || 0)),
-    '[data-open-file]': (b, e) => e.shiftKey ? copyToClipboard(b.dataset.openFile, `Copied ${b.dataset.openFile}`) : openFileInEditor(b.dataset.openFile),
+    '[data-open-file]': (b, e) => openFile(b.dataset.openFile, e),
     '[data-download-attachment]': (b) => downloadAttachment(b.dataset.downloadAttachment, b.dataset.downloadName || 'attachment'),
     '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
     '[data-react-seq]': (b) => withToast(async () => {
@@ -9962,7 +9982,21 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
 
 function bindEvents() {
   setUnauthorizedHandler(showAuthDialog);
-  showGitChanges = bindGitChanges({ workspace: currentWorkspace, isOwner: () => !isTeammateSession(), merge: mergeWorktree });
+  showGitChanges = bindGitChanges({ workspace: currentWorkspace, isOwner: () => !isTeammateSession(), merge: mergeWorktree, openFile: (file, worktree) => openFile(file, null, { worktree }) });
+  fileViewer = createFileViewer({
+    root: $('fileMode'), panel: $('rightPanel'), shell: $('appShell'), isOwner: () => !isTeammateSession(), sameComputer: () => Boolean(state.publicConfig.thisComputer),
+    scope: () => ({ workspace_id: state.workspaceId, channel: composerChannel() }), openEditor: openFileInEditor, ask: askAboutFile, jump: jumpToMessageInChannel,
+    named: () => [...$('messageList').querySelectorAll('[data-open-file]')].map((b) => b.dataset.openFile).reverse(),
+    room: () => ({ ...messageRenderState(), me: [state.publicConfig.defaultHuman || 'human', state.currentSender] }),
+    onSaved: () => { if (state.uiMode !== 'simple') loadGitStatus(); },
+    onToggle: (open, under) => {
+      $('filesBtn').classList.toggle('active-toggle', open);
+      if (open && state.browser.open) closeBrowserDrawer();
+      applyRightPanelWidth();
+      if (window.innerWidth <= 1120) { if (open || under) openRightDrawer(); else closeMobileDrawers(); }
+    },
+  });
+  onClick('filesBtn', () => { closeMobileOverflowMenu(); fileViewer.toggle(); });
   onClick('changesBtn', () => { closeMobileOverflowMenu(); showGitChanges(); });
   threadLibrary = createThreadLibrary({
     workspace: currentWorkspace, isOwner: () => !isTeammateSession(), roomName: channelLabel,
@@ -10242,7 +10276,7 @@ function bindEvents() {
 
   onClick('rosterToggleBtn', () => {
     closeMobileOverflowMenu();
-    if (window.innerWidth <= 1120 || state.threadData || state.diffOpen || state.inspectedAgentId || state.browser.open) openRoomRoster();
+    if (window.innerWidth <= 1120 || state.threadData || state.diffOpen || state.inspectedAgentId || state.browser.open || fileViewer.isOpen()) openRoomRoster();
     else setDesktopRosterVisible($('appShell').classList.contains('roster-collapsed'));
   });
   onClick('closeRosterBtn', () => {
@@ -10301,7 +10335,7 @@ function bindEvents() {
 
   setDiffCommentHandler(attachDiffChip);
   delegate('diffChipsBar', {
-    '[data-open-file]': (b) => openFileInEditor(b.dataset.openFile),
+    '[data-open-file]': (b, e) => openFile(b.dataset.openFile, e),
     '[data-remove-diff-chip]': (b) => { state.diffChips = state.diffChips.filter((c) => c.id !== b.dataset.removeDiffChip); renderDiffChipsBar(); },
     '[data-clear-diff-chips]': () => { state.diffChips = []; renderDiffChipsBar(); },
   });
@@ -10700,7 +10734,7 @@ function bindEvents() {
 
   // Agent Kitchen Inspector Drawer
   delegate('kitchenBody', {
-    '[data-open-file]': (b, e) => e.shiftKey ? copyToClipboard(b.dataset.openFile, `Copied ${b.dataset.openFile}`) : openFileInEditor(b.dataset.openFile),
+    '[data-open-file]': (b, e) => openFile(b.dataset.openFile, e),
     '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, 'Copied'),
     '[data-insert-mention]': (b) => { switchView('chat'); appendParticipantMention(b.dataset.insertMention); },
     '[data-config-agent]': (b) => openAgentsModal(b.dataset.configAgent),
@@ -11545,6 +11579,7 @@ function bindEvents() {
   const keyRegistry = createKeyRegistry([
     { id: 'settings', combo: 'mod+,', label: 'Settings', category: 'Tools', allowInInput: true, when: () => !isTeammateSession(), run: () => $('settingsDialog').open ? $('settingsDialog').close() : openSettingsDialog('general') },
     { id: 'palette', combo: 'mod+k', label: 'Command palette', category: 'Navigation', allowInInput: true, run: () => $('paletteDialog').open ? $('paletteDialog').close() : openPalette() },
+    { id: 'files', combo: 'mod+p', label: 'Files', category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => fileViewer.toggle() },
     { id: 'find-in-thread', combo: 'mod+shift+f', label: 'Find in this room', category: 'Navigation', allowInInput: true, when: noOpenDialog, run: () => openFindInThread() },
     { id: 'diff-drawer', combo: 'mod+shift+d', label: 'Git Diff', category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => state.uiMode === 'simple' ? showGitChanges() : (state.diffOpen ? closeDiffDrawer() : openDiffDrawer()) },
     { id: 'terminal-drawer', combo: ['mod+j', 'ctrl+`'], label: 'Terminal', category: 'Tools', allowInInput: true, when: ownerFull, run: () => toggleTerminalDrawer() },

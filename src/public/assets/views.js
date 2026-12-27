@@ -1237,9 +1237,10 @@ export function renderMessageHtml(
         (m.reply_preview?.preview ? `<span class="reply-quote-text">${escHtml(previewText(m.reply_preview.preview))}</span>` : ''),
       )
     : '';
-  const filesHtml = !isBlindSealedReply && (m.files || []).length
-    ? `<div class="msg-files">${m.files.map((f) =>
-        btn('file-chip', `data-open-file="${escHtml(f)}" data-copy-text="${escHtml(f)}" title="Click to open in editor or copy path"`, `${iconSvg('file')}<span>${escHtml(f)}</span>`),
+  const files = (m.files || []).filter((f) => !String(m.body || '').includes(` title=${f}\n`)); // that one stands over its lines already
+  const filesHtml = !isBlindSealedReply && files.length
+    ? `<div class="msg-files">${files.map((f) =>
+        btn('file-chip', `data-open-file="${escHtml(f)}" data-copy-text="${escHtml(f)}" title="Open ${escHtml(f)}"`, `${iconSvg('file')}<span>${escHtml(f)}</span>`),
       ).join('')}</div>`
     : '';
   const attachments = !isBlindSealedReply && Array.isArray(m.meta?.attachments) ? m.meta.attachments : [];

@@ -10,11 +10,11 @@ const SECRET_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----|(?:(?:\s|\\[nrt])*(?:Proc-Type|DEK-Info):[^\n"\\]*)*(?:(?:(?:\s|\\[nrt])*[\w+/=]{16,})+(?:(?:\s|\\[nrt])+[\w+/=]+)?)?)/,
 ];
 
-/** Replace secret-shaped substrings (API keys, tokens, private keys) before text is stored or broadcast. */
-export function redactSecrets(text) {
+/** Replace secret-shaped substrings (API keys, tokens, private keys) before text is stored or broadcast. `keepLines` leaves the line numbers as they are. */
+export function redactSecrets(text, { keepLines = false } = {}) {
   let out = String(text ?? '');
   for (const re of SECRET_PATTERNS) {
-    out = out.replace(new RegExp(re.source, 'g'), (m) => `[redacted ${m.slice(0, 4)}…]`);
+    out = out.replace(new RegExp(re.source, 'g'), (m) => `[redacted ${m.slice(0, 4)}…]${keepLines ? '\n'.repeat(m.split('\n').length - 1) : ''}`);
   }
   return out;
 }

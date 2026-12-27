@@ -8,6 +8,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import { URL, fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { buildAgentCard, buildAgentsDirectory, handleA2aRpc, handleA2aStream } from './a2a.mjs';
 import {
@@ -35,6 +36,7 @@ import {
   listCheckpoints, listGitHubIssues, listGitHubPrs, parsePorcelainV2Z, pullBranch,
   pushBranch, resolveGitRoot, rewindToCheckpoint, stageFiles, unstageFiles,
 } from './git.mjs';
+import { findInFile, guessFile, listFolder, openRaw, readProjectFile, saveProjectFile, searchFiles } from './files.mjs';
 import { MAX_SCREENSHOTS, MAX_SCREENSHOT_BYTES, MAX_GALLERY_BYTES } from './public/assets/chat-images.js';
 import { escHtml } from './public/assets/escape.js';
 import { previewText } from './public/assets/markdown.js';
@@ -3295,7 +3297,54 @@ function createOwnedHubServer(options, config, roomLock) {
     }
   }
 
-  // ---------------- Owner-Gated Prefix Route Dispatchers (/api/git, /api/terminal, /api/browser) ----------------
+  // ---------------- Owner-Gated Prefix Route Dispatchers (/api/files, /api/git, /api/terminal, /api/browser) ----------------
+  // Files of the room's project. Every path goes through `locate` in files.mjs.
+  async function handleFileRoutes(c) {
+    c.requireOwner(ownerApi('Reading project files'));
+    const { sp, method, pathname } = c;
+    const body = method === 'POST' ? await readJsonBody(c.req) : null;
+    const ask = (key) => String((body ? body[key] : sp.get(key)) ?? '');
+    const env = options.runnerEnv || process.env;
+    const target = await resolveTargetCwd({ channel: ask('channel'), workspace_id: ask('workspace_id'), repo: ask('repo') });
+    const wtId = ask('worktree');
+    const tree = wtId ? ((await listWorktrees(resolveWorktreeRepoRoot(target.workspaceId), worktreeOpts())).worktrees || []).find((w) => w.id === wtId) : null;
+    if (wtId && !tree) throw new HttpError(404, 'This worktree is no longer there.');
+    const where = {
+      folders: [tree?.path || target.cwd, ...db.listWorkspaces({ includeArchived: false }).map((w) => w.cwd).filter(Boolean)],
+      home: options.setupHomeDir || os.homedir(), dataDir: config.dataDir,
+    };
+    const file = ask('path');
+    if (method === 'POST') {
+      if (pathname !== '/api/files/save') return UNHANDLED;
+      const readOnly = (abs) => config.runners.protectedFolders.some((dir) => isInsideDir(abs, dir));
+      const saved = await saveProjectFile(file, where, { text: body.text, version: body.version, readOnly });
+      return saved.conflict ? c.json(409, saved) : saved;
+    }
+    if (method !== 'GET') return UNHANDLED;
+    if (pathname === '/api/files/list') return listFolder(file, where, { env });
+    if (pathname === '/api/files/search') return searchFiles(ask('q'), where, { env });
+    if (pathname === '/api/files/find') return findInFile(file, where, ask('q'));
+    if (pathname === '/api/files/read') {
+      try {
+        const read = await readProjectFile(file, where, { line: ask('line'), known: ask('known') });
+        if (!(read.text?.length > 16_384) || !acceptsGzip(c.req)) return read;
+        const zipped = await promisify(zlib.gzip)(JSON.stringify(read));
+        c.res.writeHead(200, { ...BASE_SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', 'Content-Length': zipped.length, 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' });
+        return void c.res.end(zipped);
+      } catch (err) {
+        if (err.status !== 404) throw err;
+        return c.json(404, { error: err.message, ...(await guessFile(file, where, { env })) });
+      }
+    }
+    if (pathname !== '/api/files/raw') return UNHANDLED;
+    const { headers, stream } = await openRaw(file, where);
+    c.res.writeHead(200, { ...BASE_SECURITY_HEADERS, ...headers });
+    if (!stream) return void c.res.end();
+    c.res.once('close', () => stream.destroy());
+    stream.once('error', () => c.res.destroy());
+    stream.pipe(c.res);
+  }
+
   async function handleGitRoutes(c) {
     c.requireOwner(ownerApi('Git inspector and write operations'));
     const { req, sp, pathname, method, actor } = c;
@@ -6052,6 +6101,7 @@ function createOwnedHubServer(options, config, roomLock) {
   ];
 
   const prefixDispatchers = [
+    ['/api/files/', handleFileRoutes],
     ['/api/git/', handleGitRoutes],
     ['/api/terminal/', handleTerminalRoutes],
     ['/api/browser/', handleBrowserRoutes],

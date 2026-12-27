@@ -20,15 +20,15 @@ const FILE_ENDINGS = new Set(`astro avif bat bmp c cc cfg cjs clj cmd conf confi
 const NOT_ALONE = new Set('config db env lock log map properties r zip'.split(' '));
 const PRODUCT_JS = /^(?:node|next|nuxt|vue|react|three|d3|express|chart|ember|backbone|alpine|solid|p5|deno|bun)$/i;
 const OBJECT_JSON = /^(?:res|resp|response|req|request|r|this|body|JSON|ctx|c)$/;
-const FILE_SHAPE = /^((?:[A-Za-z]:[\\/]|~[\\/]|[\\/])?(?:[^\\/:*?"<>|\s]+[\\/])*[^\\/:*?"<>|\s]*\.([A-Za-z][A-Za-z0-9]{0,11}))(?::(\d{1,7})(?:[:-]\d{1,7})?|(?::|#)L(\d{1,7})(?:-L?\d{1,7})?)?$/;
+const FILE_SHAPE = /^((?:[A-Za-z]:[\\/]|~[\\/]|[\\/])?(?:[^\\/:*?"<>|\s]+[\\/])*[^\\/:*?"<>|\s]*\.([A-Za-z][A-Za-z0-9]{0,11}))(?::(\d{1,7}(?:-\d{1,7})?)(?::\d{1,7})?|(?::|#)L(\d{1,7}(?:-L?\d{1,7})?))?$/;
 const SITE_START = /^[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|ai|app|co|me|gg|edu|gov|uk|de|cn|jp)[\\/]/i;
 
-/** Reads "src/app.js:42" as { path, line }, or null. In running text a file needs a folder or a line number to be sure. */
+/** Reads "src/app.js:42" or "src/app.js:42-48" as { path, line }, or null. In running text a file needs a folder or a line number to be sure. */
 function readFile(text, inCode) {
   if (text.length > 300 || !text.includes('.')) return null;
   const m = FILE_SHAPE.exec(text);
   if (!m || !FILE_ENDINGS.has(m[2].toLowerCase())) return null;
-  const path = m[1], line = m[3] || m[4] || '';
+  const path = m[1], line = (m[3] || m[4] || '').replace('L', '');
   if (!/[\\/]/.test(path)) {
     const stem = path.slice(0, -m[2].length - 1);
     if (!line && (!inCode || (stem && NOT_ALONE.has(m[2])) || (m[2] === 'js' && PRODUCT_JS.test(stem)) || (m[2] === 'json' && OBJECT_JSON.test(stem)))) return null;
@@ -42,9 +42,9 @@ function shortPath(text) {
   return `…/${two.length <= 48 ? two : parts.at(-1)}`;
 }
 
-function fileChip({ path, line }, label) {
+function fileChip({ path, line }, label, cls = 'md-file') {
   const spec = escHtml(line ? `${path}:${line}` : path);
-  return `<button type="button" class="md-file" data-open-file="${spec}" title="Open ${spec} in your editor">${iconSvg('file')}<span>${escHtml(label)}</span></button>`;
+  return `<button type="button" class="${cls}" data-open-file="${spec}" title="Open ${spec}">${iconSvg('file')}<span>${escHtml(label)}</span></button>`;
 }
 
 const anchor = (href, html) => `<a href="${escHtml(href)}" target="_blank" rel="noopener noreferrer">${html}</a>`;
@@ -323,7 +323,7 @@ function inlineHtml(nodes, ctx, inLink = false) {
       } else out += inlineHtml(n.inner, ctx, true);
     } else if (n.type === 'image') {
       const { href, file } = n.target;
-      out += inLink ? escHtml(n.alt || 'Image') : href && /^http/i.test(href) ? imageHtml(href, n.alt) : file ? fileChip(file, shortPath(n.alt || file.path)) : escHtml(n.alt || 'Image');
+      out += inLink ? escHtml(n.alt || 'Image') : href && /^http/i.test(href) ? imageHtml(href, n.alt) : file ? fileChip(file, shortPath(n.alt || file.path), 'md-file is-picture') : escHtml(n.alt || 'Image');
     } else out += escHtml(n.raw);
   }
   return out;

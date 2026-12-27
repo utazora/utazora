@@ -424,7 +424,7 @@ export function renderDiffDrawer({
       <div class="diff-branch-row">
         ${repoSwitcherHtml}${branchSelectHtml}${syncMeta ? `<span class="tag-pill mono-meta">${escHtml(syncMeta)}</span>` : ''}${formatCiPill(prStatus)}<span class="flex-1"></span>
         ${isGithubTab ? prBtnHtml : ''}${btn('ghost-icon-btn', iconSvg('refresh'), 'data-diff-refresh="1" title="Refresh git status, diff &amp; GitHub" aria-label="Refresh diff"')}
-        ${!isGithubTab && activeFilePath ? btn('btn-secondary btn-xs', `${iconSvg('externalLink')}<span>Editor</span>`, `data-open-file="${escHtml(activeFilePath)}" title="Open ${escHtml(activeFilePath)} in external editor"`) : ''}
+        ${!isGithubTab && activeFilePath ? btn('btn-secondary btn-xs', `${iconSvg('file')}<span>Open file</span>`, `data-open-file="${escHtml(activeFilePath)}" title="Open ${escHtml(activeFilePath)}"`) : ''}
       </div>
       <div class="diff-scope-row"><div class="diff-scope-tabs" role="tablist" aria-label="Diff scope">${scopeTabsHtml}</div>${modeToggleHtml}</div>
       ${projectScriptsHtml}${checkpointPickerHtml}${isGithubTab ? prFormHtml : ''}${error ? `<div class="form-error" role="alert">${escHtml(error)}</div>` : ''}
