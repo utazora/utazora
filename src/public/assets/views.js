@@ -1,3 +1,4 @@
+import { tn } from './i18n.js';
 import { contextReading } from './context-usage.js';
 import { highlightDiff } from './highlight.js';
 import { emblemFor, iconSvg } from './icons.js';
@@ -21,7 +22,7 @@ import {
 } from './ux.js';
 
 // Shared local micro-helpers (strict CSP: zero inline styles or event handlers).
-export const plural = (n, s, p = `${s}s`) => `${n} ${n === 1 ? s : p}`;
+export const plural = (n, s, p = `${s}s`) => tn(n, `{n} ${s}`, `{n} ${p}`);
 const toSet = (v) => (v instanceof Set ? v : new Set(Array.isArray(v) ? v : []));
 const firstArray = (...vals) => vals.find(Array.isArray) || [];
 const cleanHandle = (raw, fallback = 'claude') =>
