@@ -8326,7 +8326,7 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
 
 /* === Pull requests: the window, the ring of checks, and the line below a message === */
 #pullsDialog { max-width: min(1080px, 95vw); }
-#pullsDialog .modal-card { gap: 16px; height: min(760px, 92dvh); background: var(--bg-rail); overflow: hidden; }
+#pullsDialog .modal-card { gap: 16px; height: min(760px, 92dvh); background: var(--bg-elevated); overflow: hidden; }
 #pullsDialog .modal-head { align-items: center; justify-content: start; }
 #pullsTabs { margin-right: auto; }
 #pullsBack { display: none; }
@@ -8434,3 +8434,24 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
   .pull-merge .field-select { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .just-merged :is(.ring-sun, .ring-arc) { animation: none; } }
+
+/* === The first window: the painting beside your AIs === */
+.onboarding-modal { width: min(920px, calc(100vw - 32px)); max-width: none; }
+.onboarding-card { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 32px; min-height: min(520px, 88vh); padding: 0; overflow: hidden; }
+.onboarding-art { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 22px; background: var(--bg-canvas); border-right: 1px solid var(--border); }
+.onboarding-art .room-painting { width: min(290px, 100%); }
+.onboarding-art .mission-title { width: 240px; height: 24px; margin-top: 18px; }
+.onboarding-card > .modal-head { grid-column: 2; padding: 26px 26px 0 0; }
+.onboarding-card > .onboarding-body { grid-column: 2; min-height: 0; padding: 0 26px 26px 0; overflow-y: auto; }
+.onboarding-card .onboarding-step { padding: 0; border: none; background: transparent; }
+.onboarding-card .onboarding-lock-row { padding-inline: 0; border: none; background: transparent; }
+@media (max-width: 780px) {
+  .onboarding-modal { width: calc(100vw - 20px); }
+  .onboarding-card { display: flex; min-height: 0; overflow-y: auto; }
+  .onboarding-art { flex: none; padding: 16px 16px 14px; border-right: none; border-bottom: 1px solid var(--border); }
+  .onboarding-art .room-painting { width: 128px; }
+  .onboarding-card .onboarding-footer { flex-direction: column-reverse; }
+  .onboarding-art .mission-title { width: 190px; height: 20px; margin-top: 10px; }
+  .onboarding-card > .modal-head { padding: 0 16px; }
+  .onboarding-card > .onboarding-body { flex: none; padding: 0 16px 16px; overflow: visible; }
+}
