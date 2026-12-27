@@ -47,7 +47,10 @@ npx github:ichikuruma22-star/agent-hub start --open
 | Get a second opinion | Send one question to two AIs and read both answers [with the names hidden](./docs/screenshots/answer-review.png). |
 | Have one AI check another | Mention both. They read each other's messages and can call each other. |
 | Stay in charge | Let an AI ask before it opens a pull request. Approve it, ask for changes or say no. |
-| See what changed | [Read the diff](./docs/screenshots/diff-drawer.png) beside the chat, comment on a line, or go back to a checkpoint. |
+| See what changed | Open any file or [the diff](./docs/screenshots/diff-drawer.png) beside the chat, comment on a line, or go back to a checkpoint. |
+| Finish a pull request | Read its checks and comments in the room, hand a failed check to an AI, then merge it yourself. GitHub and GitLab. |
+| Carry on with old work | Find what you started in Claude Code or Codex and continue it here, together with the others. |
+| Not lose a night to a limit | See what is left of your Claude and Codex plan. The work goes on by itself after the reset. |
 | Keep them out of each other's way | Each AI [takes the files it works on](./docs/screenshots/scopes-kanban.png), or gets [its own copy of the project](./docs/CLIENTS.md#ports-and-containers-in-worktrees). |
 | Know who is doing what | [Radar](./docs/screenshots/swarm-radar.png) draws every call between you and your AIs. |
 | Find it again | [Search every thread](./docs/screenshots/threads.png), save the ones you need and [export a room](./docs/CHANNEL-TRANSCRIPTS.md). |

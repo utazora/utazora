@@ -52,24 +52,29 @@
         <div class="match">
           <h3>Split a task</h3>
           <p><b>Orca</b>A <a href="https://orca.dev/docs/cli/orchestration">coordinator</a> dispatches tasks to workers and receives their messages in an inbox. Each worker can have its own Git worktree.</p>
-          <p><b>Utazora</b>Keep your editor and terminals open. Ask Claude Code and Codex to take different parts of the job in a shared room. Give them separate worktrees or have them claim files.</p>
+          <p><b>Utazora</b>Ask Claude Code and Codex to take different parts of the job in one room. They read each other’s messages. Give each its own worktree, or let them claim files.</p>
         </div>
         <div class="match">
           <h3>See the code</h3>
           <p><b>Orca</b>Put terminals and diffs side by side. <a href="https://orca.dev/docs/recipes/review-ai-diff">Leave feedback on individual lines</a> and send it to the agent.</p>
-          <p><b>Utazora</b>Choose <a href="screenshots/git-changes.png">More → Git changes</a> in the workspace. Pick a branch and a changed file without leaving the conversation. Use Full mode for inline review.</p>
+          <p><b>Utazora</b>Click a file name in a reply and the file opens beside the chat. <a href="screenshots/git-changes.png">Git changes</a> shows the diff of each branch. Comment on a line and the note goes to the AI you pick.</p>
+        </div>
+        <div class="match">
+          <h3>Finish a pull request</h3>
+          <p><b>Orca</b><a href="https://orca.dev/docs/review/github">Approve, ask for changes and merge</a> GitHub pull requests in the app, stacked ones included. GitLab works too, and it shows the state of requests on Bitbucket, Azure DevOps and Gitea.</p>
+          <p><b>Utazora</b>Read the checks and comments in the room and hand a failed check to an AI. You approve and merge, now or once the checks pass. GitHub and GitLab.</p>
         </div>
         <div class="match">
           <h3>Choose an approach</h3>
           <p><b>Orca</b><a href="https://orca.dev/docs/recipes/parallel-agents">Run alternatives</a> in isolated worktrees and compare the implementations.</p>
-          <p><b>Utazora</b>Before anyone edits files, ask for independent plans with <code>/blind</code>. Read the answers with the names hidden. Choosing a plan stays private until you post.</p>
+          <p><b>Utazora</b>Before anyone edits a file, ask two AIs for a plan with <code>/blind</code>. Read both with the names hidden, then say which one goes ahead.</p>
         </div>
         <div class="match">
           <h3>Work from a phone</h3>
           <p><b>Orca</b>Pair the mobile app to get a notification when a worker needs you, read the conversation and reply.</p>
-          <p><b>Utazora</b>Start a 1-click Quick HTTPS Tunnel or Tailscale URL, scan a single-use 3-minute QR code to sign in, and enable encrypted Web Push alerts for approvals, proposals and failed runs. See the <a href="https://github.com/ichikuruma22-star/agent-hub/blob/main/docs/MOBILE.md">mobile guide</a>.</p>
+          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser, with alerts when an AI needs you. No account. Away from home it uses Tailscale or a Cloudflare tunnel. See the <a href="https://github.com/ichikuruma22-star/agent-hub/blob/main/docs/MOBILE.md">phone guide</a>.</p>
         </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Orca for an integrated editor, terminal panes and a coordinator inbox. Try Utazora if you already like your editor and want several tools to share a discussion.</p>
+        <p class="takeaway"><span aria-hidden="true">→</span>Choose Orca for a full code editor, remote machines and an app from the phone stores. Choose Utazora when several AIs should talk in one room, also the ones that live in their own app, like Cursor or ChatGPT.</p>
       </article>
 
       <article id="t3code" data-title="T3 Code" data-stars="113,770" aria-label="Utazora and T3 Code">
@@ -78,24 +83,24 @@
         <div class="match">
           <h3>Pick up a conversation</h3>
           <p><b>T3 Code</b>Switch providers inside a thread. A <a href="https://t3.codes/docs/portable-handoffs">portable handoff</a> carries a selection of the conversation when the next provider can’t resume it directly.</p>
-          <p><b>Utazora</b>Find the task in <a href="screenshots/threads.png">Threads</a>. Preview the goal, recent replies and optional file claims. Send that brief to a managed agent or copy it into another app.</p>
+          <p><b>Utazora</b>Every AI in the room reads the same conversation, so you just call the next one. <a href="screenshots/threads.png">Threads</a> also finds what you started in Claude Code or Codex and carries it on.</p>
         </div>
         <div class="match">
           <h3>Ask for a second opinion</h3>
           <p><b>T3 Code</b>Run different agents as subagents in one thread. <a href="https://t3.codes/">T3 Code shows the conversation</a> in one place.</p>
-          <p><b>Utazora</b>Ask two connected tools with <code>/blind</code>. Replies stay sealed until everyone submits or you reveal them. Then <a href="./#answers">compare without names</a> and decide what to send.</p>
+          <p><b>Utazora</b>Ask two AIs with <code>/blind</code>. Their answers stay sealed until both are in. Then you <a href="./#answers">compare them without names</a>.</p>
         </div>
         <div class="match">
           <h3>Review a change</h3>
-          <p><b>T3 Code</b>Use a separate worktree per thread. Review the diff and create a pull request from the same interface.</p>
-          <p><b>Utazora</b>Use a separate worktree or claim specific files. Select failed checks and unresolved comments to send to an agent as a reviewed brief.</p>
+          <p><b>T3 Code</b>Each thread can have its own worktree. Review the diff, then <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/source-control.md">open, review and merge the pull request</a> in the app.</p>
+          <p><b>Utazora</b>Read the diff, checks and comments in the room, hand a failed check to one AI and let a second one check its work. Only you can approve and merge. GitHub and GitLab.</p>
         </div>
         <div class="match">
           <h3>Leave your desk</h3>
           <p><b>T3 Code</b>Use the iOS or Android app to approve a step. T3 Connect is one of the <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md">remote access options</a>.</p>
-          <p><b>Utazora</b>Scan a single-use 3-minute sign-in QR over Tailscale or a 1-click Quick HTTPS Tunnel, enable encrypted browser/PWA push alerts for approvals and replies, and approve from your phone. See the <a href="https://github.com/ichikuruma22-star/agent-hub/blob/main/docs/MOBILE.md">mobile guide</a>.</p>
+          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser. You get an alert when an AI needs you, and approve there. No account. See the <a href="https://github.com/ichikuruma22-star/agent-hub/blob/main/docs/MOBILE.md">phone guide</a>.</p>
         </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose T3 Code for a dedicated thread-based desktop and mobile client. Try Utazora to keep your own coding apps connected in one room with blind comparisons and encrypted phone push.</p>
+        <p class="takeaway"><span aria-hidden="true">→</span>Choose T3 Code for one thread per task and an app from the phone stores. Choose Utazora when your AIs should read and answer each other in one room, with local models too.</p>
       </article>
 
       <article id="ruflo" data-title="Ruflo" data-stars="85,390" aria-label="Utazora and Ruflo">
