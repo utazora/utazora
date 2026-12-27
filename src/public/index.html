@@ -307,6 +307,10 @@
                 <span data-icon="externalLink"></span>
                 <span>Pop out room</span>
               </button>
+              <button type="button" id="pullsBtn" data-owner-only="1" class="mobile-overflow-item" role="menuitem">
+                <span data-icon="pullRequest"></span>
+                <span>Pull requests</span>
+              </button>
               <button type="button" id="changesBtn" data-owner-only="1" class="mobile-overflow-item" role="menuitem">
                 <span data-icon="gitDiff"></span>
                 <span>Git changes</span>
@@ -1926,6 +1930,25 @@
           <select class="field-select" aria-label="Changed file" id="changesFile" hidden></select>
           <div id="changesPreview"></div>
         </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="pullsDialog" class="modal-dialog" aria-labelledby="pullsHeading">
+    <div class="modal-card">
+      <div class="modal-head">
+        <button type="button" id="pullsBack" class="ghost-icon-btn" aria-label="Back to the list"><span data-icon="chevronLeft"></span></button>
+        <h2 id="pullsHeading" class="sr-only">Pull Requests</h2>
+        <div id="pullsTabs" class="segmented-toggle" role="group" aria-label="Show">
+          <button type="button" class="segmented-btn active" data-pulls-tab="pulls" aria-pressed="true">Pull requests</button>
+          <button type="button" class="segmented-btn" data-pulls-tab="issues" aria-pressed="false">Issues</button>
+        </div>
+        <button type="button" id="pullsRefresh" class="ghost-icon-btn" aria-label="Read again"><span data-icon="refresh"></span></button>
+        <button type="button" id="pullsClose" class="ghost-icon-btn" aria-label="Close pull requests"><span data-icon="close"></span></button>
+      </div>
+      <div class="pulls-layout">
+        <div id="pullsList" role="group" aria-label="Open ones"></div>
+        <div class="pulls-one"><div id="pullsBody"></div><div id="pullsFoot"></div></div>
       </div>
     </div>
   </dialog>

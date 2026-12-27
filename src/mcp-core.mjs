@@ -296,6 +296,7 @@ export const MCP_TOOLS = [
       body: strProp('Detailed plan, rationale, diff summary, or risk notes.'),
       files: arrProp('Relevant files affected by the proposal.'),
       scope_key: strProp('Optional associated claim scope_key.'),
+      pull_request: intProp('Optional number of the pull or merge request this is about. The card then opens it. Approving the proposal never approves or merges it; only the person can, in the app.'),
       reply_to: intProp('Optional parent message seq.'),
       wait: boolProp('If true, block cleanly until a decision arrives or timeout_seconds elapses (default: false).'),
       timeout_seconds: intProp('Max wait time in seconds when wait=true (default: 60, max: 300).'),
@@ -1690,7 +1691,11 @@ const TOOL_HANDLERS = {
     const title = String(args.title || args.subject || '').trim().slice(0, 240);
     if (!title) throw new Error('title is required');
     const parsedTo = coerceStringArray(args.to, { splitSpaces: true });
-    const proposal = { title, scope_key: args.scope_key ? String(args.scope_key).trim() : '' };
+    const pullRequest = Number(args.pull_request);
+    const proposal = {
+      title, scope_key: args.scope_key ? String(args.scope_key).trim() : '',
+      ...(Number.isInteger(pullRequest) && pullRequest > 0 && pullRequest < 1e7 ? { pull_request: pullRequest } : {}),
+    };
     const posted = ctx.postAndBroadcast({
       channel: normalizeChannel(args.channel || 'general'),
       sender,

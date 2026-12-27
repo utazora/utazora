@@ -3,15 +3,25 @@
 import { findReadOnlyMatch, isInsideDir } from './workspace.mjs';
 
 export const PROTECTED_BASH_PREFIXES = [
-  'git push', 'gh pr create', 'gh pr merge', 'gh release create', 'gh repo create', 'gh gist create',
+  'git push', 'gh pr create', 'gh pr merge', 'gh pr review', 'glab mr create', 'glab mr merge', 'glab mr accept', 'glab mr approve', 'gh release create', 'gh repo create', 'gh gist create',
   'npm publish', 'pnpm publish', 'yarn npm publish', 'bun publish', 'cargo publish', 'twine upload',
   'cast send', 'cast publish', 'cast mktx', 'forge create',
 ];
 
 const GIT_OPTS = String.raw`(?:\s+(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path)\s+\S+|\s+--?[A-Za-z][\w-]*(?:=\S+)?)*`;
+const FORGE_OPTS = String.raw`(?:\s+(?:-R|--repo)[\s=]+\S+|\s+--?[A-Za-z][\w-]*(?:=\S+)?)*`;
+// Approving and merging are for a person, also when the command goes around `pr merge` through the site's API.
+const FORGE_COMMAND_RES = [
+  new RegExp(String.raw`\bgh(?:\.exe)?${FORGE_OPTS}\s+pr${FORGE_OPTS}\s+(?:create|merge|review)\b`),
+  new RegExp(String.raw`\bglab(?:\.exe)?${FORGE_OPTS}\s+mr${FORGE_OPTS}\s+(?:create|new|merge|accept|approve)\b`),
+  /\b(?:gh|glab)(?:\.exe)?\s+api\b[\s\S]*(?:\/pulls\/[^\s/]+\/merge\b|\/merge_requests\/[^\s/]+\/(?:merge|approve)\b)/,
+  /\bgh(?:\.exe)?\s+api\b(?=[\s\S]*\/pulls\/[^\s/]+\/reviews\b)(?=[\s\S]*\s(?:-X|--method|-f|-F|--field|--raw-field|--input))/,
+  /\b(?:gh|glab)(?:\.exe)?\s+api\b[\s\S]*\b(?:mergePullRequest|enqueuePullRequest|enablePullRequestAutoMerge|(?:add|submit)PullRequestReview|mergeRequestAccept|mergeRequestApprove)\b/,
+];
 const PROTECTED_COMMAND_RES = [
+  ...FORGE_COMMAND_RES,
   new RegExp(String.raw`(^|[\s;&|(\`'"])git(?:\.exe)?${GIT_OPTS}\s+push\b`),
-  /\bgh(?:\.exe)?\s+(pr\s+(create|merge)|release\s+create|repo\s+create|gist\s+create)\b/,
+  /\bgh(?:\.exe)?\s+(release\s+create|repo\s+create|gist\s+create)\b/,
   /\b(npm|pnpm|bun)(?:\.cmd|\.exe)?\s+publish\b/,
   /\byarn\s+npm\s+publish\b/,
   /\bcargo(?:\.exe)?\s+publish\b/,
@@ -34,7 +44,7 @@ export const READ_ONLY_TOOLS = new Set([
 export const MUTATING_SHELL_RE = /(?:^|[\s;&|(`'"])(?:rm|del|erase|rmdir|rd|mv|move|cp|copy|touch|truncate|chmod|chown|tee|dd|patch|mkdir|Remove-Item|Set-Content|Add-Content|Clear-Content|Out-File|New-Item|Move-Item|Copy-Item|Rename-Item)\b|(?:^|[\s;&|])(?:sed|perl)\s+[^\n]*-i\b|\bgit(?:\.exe)?\s+(?:checkout|reset|clean|apply|am|cherry-pick|revert|commit|add|rm|mv|merge|rebase|stash|push|pull)\b|(?<![12&])>>?(?![&])|(?:\bnode|\bpython3?|\bpowershell|\bpwsh)\b[^\n]*(?:writeFile|unlink|rmSync|rmdirSync|open\([^)]*['"][wa])/i;
 const DESTRUCTIVE_SHELL_RE = /\b(?:rm\s+-[a-z]*[rf]|del\s+\/[a-z]*[sqf]|rmdir\s+\/s|remove-item\b[^\n]*-recurse|git(?:\.exe)?\s+(?:reset\s+--hard|clean\s+-[a-z]*f|branch\s+-D|push\b)|mkfs\b|format\s+[a-z]:|dd\s+if=|shutdown\b|reboot\b|chmod\s+-R|chown\s+-R|invoke-expression\b|\biex\b)|\b(?:curl|wget)\b[^\n]*\|\s*(?:sh|bash|zsh|pwsh|powershell)\b/i;
 const SAFE_READ_ONLY_SHELL_RE = /^\s*(?:git(?:\.exe)?\s+(?:status|diff|log|show|branch(?:\s+(?:--list|-a|-v|-vv|--show-current))?|rev-parse|ls-files)\b|(?:ls|dir|pwd|cat|head|tail|wc|rg|grep|which|where|type|Get-Content|Select-String|Get-ChildItem)\b)/i;
-const PROTECTED_TOOL_RE = /(submit|publish|send_?(message|mail|email|transaction|tx)|transfer|purchase|checkout|payment|pay_|create_pull_request|merge_pull_request|create_release)/i;
+const PROTECTED_TOOL_RE = /(submit|publish|send_?(message|mail|email|transaction|tx)|transfer|purchase|checkout|payment|pay_|create_pull_request|merge_pull_request|approve_pull_request|pull_request_review_write|(?:create|merge|accept|approve)_merge_request|auto_?merge|create_release)/i;
 const SHELL_CHAIN_RE = /(?:&&|\|\||[;|`]|\$\()/;
 const RULE_AGENT_RE = /^(\*|[a-z][a-z0-9_-]{0,31})$/;
 const RULE_TOOL_RE = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -63,6 +73,9 @@ const isUnsafeDynamicPathToken = (p) => /^~(?:[\\/]|$)/.test(p) || /\$[A-Za-z_{(
 export function claudeProtectedDenyRules() {
   const rules = PROTECTED_BASH_PREFIXES.flatMap((p) => [`Bash(${p}:*)`, `Bash(* ${p}*)`]);
   rules.push('Bash(git -C * push*)', 'Bash(git -c * push*)', 'Bash(forge script * --broadcast*)');
+  for (const verb of ['create', 'merge', 'review']) rules.push(`Bash(gh pr -* ${verb}*)`);
+  for (const verb of ['create', 'merge', 'accept', 'approve']) rules.push(`Bash(glab mr -* ${verb}*)`);
+  rules.push('Bash(gh api *pulls/*/merge*)', 'Bash(glab api *merge_requests/*/merge*)', 'Bash(glab api *merge_requests/*/approve*)', 'Bash(gh api *PullRequest*)', 'Bash(glab api *mergeRequestAccept*)');
   return rules;
 }
 

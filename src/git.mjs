@@ -191,9 +191,9 @@ export async function resolveSafeRepoPath(repoRoot, rawPath) {
   return { abs: candidateReal, relPosix: segments.join('/') };
 }
 
-function runExecFile(bin, args, cwd, { env = process.env, timeout, maxBuffer, encoding = 'utf8' }) {
+function runExecFile(bin, args, cwd, { env = process.env, timeout, maxBuffer, encoding = 'utf8', input }) {
   return new Promise((resolve) => {
-    execFile(bin, args, { cwd, env, shell: false, windowsHide: true, timeout, maxBuffer, encoding }, (err, stdout, stderr) => {
+    const child = execFile(bin, args, { cwd, env, shell: false, windowsHide: true, timeout, maxBuffer, encoding }, (err, stdout, stderr) => {
       const out = encoding === 'buffer' ? stdout || Buffer.alloc(0) : String(stdout || '');
       resolve(
         err
@@ -201,6 +201,9 @@ function runExecFile(bin, args, cwd, { env = process.env, timeout, maxBuffer, en
           : { ok: true, code: 0, enoent: false, stdout: out, stderr: String(stderr || '') },
       );
     });
+    if (input === undefined) return;
+    child.stdin?.on('error', () => {});
+    child.stdin?.end(String(input));
   });
 }
 
@@ -255,7 +258,8 @@ function execGitStdin(args, input, cwd, { env = process.env, timeout = GIT_TIMEO
   });
 }
 
-async function execGh(args, cwd, { env = process.env, timeout = GH_TIMEOUT_MS, maxBuffer = 4 * 1024 * 1024, ghBin = 'gh' } = {}) {
+/** Runs gh, or glab when `ghBin` names it. `input` goes to it on standard input. */
+export async function execGh(args, cwd, { env = process.env, timeout = GH_TIMEOUT_MS, maxBuffer = 4 * 1024 * 1024, ghBin = 'gh', input } = {}) {
   let bin, fullArgs;
   if (Array.isArray(ghBin) && ghBin.length > 0) {
     bin = String(ghBin[0]);
@@ -266,7 +270,7 @@ async function execGh(args, cwd, { env = process.env, timeout = GH_TIMEOUT_MS, m
     bin = resolved?.file || rawBin;
     fullArgs = resolved?.prefixArgs?.length ? [...resolved.prefixArgs, ...args] : args;
   }
-  const { ok, code, enoent, stdout, stderr } = await runExecFile(bin, fullArgs, cwd, { env, timeout, maxBuffer });
+  const { ok, code, enoent, stdout, stderr } = await runExecFile(bin, fullArgs, cwd, { env, timeout, maxBuffer, input });
   return { ok, code, ghMissing: enoent, stdout, stderr };
 }
 
@@ -914,7 +918,7 @@ export async function getPrDraft(cwd, { base = '', env = process.env } = {}) {
 
 export async function createPr(
   cwd,
-  { title, body = '', base = '', draft = false, expectedBranch = '', expectedHead = '', env = process.env, ghBin = 'gh' } = {},
+  { title, body = '', base = '', draft = false, expectedBranch = '', expectedHead = '', env = process.env, ghBin = 'gh', argsFor = null, missing = GH_MISSING_MSG } = {},
 ) {
   const ctx = await requireGitRoot(cwd, env);
   if (expectedBranch && (await getCurrentBranchLabel(ctx.root, env)) !== expectedBranch) {
@@ -928,18 +932,18 @@ export async function createPr(
     throw statusError(400, 'PR title is required (single line, <= 256 chars)');
   }
   const cleanBase = trimStr(base) ? validateBranchName(base, 'base') : '';
-  const args = ['pr', 'create', '--title', cleanTitle, '--body', String(body ?? ''), ...(cleanBase ? ['--base', cleanBase] : []), ...(draft ? ['--draft'] : [])];
+  const args = argsFor?.({ title: cleanTitle, body: String(body ?? ''), base: cleanBase, draft }) || ['pr', 'create', '--title', cleanTitle, '--body', String(body ?? ''), ...(cleanBase ? ['--base', cleanBase] : []), ...(draft ? ['--draft'] : [])];
   const res = await execGh(args, ctx.root, { env, timeout: 45_000, ghBin });
-  if (res.ghMissing) return { ok: false, ghMissing: true, error: GH_MISSING_MSG };
+  if (res.ghMissing) return { ok: false, ghMissing: true, error: missing };
   if (!res.ok) return { ok: false, ghMissing: false, error: gitErr(res, 'gh pr create failed').slice(0, 1000) };
   const out = `${res.stdout}\n${res.stderr}`.trim();
   return { ok: true, url: /https?:\/\/[^\s]+/i.exec(out)?.[0] || '', output: out.slice(0, 1000) };
 }
 
-const clampGhLimit = (raw, fallback = 25) => (Number.isFinite(Number(raw)) ? Math.max(1, Math.min(50, Math.floor(Number(raw)))) : fallback);
+export const clampGhLimit = (raw, fallback = 25) => (Number.isFinite(Number(raw)) ? Math.max(1, Math.min(50, Math.floor(Number(raw)))) : fallback);
 const normalizeGhAuthor = (a) => (!a ? '' : typeof a === 'string' ? a.trim() : trimStr(a.login || a.name));
 
-function classifyGhUnavailableReason(res, fallback = 'GitHub CLI unavailable') {
+export function classifyGhUnavailableReason(res, fallback = 'GitHub CLI unavailable') {
   if (res?.ghMissing) return GH_MISSING_MSG;
   const raw = `${res?.stderr || ''}\n${res?.stdout || ''}`.trim();
   if (/not logged into any github hosts|gh auth login|to get started with github cli|authentication/i.test(raw)) {
