@@ -226,7 +226,7 @@ export function renderComputerUseSection(computerStatus = null, opts = {}) {
 
   const toggleBtn = enabled
     ? btn('btn-danger btn-xs computer-toggle-btn is-killswitch', `${iconSvg('stop')}<span>${busy ? 'Turning off…' : 'Turn Off Computer Use'}</span>`, `data-toggle-computer-use="disable"${dis}`)
-    : btn('btn-primary btn-xs computer-toggle-btn', `${iconSvg('shield')}<span>${busy ? 'Turning on…' : 'Turn On Computer Use'}</span>`, `data-toggle-computer-use="enable"${dis}`);
+    : btn('btn-secondary btn-xs computer-toggle-btn', `${iconSvg('shield')}<span>${busy ? 'Turning on…' : 'Turn On Computer Use'}</span>`, `data-toggle-computer-use="enable"${dis}`);
   // Set only after an export, which is when the hub re-checks the whole chain.
   const checkBadge = opts?.auditVerified === true
     ? `<span class="tag-pill computer-hash-badge is-verified" title="Every entry matches its checksum. Last one: ${escHtml(auditRootHash)}">${iconSvg('checkCircle')}<span>Log verified</span></span>`
@@ -642,7 +642,7 @@ export function renderConnectionsSettingsTab({
       <h3>This Room</h3>
       <dl class="settings-kv">${kvRows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
       <div class="settings-action-row">
-        ${isOwner ? btn('btn-primary btn-xs', 'Open Setup Wizard', 'data-settings-open="onboarding"') : ''}
+        ${isOwner ? btn('btn-secondary btn-xs', 'Open Setup Wizard', 'data-settings-open="onboarding"') : ''}
         ${btn('btn-secondary btn-xs', 'Connect Apps', 'data-settings-open="connect"')}
         ${effective.runnersEnabled ? btn('btn-secondary btn-xs', 'Agents', 'data-settings-open="agents"') : ''}
         ${canInstallApp ? btn('btn-secondary btn-xs', 'Install App', 'data-install-app="1"') : ''}
@@ -719,7 +719,7 @@ export function renderDataSettingsTab({ dbStats = {}, backups = [], system = nul
 
   return `<section class="settings-card">
       <h3>Database &amp; Storage</h3>
-      <div class="settings-stat-grid">${stats.map(([v, l]) => `<div class="settings-stat"><span class="settings-stat-val">${v}</span><span class="mono-meta">${l}</span></div>`).join('')}</div>
+      <dl class="settings-kv">${stats.map(([v, l]) => `<dt>${l}</dt><dd>${v}</dd>`).join('')}</dl>
       ${notes ? `<p class="mono-meta">${escHtml(notes)}</p>` : ''}
     </section>
     <section class="settings-card">

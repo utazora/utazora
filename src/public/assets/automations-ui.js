@@ -282,7 +282,7 @@ export function renderTelegramBridgeCard({ bridge = {}, channels = [], testResul
   return `<form class="settings-card" data-settings-telegram-form="1" autocomplete="off">
     <div class="settings-card-head">
       <div><h3>Telegram Bot</h3><p class="mono-meta">Write to your agents from Telegram and get routine results there. It needs no public address.</p></div>
-      <label class="settings-switch"><input type="checkbox" name="enabled" ${enabled ? 'checked' : ''} /><span>${enabled ? 'On' : 'Off'}</span></label>
+      <label class="settings-switch"><input type="checkbox" class="switch" name="enabled" ${enabled ? 'checked' : ''} /><span>${enabled ? 'On' : 'Off'}</span></label>
     </div>
     <div class="form-grid two-col">
       <label class="field-label">
