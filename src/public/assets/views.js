@@ -197,7 +197,7 @@ export function renderChannelList(state) {
     const mergedTag = c.archived && c.merged_into
       ? `<span class="channel-merged-tag" title="Pulled back into #${escHtml(c.merged_into)}">merged</span>`
       : '';
-    return `<div class="channel-row${c.archived ? ' archived' : ''}${isMuted ? ' is-muted' : ''}${isPinned ? ' is-pinned' : ''}${isTemp ? ' is-temp' : ''}${isSubthread ? ' is-subthread' : ''}${attn ? ` has-attn-${escHtml(attn)}` : ''}">
+    return `<div class="channel-row${c.archived ? ' archived' : ''}${isMuted ? ' is-muted' : ''}${isPinned ? ' is-pinned' : ''}${isTemp ? ' is-temp' : ''}${isSubthread ? ' is-subthread' : ''}${attn ? ` has-attn-${escHtml(attn)}` : ''}${state.sideRooms?.includes(c.name) ? ' is-beside' : ''}">
       <button type="button" class="channel-btn ${isActive ? 'active' : ''}" data-ch="${escHtml(c.name)}" title="${escHtml(c.topic || label)}${isTemp ? ' (sub-thread)' : ''}${isMuted ? ' (muted)' : ''}">
         <span class="channel-name-wrap">
           ${attn && ATTN_TITLES[attn] ? `<span class="attn-ring attn-${escHtml(attn)}" title="${escHtml(ATTN_TITLES[attn])}" aria-label="${escHtml(ATTN_TITLES[attn])}"></span>` : ''}
@@ -1953,8 +1953,7 @@ export function renderMessageFeed(messages, state) {
     return emptyBox(
       `No messages in ${scope}${filterParts.length ? ` ${filterParts.join(' · ')}` : ''}`,
       hasFilters ? 'Try clearing one or more active filters to see the full stream.'
-        : state.writesTo ? `The message box writes to #${escHtml(state.writesTo)}. To write here, open ${scope}.`
-          : 'Start a conversation below, or click <strong>Connect Apps</strong> to link Claude Code, Codex, Antigravity, or Cursor into this room.',
+        : 'Start a conversation below, or click <strong>Connect Apps</strong> to link Claude Code, Codex, Antigravity, or Cursor into this room.',
       { action: hasFilters ? '<button type="button" class="btn-secondary btn-xs" data-reset-filters="1">Reset filters</button>' : '' },
     );
   }

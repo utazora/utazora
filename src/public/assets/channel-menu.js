@@ -46,7 +46,7 @@ function createMenu() {
   const close = () => { el.hidePopover(); invoker?.focus?.(); };
   el.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') closedAt = performance.now(); });
   el.addEventListener('keydown', (e) => {
-    const items = [...el.querySelectorAll('[role="menuitem"]')].filter((b) => b.offsetWidth);
+    const items = [...el.querySelectorAll('[role^="menuitem"]')].filter((b) => b.offsetWidth);
     if (!items.length) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return close(); } // the panel behind stays open
     if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); return; }
@@ -67,7 +67,7 @@ function createMenu() {
     const top = below + el.offsetHeight > window.innerHeight && rect.top > el.offsetHeight + 8 ? rect.top - el.offsetHeight - 4 : below;
     el.style.left = `${clamp(x ?? (alignEnd ? rect.right - el.offsetWidth : rect.left), window.innerWidth - el.offsetWidth)}px`;
     el.style.top = `${clamp(y ?? top, window.innerHeight - el.offsetHeight)}px`;
-    [...el.querySelectorAll('[role="menuitem"]')].find((b) => b.offsetWidth)?.focus();
+    [...el.querySelectorAll('[role^="menuitem"]')].find((b) => b.offsetWidth)?.focus();
   }
   return { el, open, close };
 }
@@ -76,14 +76,14 @@ function createMenu() {
 export function createActionMenu() {
   const menu = createMenu();
   menu.el.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
+    const b = e.target.closest('button:not([role="menuitemcheckbox"])'); // several of those can be ticked in a row
     if (b && (!b.classList.contains('danger') || b.dataset.confirmArmed === '1')) menu.close();
   }, true);
   return menu;
 }
 
 export function bindChannelMenu(list, callbacks) {
-  const { getChannel, getUnread, isMuted, isOwner, getPinItem } = callbacks;
+  const { getChannel, getUnread, isMuted, isOwner, getPinItem, getBesideItem } = callbacks;
   const chOf = (el) => el?.dataset.ch || el?.dataset.chMenu;
   const menu = createMenu();
 
@@ -97,6 +97,8 @@ export function bindChannelMenu(list, callbacks) {
     if (!descriptors.length) return false;
     const pin = getPinItem?.(ch);
     if (pin) descriptors.splice(descriptors[0].id === 'mark-read' ? 1 : 0, 0, pin);
+    const beside = getBesideItem?.(ch);
+    if (beside) descriptors.unshift(beside);
 
     const nodes = [];
     for (const d of descriptors) {

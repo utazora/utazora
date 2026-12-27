@@ -202,6 +202,7 @@ import {
 } from './views.js';
 import {
   attachRunnerSSE,
+  bindRunCards,
   compactAgentSession,
   getNextBlockedTarget,
   initRunners,
@@ -225,6 +226,7 @@ import {
 } from './runners.js';
 import { initWorkflows, openWorkflowsDialog } from './workflows.js';
 import { blindDraftPlan, renderHearSwitch, renderNotifyBar, resolveRecipients } from './recipients.js';
+import { createSideRooms } from './side-rooms.js';
 import { replyHandlers } from './reply-actions.js';
 import { HELLO, starterDraft, starterParticipants } from './starters.js';
 import {
@@ -418,7 +420,7 @@ const wsEnc = () => encodeURIComponent(state.workspaceId || 'default');
 const state = {
   view: 'chat',
   workspaceId: loadActiveWorkspace(window.localStorage, 'default'),
-  workspaces: [{ id: 'default', name: 'Default', cwd: '', description: '' }],
+  workspaces: [],
   channel: 'general',
   kindFilter: 'all',
   pinnedOnly: false,
@@ -488,7 +490,7 @@ const state = {
   inspectedData: { runs: [], memory: [] },
   replyTo: null,
   editingSeq: null,
-  editingIn: 'messageList', // or 'splitPaneBody': the feed that shows the edit box
+  editingIn: 'messageList', // or the feed of a room beside it: the one that shows the edit box
   threadSeq: null,
   threadData: null,
   threadRoom: null, // people of the open thread's room, when that is not the selected room
@@ -541,8 +543,7 @@ const state = {
   // v3.0 Harness state
   rightPanelWidth: loadRightPanelWidth(window.localStorage, 296),
   splitMode: 'off',
-  splitChannel: '',
-  splitMessages: [],
+  sideRooms: [], // the rooms on screen beside the open one
   channelAttention: {},
   channelWorktrees: {},
   planModeByChannel: {},
@@ -1019,7 +1020,7 @@ function renderWorkspaceBar() {
   const list = state.workspaces.filter((w) => !w.archived);
   const items = list.length ? list : [{ id: 'default', name: state.publicConfig.hubName || 'Default', cwd: '', description: '' }];
   $('workspaceBar')?.classList.toggle('single-workspace', items.length <= 1);
-  if (!items.some((w) => w.id === state.workspaceId)) state.workspaceId = saveActiveWorkspace(window.localStorage, items[0].id);
+  if (list.length && !items.some((w) => w.id === state.workspaceId)) state.workspaceId = saveActiveWorkspace(window.localStorage, items[0].id);
   patchHtml(sel, items.map((w) => `<option value="${escHtml(w.id)}">${escHtml(w.name)}</option>`).join(''));
   sel.value = state.workspaceId;
 
@@ -1056,7 +1057,7 @@ async function selectWorkspace(nextWsId, { load = true } = {}) {
       automationStatus: null, automationsUnavailable: [], automationsLoading: false, skills: [],
       messages: [], claims: [], findings: [], ledgerHandoffs: [], boardClaims: [], boardMessages: [],
       boardFindings: [], boardJobFormOpen: false, radarFilterAgent: 'all', chatNeedsRefresh: true, editingSeq: null,
-      splitChannel: '', splitMessages: [], worktrees: [],
+      worktrees: [],
     });
     if ($('rosterSearch')) $('rosterSearch').value = '';
     renderNeedsYouPill();
@@ -1097,7 +1098,6 @@ async function selectWorkspace(nextWsId, { load = true } = {}) {
       claims: () => (state.claimsViewMode === 'worktrees' ? loadWorktrees() : loadClaims()),
       findings: loadFindings,
     };
-    if (state.splitMode === 'room') loadSplitRoomMessages();
     await (loaders[state.view] || loadMessages)();
     await Promise.all([
       loadOverview(), loadNeedsYou(),
@@ -1242,6 +1242,7 @@ function updateChatFilters() {
 }
 
 function updateHeader() {
+  sideRooms.sync();
   clearScreenshotForOtherChannel();
   const labels = state.publicConfig.labels || {};
   const isChat = state.view === 'chat';
@@ -1904,10 +1905,10 @@ function syncComposerRows(box = $('msgInput'), minRows = 2, maxRows = 8) {
   if (box) box.rows = computeTextareaRows(box.value, { minRows, maxRows });
 }
 
-function persistCurrentDraft(channel = composerChannel()) {
+function persistCurrentDraft(channel = composerChannel(), text = $('msgInput').value, blind = state.blindCompose) {
   if (!channel) return;
   const had = Boolean(getChannelDraft(state.drafts, channel, state.workspaceId));
-  state.drafts = saveChannelDraft(window.localStorage, channel, $('msgInput').value, state.workspaceId, { blind: state.blindCompose });
+  state.drafts = saveChannelDraft(window.localStorage, channel, text, state.workspaceId, { blind });
   if (had !== Boolean(getChannelDraft(state.drafts, channel, state.workspaceId))) renderChannels();
 }
 
@@ -1959,7 +1960,6 @@ async function openContinuedRoom(channel) {
 function leaveClosedRooms() {
   const closed = (name) => Boolean(name) && name !== 'all' && !state.channels.some((c) => c.name === name);
   if (closed(state.threadData?.root.channel)) closeThread();
-  if (closed(state.splitChannel)) { state.splitChannel = ''; refreshSplitRoomSoon(); }
   if (!closed(state.channel)) return;
   showToast(`#${channelLabel(state.channel)} is no longer available`, 'info');
   const next = defaultChannelForWorkspace(), { view } = state;
@@ -2025,7 +2025,7 @@ function armDestructiveButton(btn) {
 function findLoadedMessageBySeq(seq) {
   const num = Number(seq);
   const bySeq = (list) => list?.find((m) => Number(m.seq) === num);
-  return bySeq(state.messages) || (Number(state.threadData?.root?.seq) === num ? state.threadData.root : bySeq(state.threadData?.replies)) || bySeq(state.boardMessages) || bySeq(state.splitMessages) || null;
+  return bySeq(state.messages) || (Number(state.threadData?.root?.seq) === num ? state.threadData.root : bySeq(state.threadData?.replies)) || bySeq(state.boardMessages) || sideRooms.find(num) || null;
 }
 
 function resolveUnsealedMessage(seq) {
@@ -2105,6 +2105,7 @@ function openVisualReplyModal(seq, fallbackTitle = '', fallbackKind = '') {
 }
 
 async function jumpToMessageInChannel(seq, channel = null) {
+  if (channel && channel !== state.channel && sideRooms.jump(seq, { channel })) return;
   if (channel && state.channel !== 'all' && state.channel !== channel) {
     await selectChannel(channel);
   } else {
@@ -3007,12 +3008,12 @@ function syncMessageWakeBar(seq) {
   if (state.threadData) paintMessageWakeBar('threadMessages', [state.threadData.root, ...state.threadData.replies], Number(seq));
 }
 
-function paintMessageWakeBar(listId, messages, seqNum) {
-  const row = seqNum ? $(listId)?.querySelector(`:is(.msg-row, .thread-item)[data-seq="${seqNum}"]`) : null;
+function paintMessageWakeBar(list, messages, seqNum, rs = null) {
+  const row = seqNum ? el(list)?.querySelector(`:is(.msg-row, .thread-item)[data-seq="${seqNum}"]`) : null;
   const msg = row ? messages.find((m) => Number(m.seq) === seqNum) : null;
   if (!msg || msg.deleted_at) return;
 
-  const rs = messageRenderState();
+  rs ||= messageRenderState();
   const stripHtml = renderMessageWakeStrip(msg, rs);
 
   const content = row.querySelector('.msg-content') || (row.matches('.thread-item') ? row : null);
@@ -3032,11 +3033,13 @@ function paintMessageWakeBar(listId, messages, seqNum) {
 /** Fills a ring under your message the moment that AI answers. */
 function syncCallRings() {
   fileViewer?.syncAsked();
-  const list = $('messageList');
-  if (state.view !== 'chat' || !list) return;
+  if (state.view === 'chat') paintCallRings($('messageList'), state.messages || []);
+}
+
+function paintCallRings(list, messages) {
   const human = state.publicConfig.defaultHuman || 'human';
-  const mine = (state.messages || []).slice(-60).filter((m) => m && (m.sender === human || m.sender === state.currentSender) && (m.mentions?.length || m.to?.length));
-  const rs = mine.length ? messageRenderState() : null;
+  const mine = messages.slice(-60).filter((m) => m && (m.sender === human || m.sender === state.currentSender) && (m.mentions?.length || m.to?.length));
+  const rs = mine.length ? { ...messageRenderState(), messages } : null;
   for (const m of mine) {
     const content = list.querySelector(`.msg-row[data-seq="${Number(m.seq)}"] .msg-content`);
     if (!content) continue;
@@ -3760,10 +3763,10 @@ function dropOldSeenMentions({ unread_mentions = [], pending_acks = [], pending_
 }
 
 /** Whether a message is in front of the reader: half of it, or half of the pane, is in view and nothing covers it. */
-const isMessageOnScreen = (seq) => ['viewChat', 'threadMessages'].some((id) => {
-  const row = $(id).querySelector(`[data-seq="${seq}"]`);
+const isMessageOnScreen = (seq) => ['viewChat', 'threadMessages', ...sideRooms.panes()].some((id) => {
+  const row = el(id).querySelector(`[data-seq="${seq}"]`);
   if (!row) return false;
-  const pane = $(id).getBoundingClientRect(), box = row.getBoundingClientRect();
+  const pane = el(id).getBoundingClientRect(), box = row.getBoundingClientRect();
   const top = Math.max(pane.top, box.top), bottom = Math.min(pane.bottom, box.bottom);
   if (bottom <= top || bottom - top < Math.min(pane.height, box.height) / 2) return false;
   return row.contains(document.elementFromPoint(box.left + box.width / 4, (top + bottom) / 2));
@@ -5464,45 +5467,8 @@ function bindBrowserDrawerEvents() {
 
 // ---------- 2-Pane Split View (Mod+\) ----------
 
-let splitRequest = 0, splitRefreshTimer = 0;
-async function loadSplitRoomMessages({ refresh = false } = {}) {
-  const request = ++splitRequest;
-  const ch = state.splitChannel || activeChannels().find((c) => c.name !== state.channel)?.name || state.channel;
-  state.splitChannel = ch;
-  if (!refresh && state.editingIn === 'splitPaneBody') state.editingSeq = null;
-  try {
-    const qs = new URLSearchParams({ channel: ch, limit: '50', mark_read: 'false', workspace_id: state.workspaceId || 'default' });
-    const res = await api(`/api/messages?${qs}`);
-    if (request !== splitRequest) return;
-    state.splitMessages = Array.isArray(res?.messages) ? res.messages : [];
-  } catch {
-    if (refresh || request !== splitRequest) return;
-    state.splitMessages = [];
-  }
-  renderSplitPane({ stickToBottom: !refresh });
-}
-
-/** Something changed in this room, or in an unknown one. Several events in a row cause one reload. */
-function refreshSplitRoomSoon(channel = '') {
-  if (state.splitMode !== 'room' || (channel && channel !== state.splitChannel)) return;
-  splitRefreshTimer ||= setTimeout(() => {
-    splitRefreshTimer = 0;
-    if (state.splitMode === 'room') loadSplitRoomMessages({ refresh: Boolean(state.splitChannel) });
-  }, 150);
-}
-
-// Where the second room last stood at its end. As in the first room, it follows until somebody scrolls away from there.
-let splitEnd = -9, splitResize = null;
-const followsSplitRoom = (body) => endOfChat(body) - body.scrollTop <= 2 || Math.abs(splitEnd - body.scrollTop) <= 2;
-function syncSplitScroll(body, follow) {
-  if (!body.clientHeight) return;
-  body.classList.toggle('is-following', follow);
-  if (follow) body.scrollTop = endOfChat(body);
-  splitEnd = follow ? endOfChat(body) : -9;
-}
-
-function renderSplitPane({ stickToBottom = false } = {}) {
-  const grid = $('chatStageGrid'), pane = $('splitPane'), body = $('splitPaneBody'), chSel = $('splitChannelSelect');
+function renderSplitPane() {
+  const grid = $('chatStageGrid'), pane = $('splitPane'), body = $('splitPaneBody');
   if (!grid || !pane || !body) return;
   const active = state.splitMode !== 'off' && state.uiMode !== 'simple' && state.view === 'chat';
   grid.classList.toggle('is-split', active);
@@ -5515,42 +5481,21 @@ function renderSplitPane({ stickToBottom = false } = {}) {
     btn.classList.toggle('active', cur);
     btn.setAttribute('aria-pressed', String(cur));
   });
-  if (chSel) {
-    chSel.classList.toggle('hidden', state.splitMode !== 'room');
-    if (state.splitMode === 'room') {
-      patchHtml(chSel, workspaceChannels().filter((c) => !c.archived || c.name === state.splitChannel).map((c) => `<option value="${escHtml(c.name)}"${c.name === state.splitChannel ? ' selected' : ''}>#${escHtml(c.display_name || c.name)}</option>`).join(''));
-    }
-  }
-  if (state.splitMode === 'room') {
-    const follow = stickToBottom || followsSplitRoom(body);
-    // The filters of the first room do not apply here.
-    const html = renderMessageFeed(state.splitMessages, {
-      ...messageRenderState(), channel: state.splitChannel, messages: state.splitMessages, search: '', kindFilter: 'all', pinnedOnly: false, mentionsOnly: false,
-      editingSeq: state.editingIn === 'splitPaneBody' ? state.editingSeq : null,
-      writesTo: composerChannel() === state.splitChannel ? '' : channelLabel(composerChannel()),
-    });
-    if (!body.querySelector('.split-room-feed')) {
-      body.innerHTML = '<div class="split-room-feed"></div>';
-      splitResize?.observe(body.firstElementChild);
-    }
-    keepTyping(body, () => patchRows(body.firstElementChild, html));
-    syncSplitScroll(body, follow);
-  } else if (state.splitMode === 'diff') renderDiffDrawerUI();
+  if (state.splitMode === 'diff') renderDiffDrawerUI();
   else if (state.splitMode === 'terminal') renderTerminalDrawerUI();
 }
 
 async function setSplitMode(mode, { persist = true } = {}) {
-  const next = state.uiMode === 'simple' ? 'off' : ['off', 'room', 'diff', 'terminal'].includes(mode) ? mode : 'off';
+  const next = state.uiMode === 'simple' ? 'off' : ['off', 'diff', 'terminal'].includes(mode) ? mode : 'off';
   state.splitMode = persist ? saveSplitMode(window.localStorage, next) : next;
   resetHtmlCache('splitPaneBody');
-  if (state.editingIn === 'splitPaneBody') state.editingSeq = null;
   if (next === 'diff' && state.diffOpen) closeDiffDrawer();
   renderSplitPane();
+  sideRooms.sync(); // the pane and the rooms beside this one share the same place
   updateNotifyBar();
   renderTerminalDrawerUI();
   renderWorkspaceGitBar();
-  if (next === 'room') await loadSplitRoomMessages();
-  else if (next === 'diff') await refreshDiffDrawer({ loadAux: true });
+  if (next === 'diff') await refreshDiffDrawer({ loadAux: true });
   else if (next === 'terminal') {
     await loadTerminalData();
     if (terminals.ready && persist) await terminals.start();
@@ -5558,11 +5503,54 @@ async function setSplitMode(mode, { persist = true } = {}) {
 }
 
 function toggleSplitView() {
-  if (state.uiMode === 'simple') return;
+  if (state.uiMode === 'simple' || isTeammateSession()) return;
   if (state.view !== 'chat') switchView('chat');
   if (uncoverSplitPane() && state.splitMode !== 'off') return;
-  setSplitMode(state.splitMode !== 'off' ? 'off' : (state.gitStatus?.isGit ? 'diff' : 'room'));
+  setSplitMode(state.splitMode !== 'off' ? 'off' : (state.gitStatus?.isGit ? 'diff' : 'terminal'));
 }
+
+// ---------- Rooms side by side ----------
+
+const sideRooms = createSideRooms({
+  state,
+  label: channelLabel,
+  openRooms: () => activeChannels(),
+  firstRoom: (workspace) => defaultChannelForWorkspace(workspace),
+  isTeammate: () => isTeammateSession(),
+  selectRoom: (name) => selectChannel(name).catch((err) => showToast(err.message, 'error')),
+  showChat: () => switchView('chat'),
+  closePane: () => setSplitMode('off'),
+  newRoom: () => openNewChannelForm(),
+  changed: () => { renderChannels(); updateNotifyBar(); },
+  runs: () => runnerSnapshot(),
+  renderRuns: () => renderLiveRuns(),
+  renderState: () => messageRenderState(),
+  keepTyping, patchRows, patchHtml, openThread,
+  remember: rememberRoomAuthors,
+  markRead: markChannelRead,
+  flash: flashRow,
+  paintWake(list, messages) {
+    const rs = { ...messageRenderState(), messages };
+    paintCallRings(list, messages);
+    for (const m of messages.slice(-12)) if (!m.deleted_at) paintMessageWakeBar(list, messages, Number(m.seq), rs);
+  },
+  async loadPeople(channel, path) {
+    const [members, reachability] = await Promise.all([api(`/api/channels/${path}/members`), api(`/api/agents/reachability?channel=${path}`)]);
+    return { roster: normalizeChannelRoster(members, channel), reachability };
+  },
+  saveDraft: (channel, text) => persistCurrentDraft(channel, text, false),
+  suggest: () => updateMentionAutocomplete(),
+  closePopup: () => hideMentionPopup(),
+  recipients: (text, room) => composerRecipients(text, null, room),
+  readSlash: (text) => readSlash(text),
+  runCommand: (parsed, channel) => executeSlashCommand(parsed, channel),
+  async post(room, body) {
+    noteDelivery(await postJson('/api/messages', {
+      channel: room.name, sender: $('senderSelect').value, kind: 'chat', reply_to: room.replyTo, files: [...room.files], body,
+      delivery_mode: state.sendLater[room.box.id] ? 'queue' : 'steer', overrides: turnOverrides(room.name), wake: true,
+    }), () => sideRooms.runsChanged());
+  },
+});
 
 // ---------- Visible Editable Prompt Queue Strip ----------
 
@@ -5895,9 +5883,9 @@ function openRewindDialog(seq, checkpointRef = '') {
       const { ok } = await withToast(async () => {
         const res = await postJson('/api/git/checkpoints/rewind', { channel: ch, workspace: state.workspaceId, ref: checkpointRef || undefined, mode, up_to_seq: seq });
         await loadMessages();
-        refreshSplitRoomSoon(ch);
+        sideRooms.refresh(ch);
         const revertedPrompt = res?.reverted_prompt || res?.prompt || '';
-        if (revertedPrompt && ch !== composerChannel()) { state.drafts = saveChannelDraft(window.localStorage, ch, revertedPrompt, state.workspaceId); renderChannels(); }
+        if (revertedPrompt && ch !== composerChannel()) { state.drafts = saveChannelDraft(window.localStorage, ch, revertedPrompt, state.workspaceId); renderChannels(); sideRooms.showDraft(ch); }
         else if (revertedPrompt) { const box = $('msgInput'); box.value = revertedPrompt; syncComposerRows(box, 2, 8); persistCurrentDraft(ch); box.focus(); }
         if (state.diffOpen) refreshDiffDrawer();
       }, { okMsg: mode === 'files_and_chat' ? `Undid file edits and chat back to #${seq}` : `Undid chat back to #${seq}` });
@@ -6840,6 +6828,10 @@ function closeThread() {
 function jumpToMessage(seq) {
   const row = $('messageList').querySelector(`[data-seq="${seq}"]`);
   if (!row) return openThread(seq);
+  flashRow(row);
+}
+
+function flashRow(row) {
   row.scrollIntoView({ behavior: 'smooth', block: 'center' });
   row.classList.add('highlight-flash');
   setTimeout(() => row.classList.remove('highlight-flash'), 1600);
@@ -6920,7 +6912,7 @@ function flushSseBurstPaint() {
   if (flags.has('limits')) { paintLimitWaits(); updateNotifyBar(); if ($('usageDialog')?.open) renderUsageDialog(); }
   if (flags.has('wakeBarsAll')) syncVisibleMessageWakeBars();
   else if (wakeSeqs) for (const seq of wakeSeqs) syncMessageWakeBar(seq);
-  if (state.splitMode === 'room' && (flags.has('wakeBarsAll') || wakeSeqs)) renderSplitPane();
+  if (flags.has('wakeBarsAll') || wakeSeqs) sideRooms.runsChanged();
   if (flags.has('termOutput') && (state.terminalOpen || state.splitMode === 'terminal') && state.terminalActiveRunId) {
     const activeRun = state.terminalRuns.find((r) => r.id === state.terminalActiveRunId);
     if (activeRun) {
@@ -6985,7 +6977,7 @@ function connectSSE() {
     if (d?.version && !state.serverVersion) state.serverVersion = d.version;
     if (wasDropped) {
       for (const fn of [loadOverview, loadMessages, loadUnreadCounts, loadNeedsYou, loadReachability]) fn().catch(() => {});
-      refreshSplitRoomSoon();
+      sideRooms.refresh();
     }
   });
 
@@ -6995,11 +6987,11 @@ function connectSSE() {
     const isNew = msg.seq > state.latestSeq;
     state.latestSeq = Math.max(state.latestSeq, msg.seq);
     syncLatestSeqDisplays();
-    refreshSplitRoomSoon(msg.channel);
+    const seen = sideRooms.message(msg);
     if (isNew) {
       const ch = state.channels.find((c) => c.name === msg.channel);
       if (ch) ch.message_count = (ch.message_count || 0) + 1; else loadOverview();
-      if (state.view !== 'chat' || (state.channel !== 'all' && state.channel !== msg.channel)) {
+      if (!seen && (state.view !== 'chat' || (state.channel !== 'all' && state.channel !== msg.channel))) {
         state.unreadByChannel[msg.channel] = (state.unreadByChannel[msg.channel] || 0) + 1;
       }
       renderChannels();
@@ -7065,7 +7057,7 @@ function connectSSE() {
 
   es.addEventListener('message_updated', (ev) => {
     const updated = JSON.parse(ev.data);
-    refreshSplitRoomSoon(updated.channel);
+    sideRooms.updated(updated);
     const idx = state.messages.findIndex((m) => m.seq === updated.seq);
     if (idx !== -1) { state.messages[idx] = updated; patchMessageInFeed(updated); }
     const bIdx = state.boardMessages.findIndex((m) => m.seq === updated.seq);
@@ -7083,7 +7075,7 @@ function connectSSE() {
     state.boardMessages = state.boardMessages.filter((m) => m.seq !== deleted.seq);
     state.deliveryBySeq.delete(Number(deleted.seq));
     if (state.editingSeq === deleted.seq) state.editingSeq = null;
-    refreshSplitRoomSoon(chName);
+    sideRooms.deleted(deleted.seq, chName);
     removeMessageFromFeed(deleted.seq, { replyTo });
     renderChannels();
     if (state.view === 'board') renderBoard();
@@ -7093,15 +7085,16 @@ function connectSSE() {
     if (Object.values(state.needsYou || {}).some((items) => Array.isArray(items) && items.some((item) => item.seq === deleted.seq))) loadNeedsYou().catch(() => {});
   });
 
+  const hasBlindRound = (room) => room.messages.some((m) => m.meta?.blind_round || m.meta?.blind_round_id);
   es.addEventListener('pull_changed', (ev) => pulls.changed(safeJson(ev) || {}));
-  es.addEventListener('blind_round_updated', (ev) => { const d = safeJson(ev); if (d) { applyBlindRoundUpdate(d, { revealed: false }); refreshSplitRoomSoon(); loadNeedsYou().catch(() => {}); } });
+  es.addEventListener('blind_round_updated', (ev) => { const d = safeJson(ev); if (d) { applyBlindRoundUpdate(d, { revealed: false }); sideRooms.refresh(hasBlindRound); loadNeedsYou().catch(() => {}); } });
   es.addEventListener('blind_round_revealed', (ev) => {
     const d = safeJson(ev);
     if (!d) return;
     const roundId = String(d?.round?.id || d?.prompt?.meta?.blind_round?.id || d?.round_id || '').trim();
     const wasManual = Boolean(roundId && recentlyRevealedBlindIds.has(roundId));
     applyBlindRoundUpdate(d, { revealed: true });
-    refreshSplitRoomSoon();
+    sideRooms.refresh(hasBlindRound);
     loadNeedsYou().catch(() => {});
     if (!wasManual) {
       playCue('done');
@@ -7156,7 +7149,7 @@ function connectSSE() {
     syncPinnedChannelRename(d.from, d.to);
     if ($('memoryDialog').open && memoryRoom === d.from) { setMemoryRoom(d.to); loadMemoryList(); }
     if (state.recentAuthors.has(d.from)) { state.recentAuthors.set(d.to, state.recentAuthors.get(d.from)); state.recentAuthors.delete(d.from); }
-    if (state.splitChannel === d.from) { state.splitChannel = d.to; refreshSplitRoomSoon(); }
+    sideRooms.renamed(d.from, d.to);
     if (state.channel === d.from) { state.channel = d.to; loadMessages(); }
   });
   es.addEventListener('channel_deleted', (ev) => {
@@ -7165,7 +7158,7 @@ function connectSSE() {
     if ($('memoryDialog').open && memoryRoom === d.name) { setMemoryRoom(null); loadMemoryList(); }
     state.recentAuthors.delete(d.name);
     renderRoomIndicators();
-    if (state.splitChannel === d.name) { state.splitChannel = ''; refreshSplitRoomSoon(); }
+    sideRooms.forget(d.name);
     if (state.channel === d.name) {
       state.channel = defaultChannelForWorkspace();
       loadMessages();
@@ -7258,7 +7251,7 @@ function connectSSE() {
   });
   es.addEventListener('channels_updated', (ev) => {
     const d = safeJson(ev);
-    if (d?.channels) { state.channels = d.channels; if (isTeammateSession()) leaveClosedRooms(); populateChannelAndProjectSelects(); renderChannels(); updateHeader(); syncRoomRosterControls(); updateNotifyBar(); if (state.splitMode === 'room') renderSplitPane(); }
+    if (d?.channels) { state.channels = d.channels; if (isTeammateSession()) leaveClosedRooms(); populateChannelAndProjectSelects(); renderChannels(); updateHeader(); syncRoomRosterControls(); updateNotifyBar(); }
     loadNeedsYou().catch(() => {});
   });
   es.addEventListener('worktrees_updated', () => loadNeedsYou().catch(() => {}));
@@ -7485,7 +7478,7 @@ function screenshotPayload(draft) {
   return images.length === 1 ? { screenshot: images[0] } : { screenshots: images };
 }
 
-async function executeSlashCommand(parsed) {
+async function executeSlashCommand(parsed, ch = composerChannel()) {
   const cmd = parsed.command;
   if (isTeammateSession()) {
     const blindCompare = cmd === 'compare' && (parsed.blind || state.blindCompose); // an ordinary message, like /blind
@@ -7493,9 +7486,8 @@ async function executeSlashCommand(parsed) {
     if (cmd === 'memory' && parsed.value) return showToast(t('Only the owner can save notes.'), 'info'), false;
   }
   if (parsed.error) return showToast(parsed.error, 'error'), false;
-  const ch = composerChannel();
   if (cmd === 'help') {
-    const box = $('msgInput');
+    const { box } = typing();
     box.value = '/';
     box.focus();
     box.setSelectionRange(1, 1);
@@ -7549,7 +7541,7 @@ async function executeSlashCommand(parsed) {
     return true;
   }
   if (cmd === 'rewind' || cmd === 'fork') {
-    const lastMsg = [...state.messages].reverse().find((m) => !m.deleted_at);
+    const lastMsg = [...(sideRooms.messagesOf(ch) || state.messages)].reverse().find((m) => !m.deleted_at);
     if (!lastMsg) return showToast(cmd === 'rewind' ? t('No turn to rewind in this room.') : t('No messages to fork yet.'), 'info'), true;
     if (cmd === 'rewind') openRewindDialog(lastMsg.seq, lastMsg.meta?.checkpoint_before || lastMsg.meta?.checkpoint_after || '');
     else openForkDialog(lastMsg.seq);
@@ -7604,6 +7596,33 @@ async function executeSlashCommand(parsed) {
   return false;
 }
 
+/** What a line that starts with "/" means: a command of this app, or the text of a saved skill. */
+function readSlash(body) {
+  const snap = runnerSnapshot();
+  const activeChef = resolveActiveChef(body, { selectedChefId: state.selectedChefId, managedAgents: snap.agents });
+  const parsed = parseHandoffSlashCommand(body) || parseSlashCommand(body, { defaultAgentId: activeChef?.config?.id || null, managedIds: snap.agents.map((a) => a.config.id) });
+  if (parsed) return { parsed };
+  const [, slug = '', args = ''] = /^\/([a-z0-9_-]+)(?:\s+([\s\S]*))?$/i.exec(body) || [];
+  const skill = slug && (state.skills || []).find((s) => String(s.id || s.slug || s.name || '').toLowerCase() === slug.toLowerCase());
+  if (!skill?.prompt) return { body };
+  const tpl = String(skill.prompt), argsText = args.trim();
+  return { body: tpl.includes('$ARGUMENTS') ? tpl.replace(/\$ARGUMENTS/g, argsText) : argsText ? `${tpl}\n\n${argsText}` : tpl };
+}
+
+/** What a room changes for the turn of an AI: plan mode, and the folder it works in. */
+function turnOverrides(channel) {
+  const plan = Boolean(state.planModeByChannel[channel]), folder = state.channelWorktrees[channel]?.worktree_path;
+  return plan || folder ? { ...(plan ? { planMode: true, approvalMode: 'plan' } : {}), ...(folder ? { worktreeCwd: folder } : {}) } : undefined;
+}
+
+function noteDelivery(posted, repaint = syncMessageWakeBar) {
+  const seq = Number(posted?.message?.seq || 0);
+  if (!posted?.delivery || !seq) return;
+  state.deliveryBySeq.set(seq, posted.delivery);
+  if (state.deliveryBySeq.size > 100) state.deliveryBySeq.delete(state.deliveryBySeq.keys().next().value);
+  setTimeout(() => repaint(seq), 80);
+}
+
 async function sendCurrentMessage() {
   if (sendingMessage || $('msgInput').disabled) return;
   clearScreenshotForOtherChannel();
@@ -7637,25 +7656,14 @@ async function sendCurrentMessage() {
   if (!rawBody && !draft && !chips.length && !attachedFiles.length) return;
 
   if (!draft && !chips.length && rawBody.startsWith('/')) {
-    const snap = runnerSnapshot();
-    const activeChef = resolveActiveChef(rawBody, { selectedChefId: state.selectedChefId, managedAgents: snap.agents });
-    const parsed = parseHandoffSlashCommand(rawBody) || parseSlashCommand(rawBody, { defaultAgentId: activeChef?.config?.id || null, managedIds: snap.agents.map((a) => a.config.id) });
+    const { parsed, body: skillText } = readSlash(rawBody);
     if (parsed) {
       await withToast(async () => {
         if ((await executeSlashCommand(parsed)) && clearSubmittedDraft()) { hideMentionPopup(); updateNotifyBar(); renderKitchenBarUI(); }
       });
       return;
     }
-    const skillMatch = /^\/([a-z0-9_-]+)(?:\s+([\s\S]*))?$/i.exec(rawBody);
-    if (skillMatch) {
-      const slug = skillMatch[1].toLowerCase();
-      const argsText = (skillMatch[2] || '').trim();
-      const skill = (state.skills || []).find((s) => String(s.id || s.slug || s.name || '').toLowerCase() === slug);
-      if (skill?.prompt) {
-        const tpl = String(skill.prompt);
-        rawBody = tpl.includes('$ARGUMENTS') ? tpl.replace(/\$ARGUMENTS/g, argsText) : argsText ? `${tpl}\n\n${argsText}` : tpl;
-      }
-    }
+    rawBody = skillText;
   }
 
   const typedFiles = $('filesInput').value.split(',').map((s) => s.trim()).filter(Boolean);
@@ -7672,11 +7680,7 @@ async function sendCurrentMessage() {
 
   const ackRequired = Boolean($('reqAckToggle')?.checked);
   const deliveryMode = state.sendLater.room ? 'queue' : 'steer';
-  const isPlanOn = Boolean(state.planModeByChannel[channel]);
-  const chWt = state.channelWorktrees[channel];
-  const overrides = isPlanOn || chWt?.worktree_path
-    ? { ...(isPlanOn ? { planMode: true, approvalMode: 'plan' } : {}), ...(chWt?.worktree_path ? { worktreeCwd: chWt.worktree_path } : {}) }
-    : undefined;
+  const overrides = turnOverrides(channel);
   const blind = draftBlind ? blindDraftPlan(composerRecipients(body), state.publicConfig.defaultHuman) : null;
   if (blind?.hint) { hideMentionPopup(); updateNotifyBar(); $('msgInput').focus(); return; }
 
@@ -7695,12 +7699,7 @@ async function sendCurrentMessage() {
       }),
     });
     if (sameDraft() && blind && posted?.message?.seq) { state.threadCompareMode = 'grid'; openThread(posted.message.seq); }
-    if (posted?.delivery && posted?.message?.seq) {
-      const seq = Number(posted.message.seq);
-      state.deliveryBySeq.set(seq, posted.delivery);
-      if (state.deliveryBySeq.size > 100) state.deliveryBySeq.delete(state.deliveryBySeq.keys().next().value);
-      setTimeout(() => syncMessageWakeBar(seq), 80);
-    }
+    noteDelivery(posted);
     if (draft && screenshotDrafts.room === draft) clearScreenshot('room');
     if (attachedFiles.length) { state.fileAttachments = state.fileAttachments.filter((e) => !attachedFiles.includes(e)); renderFileAttachmentsDraft(); }
     if (chips.length) { state.diffChips = state.diffChips.filter((c) => !chips.includes(c)); renderDiffChipsBar(); }
@@ -7729,22 +7728,30 @@ const composerChannel = () => state.channel === 'all' ? $('postChannelSelect').v
 
 const recentAuthors = (ch) => [...(state.recentAuthors.get(ch) || [])].sort((a, b) => b[1] - a[1]).map(([id]) => id);
 
-function composerRecipients(body, thread = null) {
-  const ch = thread?.root.channel || composerChannel();
-  const other = thread && state.threadRoom;
+/** The box somebody types in: the one of the open room, or the one of a room beside it. */
+const typing = () => {
+  const room = sideRooms.typing;
+  return room
+    ? { box: room.box, popup: room.popup, bar: room.bar, channel: room.name, reachability: room.reachability, roster: room.roster || activeChannelRoster(room.name) }
+    : { box: $('msgInput'), popup: $('mentionPopup'), bar: $('notifyBar'), channel: composerChannel(), reachability: state.reachability, roster: activeChannelRoster(composerChannel()) };
+};
+
+function composerRecipients(body, thread = null, side = null) {
+  const ch = side?.name || thread?.root.channel || composerChannel();
+  const other = side || (thread && state.threadRoom);
   const snap = runnerSnapshot();
   const chMeta = state.channels.find((c) => c.name === ch);
   const askFirst = thread
     ? [...thread.replies.map((m) => m.sender).reverse(), thread.root.sender]
-    : [state.messages.find((m) => m.seq === state.replyTo)?.sender, ...recentAuthors(ch)];
-  return resolveRecipients([thread ? '' : $('subjectInput').value, body].filter(Boolean).join('\n'), {
+    : [(side || state).messages.find((m) => m.seq === (side || state).replyTo)?.sender, ...recentAuthors(ch)];
+  return resolveRecipients([thread || side ? '' : $('subjectInput').value, body].filter(Boolean).join('\n'), {
     agents: state.agents, managed: managedAgentStates(), aliases: state.publicConfig.aliases || {},
     defaultHuman: state.publicConfig.defaultHuman || 'human', sender: thread ? state.currentSender : $('senderSelect').value || state.currentSender, teammate: isTeammateSession(),
     channel: ch, channelLabel: channelLabel(ch), reachability: other ? other.reachability : state.reachability, channelRoster: other ? other.roster : activeChannelRoster(ch),
     channelAutoNotify: Boolean(chMeta?.auto_notify), askFirst,
-    runnersPaused: Boolean(snap?.paused), deliveryMode: state.sendLater[thread ? 'thread' : 'room'] ? 'queue' : 'steer',
+    runnersPaused: Boolean(snap?.paused), deliveryMode: state.sendLater[side ? side.box.id : thread ? 'thread' : 'room'] ? 'queue' : 'steer',
     draft: thread ? { root: thread.root.seq } : {
-      root: state.replyTo, blind: state.blindCompose || /^\s*\/(?:blind|compare)\b/i.test(body), planMode: Boolean(state.planModeByChannel[ch]), ownFolder: Boolean(state.channelWorktrees[ch]?.worktree_path),
+      root: (side || state).replyTo, blind: (!side && state.blindCompose) || /^\s*\/(?:blind|compare)\b/i.test(body), planMode: Boolean(state.planModeByChannel[ch]), ownFolder: Boolean(state.channelWorktrees[ch]?.worktree_path),
     },
     liveRuns: Array.isArray(snap?.liveRuns) ? snap.liveRuns : Array.isArray(snap?.live) ? snap.live : [],
   });
@@ -7764,8 +7771,8 @@ function updateNotifyBar() {
   if (!bar) return;
   if ($('msgInput').disabled) { patchHtml(bar, ''); bar.classList.add('hidden'); return; } // archived: nothing can be sent
   const rawDraft = $('msgInput').value;
-  // With two rooms on screen, the box names the one it writes to.
-  $('msgInput').placeholder = state.splitMode === 'room' && state.uiMode !== 'simple' ? t('Message #{room}', { room: channelLabel(composerChannel()) }) : t('Message or @mention');
+  // With several rooms on screen, each box names the one it writes to.
+  $('msgInput').placeholder = state.sideRooms.length ? t('Message #{room}', { room: channelLabel(composerChannel()) }) : t('Message or @mention');
   const result = composerRecipients(rawDraft);
   const draftTrim = rawDraft.trim();
   const isSlashBlind = /^\/(?:blind\b|compare\s+(?:--blind|-b)\b)/i.test(draftTrim) || /^\/compare\s+(?:@[a-z0-9_-]+\s+)+(?:--blind|-b)\b/i.test(draftTrim);
@@ -7797,7 +7804,7 @@ function updateNotifyBar() {
   patchHtml(bar, html);
   state.blindNeedsAgents = missingForBlind;
   $('sendBtn').disabled = missingForBlind || $('msgInput').disabled || sendingMessage;
-  bar.classList.toggle('hidden', !html || state.popupMode === 'mention');
+  bar.classList.toggle('hidden', !html || (state.popupMode === 'mention' && !sideRooms.typing));
   const hasBlocked = result.recipients.some((r) => r.blockedInChannel);
   const emptyAll = Boolean(result.everyone && (!result.everyoneTargets || result.everyoneTargets.length === 0));
   bar.classList.toggle('has-problem', missingForBlind || result.problems.length > 0 || hasBlocked || emptyAll || quotaWarnings.length > 0);
@@ -7819,11 +7826,10 @@ function cancelFileSearch() { clearTimeout(fileSearchTimer); fileSearchTimer = n
 
 function hideMentionPopup(keepSearch = false) {
   if (!keepSearch) cancelFileSearch();
-  const popup = $('mentionPopup');
+  const { box, popup, bar } = typing();
   popup.classList.add('hidden');
   popup.replaceChildren();
-  $('msgInput').removeAttribute('aria-activedescendant');
-  const bar = $('notifyBar');
+  box.removeAttribute('aria-activedescendant');
   bar.classList.toggle('hidden', !bar.innerHTML);
   state.mentionMatches = [];
   state.fileMentionMatches = [];
@@ -7833,7 +7839,7 @@ function hideMentionPopup(keepSearch = false) {
 }
 
 function selectPopupOption() {
-  const popup = $('mentionPopup');
+  const { box, popup } = typing();
   const options = popup.querySelectorAll('.mention-option');
   options.forEach((opt, i) => {
     opt.classList.toggle('selected', i === state.mentionIdx);
@@ -7841,7 +7847,7 @@ function selectPopupOption() {
   });
   const sel = options[state.mentionIdx];
   if (!sel) return;
-  $('msgInput').setAttribute('aria-activedescendant', sel.id);
+  box.setAttribute('aria-activedescendant', sel.id);
   const top = sel.offsetTop - 4;
   const bottom = sel.offsetTop + sel.offsetHeight + 4;
   if (top < popup.scrollTop) popup.scrollTop = top;
@@ -7849,13 +7855,13 @@ function selectPopupOption() {
 }
 
 function showMentionPopup() {
-  const popup = $('mentionPopup');
+  const { popup, bar } = typing();
   popup.querySelectorAll('.mention-option').forEach((opt, i) => {
     opt.id = 'mention-choice-' + i;
     opt.setAttribute('role', 'option');
     opt.tabIndex = -1;
   });
-  if (state.popupMode === 'mention') setHidden('notifyBar', true);
+  if (state.popupMode === 'mention') setHidden(bar, true);
   popup.classList.remove('hidden');
   selectPopupOption();
 }
@@ -7898,14 +7904,14 @@ function renderMentionAndFilePopup() {
       return `<button type="button" class="mention-option ${cur === state.mentionIdx ? 'selected' : ''}" data-pick-file="${escHtml(fp)}"><span class="mention-who">${iconSvg('file')} <strong>${escHtml(name)}</strong></span><span class="mono-meta">${escHtml(dir || fp)}</span></button>`;
     }).join('');
   }
-  $('mentionPopup').innerHTML = html;
+  typing().popup.innerHTML = html;
   showMentionPopup();
 }
 
 function updateMentionAutocomplete() {
   cancelFileSearch();
   state.fileMentionMatches = [];
-  const box = $('msgInput');
+  const { box, popup, channel: activeChannel, reachability, roster: activeRoster } = typing();
   const pos = box.selectionStart;
   if (pos !== box.selectionEnd) return hideMentionPopup();
   const before = box.value.slice(0, pos);
@@ -7921,7 +7927,7 @@ function updateMentionAutocomplete() {
       state.mentionMatches = [];
       state.fileMentionMatches = [];
       state.mentionIdx = Math.min(state.mentionIdx, state.slashMatches.length - 1);
-      $('mentionPopup').innerHTML = state.slashMatches.map((c, i) =>
+      popup.innerHTML = state.slashMatches.map((c, i) =>
         `<button type="button" class="mention-option mention-slash ${i === state.mentionIdx ? 'selected' : ''}" data-pick-slash="${escHtml(c.insert)}" data-zero-arg="${c.zeroArg ? '1' : '0'}">
           <span class="mention-who"><strong>${escHtml(c.title)}</strong>${c.isSkill ? ` <span class="tag-pill">${t('skill')}</span>` : ''}</span>
           <span class="mention-hint">${escHtml(c.hint)}</span>
@@ -7936,10 +7942,8 @@ function updateMentionAutocomplete() {
   const query = match.query;
   const managedMap = managedAgentStates();
   const roleNames = [...new Set(Object.values(managedMap).map((m) => m.config.role))].filter((r) => r && !state.agents.some((a) => a.id === r));
-  const activeChannel = composerChannel();
   const activeChDisplay = channelLabel(activeChannel);
-  const activeRoster = activeChannelRoster(activeChannel);
-  const reachAgents = Array.isArray(state.reachability?.agents) ? state.reachability.agents : [];
+  const reachAgents = Array.isArray(reachability?.agents) ? reachability.agents : [];
   const reachById = new Map(reachAgents.filter((r) => r?.id).map((r) => [String(r.id).toLowerCase(), r]));
   const snap = runnerSnapshot();
   const liveRunList = Array.isArray(snap?.liveRuns) ? snap.liveRuns : Array.isArray(snap?.live) ? snap.live : [];
@@ -7961,7 +7965,7 @@ function updateMentionAutocomplete() {
   const presenceWords = { online: t('online'), idle: t('idle'), offline: t('offline'), working: t('working'), listening: t('listening') };
   const registeredIds = new Set(state.agents.map((a) => String(a.id).toLowerCase()));
   const memberHint = (id, agentObj = null) => {
-    const mem = getAgentChannelMembership(id, { channelRoster: activeRoster, reachability: state.reachability, channel: activeChannel, agent: agentObj });
+    const mem = getAgentChannelMembership(id, { channelRoster: activeRoster, reachability, channel: activeChannel, agent: agentObj });
     return mem === 'kicked' || (activeRoster.restricted && mem !== 'member') ? t('not in #{room}', { room: activeChDisplay }) : '';
   };
   const autoWakeExtras = reachAgents
@@ -7969,7 +7973,7 @@ function updateMentionAutocomplete() {
     .map((r) => ({ id: r.id, label: r.label && r.label.toLowerCase() !== String(r.id).toLowerCase() ? r.label : '', status: memberHint(r.id) || reachStatusText(r) || t('auto-wake'), fallback: true, blocked: Boolean(memberHint(r.id)), aliases: r.cli_aliases }));
   const allPreviewCount = Array.isArray(activeRoster.effective_all)
     ? activeRoster.effective_all.filter((id) => id !== String(state.currentSender || '').toLowerCase() && id !== String(state.publicConfig.defaultHuman || 'human').toLowerCase()).length
-    : computeRoomRosterBuckets(state.agents, managedMap, state.publicConfig.defaultHuman, { reachability: state.reachability, channel: activeChannel, channelRoster: activeRoster }).activeInRoomCount;
+    : computeRoomRosterBuckets(state.agents, managedMap, state.publicConfig.defaultHuman, { reachability, channel: activeChannel, channelRoster: activeRoster }).activeInRoomCount;
   const recent = state.recentAuthors.get(activeChannel);
   const cutoff = Date.now() - 86400000;
   const candidates = [
@@ -8021,6 +8025,7 @@ function finishComposerCompletion(box, value, caret, { kitchen = false, reautoco
   box.setSelectionRange(caret, caret);
   hideMentionPopup();
   if (reautocomplete) return updateMentionAutocomplete();
+  if (sideRooms.typing) return sideRooms.typed(sideRooms.typing);
   syncComposerRows(box, 2, 8);
   persistCurrentDraft();
   updateNotifyBar();
@@ -8028,18 +8033,18 @@ function finishComposerCompletion(box, value, caret, { kitchen = false, reautoco
 }
 
 function insertFileCompletion(filePath) {
-  const box = $('msgInput');
+  const { box } = typing();
   const pos = box.selectionStart;
   const replaced = box.value.slice(0, pos).replace(/@[a-zA-Z0-9_./-]*$/, `\`${filePath}\` `);
-  const curFiles = $('filesInput').value.split(',').map((s) => s.trim()).filter(Boolean);
+  const curFiles = sideRooms.typing ? [...sideRooms.typing.files.add(filePath)] : $('filesInput').value.split(',').map((s) => s.trim()).filter(Boolean);
   if (!curFiles.includes(filePath)) $('filesInput').value = [...curFiles, filePath].join(', ');
   finishComposerCompletion(box, replaced + box.value.slice(pos), replaced.length);
 }
 
-const insertSlashCompletion = (insertText) => finishComposerCompletion($('msgInput'), insertText, insertText.length, { reautocomplete: true });
+const insertSlashCompletion = (insertText) => finishComposerCompletion(typing().box, insertText, insertText.length, { reautocomplete: true });
 
 function insertMentionCompletion(agentId) {
-  const box = $('msgInput');
+  const { box } = typing();
   const match = mentionAtCursor(box.value, box.selectionStart);
   if (!match) return hideMentionPopup();
   const after = box.value.slice(match.end);
@@ -9588,7 +9593,7 @@ function buildPaletteItems(query) {
         { group: 'Tools', icon: 'eye', label: t('Browser'), keywords: 'preview design inspect annotate screenshot console', run: () => openBrowserDrawer() },
         { group: 'Tools', icon: 'terminal', label: t('Terminal'), shortcut: formatKeyCombo('mod+j'), keywords: 'shell command test lint', run: () => toggleTerminalDrawer() },
       ] : []),
-      { group: 'Tools', icon: 'columns', label: t('Split view'), shortcut: formatKeyCombo('mod+\\'), keywords: 'two panes diff terminal', run: () => toggleSplitView() },
+      ...(!isTeammate ? [{ group: 'Tools', icon: 'panelRight', label: t('Diff or terminal beside the chat'), shortcut: formatKeyCombo('mod+\\'), keywords: 'split view two panes', run: () => toggleSplitView() }] : []),
       { group: 'Tools', icon: 'dollar', label: t('Usage'), meta: formatCompactSpend(state.usageData), keywords: 'spend tokens budget cost dollar', run: () => openUsageDialog() },
       ...(!isTeammate ? [
         { group: 'Tools', icon: 'key', label: t('Secrets'), keywords: 'vault api keys keychain credentials', run: () => { switchView('findings'); setLedgerTab('secrets'); } },
@@ -9596,6 +9601,7 @@ function buildPaletteItems(query) {
       ] : []),
     ] : []),
     ...(!isTeammate ? [{ group: 'Tools', icon: 'activity', label: t('RAM Guard'), meta: state.ram.data ? `${Math.round(state.ram.data.effective_pct || 0)}%` : '/ram', keywords: '/ram memory free hibernate watchdog crash', run: () => openRamDialog() }] : []),
+    ...(sideRooms.available ? [{ group: 'Tools', icon: 'columns', label: t('Rooms side by side'), keywords: 'split view columns second room watch several', run: () => { switchView('chat'); sideRooms.openChoices($('sideRoomsBtn')); } }] : []),
     { group: 'Tools', icon: 'book', label: t('Memory'), keywords: 'add note remember', run: () => openMemoryDialog(null, 'notes') },
     ...(!isTeammate ? [{ group: 'Tools', icon: 'book', label: t('About Me profile'), keywords: 'memory user preferences', run: () => openMemoryDialog(null, 'user') }] : []),
     { group: 'Tools', icon: 'zap', label: state.voice.active ? t('Stop voice dictation') : t('Start voice dictation'), shortcut: state.voice.prefs?.mode === 'ptt' ? pttKeyName(state.voice.prefs) : formatKeyCombo('alt+v'), keywords: 'speech microphone push to talk ptt', run: () => { switchView('chat'); toggleVoiceDictation(); } },
@@ -10206,7 +10212,7 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', t('Code block copied')),
     '[data-copy-msg]': (b) => copyMsg(Number(b.dataset.copyMsg)),
     // Someone who unfolds code at the end of the chat wants to read on from there, not from the new end.
-    ...replyHandlers(() => { syncChatScroll($('viewChat'), false); syncSplitScroll($('splitPaneBody'), false); }),
+    ...replyHandlers(() => { if (!sideRooms.hold()) syncChatScroll($('viewChat'), false); }),
     '[data-read-aloud-seq]': (b) => toggleReadAloud(Number(b.dataset.readAloudSeq)),
     '[data-copy-prompt-link-seq]': (b) => copyPromptLinkBySeq(Number(b.dataset.copyPromptLinkSeq)),
     '[data-decide-seq]': (b) => {
@@ -10298,6 +10304,7 @@ function bindEvents() {
     isMuted: (name) => isChannelMuted(state.mutedChannels, name, state.workspaceId),
     isOwner: () => !isTeammateSession(),
     getPinItem: (ch) => buildChannelPinMenuItem(ch, { pinned: state.pinnedChannels.has(ch.name), onTogglePin: togglePinnedChannel }),
+    getBesideItem: (ch) => sideRooms.menuItem(ch),
     onMarkRead(name) {
       markChannelRead(name);
       if (state.channel === name) { state.unreadDividerSeq = null; renderMessages({ stickToBottom: false }); }
@@ -10345,7 +10352,7 @@ function bindEvents() {
     onSettings: openChannelDialog,
     onDelete: (name) => { openChannelDialog(name); if (chDlg.name === name && $('channelDialog').open) showChannelConfirm('delete'); },
   });
-  delegate('channelList', { '[data-ch]': (b) => selectChannel(b.dataset.ch), '[data-open-tidy]': () => openTidyChannelsDialog() });
+  delegate('channelList', { '[data-ch]': (b) => sideRooms.focus(b.dataset.ch) || selectChannel(b.dataset.ch), '[data-open-tidy]': () => openTidyChannelsDialog() });
 
   // Simple buttons & dialogs
   onClick('markAllReadBtn', markAllChannelsRead);
@@ -10563,7 +10570,7 @@ function bindEvents() {
     const seq = Number(state.threadSeq);
     closeThread();
     if (window.innerWidth <= 1120) closeMobileDrawers();
-    returnFocus(...document.querySelectorAll(`#chatStageGrid [data-open-thread="${seq}"]`), $('rosterToggleBtn'));
+    returnFocus(...document.querySelectorAll(`#roomStage [data-open-thread="${seq}"]`), $('rosterToggleBtn'));
   }
   onClick('drawerBackdrop', () => state.threadSeq && $('rightPanel').classList.contains('open') ? dismissThread() : closeMobileDrawers());
   onClick('closeThreadBtn', dismissThread);
@@ -10695,16 +10702,9 @@ function bindEvents() {
     syncChatScroll(chatPane, follow);
     if (follow && hasUnreadHere()) markVisibleEndRead();
   }
-  const splitBody = $('splitPaneBody');
-  splitBody.addEventListener('scroll', () => {
-    if (endOfChat(splitBody) - splitBody.scrollTop <= 2) splitEnd = splitBody.scrollTop;
-    splitBody.classList.toggle('is-following', followsSplitRoom(splitBody));
-  }, { passive: true });
   if (typeof ResizeObserver === 'function') {
     const observer = new ResizeObserver(followChatResize);
     for (const el of [chatPane, $('messageList'), $('liveRuns')]) observer.observe(el);
-    splitResize = new ResizeObserver(() => { if (state.splitMode === 'room') syncSplitScroll(splitBody, followsSplitRoom(splitBody)); });
-    splitResize.observe(splitBody);
   } else {
     const followNextFrame = () => requestAnimationFrame(followChatResize);
     window.addEventListener('resize', () => requestAnimationFrame(followNextFrame));
@@ -10716,13 +10716,13 @@ function bindEvents() {
   }
 
   // Message list interactions
-  const renderEditedFeed = () => (state.editingIn === 'splitPaneBody' ? renderSplitPane() : renderMessages({ stickToBottom: false }));
+  const renderEditedFeed = () => sideRooms.paint(state.editingIn) || renderMessages({ stickToBottom: false });
   const endEdit = () => { state.editingSeq = null; renderEditedFeed(); };
   const editTextarea = (seq) => $(state.editingIn).querySelector(`[data-edit-textarea="${seq}"]`);
-  for (const id of ['messageList', 'splitPaneBody']) on(id, 'keydown', (e) => {
+  for (const id of ['messageList', 'sideRooms']) on(id, 'keydown', (e) => {
     const ta = e.target.closest('[data-edit-textarea]');
     if (!ta) return;
-    if (e.key === 'Escape') { e.preventDefault(); endEdit(); $('msgInput').focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); const box = sideRooms.roomOf(ta)?.box || $('msgInput'); endEdit(); box.focus(); }
     else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $(id).querySelector(`[data-save-edit="${ta.dataset.editTextarea}"]`)?.click(); }
   });
   const appendMentionToBox = (boxId, handle, rowsMax, extra) => {
@@ -10742,7 +10742,7 @@ function bindEvents() {
   const openMessageMenu = (b, opts) => {
     const msg = findLoadedMessageBySeq(b.dataset.msgMenu);
     if (!msg) return;
-    menuFeed = b.closest('#splitPaneBody') ? 'splitPaneBody' : 'messageList';
+    menuFeed = b.closest('#sideRooms .message-list')?.id || 'messageList';
     messageMenu.el.innerHTML = renderMessageMenu(msg, state, opts);
     messageMenu.open(b, t('Actions for message #{seq}', { seq: msg.seq }), { alignEnd: true });
   };
@@ -10757,7 +10757,7 @@ function bindEvents() {
       if (state.expandedHandoffGroups.has(key)) state.expandedHandoffGroups.delete(key);
       else state.expandedHandoffGroups.add(key);
       renderMessages({ preserveScroll: true });
-      if (state.splitMode === 'room') renderSplitPane();
+      sideRooms.paint();
     },
     '.mention-tag': (tag, e) => {
       const handle = tag.textContent.trim().replace(/^@/, '').toLowerCase();
@@ -10794,12 +10794,13 @@ function bindEvents() {
     '[data-cancel-edit]': endEdit,
     '[data-edit-as-new]': (b) => {
       const text = editTextarea(b.dataset.editAsNew)?.value || '';
+      const room = sideRooms.roomOf(b), box = room?.box || $('msgInput');
       endEdit();
-      const box = $('msgInput');
       box.value = box.value.trim() ? `${box.value.trim()}\n${text}` : text;
       box.focus();
       box.setSelectionRange(box.value.length, box.value.length);
-      updateNotifyBar();
+      if (room) sideRooms.typed(room);
+      else updateNotifyBar();
     },
     '[data-save-edit]': (b) => withToast(async () => {
       const seq = Number(b.dataset.saveEdit);
@@ -10909,16 +10910,18 @@ function bindEvents() {
     },
   });
   on('mentionPopup', 'mousedown', (e) => e.preventDefault());
-  document.addEventListener('pointerdown', (e) => { if ((state.popupMode || fileSearchTimer) && !e.target.closest('#mentionPopup, #msgInput')) hideMentionPopup(); });
+  document.addEventListener('pointerdown', (e) => { if ((state.popupMode || fileSearchTimer) && !e.target.closest('#mentionPopup, #msgInput, .side-line')) hideMentionPopup(); });
   on('msgInput', 'click', updateMentionAutocomplete);
-  delegate('mentionPopup', {
+  const sendTyped = () => (sideRooms.typing ? sideRooms.send() : sendCurrentMessage());
+  const suggestionRoutes = {
     '[data-pick-slash]': (opt) => {
-      if (opt.dataset.zeroArg === '1') { $('msgInput').value = opt.dataset.pickSlash.trim(); hideMentionPopup(); sendCurrentMessage(); }
+      if (opt.dataset.zeroArg === '1') { typing().box.value = opt.dataset.pickSlash.trim(); hideMentionPopup(); sendTyped(); }
       else insertSlashCompletion(opt.dataset.pickSlash);
     },
     '[data-pick-file]': (opt) => insertFileCompletion(opt.dataset.pickFile),
     '[data-pick-mention]': (opt) => insertMentionCompletion(opt.dataset.pickMention),
-  });
+  };
+  delegate('mentionPopup', suggestionRoutes);
   onClick('sendBtn', sendCurrentMessage);
   on('msgInput', 'paste', (e) => pasteScreenshot(e, 'room'));
   delegate('fileAttachDraft', {
@@ -11181,7 +11184,7 @@ function bindEvents() {
     '[data-add-agent]': async (b) => { await setChannelMember(b.dataset.addAgent, 'add', b.dataset.addChannel || composerChannel(), { triggerBtn: b }); refresh(); $(boxId)?.focus(); },
     '[data-open-room-roster]': (b) => openRoomRoster({ expandAdd: b.dataset.openRoomRoster === 'add' }),
     '[data-toggle-later]': () => {
-      const at = boxId === 'msgInput' ? 'room' : 'thread';
+      const at = { msgInput: 'room', threadReplyInput: 'thread' }[boxId] || boxId;
       state.sendLater[at] = !state.sendLater[at];
       refresh();
       $(boxId)?.focus();
@@ -11296,36 +11299,41 @@ function bindEvents() {
   });
 
   // Composer keydown
-  on('msgInput', 'keydown', (e) => {
-    if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Escape' && fileSearchTimer && !state.popupMode) { e.preventDefault(); return hideMentionPopup(); }
+  /** The keys of the suggestions above a box. True when the key is used up. */
+  const suggestionKey = (e) => {
+    if (e.key === 'Escape' && fileSearchTimer && !state.popupMode) { e.preventDefault(); hideMentionPopup(); return true; }
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) && (state.popupMode || fileSearchTimer)) hideMentionPopup();
     const combinedMentions = [
       ...(state.mentionMatches || []).map((m) => ({ kind: 'agent', value: m.id })),
       ...(state.fileMentionMatches || []).map((f) => ({ kind: 'file', value: typeof f === 'string' ? f : f.path })),
     ];
     const activeList = state.popupMode === 'slash' ? state.slashMatches : combinedMentions;
-    if (!$('mentionPopup').classList.contains('hidden') && activeList.length) {
+    if (!typing().popup.classList.contains('hidden') && activeList.length) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         state.mentionIdx = (state.mentionIdx + (e.key === 'ArrowDown' ? 1 : -1) + activeList.length) % activeList.length;
-        return selectPopupOption();
+        selectPopupOption();
+        return true;
       }
       if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault();
         if (state.popupMode === 'slash') {
           const picked = state.slashMatches[state.mentionIdx];
-          if (e.key === 'Enter' && picked?.zeroArg) { $('msgInput').value = picked.title; hideMentionPopup(); return sendCurrentMessage(); }
+          if (e.key === 'Enter' && picked?.zeroArg) { typing().box.value = picked.title; hideMentionPopup(); sendTyped(); return true; }
           insertSlashCompletion(picked.insert);
         } else {
           const picked = combinedMentions[state.mentionIdx];
           if (picked?.kind === 'file') insertFileCompletion(picked.value);
           else if (picked) insertMentionCompletion(picked.value);
         }
-        return;
+        return true;
       }
-      if (e.key === 'Escape') { e.preventDefault(); return hideMentionPopup(); }
+      if (e.key === 'Escape') { e.preventDefault(); hideMentionPopup(); return true; }
     }
+    return false;
+  };
+  on('msgInput', 'keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229 || suggestionKey(e)) return;
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && state.uiMode !== 'simple' && !isTeammateSession() && !$('msgInput').value.trim() && $('mentionPopup').classList.contains('hidden')) {
       const chef = resolveActiveChef('', { selectedChefId: state.selectedChefId, managedAgents: runnerSnapshot().agents });
       if (chef) {
@@ -11809,28 +11817,43 @@ function bindEvents() {
   onClick('splitViewBtn', toggleSplitView);
   onClick('closeSplitBtn', () => setSplitMode('off'));
   delegate('splitPane', { '[data-split-tab]': (b) => setSplitMode(b.dataset.splitTab) });
-  const splitRoomHandlers = {
-    ...sharedMsgCardHandlers({
-      copyMsg: (seq) => {
-        const msg = state.splitMessages.find((m) => Number(m.seq) === seq);
-        return msg ? copyToClipboard(msg.body || '', t('Copied #{seq}', { seq: msg.seq })) : copyMessageBySeq(seq);
-      },
-    }),
-    ...Object.fromEntries(['[data-msg-menu]', '[data-cancel-edit]', '[data-edit-as-new]', '[data-save-edit]', '[data-rewind-seq]', '[data-toggle-handoff-fold]', '[data-switch-ch]']
-      .map((sel) => [sel, messageRoutes[sel]])),
-    // The message box writes to the first room, so a reply here goes through the thread.
-    '[data-reply-seq]': async (b) => { await openThread(Number(b.dataset.replySeq)); $('threadReplyInput').focus(); },
-    '[data-open-thread]': (b) => openThread(Number(b.dataset.openThread)),
-    '[data-jump-seq]': (b) => jumpToMessageInChannel(Number(b.dataset.jumpSeq), b.dataset.jumpCh || state.splitChannel || null),
-  };
-  on('splitPaneBody', 'click', async (e) => {
-    if (state.splitMode !== 'room') return;
-    for (const [sel, fn] of Object.entries(splitRoomHandlers)) {
-      const m = e.target.closest(sel);
-      if (m) return fn(m, e);
-    }
+  const sideFeedRoutes = Object.fromEntries(['[data-msg-menu]', '[data-cancel-edit]', '[data-edit-as-new]', '[data-save-edit]', '[data-rewind-seq]', '[data-toggle-handoff-fold]', '[data-switch-ch]', '[data-open-thread]'].map((sel) => [sel, messageRoutes[sel]]));
+  sideRooms.start({
+    bind(room) {
+      const id = room.box.id, refresh = () => sideRooms.typed(room);
+      delegate(room.list, {
+        ...sharedMsgCardHandlers({ getChannel: () => room.name }),
+        ...sideFeedRoutes,
+        '.mention-tag': (tag, e) => {
+          const handle = tag.textContent.trim().replace(/^@/, '').toLowerCase();
+          if (e.altKey && state.agents.some((a) => a.id === handle)) openKitchenInspector(handle);
+          else if (handle) appendMentionToBox(id, handle, 6, refresh);
+        },
+        '[data-reply-seq]': (b) => sideRooms.reply(room, findLoadedMessageBySeq(b.dataset.replySeq)),
+        '[data-jump-seq]': (b) => jumpToMessageInChannel(Number(b.dataset.jumpSeq), b.dataset.jumpCh || room.name),
+      });
+      bindRunCards(room.live);
+      delegate(room.live, Object.fromEntries(inReplies.map((sel) => [sel, messageRoutes[sel]])));
+      on(room.popup, 'mousedown', (e) => e.preventDefault());
+      delegate(room.popup, suggestionRoutes);
+      on(room.box, 'click', updateMentionAutocomplete);
+      on(room.box, 'keydown', (e) => {
+        if (e.isComposing || e.keyCode === 229 || suggestionKey(e) || !isSendKey(e)) return;
+        e.preventDefault();
+        sideRooms.send(room);
+      });
+      delegate(room.bar, {
+        ...notifyBarActions(id, () => sideRooms.loadPeople(room)),
+        '[data-insert-mention]': (b) => appendMentionToBox(id, b.dataset.insertMention, 6, refresh),
+        '[data-open-room-roster]': async (b) => {
+          const name = room.name;
+          await selectChannel(name);
+          await loadChannelMembers();
+          if (name === composerChannel()) openRoomRoster({ expandAdd: b.dataset.openRoomRoster === 'add' });
+        },
+      });
+    },
   });
-  on('splitChannelSelect', 'change', (e) => { state.splitChannel = e.target.value; loadSplitRoomMessages(); });
   onClick('reconnectNowBtn', () => bootstrap());
   window.addEventListener('resize', () => applyRightPanelWidth());
 
@@ -11870,7 +11893,7 @@ function bindEvents() {
     { id: 'find-in-thread', combo: 'mod+shift+f', label: t('Find in this room'), category: 'Navigation', allowInInput: true, when: noOpenDialog, run: () => openFindInThread() },
     { id: 'diff-drawer', combo: 'mod+shift+d', label: t('Git Diff'), category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => state.uiMode === 'simple' ? showGitChanges() : (state.diffOpen ? closeDiffDrawer() : openDiffDrawer()) },
     { id: 'terminal-drawer', combo: ['mod+j', 'ctrl+`'], label: t('Terminal'), category: 'Tools', allowInInput: true, when: ownerFull, run: () => toggleTerminalDrawer() },
-    { id: 'split-view', combo: 'mod+\\', label: t('Split view'), category: 'Navigation', allowInInput: true, when: fullOnly, run: () => toggleSplitView() },
+    { id: 'split-view', combo: 'mod+\\', label: t('Diff or terminal beside the chat'), category: 'Navigation', allowInInput: true, when: ownerFull, run: () => toggleSplitView() },
     { id: 'next-blocked', combo: 'mod+shift+u', label: t('Go to the next agent waiting on you'), category: 'Navigation', allowInInput: true, when: ownerFull, run: () => jumpToNextBlocked() },
     { id: 'cycle-model', combo: 'mod+shift+m', label: t('Next model'), category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('model') },
     { id: 'cycle-effort', combo: 'mod+shift+e', label: t('Next reasoning effort'), category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('effort') },
@@ -12064,7 +12087,9 @@ bindEvents();
 try { if (localStorage.getItem('ahub_composer_options') === '1') setComposerOptionsOpen(true); } catch { /* ignore */ }
 let runnersWerePaused = false;
 initRunners({
-  confirmFirst: armDestructiveButton, state, renderRoster, jumpToMessage, updateDocumentTitle, openDiffDrawer,
+  confirmFirst: armDestructiveButton, state, renderRoster, updateDocumentTitle, openDiffDrawer,
+  jumpToMessage: (seq, from) => sideRooms.jump(seq, { from }) || jumpToMessage(seq),
+  sideFeeds: () => sideRooms.feeds(),
   refreshUsageTelemetry: () => { loadUsageData().catch(() => {}); },
   onBudgetExceeded(payload) {
     const aid = payload?.agent_id || payload?.agent || 'agent';
@@ -12078,6 +12103,7 @@ initRunners({
   async openChannel(ch) {
     const workspace = channelWorkspaceId(ch);
     if (workspace !== state.workspaceId) await selectWorkspace(workspace);
+    if (sideRooms.focus(ch)) return;
     if (state.view !== 'chat' || (state.channel !== 'all' && state.channel !== ch)) await selectChannel(ch);
   },
   afterAgentsChanged: () => { loadOverview().catch(() => {}); loadNeedsYou(); },

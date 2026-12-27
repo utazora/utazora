@@ -288,10 +288,32 @@ export async function jumpToApprovalById(approvalId) {
 
 // ---------------- Init, snapshot & restart recovery ----------------
 
+/** What a click or a key does on the run cards of one feed. */
+export function bindRunCards(el) {
+  const toggleSets = [['data-steps-run', 'stepsRun', rs.openSteps], ['data-thinking-run', 'thinkingRun', rs.openThinking], ['data-output-run', 'outputRun', rs.openOutput]];
+  el.addEventListener('click', onLiveClick);
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const qaInp = e.target.closest?.('[data-qa-input]');
+    const note = !qaInp && e.target.closest?.('[data-deny-note]');
+    if (!qaInp && !note) return;
+    e.preventDefault();
+    const submitQa = (qaInp || note).closest('[data-approval-id]')?.querySelector('[data-submit-qa]');
+    if (submitQa) submitQa.click();
+    else if (note) decide(note.dataset.denyNote, 'deny', note.value.trim());
+  });
+  el.addEventListener('toggle', (e) => {
+    for (const [attr, key, set] of toggleSets) {
+      const d = e.target.closest?.(`details[${attr}]`);
+      if (d) { set[d.open ? 'add' : 'delete'](d.dataset[key]); return; }
+    }
+  }, true);
+}
+
 export function initRunners(ctx) {
   rs.ctx = ctx;
   bindDialog();
-  const toggleSets = [['data-steps-run', 'stepsRun', rs.openSteps], ['data-thinking-run', 'thinkingRun', rs.openThinking], ['data-output-run', 'outputRun', rs.openOutput]];
+  bindRunCards($('liveRuns'));
   bindEvents([
     ['roomActivity', 'click', (e) => {
       const stop = e.target.closest('[data-stop-agent]');
@@ -304,23 +326,6 @@ export function initRunners(ctx) {
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'center', behavior: 'instant' });
     }],
-    ['liveRuns', 'click', onLiveClick],
-    ['liveRuns', 'keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      const qaInp = e.target.closest?.('[data-qa-input]');
-      const note = !qaInp && e.target.closest?.('[data-deny-note]');
-      if (!qaInp && !note) return;
-      e.preventDefault();
-      const submitQa = (qaInp || note).closest('[data-approval-id]')?.querySelector('[data-submit-qa]');
-      if (submitQa) submitQa.click();
-      else if (note) decide(note.dataset.denyNote, 'deny', note.value.trim());
-    }],
-    ['liveRuns', 'toggle', (e) => {
-      for (const [attr, key, set] of toggleSets) {
-        const d = e.target.closest?.(`details[${attr}]`);
-        if (d) { set[d.open ? 'add' : 'delete'](d.dataset[key]); return; }
-      }
-    }, true],
     ['recoveryBanner', 'click', onRecoveryClick],
     ['acStarters', 'click', (e) => {
       const chip = e.target.closest('[data-starter]');
@@ -494,7 +499,9 @@ export function attachRunnerSSE(es) {
       patchCard(approval.run_id);
     }
     rs.ctx.updateDocumentTitle();
-    if (added && !isTeammate() && document.visibilityState === 'visible') showToast(t('@{agent} needs approval: {tool}', { agent: approval.agent_id, tool: approval.tool_name }), 'info', 3200);
+    // With rooms side by side, the head of the room says it, and a toast would cover the head of another one.
+    const { sideRooms = [], channel } = rs.ctx.state, told = sideRooms.length && [channel, ...sideRooms].includes(rs.live.get(approval.run_id)?.channel);
+    if (added && !told && !isTeammate() && document.visibilityState === 'visible') showToast(t('@{agent} needs approval: {tool}', { agent: approval.agent_id, tool: approval.tool_name }), 'info', 3200);
     notifyRunnerChange();
   };
   const handlers = {
@@ -582,11 +589,11 @@ export function attachRunnerSSE(es) {
 
 // ---------------- Live run cards ----------------
 
+const runsIn = (channel) =>
+  [...rs.live.values()].filter((r) => channel === 'all' || r.channel === channel).sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)));
 function visibleRuns() {
   const { state } = rs.ctx;
-  return state.view === 'chat'
-    ? [...rs.live.values()].filter((r) => state.channel === 'all' || r.channel === state.channel).sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)))
-    : [];
+  return state.view === 'chat' ? runsIn(state.channel) : [];
 }
 function visibleFailedRuns() {
   const { state } = rs.ctx;
@@ -742,11 +749,20 @@ function replaceCardNode(el, html) {
 }
 
 export function renderLiveRuns() {
-  const el = $('liveRuns');
-  if (!el) return;
-  const [runs, failed, uiMode] = [visibleRuns(), visibleFailedRuns(), rs.ctx?.state?.uiMode || 'full'];
-  for (const c of el.children) if (c.dataset.runId) parkedCards.set(`r:${c.dataset.runId}`, c);
+  if (!$('liveRuns')) return;
+  const feeds = [
+    { el: $('liveRuns'), runs: visibleRuns(), failed: visibleFailedRuns() },
+    ...(rs.ctx.sideFeeds?.() || []).map(({ channel, el }) => ({ el, runs: runsIn(channel), failed: [...rs.failedRuns.values()].filter((r) => r.channel === channel) })),
+  ];
+  // All cards are parked first: a room can move from one feed to another, with what was typed in its cards.
+  for (const { el } of feeds) for (const c of el.children) if (c.dataset.runId) parkedCards.set(`r:${c.dataset.runId}`, c);
   for (const k of parkedCards.keys()) if (!rs.live.has(k.slice(2))) parkedCards.delete(k);
+  for (const feed of feeds) mountRunCards(feed);
+  renderRoomIndicators();
+}
+
+function mountRunCards({ el, runs, failed }) {
+  const uiMode = rs.ctx?.state?.uiMode || 'full';
   if (!runs.length && !failed.length) {
     el.replaceChildren();
   } else {
@@ -771,7 +787,6 @@ export function renderLiveRuns() {
     for (const [k, node] of existing) if (!keep.has(k)) node.remove();
     desired.forEach(([, node], idx) => { if (el.children[idx] !== node) el.insertBefore(node, el.children[idx] || null); });
   }
-  renderRoomIndicators();
 }
 
 const statusPill = (status) =>
@@ -889,11 +904,13 @@ function cardHtml(run) {
 }
 
 function patchCard(runId) {
-  const [run, el] = [rs.live.get(runId), document.querySelector(`.run-card[data-run-id="${CSS.escape(runId)}"]`)];
-  if (!run || !el) return renderLiveRuns();
+  const [run, cards] = [rs.live.get(runId), document.querySelectorAll(`.run-card[data-run-id="${CSS.escape(runId)}"]`)];
+  if (!run || !cards.length) return renderLiveRuns();
   renderRoomIndicators();
-  const next = replaceCardNode(el, cardHtml(run));
-  if (next) cardMeta.set(next, { run, uiMode: rs.ctx?.state?.uiMode || 'full' });
+  for (const el of cards) {
+    const next = replaceCardNode(el, cardHtml(run));
+    if (next) cardMeta.set(next, { run, uiMode: rs.ctx?.state?.uiMode || 'full' });
+  }
 }
 
 function patchMarkdownBlocks(container, html) {
@@ -914,14 +931,14 @@ function patchMarkdownBlocks(container, html) {
 function flushStreamFrame() {
   rs.frame = 0;
   for (const id of rs.dirty) {
-    const [run, el] = [rs.live.get(id), document.querySelector(`.run-card[data-run-id="${CSS.escape(id)}"] .run-text`)];
-    if (run && el) patchMarkdownBlocks(el, renderMarkdown(run.text || '', knownAgents()));
+    const run = rs.live.get(id), html = run && renderMarkdown(run.text || '', knownAgents());
+    if (run) for (const el of document.querySelectorAll(`.run-card[data-run-id="${CSS.escape(id)}"] .run-text`)) patchMarkdownBlocks(el, html);
   }
   rs.dirty.clear();
   for (const id of rs.dirtyThinking) {
-    const [run, body] = [rs.live.get(id), document.querySelector(`[data-thinking-body="${CSS.escape(id)}"]`)];
-    if (run && body) body.textContent = String(run.thinking || '').slice(0, 8000);
-    else if (run) patchCard(id);
+    const [run, bodies] = [rs.live.get(id), document.querySelectorAll(`[data-thinking-body="${CSS.escape(id)}"]`)];
+    if (run && !bodies.length) patchCard(id);
+    else if (run) for (const body of bodies) body.textContent = String(run.thinking || '').slice(0, 8000);
   }
   rs.dirtyThinking.clear();
 }
@@ -955,7 +972,7 @@ async function onLiveClick(e) {
   if (d.failedDismiss) return dismissFailedRun(d.failedDismiss);
   if (d.configAgent) return openAgentsDialog(d.configAgent);
   if (d.openDiffFile) return rs.ctx?.openDiffDrawer?.({ scope: 'all', file: d.openDiffFile });
-  if (d.jumpSeq) return rs.ctx.jumpToMessage(Number(d.jumpSeq));
+  if (d.jumpSeq) return rs.ctx.jumpToMessage(Number(d.jumpSeq), el);
   if (d.failedRetry) {
     const chosenModel = String(el.closest('[data-failed-run-id]')?.querySelector('[data-failed-model-select]')?.value || '').trim();
     return runBtnAction(el, async () => {
@@ -984,7 +1001,7 @@ async function onLiveClick(e) {
     });
   }
   if (d.approve) {
-    const note = document.querySelector(`[data-deny-note="${CSS.escape(d.approve)}"]`)?.value.trim() || '';
+    const note = el.closest('[data-approval-id]')?.querySelector(`[data-deny-note="${CSS.escape(d.approve)}"]`)?.value.trim() || '';
     return decideBtn(el, d.approve, d.decision, d.decision === 'deny' ? note : '', { saveRule: d.saveRule === '1' });
   }
   if (d.stopAgent) return stopAgent(el);
