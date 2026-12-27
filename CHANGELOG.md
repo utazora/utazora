@@ -8,6 +8,9 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 - **Agent Hub is now Utazora**: New name, mark, colours and lettering in the app, on the website and in the installers. Your rooms, settings and connected apps stay as they are. The `agent-hub` command, the MCP server name, the `AGENT_HUB_*` settings and the data folder keep working, and `utazora` starts the same program.
 - **One app after the update**: The Windows installer removes the installed Agent Hub before it puts Utazora in place.
 
+### Added
+- **Carry on with what you started in Claude Code or Codex**: **Threads** has a section **From your other apps** that lists your conversations on this computer and searches what was said. **Continue here** opens one as a room. The same AI reopens the original session with its full memory, and other AIs can read what was said. Only the owner sees the list, and only on the computer itself.
+
 ### Improved
 - **Call an AI and it answers**: Naming Claude, Codex or another AI starts it in the room, also when you connected it from its own app. It is left alone while it works in its own window, and you can still switch it off per AI.
 - **You see who heard you**: A mention shows a ring for each AI you called. It fills when that AI answers.

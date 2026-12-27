@@ -56,7 +56,9 @@ import { createRamGuard, normalizeRamMode, RAM_MODES } from './ram-guard.mjs';
 import { prepareHandoff, RunnerManager } from './runners/manager.mjs';
 import { prReviewMessage } from './public/assets/pr-review.js';
 import { ONBOARDING_STARTERS } from './public/assets/starters.js';
+import { createPastSessions, parseSessionKey, PAST_SESSION_APPS, sessionHome, sessionHomeId, sessionHomes } from './past-sessions.mjs';
 import { ACP_PRESETS, CLI_PRESETS, MODEL_PRESETS } from './runners/presets.mjs';
+import { eligibleRecentFolders } from './runners/recent-folders.mjs';
 import { redactSecrets } from './runners/schema.mjs';
 import { canCheckSignIn } from './runners/sign-in.mjs';
 import { isInsideDir } from './runners/workspace.mjs';
@@ -1600,6 +1602,14 @@ function createOwnedHubServer(options, config, roomLock) {
     }
   };
 
+  // A server that was given its own home folder (tests, previews) never looks in the real one.
+  const appHomes = {
+    env: options.runnerEnv || (options.setupHomeDir ? {} : process.env), homeDir: options.setupHomeDir || '',
+  };
+  const managedConfigs = () => (runner ? [...runner.agents.values()].map((st) => st.config) : []);
+  const pastSessions = createPastSessions({ homes: () => sessionHomes({ ...appHomes, agents: managedConfigs() }) });
+  const agentSessionHome = (c) => sessionHomeId(sessionHome(c.provider, { ...appHomes, own: c.env }));
+
   if (config.runners.enabled) {
     const runnerEnv = options.runnerEnv || process.env;
     runner = new RunnerManager(runtime, {
@@ -1610,10 +1620,28 @@ function createOwnedHubServer(options, config, roomLock) {
       checkSignIn: options.runnerCheckSignIn, signInPollMs: options.runnerSignInPollMs,
       env: runnerEnv,
       keychain: secretKeychain, // shared OS keychain (or test in-memory keychain)
-      resolveWorktreeCwd: async ({ channel }) => {
+      // A conversation from another app may be reopened by one AI only: two at once would overwrite each other.
+      roomOrigin: async ({ channel, config: c }) => {
+        const found = db.getChannelOrigin(channel);
+        if (!found) return null;
+        const sameHome = found.provider === c.provider && (await agentSessionHome(c)) === found.home;
+        const origin = db.getChannelOrigin(channel);
+        if (!origin) return null;
+        const taken = origin.claimed_by && origin.claimed_by !== c.uid && managedConfigs().some((a) => a.uid === origin.claimed_by);
+        const free = origin.state === 'linked' && !taken;
+        if (sameHome && free) db.setChannelOrigin(channel, { state: 'linked', claimed_by: c.uid });
+        return {
+          app: PAST_SESSION_APPS[origin.provider], cwd: origin.cwd, last_seq: origin.last_seq,
+          session_id: sameHome && free ? origin.session_id : '', elsewhere: free && !sameHome && origin.provider === c.provider,
+        };
+      },
+      resolveWorktreeCwd: async ({ channel, config: c }) => {
         if (!channel) return null;
         const binding = db.getChannelWorktree(channel);
-        if (!binding?.worktree_path) return null;
+        if (!binding?.worktree_path) {
+          const project = c.worktree ? '' : db.getChannelOrigin(channel)?.cwd;
+          return project ? (await eligibleRecentFolders([project], config.runners.protectedFolders))[0] || null : null;
+        }
         try { return (await fsp.stat(binding.worktree_path)).isDirectory() ? binding.worktree_path : null; } catch { return null; }
       },
       onBeforeTurn: async ({ agentId, runId, channel, cwd }) => {
@@ -2281,6 +2309,29 @@ function createOwnedHubServer(options, config, roomLock) {
   const withLocalOwner = (msg, remoteMsg, fn) => (c, m) => { c.requireLocalOwner(c.req, msg, remoteMsg); return fn(c, m); };
   const withNoTeammate = (msg, fn) => (c, m) => { c.forbidTeammate(msg); return fn(c, m); };
   const withNoScoped = (msg, fn) => (c, m) => { c.forbidScoped(msg); return fn(c, m); };
+
+  const withPastSessions = (fn) => withLocalOwner(
+    'Conversations from your other apps are only for the owner',
+    'Conversations from your other apps can only be opened on the computer running Utazora', fn,
+  );
+  const newestThatFit = (messages, maxCount = 1000, maxChars = 4_000_000) => {
+    let from = messages.length;
+    for (let chars = 0; from > 0 && messages.length - from < maxCount; from -= 1) {
+      chars += messages[from - 1].text.length;
+      if (chars > maxChars) break;
+    }
+    return messages.slice(from);
+  };
+  // The AI that carries on: the one that already did, else one of the same app and sign-in folder, else one of the same app.
+  const pickPastSessionAgent = async ({ provider, home }, claimedBy = '') => {
+    const same = managedConfigs().filter((a) => a.provider === provider && a.enabled !== false);
+    const holder = same.find((a) => a.uid === claimedBy);
+    if (holder) return holder;
+    for (const a of same) if ((await agentSessionHome(a)) === home) return a;
+    return same[0] || null;
+  };
+  // No AI of that app was added yet, but calling its name would start it.
+  const callableApp = (provider) => (autoWake?.getReachability().agents.some((a) => a.id === provider && a.state === 'auto_wake') ? provider : null);
 
   const wsDefault = (raw) => String(raw || 'default').trim().toLowerCase() || 'default';
   const decodeParam = (raw, label) => {
@@ -3801,6 +3852,7 @@ function createOwnedHubServer(options, config, roomLock) {
         hubName: config.hubName, version: VERSION, uiHash: uiBuildHash, preset: config.preset, labels: config.labels,
         baseUrl: `http://${localHost}:${serverPort}`, rootDir: process.env.AGENT_HUB_DISPLAY_ROOT || config.rootDir,
         defaultHuman: config.defaultHuman,
+        thisComputer: c.actor === 'human' && isDirectLoopbackRequest(c.req),
         currentActor: c.auth.actor === 'teammate'
           ? { role: 'teammate', handle: c.auth.boundAgent, displayName: c.auth.displayName || c.auth.boundAgent }
           : { role: 'owner', handle: config.defaultHuman, displayName: config.defaultHuman },
@@ -4896,6 +4948,45 @@ function createOwnedHubServer(options, config, roomLock) {
         review: c.sp.get('filter') === 'review',
         saved: c.sp.get('filter') === 'saved' ? c.sp.getAll('id').slice(0, 100) : null,
       });
+    }),
+
+    // What the owner said in other apps. The list goes to them, on this computer, and to nobody else.
+    'GET /api/past-sessions': withPastSessions(async (c) => {
+      const gone = new AbortController();
+      c.res.on('close', () => gone.abort());
+      const { sessions, next } = await pastSessions.search({
+        q: (c.sp.get('q') || '').slice(0, 160), after: (c.sp.get('after') || '').slice(0, 100), signal: gone.signal,
+      });
+      const rooms = new Map(db.listChannelOrigins().map((o) => [`${o.provider}.${o.session_id}.${o.home}`, o.channel]));
+      return { sessions: sessions.map((s) => ({ ...s, app: PAST_SESSION_APPS[s.provider], room: rooms.get(s.key) || null })), next };
+    }),
+    'GET /api/past-sessions/apps': withPastSessions(async () => ({
+      apps: db.hasConversations() ? [] : (await pastSessions.apps()).map((p) => PAST_SESSION_APPS[p]), // offered on the first run only
+    })),
+    'POST /api/past-sessions/continue': withPastSessions(async (c) => {
+      const body = await readJsonObject(c.req);
+      const id = parseSessionKey(body.key);
+      if (!id) throw new HttpError(400, 'Choose a conversation first');
+      const known = db.reopenOriginRoom(id);
+      if (known) {
+        broadcastChannels();
+        const holder = await pickPastSessionAgent(id, db.getChannelOrigin(known.name)?.claimed_by);
+        return { channel: known, created: false, agent: holder?.id || callableApp(id.provider) };
+      }
+      const wsId = wsDefault(body.workspace_id);
+      if (!db.getWorkspace(wsId)) throw new HttpError(404, 'That session is no longer there');
+      const past = await pastSessions.read(body.key);
+      if (!past?.messages.length) throw new HttpError(404, 'That conversation could not be read. It may have been deleted.');
+      const app = PAST_SESSION_APPS[id.provider];
+      const messages = newestThatFit(past.messages);
+      const agent = await pickPastSessionAgent(id);
+      const result = db.importConversation({
+        ...id, app, cwd: past.cwd, title: past.title, workspace_id: wsId, messages, agent: agent?.id || id.provider,
+        topic: `Continued from ${app}${past.cwd ? ` · ${past.cwd}` : ''}`, left_out: past.gone + past.messages.length - messages.length,
+      });
+      if (result.created && agent?.channels.length) runner.updateAgent(agent.id, { channels: [...agent.channels, result.channel.name] });
+      broadcastChannels();
+      return c.json(result.created ? 201 : 200, { ...result, agent: agent?.id || callableApp(id.provider) });
     }),
 
     'GET /api/messages': async (c) => {

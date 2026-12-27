@@ -1226,7 +1226,8 @@ export function renderMessageHtml(
     : isBlindRevealedReply ? `<span class="tag-pill tag-blind-revealed">${iconSvg('shield')}<span>Blind · Independent</span></span>`
     : compareAgents.length >= 2 ? `<span class="tag-pill tag-kind-handoff">Compare · ${compareAgents.length} agents</span>` : '';
 
-  const replyQuote = !inThread && m.reply_to
+  const imported = m.meta?.imported; // A conversation from another app is one thread, and reads as a plain chat in its room.
+  const replyQuote = !inThread && m.reply_to && !imported
     ? btn(
         'reply-quote',
         `data-open-thread="${m.reply_to}"`,
@@ -1275,12 +1276,13 @@ export function renderMessageHtml(
     ))
     .join('');
 
-  const threadPill = !inThread && (card || compareAgents.length >= 2 || m.reply_count > 0)
+  const replyCount = (m.reply_count || 0) - (Number(imported?.replies) || 0);
+  const threadPill = !inThread && (card || compareAgents.length >= 2 || replyCount > 0)
     ? `<button type="button" class="thread-pill" data-open-thread="${m.seq}">${
         blindRound
           ? blindRound.status === 'sealed' ? 'Open thread' : `Compare replies (${Math.max(m.reply_count || 0, blindSubmitted)}/${blindRound.targets.length})`
           : compareAgents.length >= 2 ? `Compare replies (${m.reply_count || 0}/${compareAgents.length})`
-          : m.reply_count ? plural(m.reply_count, 'reply', 'replies') : 'Open thread'
+          : replyCount > 0 ? plural(replyCount, 'reply', 'replies') : 'Open thread'
       }</button>`
     : '';
   const quickAckBtn = card && m.kind !== 'proposal' && !m.ack_required && !m.reactions?.ack?.length
@@ -2188,7 +2190,7 @@ export function renderPlaybookCards({ mode = 'full' } = {}) {
 }
 
 /** An empty room: the painting, the line it stands for, and the AIs you can call by name. */
-export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple', agents = [], human = 'human' } = {}) {
+export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple', agents = [], human = 'human', pastApps = [] } = {}) {
   const isSimple = uiMode !== 'full';
   const callable = agents.filter((a) => a?.id && a.id !== human && a.id !== 'system' && !isTeammateAgent(a));
   const rank = (a) => (String(a.status || '').toLowerCase() === 'offline' ? 1 : 0);
@@ -2204,6 +2206,7 @@ export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false
     <p class="mission-sub">${chips ? 'Pick who you want, or type @ and a name.' : 'Connect an AI you already use, then call it by name.'}</p>
     ${chips ? `<div class="call-chips">${chips}</div>` : `<div class="call-chips">${btn('btn-primary', 'data-mission-action="connect" data-owner-only="1"', 'Connect your AIs')}</div>`}
     <div class="mission-links">
+      ${pastApps?.length ? link('past', `Continue something you started in ${escHtml(pastApps.join(' or '))}`, ' data-owner-only="1"') : ''}
       ${chips ? link('connect', 'Connect another AI', ' data-owner-only="1"') : ''}
       ${runnersEnabled && !isSimple ? link('agents', 'Add a built-in AI', ' data-owner-only="1"') : ''}
       ${link('playbooks', playbooksOpen ? 'Hide ideas' : 'Ideas to start with', ` aria-expanded="${playbooksOpen ? 'true' : 'false'}"`)}

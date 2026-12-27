@@ -1927,6 +1927,15 @@ function selectChannel(nextChannel, { resetPinned = true } = {}) {
   return messages;
 }
 
+/** The room made from (or already holding) a conversation of another app. It can be in another session. */
+async function openContinuedRoom(channel) {
+  state.pastApps = [];
+  await refreshChannels();
+  if (channel.workspace_id !== state.workspaceId) await selectWorkspace(channel.workspace_id);
+  await selectChannel(channel.name);
+  $('msgInput').focus();
+}
+
 /** A teammate can lose a room while it is open. */
 function leaveClosedRooms() {
   const closed = (name) => Boolean(name) && name !== 'all' && !state.channels.some((c) => c.name === name);
@@ -3292,8 +3301,12 @@ function renderPlaybookStrip() {
   const show = isFirstRunRoom();
   strip.classList.toggle('hidden', !show);
   if (!show) return patchHtml(strip, '');
+  if (!state.pastApps && state.publicConfig.thisComputer) {
+    state.pastApps = [];
+    api('/api/past-sessions/apps').then(({ apps }) => { state.pastApps = apps; if (apps.length) renderPlaybookStrip(); }).catch(() => {});
+  }
   const missionHtml = renderMissionCard({ runnersEnabled: Boolean(state.publicConfig.runnersEnabled), playbooksOpen: state.missionPlaybooksOpen, uiMode: state.uiMode,
-    agents: [...(state.agents || [])], human: state.publicConfig.defaultHuman || 'human',
+    agents: [...(state.agents || [])], human: state.publicConfig.defaultHuman || 'human', pastApps: state.pastApps,
   });
   const playbooksHtml = state.missionPlaybooksOpen
     ? `<div id="missionPlaybooksWrap" class="mission-playbooks-wrap"><div class="playbook-strip-head"><h3>Ideas to start with</h3></div>${renderPlaybookCards({ mode: state.uiMode })}</div>`
@@ -9926,6 +9939,11 @@ function bindEvents() {
   onClick('changesBtn', () => { closeMobileOverflowMenu(); showGitChanges(); });
   threadLibrary = createThreadLibrary({
     workspace: currentWorkspace, isOwner: () => !isTeammateSession(), roomName: channelLabel,
+    thisComputer: () => Boolean(state.publicConfig.thisComputer),
+    continued: async (channel, agent) => {
+      await openContinuedRoom(channel);
+      if (agent && !$('msgInput').value.trim()) appendParticipantMention(agent);
+    },
     currentThread: () => state.threadData?.root, handoff: openHandoffDialog,
     review: (t) => handlePickCompareWinner(null, t.root.seq, t), notify: showToast,
     open: (row) => { if (row.channel !== state.channel) selectChannel(row.channel); else switchView('chat'); openThread(row.seq); },
@@ -10223,6 +10241,7 @@ function bindEvents() {
         const act = b.dataset.missionAction;
         if (act === 'connect') openConnectDialog();
         else if (act === 'agents') openAgentsModal();
+        else if (act === 'past') threadLibrary.show('apps');
         else if (act === 'toggle-ui-mode') applyWorkspaceMode(state.uiMode === 'simple' ? 'full' : 'simple');
         else if (act === 'playbooks') {
           state.missionPlaybooksOpen = !state.missionPlaybooksOpen;

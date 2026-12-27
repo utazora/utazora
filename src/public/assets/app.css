@@ -7528,3 +7528,23 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes run-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes voice-pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+/* === Conversations from other apps === */
+.thread-filters [data-thread-filter] { white-space: nowrap; }
+.past-session { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+.past-session > * { grid-column: 1; }
+.past-session .thread-meta { grid-column: 1 / -1; }
+.past-session .past-session-go {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+@media (max-width: 460px) {
+  .thread-filters { gap: 6px; }
+  .past-session { grid-template-columns: minmax(0, 1fr); }
+  .past-session .past-session-go { grid-column: 1; grid-row: auto; }
+}

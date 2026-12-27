@@ -6,6 +6,7 @@
 //   SLOW                   -> streams slowly so the test can interrupt
 //   MENTION: <agent>       -> replies "Handing over to @<agent>"
 //   anything else          -> "Echo (<model>/<mode>): <last line>"
+// FAKE_LOST_SESSION=<id> makes `--resume <id>` fail the way it does when that conversation is gone.
 // While the file FAKE_SIGNED_OUT_FILE names `claude`, `auth status` and every turn say it is signed out.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -29,6 +30,10 @@ const flag = (name) => {
 const model = flag('--model') || 'default';
 const mode = flag('--permission-mode') || 'default';
 const sessionId = flag('--resume') || crypto.randomUUID();
+if (flag('--resume') && process.env.FAKE_LOST_SESSION === flag('--resume')) {
+  process.stderr.write(`No conversation found with session ID: ${sessionId}\n`);
+  process.exit(1);
+}
 let initSent = false;
 let pending = null; // { requestId, resolve }
 let interrupted = false;
