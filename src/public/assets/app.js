@@ -5008,8 +5008,7 @@ function applyLivePage({ page, running, agent, reason }) {
   if (page?.running) {
     redraw = page.viewport.width !== b.viewport.width || page.viewport.height !== b.viewport.height;
     Object.assign(b, { url: page.url, title: page.title, viewport: page.viewport });
-    const input = $('browserUrlInput');
-    if (document.activeElement !== input) input.value = page.url;
+    showBrowserAddress(page.url);
     // An AI that asked for a size keeps it.
     if (redraw && livePage.fit && page.agent && !livePage.fits(page.viewport)) { setBrowserFit(false); browserSizeByAgent = true; }
     // On a phone that is too small to read, so the page fits again once the AI is done.
@@ -5019,6 +5018,14 @@ function applyLivePage({ page, running, agent, reason }) {
     if (b.mode === 'console' && errors !== page.errors) loadBrowserConsole();
   } else if (page) clearBrowserPage();
   syncBrowserUi({ redraw });
+}
+
+let shownAddress = $('browserUrlInput')?.value;
+/** The address of the page, unless somebody is writing another one. */
+function showBrowserAddress(url) {
+  const input = $('browserUrlInput');
+  if (document.activeElement === input && input.value !== shownAddress) return;
+  input.value = shownAddress = url;
 }
 
 function setBrowserFit(on) {
@@ -5298,8 +5305,7 @@ function applyBrowserSnapshot(res, { clearAnnotations = false } = {}) {
   if (Array.isArray(res.console?.network_errors)) b.networkErrors = res.console.network_errors;
   b.status = { ...(b.status || {}), available: true, running: true, url: b.url, title: b.title, viewport: b.viewport, consoleErrorCount: res.console_error_count ?? b.status?.consoleErrorCount ?? 0, networkErrorCount: res.network_error_count ?? b.status?.networkErrorCount ?? 0 };
   if (clearAnnotations) Object.assign(b, { annotations: [], inspectedElement: null, cropDataUrl: '' });
-  const urlInp = $('browserUrlInput');
-  if (urlInp && document.activeElement !== urlInp && b.url) urlInp.value = b.url;
+  if (b.url) showBrowserAddress(b.url);
   syncBrowserCanvasImage(b.screenshotDataUrl);
   syncBrowserUi();
 }
@@ -5346,8 +5352,7 @@ async function loadBrowserStatus() {
       if (Number(st.viewport?.width) > 0 && Number(st.viewport?.height) > 0) {
         state.browser.viewport = { width: Math.round(Number(st.viewport.width)), height: Math.round(Number(st.viewport.height)) };
       }
-      const urlInp = $('browserUrlInput');
-      if (urlInp && document.activeElement !== urlInp && st.url) urlInp.value = st.url;
+      if (st.url) showBrowserAddress(st.url);
       if (st.running && st.available !== false) {
         const [shotRes, conRes] = await Promise.all([getBrowserScreenshot().catch(() => null), getBrowserConsole().catch(() => null)]);
         if (Array.isArray(conRes?.entries)) state.browser.consoleEntries = conRes.entries;
@@ -5410,6 +5415,7 @@ async function openBrowserUrl(rawUrl, viewportOverride = null) {
   const viewport = viewportOverride || (livePage.fit ? parseBrowserViewportPreset('fit') : state.browser.viewport) || { width: 1280, height: 800 };
   const shownUrl = state.browser.url;
   Object.assign(state.browser, { url, viewport });
+  shownAddress = $('browserUrlInput').value; // What was written there is on its way now.
   await withBrowserBusy(async () => {
     try {
       applyBrowserSnapshot(await openBrowserPreview({ url, viewport }), { clearAnnotations: true });
@@ -5419,7 +5425,7 @@ async function openBrowserUrl(rawUrl, viewportOverride = null) {
       throw err;
     }
   }, t('Could not open preview URL'), { renderBefore: true });
-  if (!state.browser.error) { $('browserUrlInput').value = state.browser.url; livePage.focus(); }
+  if (!state.browser.error) { livePage.focus(); showBrowserAddress(state.browser.url); }
 }
 
 async function refreshBrowserPreview() {

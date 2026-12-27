@@ -49,6 +49,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 | Talk instead of typing | Press **Talk** and say who you want. The answer is read aloud, then the room listens again. |
 | Stay in charge | Let an AI ask before it opens a pull request. Approve it, ask for changes or say no. |
 | See what changed | Open any file or [the diff](./docs/screenshots/diff-drawer.png) beside the chat, comment on a line, or go back to a checkpoint. |
+| Try the page while it is built | Open your dev server beside the chat and use it there. See where an AI clicks, take over with your own mouse, or point at something and say what should change. |
 | Run it yourself | Open a real terminal beside the chat. It keeps running when you close the page, and one button asks an AI about its output. |
 | Finish a pull request | Read its checks and comments in the room, hand a failed check to an AI, then merge it yourself. GitHub and GitLab. |
 | Carry on with old work | Find what you started in Claude Code or Codex and continue it here, together with the others. |
