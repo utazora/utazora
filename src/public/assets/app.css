@@ -2197,10 +2197,8 @@ svg.icon {
 }
 .modal-desc { font-size: 13px; line-height: 1.5; }
 .modal-desc.tight, .run-meta, .board-col-more { margin-top: 4px; }
-[data-change-room], .settings-action-row:has([data-change-room]:not(.hidden)) button,
-.kanban-col-body {
-  min-height: 44px;
-}
+.kanban-col-body { min-height: 44px; }
+@media (pointer: coarse) { [data-change-room], .settings-action-row:has([data-change-room]:not(.hidden)) button { min-height: 44px; } }
 .auth-manual form, .advanced-drawer .check-grid, .board-disclosure-body {
   margin-top: 10px;
 }
