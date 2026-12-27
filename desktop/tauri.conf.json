@@ -19,6 +19,8 @@
     "targets": "all",
     "icon": ["icons/icon.ico", "icons/icon.png", "icons/icon.icns"],
     "resources": ["runtime/**/*"],
+    "publisher": "Utazora",
+    "homepage": "https://github.com/ichikuruma22-star/agent-hub",
     "shortDescription": "A private window for your Utazora rooms",
     "windows": {
       "nsis": { "installerHooks": "windows/hooks.nsh" },
