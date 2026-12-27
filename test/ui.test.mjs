@@ -3953,7 +3953,7 @@ test('v3.6.0 API helpers, app.js Ctrl+K Jump Anywhere + teammate gating + audit 
   assert.match(appJs, /\[data-export-audit-jsonl\]/);
   assert.match(appJs, /\[data-enable-auto-wake-agent\]/);
   assert.match(appJs, /enableAutoWakeForAgent\(/);
-  assert.match(appJs, /Auto-Wake enabled for @\$\{cleanId\}/);
+  assert.match(appJs, /Auto-Wake enabled for @\{agent\}/);
   assert.match(appJs, /changeRemoteOrigins\(\{ enableChatGPT \}/);
   assert.match(appJs, /HOOK_APPS\[clientKey\]/);
 

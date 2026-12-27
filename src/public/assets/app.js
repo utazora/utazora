@@ -268,9 +268,10 @@ import {
   dailyUpdates,
   isNewVersion,
 } from './ux.js';
+import { language, t, tn } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
-const el = (t) => (typeof t === 'string' ? $(t) : t);
+const el = (target) => (typeof target === 'string' ? $(target) : target);
 function mkEl(tag, props = {}) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -279,11 +280,11 @@ function mkEl(tag, props = {}) {
   }
   return node;
 }
-const on = (t, ev, fn, opts) => el(t)?.addEventListener(ev, fn, opts);
-const onClick = (t, fn) => on(t, 'click', fn);
-const setHidden = (t, hide) => el(t)?.classList.toggle('hidden', Boolean(hide));
-const setText = (t, txt) => {
-  const node = el(t);
+const on = (target, ev, fn, opts) => el(target)?.addEventListener(ev, fn, opts);
+const onClick = (target, fn) => on(target, 'click', fn);
+const setHidden = (target, hide) => el(target)?.classList.toggle('hidden', Boolean(hide));
+const setText = (target, txt) => {
+  const node = el(target);
   if (node) node.textContent = txt;
 };
 /** The drawn wordmark, unless the owner gave this room a name of its own. */
@@ -292,8 +293,8 @@ function showHubName(name) {
   $('hubNameEl')?.classList.toggle('is-wordmark', !name || name === 'Utazora');
 }
 const lastHtmlCache = new WeakMap();
-function patchHtml(t, html) {
-  const node = el(t);
+function patchHtml(target, html) {
+  const node = el(target);
   if (!node || lastHtmlCache.get(node) === html) return false;
   lastHtmlCache.set(node, html);
   node.innerHTML = html;
@@ -321,8 +322,8 @@ function patchRows(list, html) {
   }
   dropUntil(null);
 }
-const resetHtmlCache = (t) => {
-  const node = el(t);
+const resetHtmlCache = (target) => {
+  const node = el(target);
   if (node) lastHtmlCache.delete(node);
 };
 function bindDialog(dlgId, ...args) {
@@ -335,10 +336,10 @@ function bindDialog(dlgId, ...args) {
   });
   if (opts?.onClose) dlg.addEventListener('close', opts.onClose);
 }
-function delegate(t, evOrRoutes, maybeRoutes) {
+function delegate(target, evOrRoutes, maybeRoutes) {
   const ev = typeof evOrRoutes === 'string' ? evOrRoutes : 'click';
   const routes = Array.isArray(maybeRoutes) ? maybeRoutes : Object.entries(typeof evOrRoutes === 'string' ? maybeRoutes : evOrRoutes);
-  on(t, ev, async (e) => {
+  on(target, ev, async (e) => {
     for (const [sel, fn] of routes) {
       const m = e.target.closest?.(sel);
       if (m) {
@@ -366,7 +367,7 @@ async function withToast(fn, { okMsg, errMsg, variant = 'success', duration } = 
     if (okMsg) showToast(typeof okMsg === 'function' ? okMsg(res) : okMsg, variant, duration);
     return { ok: true, data: res };
   } catch (err) {
-    showToast(err?.message || errMsg || 'Action failed', 'error', duration && duration > 3400 ? duration : undefined);
+    showToast(err?.message || errMsg || t('Action failed'), 'error', duration && duration > 3400 ? duration : undefined);
     return { ok: false, error: err };
   }
 }
@@ -381,7 +382,7 @@ async function withBtnBusy(btn, busyTextOrFn, maybeFn) {
   try {
     return await fn();
   } catch (err) {
-    showToast(err?.message || 'Action failed', 'error');
+    showToast(err?.message || t('Action failed'), 'error');
     return undefined;
   } finally {
     if (btn?.isConnected) {
@@ -745,9 +746,13 @@ function initDesktopRosterPref() {
 // ---------------- Workspace Mode (Simple vs. Full) ----------------
 
 function syncLatestSeqDisplays() {
-  setText('seqBadge', `seq ${state.latestSeq}`);
-  setText('inspectorSeqMeta', `Latest message #${state.latestSeq}`);
+  setText('seqBadge', t('seq {seq}', { seq: state.latestSeq }));
+  setText('inspectorSeqMeta', t('Latest message #{seq}', { seq: state.latestSeq }));
 }
+
+/** The names of our own presets. A room that chose other words shows those. */
+const PRESET_WORDS = { Ledger: t('Ledger'), Scopes: t('Scopes'), 'Active Claims': t('Active Claims'), 'Target Claims & Ownership': t('Target Claims & Ownership') };
+const presetWord = (label) => (Object.hasOwn(PRESET_WORDS, label) ? PRESET_WORDS[label] : label);
 
 function applyWorkspaceMode(mode, { persist = true, silent = false } = {}) {
   const next = persist
@@ -764,14 +769,14 @@ function applyWorkspaceMode(mode, { persist = true, silent = false } = {}) {
     btn.setAttribute('aria-pressed', String(active));
   });
 
-  const ledgerLabel = isSimple ? 'Notes' : state.publicConfig.labels?.ledgerTab || 'Ledger';
+  const ledgerLabel = isSimple ? t('Notes') : presetWord(state.publicConfig.labels?.ledgerTab || 'Ledger');
   for (const [id, txt] of [
     ['ledgerTabLabel', ledgerLabel],
     ['mobileLedgerTabLabel', ledgerLabel],
-    ['agentsListTitle', isSimple ? 'Your AIs' : 'Your agents'],
-    ['ledgerFindingsTabLabel', isSimple ? 'Saved Notes' : 'Findings'],
-    ['ledgerMemoryTabLabel', isSimple ? 'AI Memory' : 'Memory'],
-    ['toggleFindingFormLabel', isSimple ? 'Add Note' : 'Add Entry'],
+    ['agentsListTitle', isSimple ? t('Your AIs') : t('Your agents')],
+    ['ledgerFindingsTabLabel', isSimple ? t('Saved Notes') : t('Findings')],
+    ['ledgerMemoryTabLabel', isSimple ? t('AI Memory') : t('Memory')],
+    ['toggleFindingFormLabel', isSimple ? t('Add Note') : t('Add Entry')],
   ]) setText(id, txt);
   const ledgerTab = document.querySelector('.view-tab[data-view="findings"]');
   if (ledgerTab) ledgerTab.title = `${ledgerLabel} (Ctrl+4)`;
@@ -862,7 +867,7 @@ function syncCompanionActions() {
     btn.classList.remove('hidden');
     btn.addEventListener('click', window.__ahubChangeRoom);
   }
-  setText('authOsDesc', 'Use the sign-in file from the computer running this room.');
+  setText('authOsDesc', t('Use the sign-in file from the computer running this room.'));
 }
 
 function showAuthDialog() {
@@ -873,10 +878,10 @@ function showAuthDialog() {
   if (desc) {
     const ua = String(navigator.userAgent || '').toLowerCase();
     desc.innerHTML = ua.includes('windows')
-      ? 'Open the <strong>Utazora</strong> desktop app to sign in automatically, or sign in to this browser session using your local token file.'
+      ? t('Open the <strong>Utazora</strong> desktop app to sign in automatically, or sign in to this browser session using your local token file.')
       : ua.includes('mac os') || ua.includes('macintosh')
-        ? 'Open <strong>Utazora.app</strong> to sign in automatically, or sign in to this browser session using your local token file.'
-        : 'Open the <strong>Utazora</strong> desktop app or run <code>agent-hub start --open</code> to sign in automatically, or choose your local token file below.';
+        ? t('Open <strong>Utazora.app</strong> to sign in automatically, or sign in to this browser session using your local token file.')
+        : t('Open the <strong>Utazora</strong> desktop app or run <code>agent-hub start --open</code> to sign in automatically, or choose your local token file below.');
   }
   syncCompanionActions();
   if (!dlg.open) {
@@ -891,9 +896,9 @@ function setConnectionState(mode, label) {
   const pill = $('connIndicator');
   if (pill) {
     pill.className = `conn-indicator conn-${mode}`;
-    pill.title = mode === 'live' ? 'Live SSE stream connected' : label || mode;
+    pill.title = mode === 'live' ? t('Live SSE stream connected') : label || mode;
   }
-  setText('connStatusText', mode === 'live' ? '' : mode === 'connecting' ? 'Syncing' : 'Offline');
+  setText('connStatusText', mode === 'live' ? '' : mode === 'connecting' ? t('Syncing') : t('Offline'));
 }
 
 // ---------------- Dynamic Selects & Mention Chips ----------------
@@ -903,7 +908,7 @@ const isTeammateSession = () => String(currentActor()?.role || '').toLowerCase()
 // "You (Human)" is the owner's default name, and is wrong for anyone else reading it.
 const viewerRights = () => ({ owner: !isTeammateSession(), viewer: String(currentActor()?.handle || '') || state.publicConfig.defaultHuman });
 const agentsForViewer = (agents) => (isTeammateSession()
-  ? agents.map((a) => (a.display_name === 'You (Human)' ? { ...a, display_name: 'Owner' } : a))
+  ? agents.map((a) => (a.display_name === 'You (Human)' ? { ...a, display_name: t('Owner') } : a))
   : agents);
 
 function syncActorSession() {
@@ -930,8 +935,8 @@ function syncActorSession() {
   const badge = $('teammateBadge');
   if (badge) {
     const show = isTeammate && Boolean(handle);
-    badge.textContent = show ? `@${handle} · Teammate` : '';
-    if (show) badge.title = actor?.displayName ? `${actor.displayName} (@${handle}) · Teammate session` : `@${handle} · Teammate session`;
+    badge.textContent = show ? t('@{handle} · Teammate', { handle }) : '';
+    if (show) badge.title = actor?.displayName ? t('{name} (@{handle}) · Teammate session', { name: actor.displayName, handle }) : t('@{handle} · Teammate session', { handle });
     badge.classList.toggle('hidden', !show);
   }
   if (isTeammate && handle) state.currentSender = handle;
@@ -1027,16 +1032,16 @@ function renderWorkspaceBar() {
   if (cwdEl) {
     const cwd = (ws.cwd || '').trim();
     cwdEl.textContent = cwd;
-    cwdEl.title = cwd ? `Session folder: ${cwd}` : '';
+    cwdEl.title = cwd ? t('Session folder: {folder}', { folder: cwd }) : '';
     cwdEl.classList.toggle('hidden', !cwd);
   }
   const newChBtn = $('newChannelBtn');
   if (newChBtn) {
-    const label = `New room in ${ws.name}`;
+    const label = t('New room in {session}', { session: ws.name });
     newChBtn.title = label;
     newChBtn.setAttribute('aria-label', label);
   }
-  setText('newChHeading', `New room in ${ws.name}`);
+  setText('newChHeading', t('New room in {session}', { session: ws.name }));
 }
 
 async function selectWorkspace(nextWsId, { load = true } = {}) {
@@ -1111,8 +1116,8 @@ function openWorkspaceDialog(mode = 'create') {
   wsDlgMode = mode === 'edit' ? 'edit' : 'create';
   const ws = currentWorkspace();
   const isEdit = wsDlgMode === 'edit';
-  setText('wsDlgTitle', isEdit ? `Session Settings · ${ws.name}` : 'New Session');
-  setText('wsSaveBtn', isEdit ? 'Save Changes' : 'Create Session');
+  setText('wsDlgTitle', isEdit ? t('Session Settings · {session}', { session: ws.name }) : t('New Session'));
+  setText('wsSaveBtn', isEdit ? t('Save Changes') : t('Create Session'));
   $('wsNameInput').value = isEdit ? ws.name || '' : '';
   $('wsCwdInput').value = isEdit ? ws.cwd || '' : '';
   $('wsDescInput').value = isEdit ? ws.description || '' : '';
@@ -1123,7 +1128,7 @@ function openWorkspaceDialog(mode = 'create') {
     delBtn.classList.toggle('hidden', !isEdit || ws.id === 'default');
     delBtn.dataset.confirmArmed = '';
     delBtn.classList.remove('is-armed');
-    delBtn.textContent = 'Delete session';
+    delBtn.textContent = t('Delete session');
   }
   const showStarters = !isEdit && Boolean(state.publicConfig.runnersEnabled);
   setHidden('wsStarterSection', !showStarters);
@@ -1156,7 +1161,7 @@ function bindWorkspaceDialog() {
       routineDrafts.delete(routineDraftKey('routine', ws.id));
       routineDrafts.delete(routineDraftKey('skill', ws.id));
       await selectWorkspace('default');
-      showToast(`Session "${ws.name}" deleted (exports saved)`, 'info', 3000);
+      showToast(t('Session "{session}" deleted (exports saved)', { session: ws.name }), 'info', 3000);
     } catch (err) {
       setText('wsDlgErr', err.message);
     }
@@ -1167,7 +1172,7 @@ function bindWorkspaceDialog() {
     const name = $('wsNameInput').value.trim();
     const cwd = $('wsCwdInput').value.trim();
     const description = $('wsDescInput').value.trim();
-    if (!name) return setText('wsDlgErr', 'Session name is required.');
+    if (!name) return setText('wsDlgErr', t('Session name is required.'));
     try {
       if (wsDlgMode === 'edit') {
         const res = await patchJson(`/api/workspaces/${wsEnc()}`, { name, cwd, description });
@@ -1175,7 +1180,7 @@ function bindWorkspaceDialog() {
         $('workspaceDialog').close();
         renderWorkspaceBar();
         updateHeader();
-        showToast(`Session "${res.workspace.name}" updated`, 'success');
+        showToast(t('Session "{session}" updated', { session: res.workspace.name }), 'success');
       } else {
         const starter_providers = [...document.querySelectorAll('#wsStarterProviders input:checked')].map((i) => i.value);
         const res = await postJson('/api/workspaces', { name, cwd, description, starter_providers });
@@ -1185,10 +1190,11 @@ function bindWorkspaceDialog() {
         await selectWorkspace(res.workspace.id);
         const started = Array.isArray(res.created_agents) ? res.created_agents.length : 0;
         const warnCount = Array.isArray(res.agent_warnings) ? res.agent_warnings.length : 0;
+        const session = res.workspace.name;
         showToast(
-          started ? `Session "${res.workspace.name}" ready (${started} built-in ${started === 1 ? 'agent' : 'agents'} added)`
-            : warnCount ? `Session "${res.workspace.name}" ready (${warnCount} starter agent warning)`
-              : `Session "${res.workspace.name}" ready`,
+          started ? tn(started, 'Session "{session}" ready ({n} built-in agent added)', 'Session "{session}" ready ({n} built-in agents added)', { session })
+            : warnCount ? t('Session "{session}" ready ({n} starter agent warning)', { session, n: warnCount })
+              : t('Session "{session}" ready', { session }),
           'success', 3200,
         );
       }
@@ -1210,7 +1216,7 @@ function populateChannelAndProjectSelects() {
   const allProjects = [...new Set([...state.projects, ...workspaceChannels().map((c) => c.display_name || c.name)])].sort();
   for (const id of ['claimProjectFilter', 'findingProjectFilter']) {
     const curVal = $(id).value;
-    patchHtml(id, `<option value="all">All projects</option>${allProjects.map((p) => `<option value="${escHtml(p)}" ${p === curVal ? 'selected' : ''}>${escHtml(p)}</option>`).join('')}`);
+    patchHtml(id, `<option value="all">${t('All projects')}</option>${allProjects.map((p) => `<option value="${escHtml(p)}" ${p === curVal ? 'selected' : ''}>${escHtml(p)}</option>`).join('')}`);
   }
 }
 
@@ -1227,14 +1233,14 @@ function updateChatFilters() {
     btn.setAttribute('aria-pressed', String(sel));
     if (sel && btn.dataset.kind !== 'all') labels.push(btn.textContent);
   }
-  for (const [id, active, lbl] of [['mentionsOnlyBtn', state.mentionsOnly, $('mentionsOnlyBtn').textContent], ['pinnedToggleBtn', state.pinnedOnly, 'Pinned']]) {
+  for (const [id, active, lbl] of [['mentionsOnlyBtn', state.mentionsOnly, $('mentionsOnlyBtn').textContent], ['pinnedToggleBtn', state.pinnedOnly, t('Pinned')]]) {
     const btn = $(id);
     if (!btn) continue;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', String(active));
     if (active) labels.push(lbl);
   }
-  toggle.textContent = ['Filters', ...labels].join(' · ');
+  toggle.textContent = [t('Filters'), ...labels].join(' · ');
   toggle.classList.toggle('active-toggle', labels.length > 0);
   toggle.classList.toggle('hidden', !inChat);
   bar.classList.toggle('hidden', !inChat || toggle.getAttribute('aria-expanded') !== 'true');
@@ -1252,24 +1258,25 @@ function updateHeader() {
   const wsPre = state.workspaceId !== 'default' ? `${ws.name} · ` : '';
   const isSimple = state.uiMode === 'simple';
   const viewHeaders = {
-    board: ['Board', `${wsPre}Who is doing what, and what waits on you`],
-    radar: ['Radar', `${wsPre}Who is working and who mentioned whom`],
-    claims: [labels.claimsTitle || 'Scopes', `${wsPre}Who has claimed which files and tasks`],
-    findings: [isSimple ? 'Notes' : labels.ledgerTab || 'Ledger', `${wsPre}${isSimple ? 'Notes your agents can look up' : 'Notes, decisions and secrets for agents'}`],
-    automations: ['Routines', `${wsPre}Scheduled prompts and saved skills`],
+    board: [t('Board'), `${wsPre}${t('Who is doing what, and what waits on you')}`],
+    radar: [t('Radar'), `${wsPre}${t('Who is working and who mentioned whom')}`],
+    claims: [presetWord(labels.claimsTitle || 'Scopes'), `${wsPre}${t('Who has claimed which files and tasks')}`],
+    findings: [isSimple ? t('Notes') : presetWord(labels.ledgerTab || 'Ledger'), `${wsPre}${isSimple ? t('Notes your agents can look up') : t('Notes, decisions and secrets for agents')}`],
+    automations: [t('Routines'), `${wsPre}${t('Scheduled prompts and saved skills')}`],
   };
   if (viewHeaders[state.view]) {
     setText('topTitle', viewHeaders[state.view][0]);
     setText('topTopic', viewHeaders[state.view][1]);
   } else if (state.channel === 'all') {
-    setText('topTitle', 'All rooms');
-    setText('topTopic', state.workspaceId !== 'default' ? `Messages from every room in ${ws.name}` : 'Messages from every room');
+    setText('topTitle', t('All rooms'));
+    setText('topTopic', state.workspaceId !== 'default' ? t('Messages from every room in {session}', { session: ws.name }) : t('Messages from every room'));
   } else {
     const ch = state.channels.find((c) => c.name === state.channel);
-    setText('topTitle', `#${channelLabel(ch || state.channel)}${ch?.archived ? ' (archived)' : ''}`);
-    setText('topTopic', ch?.topic || 'Chat with your connected AIs in one place');
+    const room = channelLabel(ch || state.channel);
+    setText('topTitle', ch?.archived ? t('#{room} (archived)', { room }) : `#${room}`);
+    setText('topTopic', ch?.topic || t('Chat with your connected AIs in one place'));
     const pinCount = ch?.pinned_count || 0;
-    setText('pinnedBtnLabel', pinCount > 0 ? `Pinned (${pinCount})` : 'Pinned');
+    setText('pinnedBtnLabel', pinCount > 0 ? t('Pinned ({n})', { n: pinCount }) : t('Pinned'));
   }
 
   syncLatestSeqDisplays();
@@ -1311,7 +1318,7 @@ function syncArchivedComposer() {
   }
   if (note) {
     note.classList.toggle('hidden', !archived);
-    if (archived) note.textContent = `#${channelLabel(ch)} is archived and read-only. ${isTeammateSession() ? 'Only the owner can unarchive it.' : 'Open its settings (⋯) and choose Unarchive to post here again.'}`;
+    if (archived) note.textContent = `${t('#{room} is archived and read-only.', { room: channelLabel(ch) })} ${isTeammateSession() ? t('Only the owner can unarchive it.') : t('Open its settings (⋯) and choose Unarchive to post here again.')}`;
   }
 }
 
@@ -1323,7 +1330,7 @@ function openChannelDialog(name, focusField = null) {
   if (!ch) return;
   Object.assign(chDlg, { name: ch.name, label: channelLabel(ch), mode: '' });
   const isGeneral = isDefaultGeneral(ch);
-  setText('chDlgTitle', `#${chDlg.label} settings`);
+  setText('chDlgTitle', t('#{room} settings', { room: chDlg.label }));
   $('chDlgName').value = chDlg.label;
   $('chDlgName').disabled = isGeneral;
   $('chDlgTopic').value = ch.topic || '';
@@ -1333,8 +1340,12 @@ function openChannelDialog(name, focusField = null) {
   setHidden('chDlgParentWrap', !isTemp);
   if (!isGeneral) populateParentChannelSelect($('chDlgParent'), { excludeName: ch.name, selectedValue: ch.parent_channel || defaultChannelForWorkspace() });
   if ($('chDlgAutoNotify')) $('chDlgAutoNotify').checked = Boolean(ch.auto_notify);
-  setText('chDlgInfo', `${plural(Number(ch.message_count || 0), 'message')}${ch.archived ? ' · archived (read-only)' : ''}${isGeneral ? ' · #general cannot be renamed, archived or deleted' : ''}`);
-  setText('chDlgArchive', ch.archived ? 'Unarchive' : 'Archive…');
+  setText('chDlgInfo', [
+    plural(Number(ch.message_count || 0), 'message'),
+    ch.archived && t('archived (read-only)'),
+    isGeneral && t('#general cannot be renamed, archived or deleted'),
+  ].filter(Boolean).join(' · '));
+  setText('chDlgArchive', ch.archived ? t('Unarchive') : t('Archive…'));
   setHidden('chDlgArchive', isGeneral);
   setHidden('chDlgDelete', isGeneral);
   setHidden('chDlgMain', false);
@@ -1352,13 +1363,13 @@ function showChannelConfirm(mode) {
   const n = ch.message_count || 0;
   const isDel = mode === 'delete';
   setText('chDlgConfirmText', isDel
-    ? `Delete #${label} and its ${plural(n, 'message')}? A JSON export is saved to Utazora's data/exports folder first. After that the room, its messages and reactions are gone. Archive it instead to keep it searchable.`
-    : `Archive #${label}? It moves to Archived and becomes read-only: nobody can post there and agents stop answering in it. A reply that is already being written still lands there. Its messages stay searchable, and Unarchive brings it back.`);
-  setText('chDlgConfirmBtn', isDel ? 'Delete room' : 'Archive room');
+    ? `${tn(n, 'Delete #{room} and its {n} message?', 'Delete #{room} and its {n} messages?', { room: label })} ${t("A JSON export is saved to Utazora's data/exports folder first. After that the room, its messages and reactions are gone. Archive it instead to keep it searchable.")}`
+    : t('Archive #{room}? It moves to Archived and becomes read-only: nobody can post there and agents stop answering in it. A reply that is already being written still lands there. Its messages stay searchable, and Unarchive brings it back.', { room: label }));
+  setText('chDlgConfirmBtn', isDel ? t('Delete room') : t('Archive room'));
   $('chDlgConfirmBtn').className = `${isDel ? 'btn-danger' : 'btn-primary'} btn-xs`;
   setHidden('chDlgTypeWrap', !isDel);
   if (isDel) {
-    setText('chDlgTypeLabel', `Type ${label} to confirm`);
+    setText('chDlgTypeLabel', t('Type {room} to confirm', { room: label }));
     $('chDlgTypeName').value = '';
   }
   $('chDlgConfirmBtn').disabled = isDel;
@@ -1393,7 +1404,7 @@ function bindChannelDialog() {
     try {
       await channelRequest('PATCH', { archived: false });
       $('channelDialog').close();
-      showToast(`#${channelLabel(ch)} is active again`, 'success');
+      showToast(t('#{room} is active again', { room: channelLabel(ch) }), 'success');
     } catch (err) {
       setText('chDlgErr', err.message);
     }
@@ -1402,14 +1413,15 @@ function bindChannelDialog() {
     try {
       if (chDlg.mode === 'archive') {
         await channelRequest('PATCH', { archived: true });
-        showToast(`#${chDlg.label} archived`, 'success');
+        showToast(t('#{room} archived', { room: chDlg.label }), 'success');
       } else if (chDlg.mode === 'delete') {
         const typed = $('chDlgTypeName').value.trim();
         if (typed !== chDlg.label && typed !== chDlg.name) return;
         const res = await channelRequest('DELETE');
         syncPinnedChannelDelete(chDlg.name);
         const stranded = (res.agents_without_channels || []).map((a) => '@' + a).join(', ');
-        showToast(`#${chDlg.label} deleted (${plural(Number(res.deleted_messages || 0), 'message')}). Export saved.${stranded ? ` ${stranded} listened only there and now listen nowhere.` : ''}`, 'success');
+        const deleted = tn(Number(res.deleted_messages || 0), '#{room} deleted ({n} message). Export saved.', '#{room} deleted ({n} messages). Export saved.', { room: chDlg.label });
+        showToast(stranded ? `${deleted} ${t('{names} listened only there and now listen nowhere.', { names: stranded })}` : deleted, 'success');
         if (state.channel === chDlg.name) state.channel = defaultChannelForWorkspace();
       }
       $('channelDialog').close();
@@ -1428,7 +1440,7 @@ function bindChannelDialog() {
     const body = {};
     const newName = $('chDlgName').value.trim().replace(/^#/, '');
     if (!isDefaultGeneral(ch) && newName && newName !== chDlg.label && newName !== ch.name) {
-      if (!/^[a-z0-9_-]{1,64}$/.test(newName)) return setText('chDlgErr', 'Use lowercase letters, digits, - and _ (up to 64).');
+      if (!/^[a-z0-9_-]{1,64}$/.test(newName)) return setText('chDlgErr', t('Use lowercase letters, digits, - and _ (up to 64).'));
       body.name = newName;
     }
     if ($('chDlgTopic').value.trim() !== (ch.topic || '')) body.topic = $('chDlgTopic').value.trim();
@@ -1453,7 +1465,7 @@ function bindChannelDialog() {
       updateHeader();
       syncRoomRosterControls();
       updateNotifyBar();
-      showToast(body.name ? `#${chDlg.label} renamed to #${channelLabel(res.channel)}` : 'Room updated', 'success');
+      showToast(body.name ? t('#{room} renamed to #{name}', { room: chDlg.label, name: channelLabel(res.channel) }) : t('Room updated'), 'success');
     } catch (err) {
       setText('chDlgErr', err.message);
     }
@@ -1472,8 +1484,8 @@ function openMergeBackDialog(sourceName) {
   const preferredTarget = ch.parent_channel && state.channels.some((c) => c.name === ch.parent_channel && !c.archived)
     ? ch.parent_channel
     : defGen;
-  setText('mergeDlgTitle', `Pull back #${srcLabel}`);
-  setText('mergeDlgDesc', `Posts a summary of #${srcLabel} (${plural(Number(ch.message_count || 0), 'message')}) in the room you choose.`);
+  setText('mergeDlgTitle', t('Pull back #{room}', { room: srcLabel }));
+  setText('mergeDlgDesc', tn(Number(ch.message_count || 0), 'Posts a summary of #{room} ({n} message) in the room you choose.', 'Posts a summary of #{room} ({n} messages) in the room you choose.', { room: srcLabel }));
   populateParentChannelSelect($('mergeTargetSelect'), { excludeName: ch.name, selectedValue: preferredTarget });
   $('mergeSummaryInput').value = '';
   $('mergeArchiveCheck').checked = true;
@@ -1489,7 +1501,7 @@ function bindMergeBackDialog() {
     if (!mergeBackSourceName) return;
     const btn = $('confirmMergeBackBtn');
     setText('mergeDlgErr', '');
-    await withBtnBusy(btn, 'Pulling back…', async () => {
+    await withBtnBusy(btn, t('Pulling back…'), async () => {
       try {
         const targetChannel = $('mergeTargetSelect').value || defaultChannelForWorkspace();
         const archive = Boolean($('mergeArchiveCheck').checked);
@@ -1506,9 +1518,9 @@ function bindMergeBackDialog() {
         const seq = res.message?.seq;
         if (seq) await jumpToMessageInChannel(seq, dest);
         else selectChannel(dest);
-        showToast(`Pulled #${channelLabel(mergeBackSourceName)} back into #${channelLabel(dest)}`, 'success');
+        showToast(t('Pulled #{room} back into #{target}', { room: channelLabel(mergeBackSourceName), target: channelLabel(dest) }), 'success');
       } catch (err) {
-        setText('mergeDlgErr', err.message || 'Could not pull the room back');
+        setText('mergeDlgErr', err.message || t('Could not pull the room back'));
       }
     });
   });
@@ -1530,7 +1542,7 @@ function showTidyResult(res, count, message) {
     const first = skipped[0];
     const total = skipped.reduce((sum, item) => sum + (item.count || 1), 0);
     const detail = first.source ? `#${first.source} — ${first.reason}` : first.reason;
-    setText('tidyDlgErr', `Skipped ${total}. ${detail}`);
+    setText('tidyDlgErr', `${t('Skipped {n}.', { n: total })} ${detail}`);
   }
   if (count) showToast(message, skipped.length ? 'info' : 'success');
 }
@@ -1551,21 +1563,21 @@ function bindTidyChannelsDialog() {
       }
     },
     '#tidyArchiveEmptyBtn': async (btn) => {
-      await withBtnBusy(btn, 'Archiving…', async () => {
+      await withBtnBusy(btn, t('Archiving…'), async () => {
         const res = await postJson('/api/channels/tidy', { workspace_id: state.workspaceId || 'default', archive_empty: true });
         if (Array.isArray(res.channels)) state.channels = res.channels;
         else await refreshChannels();
         renderChannels();
         renderTidyModalContent();
         const n = res.archived_empty?.length || 0;
-        showToast(n ? `Archived ${plural(n, 'empty room')}` : 'No empty rooms to archive', 'success');
+        showToast(n ? tn(n, 'Archived {n} empty room', 'Archived {n} empty rooms') : t('No empty rooms to archive'), 'success');
       });
     },
     '#tidyMoveTempBtn': async (btn) => {
       const selected = [...$('tidyChannelsBody').querySelectorAll('.tidy-ch-check:checked')].map((i) => i.value);
-      if (!selected.length) return setText('tidyDlgErr', 'Choose at least one room first.');
+      if (!selected.length) return setText('tidyDlgErr', t('Choose at least one room first.'));
       const targetParent = $('tidyTargetParent')?.value || defaultChannelForWorkspace();
-      await withBtnBusy(btn, 'Moving…', async () => {
+      await withBtnBusy(btn, t('Moving…'), async () => {
         const res = await postJson('/api/channels/tidy', {
           workspace_id: state.workspaceId || 'default',
           move_to_temp: selected,
@@ -1577,14 +1589,14 @@ function bindTidyChannelsDialog() {
         updateHeader();
         renderTidyModalContent();
         const n = res.moved_to_temp?.length || 0;
-        showTidyResult(res, n, `Moved ${plural(n, 'room')} under #${channelLabel(targetParent)}`);
+        showTidyResult(res, n, tn(n, 'Moved {n} room under #{target}', 'Moved {n} rooms under #{target}', { target: channelLabel(targetParent) }));
       });
     },
     '#tidyPullBackBtn': async (btn) => {
       const selected = [...$('tidyChannelsBody').querySelectorAll('.tidy-ch-check:checked')].map((i) => i.value);
-      if (!selected.length) return setText('tidyDlgErr', 'Choose at least one room first.');
+      if (!selected.length) return setText('tidyDlgErr', t('Choose at least one room first.'));
       const targetParent = $('tidyTargetParent')?.value || defaultChannelForWorkspace();
-      await withBtnBusy(btn, 'Pulling back…', async () => {
+      await withBtnBusy(btn, t('Pulling back…'), async () => {
         const res = await postJson('/api/channels/tidy', {
           workspace_id: state.workspaceId || 'default',
           merge_back_channels: selected,
@@ -1599,14 +1611,14 @@ function bindTidyChannelsDialog() {
         await loadMessages();
         renderTidyModalContent();
         const n = res.merged_back?.length || 0;
-        showTidyResult(res, n, `Pulled ${plural(n, 'room')} back into #${channelLabel(targetParent)}`);
+        showTidyResult(res, n, tn(n, 'Pulled {n} room back into #{target}', 'Pulled {n} rooms back into #{target}', { target: channelLabel(targetParent) }));
       });
     },
     '#tidyArchiveSelBtn': async (btn) => {
       const selected = [...$('tidyChannelsBody').querySelectorAll('.tidy-ch-check:checked')].map((i) => i.value);
-      if (!selected.length) return setText('tidyDlgErr', 'Choose at least one room first.');
+      if (!selected.length) return setText('tidyDlgErr', t('Choose at least one room first.'));
       const targetParent = $('tidyTargetParent')?.value || defaultChannelForWorkspace();
-      await withBtnBusy(btn, 'Archiving…', async () => {
+      await withBtnBusy(btn, t('Archiving…'), async () => {
         const res = await postJson('/api/channels/tidy', {
           workspace_id: state.workspaceId || 'default',
           archive_channels: selected,
@@ -1618,7 +1630,7 @@ function bindTidyChannelsDialog() {
         updateHeader();
         renderTidyModalContent();
         const n = res.archived?.length || 0;
-        showTidyResult(res, n, `Archived ${plural(n, 'room')}`);
+        showTidyResult(res, n, tn(n, 'Archived {n} room', 'Archived {n} rooms'));
       });
     },
   });
@@ -1631,8 +1643,8 @@ let memoryListRequest = 0;
 
 function setMemoryRoom(channel) {
   memoryRoom = channel;
-  $('memScope').options[0].textContent = channel ? `Room #${channel}` : 'Room deleted';
-  setText('memRoomFilterLabel', channel ? `#${channel}` : 'Deleted room');
+  $('memScope').options[0].textContent = channel ? t('Room #{room}', { room: channel }) : t('Room deleted');
+  setText('memRoomFilterLabel', channel ? `#${channel}` : t('Deleted room'));
 }
 
 async function openMemoryDialog(prefill = null, initialTab = 'notes') {
@@ -1663,7 +1675,7 @@ function syncMemoryDrawerTabs() {
     const active = btn.dataset.memTab === tab;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', String(active));
-    if (btn.dataset.memTab === 'workspace') btn.textContent = state.uiMode === 'simple' ? 'Project Memory' : 'Project Memory (MEMORY.md)';
+    if (btn.dataset.memTab === 'workspace') btn.textContent = state.uiMode === 'simple' ? t('Project Memory') : t('Project Memory (MEMORY.md)');
   });
   setHidden('memoryNotesPane', tab !== 'notes');
   setHidden('memoryProfilePane', tab === 'notes');
@@ -1736,20 +1748,20 @@ async function loadMemoryList() {
     setHidden('memSearch', nothingSaved);
     const groups = new Map();
     for (const n of memory) {
-      const key = n.scope === 'room' ? `Room #${n.channel}`
-        : n.scope === 'project' ? `Project ${n.project_dir || '(folder)'}`
-          : n.scope === 'shared' ? 'Shared with all agents' : `Only @${n.agent_id}`;
+      const key = n.scope === 'room' ? t('Room #{room}', { room: n.channel })
+        : n.scope === 'project' ? t('Project {folder}', { folder: n.project_dir || t('(folder)') })
+          : n.scope === 'shared' ? t('Shared with all agents') : t('Only @{agent}', { agent: n.agent_id });
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(n);
     }
     $('memoryList').innerHTML = memory.length
       ? [...groups.entries()].map(([title, notes]) => `<section class="memory-group"><h3>${escHtml(title)}</h3><ul>${notes.map((n) => `<li class="memory-note${n.archived ? ' is-archived' : ''}">
-          <span class="memory-text">${n.supersedes_id ? `<span class="tag-pill">supersedes #${Number(n.supersedes_id)}</span> ` : ''}${n.archived ? '<span class="tag-pill">archived</span> ' : ''}${escHtml(n.content)}</span>
-          <span class="mono-meta">#${Number(n.id)} · ${escHtml(formatRelativeTime(n.created_at))}${n.last_used_at && n.last_used_at !== n.created_at ? ` · used ${escHtml(formatRelativeTime(n.last_used_at))}` : ''}${n.source ? ` · ${escHtml(memoryAuthor(n.source))}` : ''}</span>
-          <button type="button" class="btn-secondary btn-xs" data-owner-only="1" data-archive-note="${n.id}" data-archived="${n.archived ? '1' : '0'}">${n.archived ? 'Restore' : 'Archive'}</button>
-          <button type="button" class="ghost-icon-btn" data-owner-only="1" data-del-note="${n.id}" aria-label="Delete note">${iconSvg('trash')}</button></li>`).join('')}</ul></section>`).join('')
-      : nothingSaved ? '<div class="empty-state"><h3>No notes yet</h3><p>AIs save what they learn here, and look it up the next time.</p></div>'
-        : `<p class="panel-sub">${q ? 'No matching notes.' : 'No notes for this selection.'}</p>`;
+          <span class="memory-text">${n.supersedes_id ? `<span class="tag-pill">${t('supersedes #{id}', { id: Number(n.supersedes_id) })}</span> ` : ''}${n.archived ? `<span class="tag-pill">${t('archived')}</span> ` : ''}${escHtml(n.content)}</span>
+          <span class="mono-meta">#${Number(n.id)} · ${escHtml(formatRelativeTime(n.created_at))}${n.last_used_at && n.last_used_at !== n.created_at ? ` · ${t('used {time}', { time: escHtml(formatRelativeTime(n.last_used_at)) })}` : ''}${n.source ? ` · ${escHtml(memoryAuthor(n.source))}` : ''}</span>
+          <button type="button" class="btn-secondary btn-xs" data-owner-only="1" data-archive-note="${n.id}" data-archived="${n.archived ? '1' : '0'}">${n.archived ? t('Restore') : t('Archive')}</button>
+          <button type="button" class="ghost-icon-btn" data-owner-only="1" data-del-note="${n.id}" aria-label="${t('Delete note')}">${iconSvg('trash')}</button></li>`).join('')}</ul></section>`).join('')
+      : nothingSaved ? `<div class="empty-state"><h3>${t('No notes yet')}</h3><p>${t('AIs save what they learn here, and look it up the next time.')}</p></div>`
+        : `<p class="panel-sub">${q ? t('No matching notes.') : t('No notes for this selection.')}</p>`;
   } catch (err) {
     if (request === memoryListRequest) $('memoryList').innerHTML = `<p class="form-error">${escHtml(err.message)}</p>`;
   }
@@ -1775,7 +1787,7 @@ function bindMemoryDialog() {
     const pct = Math.min(100, Math.round((len / limit) * 100));
     const countEl = form?.querySelector('[data-profile-count]');
     if (countEl) {
-      countEl.textContent = scope === 'soul' ? formatSoulCharBudget(len, limit) : `${len} / ${limit} chars`;
+      countEl.textContent = scope === 'soul' ? formatSoulCharBudget(len, limit) : t('{n} / {limit} chars', { n: len, limit });
       countEl.classList.toggle('is-exceeded', len > limit);
       countEl.classList.toggle('is-warn', len <= limit && pct >= 85);
     }
@@ -1808,7 +1820,7 @@ function bindMemoryDialog() {
         ...(scope === 'soul' ? { maxChars: Number(updated.maxChars || updated.max_chars || state.memoryProfiles.soul?.maxChars || SOUL_PROFILE_LIMIT) || SOUL_PROFILE_LIMIT } : {}),
       };
       if (memoryDrafts.get(draftKey)?.content === content) memoryDrafts.delete(draftKey);
-      showToast(scope === 'soul' ? 'Saved Room Persona (SOUL.md)' : scope === 'user' ? 'Saved About Me (USER.md)' : 'Saved Project Memory (MEMORY.md)', 'success');
+      showToast(scope === 'soul' ? t('Saved Room Persona (SOUL.md)') : scope === 'user' ? t('Saved About Me (USER.md)') : t('Saved Project Memory (MEMORY.md)'), 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -1843,7 +1855,7 @@ function bindMemoryDialog() {
   on('memoryForm', 'submit', async (e) => {
     e.preventDefault();
     const scope = $('memScope').value;
-    if (scope === 'room' && !memoryRoom) return setText('memErr', 'This room was deleted. Choose another audience or open Memory in a different room.');
+    if (scope === 'room' && !memoryRoom) return setText('memErr', t('This room was deleted. Choose another audience or open Memory in a different room.'));
     try {
       await postJson('/api/memory', {
         content: $('memContent').value, scope,
@@ -1854,7 +1866,7 @@ function bindMemoryDialog() {
       });
       $('memContent').value = '';
       rememberSeq = null;
-      showToast('Note saved', 'success');
+      showToast(t('Note saved'), 'success');
       loadMemoryList();
     } catch (err) {
       setText('memErr', err.message);
@@ -1864,7 +1876,7 @@ function bindMemoryDialog() {
 
 function openNewChannelForm({ kind = 'main', parentChannel = '' } = {}) {
   const isTemp = kind === 'temp';
-  setText('newChHeading', isTemp ? `New sub-thread in ${currentWorkspace().name}` : `New room in ${currentWorkspace().name}`);
+  setText('newChHeading', isTemp ? t('New sub-thread in {session}', { session: currentWorkspace().name }) : t('New room in {session}', { session: currentWorkspace().name }));
   setHidden('newChannelForm', false);
   if ($('newChKind')) $('newChKind').value = isTemp ? 'temp' : 'main';
   setHidden('newChParent', !isTemp);
@@ -1874,7 +1886,7 @@ function openNewChannelForm({ kind = 'main', parentChannel = '' } = {}) {
   });
   const restricted = Object.values(managedAgentStates()).filter((a) => a.config.channels?.length);
   $('newChAgents').innerHTML = restricted.length
-    ? `<span>Also listens here:</span>${restricted.map((a) => `<label><input type="checkbox" value="${escHtml(a.config.id)}" /> @${escHtml(a.config.id)}</label>`).join('')}`
+    ? `<span>${t('Also listens here:')}</span>${restricted.map((a) => `<label><input type="checkbox" value="${escHtml(a.config.id)}" /> @${escHtml(a.config.id)}</label>`).join('')}`
     : '';
   $('newChName').focus();
 }
@@ -1960,7 +1972,7 @@ function leaveClosedRooms() {
   if (closed(state.threadData?.root.channel)) closeThread();
   if (closed(state.splitChannel)) { state.splitChannel = ''; refreshSplitRoomSoon(); }
   if (!closed(state.channel)) return;
-  showToast(`#${channelLabel(state.channel)} is no longer available`, 'info');
+  showToast(t('#{room} is no longer available', { room: channelLabel(state.channel) }), 'info');
   const next = defaultChannelForWorkspace(), { view } = state;
   selectChannel(closed(next) ? 'all' : next).catch(() => {});
   if (view !== 'chat') switchView(view);
@@ -1979,7 +1991,7 @@ function markAllChannelsRead() {
   renderChannels();
   if (state.view === 'chat') renderMessages({ stickToBottom: false });
   updateDocumentTitle();
-  showToast('All rooms marked read', 'info', 1800);
+  showToast(t('All rooms marked read'), 'info', 1800);
 }
 
 function resetFeedFilters() {
@@ -2002,8 +2014,8 @@ function disarmConfirmBtn(btn) {
     btn.innerHTML = btn.dataset.confirmOrigHtml;
     delete btn.dataset.confirmOrigHtml;
   }
-  const label = btn.getAttribute('aria-label');
-  if (label) btn.setAttribute('aria-label', label.replace(/ Sure\?$/, ''));
+  const label = btn.getAttribute('aria-label'), asks = ` ${t('Sure?')}`;
+  if (label?.endsWith(asks)) btn.setAttribute('aria-label', label.slice(0, -asks.length));
 }
 function armDestructiveButton(btn) {
   if (!btn) return false;
@@ -2012,10 +2024,10 @@ function armDestructiveButton(btn) {
   btn.dataset.confirmOrigHtml = btn.innerHTML;
   // The second click must hit the same button.
   btn.style.minWidth = `${btn.offsetWidth}px`;
-  btn.textContent = 'Sure?';
+  btn.textContent = t('Sure?');
   // An icon button is read out by its label, not by its text.
   const label = btn.getAttribute('aria-label');
-  if (label) btn.setAttribute('aria-label', `${label} Sure?`);
+  if (label) btn.setAttribute('aria-label', `${label} ${t('Sure?')}`);
   btn.classList.add('is-armed');
   confirmTimers.set(btn, setTimeout(() => { if (btn.isConnected) disarmConfirmBtn(btn); }, 3500));
   return false;
@@ -2030,14 +2042,14 @@ function findLoadedMessageBySeq(seq) {
 function resolveUnsealedMessage(seq) {
   const num = Number(seq);
   const msg = findLoadedMessageBySeq(num);
-  if (!msg) { showToast(`Message #${num} not loaded`, 'error'); return null; }
-  if (msg.meta?.blind_sealed === true) { showToast('This answer is sealed. Reveal the blind round first.', 'info', 2600); return null; }
+  if (!msg) { showToast(t('Message #{seq} not loaded', { seq: num }), 'error'); return null; }
+  if (msg.meta?.blind_sealed === true) { showToast(t('This answer is sealed. Reveal the blind round first.'), 'info', 2600); return null; }
   return msg;
 }
 
 function copyMessageBySeq(seq) {
   const msg = resolveUnsealedMessage(seq);
-  return msg ? copyToClipboard(msg.body || '', `Copied #${Number(seq)}`) : undefined;
+  return msg ? copyToClipboard(msg.body || '', t('Copied {what}', { what: `#${Number(seq)}` })) : undefined;
 }
 
 function copyPromptLinkBySeq(seq) {
@@ -2048,14 +2060,14 @@ function copyPromptLinkBySeq(seq) {
     channel: msg.channel || composerChannel(),
     blind: Boolean(msg.meta?.blind_compare || msg.meta?.blind_round),
   });
-  return url ? copyToClipboard(url, 'Copied shareable prompt link') : showToast('Message has no prompt text to share', 'info', 2400);
+  return url ? copyToClipboard(url, t('Copied shareable prompt link')) : showToast(t('Message has no prompt text to share'), 'info', 2400);
 }
 
 function copyPromptLinkFromDraft() {
   const draft = $('msgInput')?.value || '';
-  if (!draft.trim()) { showToast('Type a message first.', 'info', 2600); return false; }
+  if (!draft.trim()) { showToast(t('Type a message first.'), 'info', 2600); return false; }
   const url = buildPromptLinkUrl(window.location.origin, { prompt: draft, channel: composerChannel(), blind: Boolean(state.blindCompose) });
-  return url ? copyToClipboard(url, 'Copied shareable prompt link from draft') : false;
+  return url ? copyToClipboard(url, t('Copied shareable prompt link from draft')) : false;
 }
 
 function hydratePromptLinkFromUrl() {
@@ -2084,7 +2096,7 @@ function hydratePromptLinkFromUrl() {
     const qs = url.searchParams.toString();
     window.history.replaceState(null, '', `${url.pathname}${qs ? `?${qs}` : ''}${url.hash || ''}`);
   } catch { /* ignore */ }
-  showToast('The shared prompt is in the message box. Read it before you send it.', 'info', 4200);
+  showToast(t('The shared prompt is in the message box. Read it before you send it.'), 'info', 4200);
   return true;
 }
 
@@ -2094,9 +2106,9 @@ function openVisualReplyModal(seq, fallbackTitle = '', fallbackKind = '') {
   const body = $('visualDialogBody');
   if (!Number.isFinite(num) || num <= 0 || !dlg || !body) return;
   const msg = findLoadedMessageBySeq(num);
-  const title = String(msg?.meta?.visual_title || fallbackTitle || msg?.subject || `Visual reply #${num}`).trim();
+  const title = String(msg?.meta?.visual_title || fallbackTitle || msg?.subject || t('Visual reply #{seq}', { seq: num })).trim();
   setText('visualDialogTitle', title);
-  setText('visualDialogKind', String(fallbackKind || msg?.meta?.visual_kind || 'Visual').trim());
+  setText('visualDialogKind', String(fallbackKind || msg?.meta?.visual_kind || t('Visual')).trim());
   const iframe = Object.assign(document.createElement('iframe'), { className: 'visual-modal-frame', src: `/api/messages/${num}/visual`, title });
   iframe.setAttribute('sandbox', '');
   body.replaceChildren(iframe);
@@ -2121,9 +2133,9 @@ function applyVersionBadge(version) {
   state.serverVersion = clean;
   const label = `v${clean}`;
   setText('versionBadge', label);
-  $('versionBadge')?.setAttribute('title', `About Utazora ${label}`);
+  $('versionBadge')?.setAttribute('title', t('About Utazora {version}', { version: label }));
   setText('settingsAboutVersion', label);
-  if (isNewVersion(window.localStorage, clean) && !isTeammateSession()) showUpdateRow(`Updated to ${clean}. See what’s new`);
+  if (isNewVersion(window.localStorage, clean) && !isTeammateSession()) showUpdateRow(t('Updated to {version}. See what’s new', { version: clean }));
 }
 
 function renderAboutDialog(info) {
@@ -2134,17 +2146,20 @@ function renderAboutDialog(info) {
   const links = info.links || {};
   const plat = info.platform && info.arch ? `${info.platform}/${info.arch}` : info.platform || '';
   for (const [id, val] of [
-    ['aboutVersionPill', `Version ${ver.slice(1)}`],
+    ['aboutVersionPill', t('Version {version}', { version: ver.slice(1) })],
     ['aboutValProtocols', `MCP ${proto.mcp || '2026-07-28'} · ${proto.mcp_apps || 'SEP-1865'} · A2A v${proto.a2a || '1.0'}`],
     ['aboutValRuntime', [info.node ? `Node ${info.node}` : '', plat].filter(Boolean).join(' · ') || '—'],
     ['aboutValUptime', formatUptime(info.uptime_sec)],
     ['aboutValUrl', info.bind && info.port ? `http://${info.bind}:${info.port}` : state.publicConfig.baseUrl || window.location.origin],
     ['aboutValDataDir', info.data_dir || '—'],
-    ['aboutValEcosystem', `${Number(counts.setup_clients || 0)} apps · ${Number(counts.model_presets || 0)} model presets · ${Number(counts.mcp_tools || 0)} MCP tools`],
-    ['aboutValTotals', `${Number(counts.channels || 0)} rooms · ${Number(counts.messages || 0)} messages · ${Number(counts.agents || 0)} agents`],
+    ['aboutValEcosystem', [plural(Number(counts.setup_clients || 0), 'app'), plural(Number(counts.model_presets || 0), 'model preset'), plural(Number(counts.mcp_tools || 0), 'MCP tool')].join(' · ')],
+    ['aboutValTotals', [plural(Number(counts.channels || 0), 'room'), plural(Number(counts.messages || 0), 'message'), plural(Number(counts.agents || 0), 'agent')].join(' · ')],
     ['aboutValSpend', formatCompactSpend(state.usageData)],
   ]) setText(id, val);
-  $('aboutValEcosystem')?.setAttribute('title', `${Number(counts.setup_clients || 0)} setup apps, ${Number(counts.model_presets || 0)} model presets, ${Number(counts.acp_presets || 0)} ACP presets, ${Number(counts.cli_presets || 0)} CLI presets, ${Number(counts.mcp_tools || 0)} MCP tools`);
+  $('aboutValEcosystem')?.setAttribute('title', [
+    plural(Number(counts.setup_clients || 0), 'setup app'), plural(Number(counts.model_presets || 0), 'model preset'), plural(Number(counts.acp_presets || 0), 'ACP preset'),
+    plural(Number(counts.cli_presets || 0), 'CLI preset'), plural(Number(counts.mcp_tools || 0), 'MCP tool'),
+  ].join(', '));
   const safeHref = (u, fb) => (typeof u === 'string' && /^https:\/\//i.test(u) ? u : fb);
   for (const [id, u, fb] of [
     ['aboutLinkRepo', links.repo, 'https://github.com/ichikuruma22-star/agent-hub'],
@@ -2225,8 +2240,8 @@ function syncSpendPill() {
   btn.classList.toggle('is-warn', !anyPaused && pct >= 80 && pct < 100);
   btn.classList.toggle('is-crit', anyPaused || pct >= 100);
   btn.title = totalCap > 0
-    ? `Spent today: ${fmt(todayUsd)} of the ${fmt(totalCap)} daily cap (${Math.round(pct)}%)`
-    : `Spent today: ${fmt(todayUsd)}`;
+    ? t('Spent today: {amount} of the {cap} daily cap ({pct}%)', { amount: fmt(todayUsd), cap: fmt(totalCap), pct: Math.round(pct) })
+    : t('Spent today: {amount}', { amount: fmt(todayUsd) });
 }
 
 function syncStopAllPill() {
@@ -2240,20 +2255,23 @@ function syncStopAllPill() {
   const show = !isTeammateSession() && total > 0;
   btn.classList.toggle('hidden', !show);
   if (!show) return;
-  setText('stopAllText', total > 1 ? `Stop all · ${total}` : 'Stop all');
+  setText('stopAllText', total > 1 ? t('Stop all · {n}', { n: total }) : t('Stop all'));
 }
 
 async function stopAllRunningAgents() {
-  if (isTeammateSession()) return showToast('Only the owner can stop running agents.', 'error');
+  if (isTeammateSession()) return showToast(t('Only the owner can stop running agents.'), 'error');
   await withToast(async () => {
     const res = await postJson('/api/runner/stop-all', { pause: false });
-    const parts = [];
-    if (res?.interrupted) parts.push(`stopped ${res.interrupted} running`);
-    if (res?.dropped) parts.push(`cleared ${res.dropped} queued`);
-    showToast(parts.length ? `${parts.join(', ').replace(/^./, (c) => c.toUpperCase())}` : 'No agents were running or queued', parts.length ? 'success' : 'info', 3400);
+    const { interrupted: running, dropped: queued } = res || {};
+    showToast(running && queued ? t('Stopped {running} running, cleared {queued} queued', { running, queued })
+      : running ? t('Stopped {n} running', { n: running })
+        : queued ? t('Cleared {n} queued', { n: queued }) : t('No agents were running or queued'), running || queued ? 'success' : 'info', 3400);
     syncStopAllPill();
   }, { errPrefix: 'Stop all failed' });
 }
+
+const RAM_MODES = { balanced: t('balanced'), eco: t('eco'), off: t('off') };
+const RAM_LEVELS = { healthy: t('healthy'), elevated: t('elevated'), high: t('high'), critical: t('critical') };
 
 function syncRamPill() {
   const btn = $('ramPillBtn');
@@ -2270,10 +2288,13 @@ function syncRamPill() {
   btn.classList.remove('hidden', 'is-high', 'is-critical');
   if (lvl === 'high') btn.classList.add('is-high');
   else if (lvl === 'critical') btn.classList.add('is-critical');
-  setText('ramPillText', paused ? `RAM ${pct}% · Paused` : `RAM ${pct}%`);
+  setText('ramPillText', paused ? t('RAM {pct}% · Paused', { pct }) : t('RAM {pct}%', { pct }));
   const sessions = Number(d.totals?.managed_sessions || 0);
-  const kaNote = d.keep_awake?.holding ? ' · Keep-Awake active' : d.keep_awake?.enabled ? ' · Keep-Awake armed' : '';
-  btn.title = `RAM Guard (${d.mode || 'balanced'}): ${pct}% used (${lvl}) · ${plural(sessions, 'agent session')} open${kaNote}`;
+  btn.title = [
+    t('RAM Guard ({mode}): {pct}% used ({level})', { mode: RAM_MODES[d.mode || 'balanced'] || d.mode, pct, level: RAM_LEVELS[lvl] || lvl }),
+    tn(sessions, '{n} agent session open', '{n} agent sessions open'),
+    d.keep_awake?.holding ? t('Keep-Awake active') : d.keep_awake?.enabled && t('Keep-Awake armed'),
+  ].filter(Boolean).join(' · ');
 }
 
 function renderRamDialog() {
@@ -2309,7 +2330,7 @@ async function loadRamSnapshot({ refresh = false } = {}) {
 }
 
 function openRamDialog() {
-  if (isTeammateSession()) return showToast('Only the owner can open RAM Guard.', 'info');
+  if (isTeammateSession()) return showToast(t('Only the owner can open RAM Guard.'), 'info');
   const dlg = $('ramDialog');
   if (!dlg) return;
   closeMobileDrawers();
@@ -2329,12 +2350,12 @@ async function runFreeRamNow() {
     syncRamPill();
     renderRamDialog();
     showToast(
-      res?.actions?.length ? `RAM Guard: ${res.actions.join(' · ')}` : 'RAM Guard: already slim (active runs protected)',
+      res?.actions?.length ? `RAM Guard: ${res.actions.join(' · ')}` : t('RAM Guard: already slim (active runs protected)'),
       'success',
       3800,
     );
   } catch (err) {
-    showToast(err?.message || 'Could not run RAM cleanup', 'error');
+    showToast(err?.message || t('Could not run RAM cleanup'), 'error');
   } finally {
     state.ram.freeing = false;
     renderRamDialog();
@@ -2348,7 +2369,7 @@ async function setRamGuardMode(mode) {
     if (res?.snapshot) state.ram.data = res.snapshot;
     syncRamPill();
     renderRamDialog();
-    showToast(`RAM Guard mode: ${mode}`, 'success', 2200);
+    showToast(t('RAM Guard mode: {mode}', { mode: RAM_MODES[mode] || mode }), 'success', 2200);
   });
 }
 
@@ -2359,7 +2380,7 @@ async function setKeepAwakeEnabled(enabled) {
     if (res?.snapshot) state.ram.data = res.snapshot;
     syncRamPill();
     renderRamDialog();
-    showToast(enabled ? 'Keep-Awake enabled while agents are running' : 'Keep-Awake disabled', 'success', 2400);
+    showToast(enabled ? t('Keep-Awake enabled while agents are running') : t('Keep-Awake disabled'), 'success', 2400);
   });
 }
 
@@ -2417,9 +2438,9 @@ function setHubUpdateUi(cls, text, patch = {}) {
   const busy = Boolean(state.checkingUpdates || state.updatingHub);
   setHidden('checkUpdatesBtn', Boolean(offer));
   setHidden('applyUpdateBtn', !offer || isTeammateSession());
-  setText('applyUpdateBtn', offer || 'Update');
+  setText('applyUpdateBtn', offer || t('Update'));
   for (const id of ['checkUpdatesBtn', 'applyUpdateBtn', 'updateReadyBtn']) if ($(id)) $(id).disabled = busy;
-  if (offer && !isTeammateSession()) showUpdateRow(state.updatingHub ? text : `Version ${latest || ''} is ready`.replace('  ', ' '), { button: !state.updatingHub });
+  if (offer && !isTeammateSession()) showUpdateRow(state.updatingHub ? text : t('Version {version} is ready', { version: latest || '' }).replace('  ', ' '), { button: !state.updatingHub });
   if ($('settingsDialog')?.open && state.settingsTab === 'tools') renderSettingsModal();
 }
 
@@ -2444,7 +2465,7 @@ async function waitForHubRestartAndReload(expectedVersion, waitMs = 25_000) {
       if (res.ok) {
         const h = await res.json().catch(() => null);
         if (h?.ok) {
-          setHubUpdateUi('is-ok', `Utazora restarted (${h.version ? `v${h.version}` : expectedVersion || 'ready'}) — reloading…`, { updating: false });
+          setHubUpdateUi('is-ok', t('Utazora restarted ({version}) — reloading…', { version: h.version ? `v${h.version}` : expectedVersion || t('ready') }), { updating: false });
           setTimeout(() => window.location.reload(), 300);
           return true;
         }
@@ -2454,7 +2475,7 @@ async function waitForHubRestartAndReload(expectedVersion, waitMs = 25_000) {
     }
     await new Promise((r) => setTimeout(r, 600));
   }
-  setHubUpdateUi('is-warn', 'Utazora has not come back yet. Open it again, or reload this page.', { updating: false });
+  setHubUpdateUi('is-warn', t('Utazora has not come back yet. Open it again, or reload this page.'), { updating: false });
   return false;
 }
 
@@ -2462,7 +2483,7 @@ async function checkForAboutUpdates() {
   if (state.checkingUpdates || state.updatingHub) return;
   const linkEl = $('aboutUpdateLink');
   state.checkingUpdates = true;
-  setHubUpdateUi('', 'Looking…', { checking: true });
+  setHubUpdateUi('', t('Looking…'), { checking: true });
   setHidden(linkEl, true);
   try {
     const res = await api('/api/about/check-update');
@@ -2474,28 +2495,29 @@ async function checkForAboutUpdates() {
       latest: res?.release_update_available ? res.latest || '' : '',
       offer: '',
     };
-    if (res?.can_self_update && (res.update_available || res.git_update_available)) metaPatch.offer = metaPatch.latest ? `Update to ${metaPatch.latest}` : 'Update';
+    if (res?.can_self_update && (res.update_available || res.git_update_available)) metaPatch.offer = metaPatch.latest ? t('Update to {version}', { version: metaPatch.latest }) : t('Update');
+    const commits = { branch: res?.git_branch || 'main', from: res?.git_head || '', to: res?.git_remote_head || t('latest') };
     if (res?.ok && res.update_available) {
       const msg = res.release_update_available && res.latest
         ? ''
-        : `New commits available on ${res.git_branch || 'main'} (${res.git_head || ''} → ${res.git_remote_head || 'latest'})`;
+        : t('New commits available on {branch} ({from} → {to})', commits);
       setHubUpdateUi('is-update', msg, metaPatch);
       if (linkEl && res.latest) {
         linkEl.href = typeof res.release_url === 'string' && /^https:\/\/github\.com\//i.test(res.release_url) ? res.release_url : 'https://github.com/ichikuruma22-star/agent-hub/releases';
-        linkEl.textContent = 'What’s new';
+        linkEl.textContent = t('What’s new');
         linkEl.classList.remove('hidden');
       }
     } else if (res?.ok) {
       const cur = res.current || state.serverVersion || '';
       const sha = res.git_head ? ` @ ${res.git_head}` : '';
-      setHubUpdateUi('is-ok', cur ? `You're up to date (v${cur}${sha})` : "You're up to date", metaPatch);
+      setHubUpdateUi('is-ok', cur ? t("You're up to date ({version})", { version: `v${cur}${sha}` }) : t("You're up to date"), metaPatch);
     } else if (res?.git_update_available) {
-      setHubUpdateUi('is-update', `New commits on ${res.git_branch || 'main'} (${res.git_head || ''} → ${res.git_remote_head || 'latest'})`, metaPatch);
+      setHubUpdateUi('is-update', t('New commits on {branch} ({from} → {to})', commits), metaPatch);
     } else {
-      setHubUpdateUi('is-warn', res?.error || 'Could not reach GitHub Releases (offline).', metaPatch);
+      setHubUpdateUi('is-warn', res?.error || t('Could not reach GitHub Releases (offline).'), metaPatch);
     }
   } catch (err) {
-    setHubUpdateUi('is-warn', err?.message || 'Could not reach GitHub Releases (offline).', { checking: false });
+    setHubUpdateUi('is-warn', err?.message || t('Could not reach GitHub Releases (offline).'), { checking: false });
   } finally {
     state.checkingUpdates = false;
     setHubUpdateUi(state.hubUpdateState?.cls || '', state.hubUpdateState?.text || '', { checking: false });
@@ -2505,35 +2527,35 @@ async function checkForAboutUpdates() {
 async function applyHubSelfUpdate() {
   if (state.updatingHub || state.checkingUpdates || isTeammateSession()) return;
   state.updatingHub = true;
-  setHubUpdateUi('', 'Saving a copy of your rooms…', { updating: true });
+  setHubUpdateUi('', t('Saving a copy of your rooms…'), { updating: true });
   try {
     const res = await postJson('/api/about/update', { restart: true });
     if (res?.already_up_to_date) {
       const ver = res.to_version || state.serverVersion || '';
       const sha = res.to_sha ? ` @ ${res.to_sha}` : '';
-      const msg = `Already up to date${ver ? ` (v${ver}${sha})` : ''}`;
+      const msg = ver ? t('Already up to date ({version})', { version: `v${ver}${sha}` }) : t('Already up to date');
       setHubUpdateUi('is-ok', msg, { updating: false, offer: '', git_head: res.to_sha || state.hubUpdateState?.git_head || '' });
       setHidden('updateReady', true);
       showToast(msg, 'success', 3500);
       return;
     }
     if (res?.mode === 'git' && res.updated) {
-      const count = res.commits_pulled ? `${res.commits_pulled} commit${res.commits_pulled === 1 ? '' : 's'}` : 'latest';
-      const verLabel = res.to_version ? `v${res.to_version}` : 'latest';
+      const count = res.commits_pulled ? plural(res.commits_pulled, 'commit') : t('latest');
+      const verLabel = res.to_version ? `v${res.to_version}` : t('latest');
       if (res.restarting) {
-        const msg = `Pulled ${count} (${verLabel} @ ${res.to_sha || ''}) with SQLite backup — restarting Utazora…`;
+        const msg = t('Pulled {what} ({version} @ {commit}) with SQLite backup — restarting Utazora…', { what: count, version: verLabel, commit: res.to_sha || '' });
         setHubUpdateUi('is-ok', msg, { updating: true, git_head: res.to_sha || '' });
         showToast(msg, 'success', 5000);
         await waitForHubRestartAndReload(verLabel);
       } else {
-        const msg = `Updated to ${verLabel} (${res.to_sha || ''}). Restart Utazora to load the new version.`;
+        const msg = t('Updated to {version} ({commit}). Restart Utazora to load the new version.', { version: verLabel, commit: res.to_sha || '' });
         setHubUpdateUi('is-ok', msg, { updating: false, git_head: res.to_sha || '' });
         showToast(msg, 'success', 4500);
       }
       return;
     }
     if (res?.installing) {
-      setHubUpdateUi('is-ok', `Installing ${res.to_version}. Utazora opens again in a moment.`, { updating: true });
+      setHubUpdateUi('is-ok', t('Installing {version}. Utazora opens again in a moment.', { version: res.to_version }), { updating: true });
       await waitForHubRestartAndReload(res.to_version, 180_000);
       return;
     }
@@ -2541,21 +2563,22 @@ async function applyHubSelfUpdate() {
       const safeDl = /^https:\/\/github\.com\/ichikuruma22-star\/agent-hub\/releases\/download\/v[0-9]+\.[0-9]+\.[0-9]+/i.test(res.download_url)
         ? res.download_url
         : 'https://github.com/ichikuruma22-star/agent-hub/releases/latest';
-      const msg = `Your rooms are backed up. Install ${res.asset_name || `version ${res.to_version}`} from your browser's downloads.`;
+      const msg = res.asset_name ? t("Your rooms are backed up. Install {file} from your browser's downloads.", { file: res.asset_name })
+        : t("Your rooms are backed up. Install version {version} from your browser's downloads.", { version: res.to_version });
       setHubUpdateUi('is-ok', msg, { updating: false });
       const linkEl = $('aboutUpdateLink');
       if (linkEl) {
         linkEl.href = safeDl;
-        linkEl.textContent = `Download ${res.asset_name || `v${res.to_version}`}`;
+        linkEl.textContent = t('Download {file}', { file: res.asset_name || `v${res.to_version}` });
         linkEl.classList.remove('hidden');
       }
       window.open(safeDl, '_blank', 'noopener,noreferrer');
       showToast(msg, 'success', 5500);
       return;
     }
-    setHubUpdateUi('is-warn', res?.error || 'Update did not complete.', { updating: false });
+    setHubUpdateUi('is-warn', res?.error || t('Update did not complete.'), { updating: false });
   } catch (err) {
-    const msg = err?.message || 'Could not update Utazora from GitHub.';
+    const msg = err?.message || t('Could not update Utazora from GitHub.');
     setHubUpdateUi('is-warn', msg, { updating: false });
     showToast(msg, 'error', 5000);
   } finally {
@@ -2568,7 +2591,7 @@ function resetFindingForm() {
   $('newFindingForm').reset();
   if ($('findingEditIdInput')) $('findingEditIdInput').value = '';
   $('findingProjectInput').value = 'general';
-  setText('findingSubmitBtn', 'Save Entry');
+  setText('findingSubmitBtn', t('Save Entry'));
 }
 
 function openEditFindingForm(findingId) {
@@ -2584,7 +2607,7 @@ function openEditFindingForm(findingId) {
   ];
   for (const [id, v] of vals) if ($(id)) $(id).value = v;
   if (f.owner) $('findingOwnerSelect').value = f.owner;
-  setText('findingSubmitBtn', 'Update Entry');
+  setText('findingSubmitBtn', t('Update Entry'));
   setHidden('newFindingForm', false);
   $('newFindingForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   $('findingTitleInput').focus();
@@ -2700,12 +2723,12 @@ function syncRoomRosterControls() {
     $('roomAutoNotifyToggle').checked = chAutoNotify;
     $('roomAutoNotifyToggle').disabled = Boolean(state.channelRosterBusy || !ch || ch === 'all' || chMeta?.archived);
   }
-  setText('roomRepliesHint', runnerSnapshot().paused ? 'Agents are paused' : [
-    chAutoNotify ? 'Every AI here' : 'Only AIs you @mention',
-    roster.restricted && 'invited AIs only',
-    state.reachability?.auto_wake_enabled === false && 'Auto-Wake off',
+  setText('roomRepliesHint', runnerSnapshot().paused ? t('Agents are paused') : [
+    chAutoNotify ? t('Every AI here') : t('Only AIs you @mention'),
+    roster.restricted && t('invited AIs only'),
+    state.reachability?.auto_wake_enabled === false && t('Auto-Wake off'),
   ].filter(Boolean).join(' · '));
-  if ($('roomAddAiBtn')) $('roomAddAiBtn').title = `Choose AIs to add to #${chDisplay}`;
+  if ($('roomAddAiBtn')) $('roomAddAiBtn').title = t('Choose AIs to add to #{room}', { room: chDisplay });
   if ($('rosterOnlyOnlineBtn')) $('rosterOnlyOnlineBtn').disabled = Boolean(state.channelRosterBusy || !ch || ch === 'all');
 }
 
@@ -2758,16 +2781,16 @@ async function setChannelMember(agentId, action, channel = composerChannel(), { 
       if (merged) { state.channelRoster = merged; state.channelRosterUnavailable = false; }
       refreshRosterUi();
       Promise.all([loadChannelMembers(), loadReachability()]).catch(() => {});
-      const chDisplay = channelLabel(ch);
+      const names = { agent: cleanId, room: channelLabel(ch) };
       showToast(
-        action === 'add' ? `Added @${cleanId} to #${chDisplay}`
-          : action === 'kick' ? `Removed @${cleanId} from #${chDisplay}`
-            : `Reset @${cleanId} in #${chDisplay}`,
+        action === 'add' ? t('Added @{agent} to #{room}', names)
+          : action === 'kick' ? t('Removed @{agent} from #{room}', names)
+            : t('Reset @{agent} in #{room}', names),
         action === 'add' ? 'success' : 'info', action === 'kick' ? 2600 : 2400,
       );
       return true;
     } catch (err) {
-      showToast(err?.message || `Could not update @${cleanId} in #${channelLabel(ch)}`, 'error', 3600);
+      showToast(err?.message || t('Could not update @{agent} in #{room}', { agent: cleanId, room: channelLabel(ch) }), 'error', 3600);
       return false;
     }
   });
@@ -2807,8 +2830,8 @@ async function setChannelRestrictedPolicy(restricted, channel = composerChannel(
   return runRosterBatchAction(ch, {
     optimisticRestricted: nextRestricted,
     request: () => putJson(`/api/channels/${encodeURIComponent(ch)}/members/policy`, { restricted: nextRestricted, workspace_id: state.workspaceId || 'default' }),
-    onSuccess: () => showToast(nextRestricted ? `#${channelLabel(ch)} now only reaches invited AIs` : `#${channelLabel(ch)} is open to connected AIs`, 'info', 2600),
-    errMsg: 'Could not update room policy',
+    onSuccess: () => showToast(nextRestricted ? t('#{room} now only reaches invited AIs', { room: channelLabel(ch) }) : t('#{room} is open to connected AIs', { room: channelLabel(ch) }), 'info', 2600),
+    errMsg: t('Could not update room policy'),
   });
 }
 
@@ -2827,14 +2850,14 @@ async function setChannelAutoNotify(enabled, channel = composerChannel()) {
     else if (existing && res?.channel) Object.assign(existing, res.channel);
     showToast(
       nextEnabled
-        ? `#${channelLabel(ch)} now notifies room AIs without @mention`
-        : `#${channelLabel(ch)} now requires @mention to notify AIs`,
+        ? t('#{room} now notifies room AIs without @mention', { room: channelLabel(ch) })
+        : t('#{room} now requires @mention to notify AIs', { room: channelLabel(ch) }),
       'info', 2600,
     );
     return true;
   } catch (err) {
     if (existing) existing.auto_notify = prevEnabled;
-    showToast(err?.message || 'Could not update auto-notify setting', 'error', 3600);
+    showToast(err?.message || t('Could not update auto-notify setting'), 'error', 3600);
     return false;
   } finally {
     syncRoomRosterControls();
@@ -2860,11 +2883,11 @@ async function kickOfflineChannelMembers(channel = composerChannel(), { triggerB
           : beforeOffline > 0 ? Math.max(0, beforeOffline - afterOffline)
             : Array.isArray(res?.kicked) ? res.kicked.length : 0;
       showToast(
-        newlyKicked > 0 ? `Removed ${plural(newlyKicked, 'offline agent')} from #${channelLabel(ch)}` : `No offline agents to remove from #${channelLabel(ch)}`,
+        newlyKicked > 0 ? tn(newlyKicked, 'Removed {n} offline agent from #{room}', 'Removed {n} offline agents from #{room}', { room: channelLabel(ch) }) : t('No offline agents to remove from #{room}', { room: channelLabel(ch) }),
         'info', 2800,
       );
     },
-    errMsg: `Could not remove offline agents from #${channelLabel(ch)}`,
+    errMsg: t('Could not remove offline agents from #{room}', { room: channelLabel(ch) }),
   });
 }
 
@@ -2877,11 +2900,11 @@ async function setChannelOnlyOnline(channel = composerChannel(), { triggerBtn = 
       state.rosterOfflineSectionOpen = false;
       const invited = Array.isArray(res?.invited) ? res.invited : (state.channelRoster?.members || []);
       showToast(
-        invited.length > 0 ? `#${channelLabel(ch)} locked to ${invited.length} online ${invited.length === 1 ? 'AI' : 'AIs'}` : `#${channelLabel(ch)} set to Only invited AIs`,
+        invited.length > 0 ? tn(invited.length, '#{room} locked to {n} online AI', '#{room} locked to {n} online AIs', { room: channelLabel(ch) }) : t('#{room} set to Only invited AIs', { room: channelLabel(ch) }),
         'success', 2800,
       );
     },
-    errMsg: `Could not lock #${channelLabel(ch)} to online AIs`,
+    errMsg: t('Could not lock #{room} to online AIs', { room: channelLabel(ch) }),
   });
 }
 
@@ -2892,7 +2915,7 @@ async function deleteManagedRunner(agentId, { triggerBtn = null } = {}) {
     const { ok } = await withToast(async () => {
       await delJson(`/api/runner/agents/${encodeURIComponent(cleanId)}`);
       await Promise.all([loadOverview().catch(() => {}), loadChannelMembers().catch(() => {}), loadReachability().catch(() => {})]);
-    }, { okMsg: `Deleted @${cleanId}`, errMsg: `Could not delete @${cleanId}`, variant: 'info', duration: 2600 });
+    }, { okMsg: t('Deleted @{agent}', { agent: cleanId }), errMsg: t('Could not delete @{agent}', { agent: cleanId }), variant: 'info', duration: 2600 });
     return ok;
   });
 }
@@ -2984,13 +3007,13 @@ async function updateAutoWakeConfig(patch, { silentToast = false } = {}) {
     const res = await putJson('/api/auto-wake', patch);
     state.autoWakeConfigLoaded = true;
     if (res?.per_agent && typeof res.per_agent === 'object') state.autoWakePerAgent = { ...res.per_agent };
-    if (!silentToast && typeof patch.enabled === 'boolean') showToast(patch.enabled ? 'Auto-Wake enabled for idle AIs' : 'Auto-Wake paused', 'info', 2200);
+    if (!silentToast && typeof patch.enabled === 'boolean') showToast(patch.enabled ? t('Auto-Wake enabled for idle AIs') : t('Auto-Wake paused'), 'info', 2200);
     ok = true;
     await loadReachability({ refreshConfig: true });
   } catch (err) {
     state.reachability = prevReach;
     state.autoWakePerAgent = prevPer;
-    showToast(err?.message || 'Could not update Auto-Wake settings', 'error', 3500);
+    showToast(err?.message || t('Could not update Auto-Wake settings'), 'error', 3500);
   } finally {
     state.autoWakeBusy = false;
     resetHtmlCache('rosterList');
@@ -3149,19 +3172,19 @@ async function wakeAgentNow(agentId, { channel = '', seq = 0, text = '', trigger
   } else if (targetSeq && !targetText) {
     targetText = String((state.messages || []).find((m) => Number(m.seq) === targetSeq)?.body || '');
   }
-  await withBtnBusy(triggerBtn, 'Waking…', async () => {
+  await withBtnBusy(triggerBtn, t('Waking…'), async () => {
     if (targetSeq) handleAutoWakeStatus({ agent: cleanId, channel: targetChannel, seq: targetSeq, phase: 'waking' });
     try {
       await postJson(`/api/agents/${encodeURIComponent(cleanId)}/wake`, {
         channel: targetChannel, ...(targetSeq ? { seq: targetSeq } : {}), ...(targetText ? { text: targetText } : {}),
       });
-      if (!silentToast) showToast(`Waking @${cleanId}…`, 'info', 2200);
+      if (!silentToast) showToast(t('Waking @{agent}…', { agent: cleanId }), 'info', 2200);
       loadReachability().catch(() => {});
     } catch (err) {
       const code = err?.data?.reason;
-      const reason = code || err?.message || 'Wake request failed';
+      const reason = code || err?.message || t('Wake request failed');
       if (targetSeq) handleAutoWakeStatus({ agent: cleanId, channel: targetChannel, seq: targetSeq, phase: 'failed', reason });
-      showToast(code ? `@${cleanId} was not woken: ${notWokenReason(code)}` : reason, 'error', 4000);
+      showToast(code ? t('@{agent} was not woken: {reason}', { agent: cleanId, reason: notWokenReason(code) }) : reason, 'error', 4000);
     }
   });
 }
@@ -3169,7 +3192,7 @@ async function wakeAgentNow(agentId, { channel = '', seq = 0, text = '', trigger
 async function enableAutoWakeForAgent(agentId, { channel = '', seq = 0, triggerBtn = null } = {}) {
   const cleanId = String(agentId || '').trim().replace(/^@/, '');
   if (!cleanId) return;
-  await withBtnBusy(triggerBtn, 'Enabling…', async () => {
+  await withBtnBusy(triggerBtn, t('Enabling…'), async () => {
     let basePerAgent = { ...(state.autoWakePerAgent || {}) };
     if (!state.autoWakeConfigLoaded) {
       const cfg = await api('/api/auto-wake').catch(() => null);
@@ -3177,7 +3200,7 @@ async function enableAutoWakeForAgent(agentId, { channel = '', seq = 0, triggerB
     }
     const updated = await updateAutoWakeConfig({ enabled: true, per_agent: { ...basePerAgent, [cleanId]: true } }, { silentToast: true });
     if (!updated) return;
-    showToast(`Auto-Wake enabled for @${cleanId}`, 'success', 2800);
+    showToast(t('Auto-Wake enabled for @{agent}', { agent: cleanId }), 'success', 2800);
     await wakeAgentNow(cleanId, { channel: channel || composerChannel(), seq: Number(seq) || 0, silentToast: true });
   });
 }
@@ -3208,13 +3231,15 @@ function renderRoster() {
   const activeCount = buckets.activeInRoomCount;
   const offlineCount = buckets.offlineCount;
   setText('onlineCountPill', String(activeCount));
+  const activeText = tn(activeCount, '{n} active', '{n} active'), offlineText = offlineCount > 0 && tn(offlineCount, '{n} offline', '{n} offline');
   if ($('rosterToggleBtn')) {
-    $('rosterToggleBtn').title = `People in #${chDisplay}: ${activeCount} active${offlineCount > 0 ? `, ${offlineCount} offline` : ''}`;
+    $('rosterToggleBtn').title = t('People in #{room}: {counts}', { room: chDisplay, counts: [activeText, offlineText].filter(Boolean).join(', ') });
   }
-  setText('rosterPanelTitle', `In #${chDisplay}`);
+  setText('rosterPanelTitle', t('In #{room}', { room: chDisplay }));
   setText('rosterSummary', [
-    activeCount === 0 && offlineCount === 0 ? (buckets.notInRoomCount > 0 ? 'No AIs here yet' : 'No AIs connected yet') : `${activeCount} ${buckets.restricted ? 'invited' : 'active'}`,
-    offlineCount > 0 && `${offlineCount} offline`,
+    activeCount === 0 && offlineCount === 0 ? (buckets.notInRoomCount > 0 ? t('No AIs here yet') : t('No AIs connected yet'))
+      : buckets.restricted ? tn(activeCount, '{n} invited', '{n} invited') : activeText,
+    offlineText,
   ].filter(Boolean).join(' · '));
 }
 
@@ -3270,7 +3295,7 @@ function syncChatScroll(pane, follow) {
 
 function finishFeedPaint(feedLen, { nearBottom = false, stickToBottom = false, welcomeOnly = false } = {}) {
   setHidden('loadOlderWrap', !state.hasMoreMessages || state.messages.length === 0);
-  setText('feedStats', `${feedLen} shown`);
+  setText('feedStats', tn(feedLen, '{n} shown', '{n} shown'));
   renderLiveRuns();
   scheduleWakeNudges();
   if (state.speakingSeq != null) syncReadAloudUI();
@@ -3376,7 +3401,7 @@ function renderPlaybookStrip() {
     agents: [...(state.agents || [])], human: state.publicConfig.defaultHuman || 'human', pastApps: state.pastApps,
   });
   const playbooksHtml = state.missionPlaybooksOpen
-    ? `<div id="missionPlaybooksWrap" class="mission-playbooks-wrap"><div class="playbook-strip-head"><h3>Ideas to start with</h3></div>${renderPlaybookCards({ mode: state.uiMode })}</div>`
+    ? `<div id="missionPlaybooksWrap" class="mission-playbooks-wrap"><div class="playbook-strip-head"><h3>${t('Ideas to start with')}</h3></div>${renderPlaybookCards({ mode: state.uiMode })}</div>`
     : '';
   patchHtml(strip, missionHtml + playbooksHtml);
 }
@@ -3437,7 +3462,7 @@ function renderClaims() {
     const q = state.search.trim().toLowerCase();
     const visible = q ? state.worktrees.filter((w) => `${w.id || ''} ${w.branch || ''} ${w.agent || ''} ${w.path || ''} ${w.head || ''}`.toLowerCase().includes(q)) : state.worktrees;
     const n = visible.filter((w) => w && !w.is_main).length;
-    setText('claimsCount', state.worktreesIsGit ? `${n} ${n === 1 ? 'worktree' : 'worktrees'}` : 'Not a git repo');
+    setText('claimsCount', state.worktreesIsGit ? plural(n, 'worktree') : t('Not a git repo'));
     patchHtml('claimsList', renderWorktreesList({
       isGit: state.worktreesIsGit, worktrees: visible,
       selectedDiffId: state.selectedWorktreeDiffId, selectedDiff: state.selectedWorktreeDiff,
@@ -3465,13 +3490,13 @@ async function renewClaimLease(claimId, btn = null) {
     patchClaimInState(res?.claim);
     await Promise.all([loadClaims(), loadOverview(), loadNeedsYou()]);
     return res?.claim;
-  }, { okMsg: (u) => `Renewed for 60 more minutes: ${u?.target || u?.scope_key || `scope #${id}`}`, errMsg: 'Could not renew lease', duration: 2600 }));
+  }, { okMsg: (u) => t('Renewed for 60 more minutes: {scope}', { scope: u?.target || u?.scope_key || t('scope #{id}', { id }) }), errMsg: t('Could not renew lease'), duration: 2600 }));
 }
 
 async function handleRunClaimWorktree(claimId) {
   const id = String(claimId || '').trim();
   if (!id) return;
-  showToast('Creating the worktree…', 'info', 2600);
+  showToast(t('Creating the worktree…'), 'info', 2600);
   await withToast(async () => {
     const channel = state.channel && state.channel !== 'all' ? state.channel : defaultChannelForWorkspace();
     const res = await runClaimInWorktree(id, { channel, workspace_id: state.workspaceId || 'default' });
@@ -3481,9 +3506,9 @@ async function handleRunClaimWorktree(claimId) {
   }, {
     okMsg: (res) => {
       const [who] = res?.message?.to || [];
-      return who ? `The worktree is ready. @${who} has the task in #${channelLabel(res.message.channel)}.` : 'The worktree is ready';
+      return who ? t('The worktree is ready. @{agent} has the task in #{room}.', { agent: who, room: channelLabel(res.message.channel) }) : t('The worktree is ready');
     },
-    errMsg: 'Could not create the worktree',
+    errMsg: t('Could not create the worktree'),
     duration: 3400,
   });
 }
@@ -3502,7 +3527,7 @@ async function moveClaimStatus(scopeKey, nextStatus) {
   }
   try {
     await postJson('/api/claims/release', { scope_key: key, status: targetStatus });
-    showToast(`Scope marked ${targetStatus}`, 'success', 2000);
+    showToast({ active: t('Scope marked active'), blocked: t('Scope marked blocked'), done: t('Scope marked done'), released: t('Scope marked released') }[targetStatus], 'success', 2000);
     await Promise.all([loadClaims(), loadOverview(), loadNeedsYou()]);
   } catch (err) {
     if (existing && prevStatus) { existing.status = prevStatus; renderClaims(); }
@@ -3518,16 +3543,16 @@ function syncSoundToggleBtn() {
   if (!btn) return;
   btn.setAttribute('aria-pressed', String(onSound));
   btn.classList.toggle('active-toggle', onSound);
-  btn.title = `Sounds are ${onSound ? 'on' : 'off'} (Ctrl+Alt+M)`;
+  btn.title = onSound ? t('Sounds are on (Ctrl+Alt+M)') : t('Sounds are off (Ctrl+Alt+M)');
   patchHtml('soundToggleIcon', iconSvg(onSound ? 'volume' : 'volumeOff'));
-  setText('mobileSoundLabel', `Sounds: ${onSound ? 'On' : 'Off'}`);
+  setText('mobileSoundLabel', onSound ? t('Sounds: On') : t('Sounds: Off'));
 }
 
 function toggleSoundCues() {
   const next = setSoundEnabled(!isSoundEnabled());
   syncSoundToggleBtn();
   if (next) playCue('done', { force: true });
-  showToast(next ? 'Sounds on' : 'Sounds off', next ? 'success' : 'info', 2000);
+  showToast(next ? t('Sounds on') : t('Sounds off'), next ? 'success' : 'info', 2000);
 }
 
 // ---------- v3.4.0 Unified "Needs You" Inbox, Controlled Relay Gate & Compare Winner ----------
@@ -3539,15 +3564,15 @@ function syncRelayModeBtn() {
   const ch = activeChannelObject();
   const visible = !isTeammateSession() && Boolean(ch);
   const isReview = channelRelayMode(ch) === 'review';
-  const text = isReview ? 'Relay: Review' : 'Relay: Auto';
+  const text = isReview ? t('Relay: Review') : t('Relay: Auto');
   const btn = $('relayModeBtn');
   if (btn) {
     btn.classList.toggle('hidden', !visible);
     btn.classList.toggle('is-review', isReview);
     btn.setAttribute('aria-pressed', String(isReview));
     btn.title = isReview
-      ? `Messages between agents in #${channelLabel(ch)} wait for your approval. Click to send them at once.`
-      : `Messages between agents in #${channelLabel(ch)} are sent at once. Click to approve each one first.`;
+      ? t('Messages between agents in #{room} wait for your approval. Click to send them at once.', { room: channelLabel(ch) })
+      : t('Messages between agents in #{room} are sent at once. Click to approve each one first.', { room: channelLabel(ch) });
   }
   setText('relayModeLabel', text);
   setHidden('mobileRelayModeBtn', !visible);
@@ -3566,8 +3591,8 @@ async function toggleActiveChannelRelayMode() {
     loadNeedsYou().catch(() => {});
     return applied;
   }, {
-    okMsg: (applied) => (applied === 'review' ? `Messages between agents in #${channelLabel(ch)} now wait for your approval` : `Messages between agents in #${channelLabel(ch)} are sent at once`),
-    errMsg: 'Could not update relay mode',
+    okMsg: (applied) => (applied === 'review' ? t('Messages between agents in #{room} now wait for your approval', { room: channelLabel(ch) }) : t('Messages between agents in #{room} are sent at once', { room: channelLabel(ch) })),
+    errMsg: t('Could not update relay mode'),
     duration: 2400,
   }));
 }
@@ -3668,8 +3693,8 @@ async function handleToggleComputerUse(nextEnabled, { requireApprovalForRead } =
       state.computerStatus = res && res.ok !== false ? res : { ...(state.computerStatus || {}), enabled, requireApprovalForRead: reqRead };
       await loadNeedsYou();
     }, {
-      okMsg: enabled ? 'Computer Use is on. Each action needs your approval.' : 'Computer Use is off',
-      errMsg: 'Could not update Computer Use setting',
+      okMsg: enabled ? t('Computer Use is on. Each action needs your approval.') : t('Computer Use is off'),
+      errMsg: t('Could not update Computer Use setting'),
       variant: enabled ? 'success' : 'info',
       duration: 3000,
     }), { settings: true });
@@ -3688,8 +3713,8 @@ async function handleDecideComputerApproval(id, decision) {
     await decideComputerApproval(apId, { decision: verb });
     await Promise.all([loadNeedsYou(), loadComputerUseStatus()]);
   }, {
-    okMsg: verb === 'approve' ? 'Desktop action allowed' : 'Desktop action denied',
-    errMsg: 'Could not answer the desktop request',
+    okMsg: verb === 'approve' ? t('Desktop action allowed') : t('Desktop action denied'),
+    errMsg: t('Could not answer the desktop request'),
     variant: verb === 'approve' ? 'success' : 'info',
     duration: 2400,
   }));
@@ -3717,8 +3742,8 @@ async function handleExportComputerAudit() {
       setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
       return { count: entries.length, verified };
     }, {
-      okMsg: ({ count, verified }) => `Exported ${plural(count, 'entry', 'entries')}. ${verified ? 'The log is unchanged.' : 'Warning: the log was changed after it was written.'}`,
-      errMsg: 'Could not export the Computer Use log',
+      okMsg: ({ count, verified }) => `${tn(count, 'Exported {n} entry.', 'Exported {n} entries.')} ${verified ? t('The log is unchanged.') : t('Warning: the log was changed after it was written.')}`,
+      errMsg: t('Could not export the Computer Use log'),
       duration: 3000,
     });
   } finally {
@@ -3847,7 +3872,7 @@ async function openInboxMessage({ seq, channel, workspace }) {
 const markMentionsRead = () => withToast(async () => {
   await postJson('/api/attention/read', {});
   await loadNeedsYou();
-}, { errMsg: 'Could not mark mentions as read' });
+}, { errMsg: t('Could not mark mentions as read') });
 
 async function handleApproveRelay(relayId, cardEl = null) {
   const id = String(relayId || '').trim();
@@ -3858,7 +3883,7 @@ async function handleApproveRelay(relayId, cardEl = null) {
     await approveRelay(id, editedBody);
     state.relayDrafts.delete(id);
     await loadNeedsYou();
-  }, { okMsg: 'Message approved and sent', errMsg: 'Could not approve the message', duration: 2400 }), { banner: true });
+  }, { okMsg: t('Message approved and sent'), errMsg: t('Could not approve the message'), duration: 2400 }), { banner: true });
 }
 
 async function handleDropRelay(relayId) {
@@ -3868,7 +3893,7 @@ async function handleDropRelay(relayId) {
     await dropRelay(id);
     state.relayDrafts.delete(id);
     await loadNeedsYou();
-  }, { okMsg: 'Message dropped', errMsg: 'Could not drop the message', variant: 'info', duration: 2200 }), { banner: true });
+  }, { okMsg: t('Message dropped'), errMsg: t('Could not drop the message'), variant: 'info', duration: 2200 }), { banner: true });
 }
 
 async function handleNeedsYouToolApproval(id, decision) {
@@ -3878,7 +3903,7 @@ async function handleNeedsYouToolApproval(id, decision) {
   await withNeedsYouBusy(`approval:${apId}`, () => withToast(async () => {
     await postJson(`/api/runner/approvals/${encodeURIComponent(apId)}`, { decision: isDeny ? 'deny' : 'allow', message: '', by: activeActor() });
     await loadNeedsYou();
-  }, { okMsg: isDeny ? 'Denied' : 'Allowed once', errMsg: 'Could not answer the request', variant: isDeny ? 'info' : 'success', duration: 2200 }));
+  }, { okMsg: isDeny ? t('Denied') : t('Allowed once'), errMsg: t('Could not answer the request'), variant: isDeny ? 'info' : 'success', duration: 2200 }));
 }
 
 async function handleResumePausedAgent({ agent, channel = '', seq = '', reason = '' }) {
@@ -3886,12 +3911,12 @@ async function handleResumePausedAgent({ agent, channel = '', seq = '', reason =
   if (!agentId) return;
   const targetChannel = String(channel || composerChannel() || 'general').trim();
   const seqNum = Number(seq || 0);
-  const isHop = reason === 'hop_ceiling' || seqNum > 0;
+  const isHop = reason === 'hop_ceiling' || seqNum > 0, names = { agent: agentId, room: inboxRoomLabel(targetChannel) };
   await withNeedsYouBusy(`resume:${agentId}`, () => withToast(async () => {
     if (isHop) await resumeHopCeiling({ channel: targetChannel, seq: seqNum, agent: agentId });
     else await postJson(`/api/agents/${encodeURIComponent(agentId)}/wake`, { channel: targetChannel });
     await loadNeedsYou();
-  }, { okMsg: `${isHop ? 'Resumed' : 'Woke'} @${agentId} in #${inboxRoomLabel(targetChannel)}`, errMsg: `Could not resume @${agentId}`, duration: 2400 }));
+  }, { okMsg: isHop ? t('Resumed @{agent} in #{room}', names) : t('Woke @{agent} in #{room}', names), errMsg: t('Could not resume @{agent}', names), duration: 2400 }));
 }
 
 async function handleReleaseAgentLeases(agentId, leaseKeysCsv = '') {
@@ -3903,28 +3928,29 @@ async function handleReleaseAgentLeases(agentId, leaseKeysCsv = '') {
       const res = await api(`/api/claims?status=active&workspace_id=${wsEnc()}`).catch(() => null);
       keys = (res?.claims || []).filter((c) => String(c.owner || '').toLowerCase() === owner.toLowerCase() && c.scope_key).map((c) => c.scope_key);
     }
-    if (!keys.length) { showToast(`No active leases found for @${owner}`, 'info', 2200); return 0; }
+    if (!keys.length) { showToast(t('No active leases found for @{agent}', { agent: owner }), 'info', 2200); return 0; }
     await Promise.all(keys.map((scope_key) => postJson('/api/claims/release', { scope_key, status: 'released' })));
     await Promise.all([loadNeedsYou(), loadClaims(), loadOverview()]);
     return keys.length;
-  }, { okMsg: (n) => (n ? `Released ${n} ${n === 1 ? 'lease' : 'leases'} held by @${owner}` : ''), errMsg: 'Could not release agent leases', duration: 2600 }));
+  }, { okMsg: (n) => (n ? tn(n, 'Released {n} lease held by @{agent}', 'Released {n} leases held by @{agent}', { agent: owner }) : ''), errMsg: t('Could not release agent leases'), duration: 2600 }));
 }
 
 /** Merges a worktree's commits into the main checkout. `shown` is its row as the user saw it. Returns what went wrong, or ''. */
 async function mergeWorktree(id, shown) {
   const res = await api(`/api/worktrees/${encodeURIComponent(id)}/merge`, { method: 'POST', allowConflict: true, body: JSON.stringify({ workspace_id: state.workspaceId || 'default', strategy: 'merge', remove_after: false, expected_head: shown?.head, expected_base: shown?.base_branch }) });
-  if (res.status === 409 || res.data?.conflict) return res.data?.error || `"${id}" conflicts with the main checkout, so nothing was merged.`;
+  if (res.status === 409 || res.data?.conflict) return res.data?.error || t('"{name}" conflicts with the main checkout, so nothing was merged.', { name: id });
   const { branch, base_branch: base, commits, uncommitted: left } = res.data;
-  const target = base === 'HEAD' ? 'the main checkout' : base;
-  if (!commits) showToast(`Nothing to merge: every commit of ${branch} is already in ${target}.`, 'info', 5500);
-  else showToast(`Merged ${branch} into ${target}${left ? `. ${plural(left, 'uncommitted change')} stayed in the worktree.` : ''}`, 'success', left ? 5500 : 3000);
+  const target = base === 'HEAD' ? t('the main checkout') : base;
+  if (!commits) showToast(t('Nothing to merge: every commit of {branch} is already in {target}.', { branch, target }), 'info', 5500);
+  else if (left) showToast(`${t('Merged {branch} into {target}.', { branch, target })} ${tn(left, '{n} uncommitted change stayed in the worktree.', '{n} uncommitted changes stayed in the worktree.')}`, 'success', 5500);
+  else showToast(t('Merged {branch} into {target}', { branch, target }), 'success', 3000);
   loadNeedsYou();
   return '';
 }
 
 function handlePickCompareWinner(winner, rootSeq, thread = state.threadData) {
   if (!thread || thread.root.seq !== rootSeq) return;
-  if (!winner && reviewAnswers(thread).length < 2) return showToast('Refresh to check for available answers.', 'info');
+  if (!winner && reviewAnswers(thread).length < 2) return showToast(t('Refresh to check for available answers.'), 'info');
   const fromLibrary = $('threadsDialog').open;
   const sender = activeActor();
   const workspace = state.workspaceId;
@@ -4089,7 +4115,7 @@ function launchPlaybook(playbookId) {
   renderKitchenBarUI();
   box.focus();
   box.setSelectionRange(box.value.length, box.value.length);
-  showToast(`“${pb.title}” is in the message box`, 'success', 2400);
+  showToast(t('“{title}” is in the message box', { title: pb.title }), 'success', 2400);
 }
 
 function renderDiffChipsBar() {
@@ -4099,9 +4125,9 @@ function renderDiffChipsBar() {
   const chipsHtml = state.diffChips.map((chip) => {
     const ref = fileRef(chip);
     const note = chip.comment ? `<span class="diff-chip-comment" title="${escHtml(chip.comment)}">${escHtml(chip.comment)}</span>` : '';
-    return `<span class="diff-chip"><button type="button" class="diff-chip-ref" data-open-file="${escHtml(ref)}" title="Open ${escHtml(ref)}">${escHtml(ref)}</button>${note}<button type="button" class="diff-chip-remove" data-remove-diff-chip="${escHtml(chip.id)}" aria-label="Remove ${escHtml(ref)}">&times;</button></span>`;
+    return `<span class="diff-chip"><button type="button" class="diff-chip-ref" data-open-file="${escHtml(ref)}" title="${t('Open {file}', { file: escHtml(ref) })}">${escHtml(ref)}</button>${note}<button type="button" class="diff-chip-remove" data-remove-diff-chip="${escHtml(chip.id)}" aria-label="${t('Remove {file}', { file: escHtml(ref) })}">&times;</button></span>`;
   }).join('');
-  patchHtml(bar, `<span class="diff-chips-head">${state.diffChips.every((c) => c.ask) ? 'About' : 'Code comments'}</span><div class="diff-chips-list">${chipsHtml}</div>${state.diffChips.length > 1 ? '<button type="button" class="btn-secondary btn-xs" data-clear-diff-chips="1">Clear</button>' : ''}`);
+  patchHtml(bar, `<span class="diff-chips-head">${state.diffChips.every((c) => c.ask) ? t('Asking about') : t('Code comments')}</span><div class="diff-chips-list">${chipsHtml}</div>${state.diffChips.length > 1 ? `<button type="button" class="btn-secondary btn-xs" data-clear-diff-chips="1">${t('Clear')}</button>` : ''}`);
   bar.classList.remove('hidden');
 }
 
@@ -4110,11 +4136,11 @@ function attachDiffChip({ file, line, lineText = '', comment = '' } = {}) {
   const chip = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, file: String(file), line: Number(line), lineText: String(lineText || '').trim(), comment: String(comment || '').trim() };
   state.diffChips.push(chip);
   renderDiffChipsBar();
-  showToast(`Added ${chip.file}:L${chip.line} to your message`, 'success', 2400);
+  showToast(t('Added {file} to your message', { file: `${chip.file}:L${chip.line}` }), 'success', 2400);
 }
 
 /** Shows a file beside the chat. A teammate cannot read the files of the owner and gets the name. */
-const openFile = (spec, e = null, more = {}) => (e?.shiftKey || isTeammateSession() ? copyToClipboard(spec, `Copied ${spec}`) : fileViewer.open(spec, { more }));
+const openFile = (spec, e = null, more = {}) => (e?.shiftKey || isTeammateSession() ? copyToClipboard(spec, t('Copied {what}', { what: spec })) : fileViewer.open(spec, { more }));
 
 function askAboutFile(what, { cover = false } = {}) {
   state.diffChips = state.diffChips.filter((c) => !c.ask || fileRef(c) !== fileRef(what));
@@ -4133,9 +4159,10 @@ async function openFileInEditor(fileSpec) {
   const line = m ? Number(m[2]) : null;
   try {
     const res = await postJson('/api/open-file', { file, path: file, ...(line ? { line } : {}), workspace_id: state.workspaceId || 'default' });
-    showToast(`Opened ${file}${line ? `:${line}` : ''}${res?.editor ? ` in ${res.editor}` : ''}`, 'success', 2200);
+    const opened = `${file}${line ? `:${line}` : ''}`;
+    showToast(res?.editor ? t('Opened {file} in {editor}', { file: opened, editor: res.editor }) : t('Opened {file}', { file: opened }), 'success', 2200);
   } catch (err) {
-    await copyToClipboard(raw, `${err.status === 404 && err.data?.available_editors ? 'No editor found here. ' : ''}Copied ${raw}`);
+    await copyToClipboard(raw, `${err.status === 404 && err.data?.available_editors ? `${t('No editor found here.')} ` : ''}${t('Copied {what}', { what: raw })}`);
   }
 }
 
@@ -4157,7 +4184,7 @@ async function decideProposal(seq, decision, note = '', cardEl = null) {
       if (state.threadSeq && (state.threadSeq === numSeq || state.threadData?.replies?.some((r) => r.seq === numSeq))) openThread(state.threadSeq, { refresh: true });
     }
     playCue('done');
-    if (!cardEl) showToast({ approved: 'Approved', changes_requested: 'Changes requested', rejected: 'Rejected' }[decision] || 'Saved', 'success', 2600);
+    if (!cardEl) showToast({ approved: t('Approved'), changes_requested: t('Changes requested'), rejected: t('Rejected') }[decision] || t('Saved'), 'success', 2600);
     loadNeedsYou();
   } catch (err) {
     showToast(err.message, 'error');
@@ -4294,7 +4321,7 @@ function jumpToNextBlocked() {
   }
   const p = state.needsYou?.pending_proposals?.[0];
   if (p) { state.lastBlockedId = `prop:${p.seq}`; openInboxMessage({ seq: p.seq, channel: p.channel, workspace: p.workspace_id }); return true; }
-  showToast('No waiting approvals or blocked agents right now.', 'info', 2200);
+  showToast(t('No waiting approvals or blocked agents right now.'), 'info', 2200);
   return false;
 }
 
@@ -4374,7 +4401,7 @@ async function handleProjectScriptClick(e) {
         if (state.diffOpen || state.splitMode === 'diff') renderDiffDrawerUI();
         if (state.terminalOpen || state.splitMode === 'terminal') renderTerminalDrawerUI();
         return res;
-      }, { okMsg: (r) => (r?.created === false ? 'agent-hub.json already exists' : 'Created agent-hub.json'), errMsg: 'Could not create agent-hub.json', duration: 2800 }));
+      }, { okMsg: (r) => (r?.created === false ? t('agent-hub.json already exists') : t('Created agent-hub.json')), errMsg: t('Could not create agent-hub.json'), duration: 2800 }));
     }
     return true;
   }
@@ -4390,11 +4417,11 @@ function renderWorkspaceGitBar() {
   if (bar) {
     if (!isGit || isSimple) { bar.classList.add('hidden'); patchHtml(bar, ''); }
     else {
-      const branch = st?.branch || (state.workspaceRepos.length > 1 ? `${state.workspaceRepos.length} repos` : 'HEAD');
+      const branch = st?.branch || (state.workspaceRepos.length > 1 ? plural(state.workspaceRepos.length, 'repo') : 'HEAD');
       const dirtyHtml = dirty > 0
-        ? `<span class="ws-git-dirty" title="${dirty} changed ${dirty === 1 ? 'file' : 'files'}"><span class="ws-git-dot" aria-hidden="true"></span>${dirty}</span>`
-        : '<span class="ws-git-clean mono-meta">clean</span>';
-      patchHtml(bar, `<button type="button" class="ws-git-pill" data-open-diff-drawer="1" title="Open Git Diff &amp; PR drawer (Ctrl+Shift+D)">${iconSvg('gitBranch')}<span class="ws-git-branch">${escHtml(branch)}</span>${dirtyHtml}</button>`);
+        ? `<span class="ws-git-dirty" title="${plural(dirty, 'changed file')}"><span class="ws-git-dot" aria-hidden="true"></span>${dirty}</span>`
+        : `<span class="ws-git-clean mono-meta">${t('clean')}</span>`;
+      patchHtml(bar, `<button type="button" class="ws-git-pill" data-open-diff-drawer="1" title="${t('Open Git Diff & PR drawer (Ctrl+Shift+D)')}">${iconSvg('gitBranch')}<span class="ws-git-branch">${escHtml(branch)}</span>${dirtyHtml}</button>`);
       bar.classList.remove('hidden');
     }
   }
@@ -4483,10 +4510,10 @@ function renderDiffDrawerUI() {
     else if (state.diffScope === 'github') {
       const iCount = Array.isArray(state.githubIssues?.issues) ? state.githubIssues.issues.length : 0;
       const pCount = Array.isArray(state.githubPrs?.prs) ? state.githubPrs.prs.length : 0;
-      setText('diffSub', `${state.gitStatus.branch || 'HEAD'} · ${iCount} ${iCount === 1 ? 'issue' : 'issues'} · ${pCount} ${pCount === 1 ? 'PR' : 'PRs'}`);
+      setText('diffSub', `${state.gitStatus.branch || 'HEAD'} · ${plural(iCount, 'issue')} · ${plural(pCount, 'PR')}`);
     } else {
       const total = Number(state.gitStatus.totals?.files ?? (state.gitStatus.files || []).length ?? 0);
-      setText('diffSub', `${state.gitStatus.branch || 'HEAD'} · ${total} changed ${total === 1 ? 'file' : 'files'}`);
+      setText('diffSub', `${state.gitStatus.branch || 'HEAD'} · ${plural(total, 'changed file')}`);
     }
   }
 }
@@ -4548,7 +4575,7 @@ async function refreshDiffDrawer({ loadAux = false } = {}) {
     }
     await Promise.all(jobs);
   } catch (err) {
-    if (current()) state.diffError = err.message || 'Could not load git diff';
+    if (current()) state.diffError = err.message || t('Could not load git diff');
   } finally {
     if (revision === diffRevision) { state.diffLoading = state.githubLoading = false; renderDiffDrawerUI(); }
   }
@@ -4631,7 +4658,7 @@ function bindDiffContainerEvents(container) {
       await refreshDiffDrawer({ loadAux: true });
     }],
     ['[data-diff-branch-select]', async (sel) => {
-      await withToast(() => postJson('/api/git/checkout', gitScopeBody({ branch: sel.value })), { okMsg: `Switched branch to ${sel.value}` });
+      await withToast(() => postJson('/api/git/checkout', gitScopeBody({ branch: sel.value })), { okMsg: t('Switched branch to {branch}', { branch: sel.value }) });
       await refreshDiffDrawer({ loadAux: true });
     }],
     ['[data-diff-checkpoint-select]', (sel) => { state.diffSelectedCheckpoint = sel.value; state.diffTurnEnd = ''; return refreshDiffDrawer(); }],
@@ -4642,13 +4669,13 @@ function bindDiffContainerEvents(container) {
     ['[data-diff-commit-form]', async (form, e) => {
       e.preventDefault();
       const message = form.querySelector('input[name="message"]')?.value?.trim() || '';
-      if (!message) return showToast('Enter a commit message first.', 'info');
+      if (!message) return showToast(t('Enter a commit message first.'), 'info');
       const hasStaged = (state.gitStatus?.files || []).some((f) => f.staged);
       await withDiffBusy('commit', () => withToast(async () => {
         await postJson('/api/git/commit', gitScopeBody({ message, stageAll: !hasStaged }));
         state.diffCommitMsg = '';
         await refreshDiffDrawer({ loadAux: true });
-      }, { okMsg: 'Committed changes' }));
+      }, { okMsg: t('Committed changes') }));
     }],
     ['[data-diff-pr-form]', async (form, e) => {
       e.preventDefault();
@@ -4658,15 +4685,15 @@ function bindDiffContainerEvents(container) {
       const body = form.querySelector('textarea[name="body"]')?.value?.trim() || '';
       const base = form.elements.base.value.trim();
       const draft = form.querySelector('input[name="draft"]')?.checked === true;
-      if (!title) return showToast('Enter a PR title.', 'info');
+      if (!title) return showToast(t('Enter a PR title.'), 'info');
       Object.assign(saved, { title, body, base, draft, error: '' });
       await withDiffBusy('pr', async () => {
         try {
           const res = await postJson('/api/git/pr', gitScopeBody({ expected_branch: state.gitStatus.branch, expected_head: saved.generated?.head, title, body, base, draft }));
-          if (!res?.ok) throw new Error(res?.error || 'GitHub did not confirm this pull request.');
+          if (!res?.ok) throw new Error(res?.error || t('GitHub did not confirm this pull request.'));
           state.diffPrDrafts.delete(key);
           const number = res.url?.match(/\/pull\/(\d+)/)?.[1];
-          showToast(number ? `Opened PR #${number}` : 'Pull request created', 'success');
+          showToast(number ? t('Opened PR #{number}', { number }) : t('Pull request created'), 'success');
           await refreshDiffDrawer({ loadAux: true });
         } catch (err) { saved.error = err.message; showToast(err.message, 'error'); }
       });
@@ -4686,11 +4713,11 @@ function bindDiffContainerEvents(container) {
       ['[data-diff-unstage-all]', () => gitAction('unstage', { files: [] })],
       ['[data-diff-discard]', (b) => {
         const fp = b.dataset.diffDiscard;
-        if (!window.confirm(`Discard local changes to ${fp}? This cannot be undone.`)) return;
-        return gitAction('discard', { files: [fp], includeUntracked: b.dataset.untracked === '1' }, { okMsg: `Discarded ${fp}` });
+        if (!window.confirm(t('Discard local changes to {file}? This cannot be undone.', { file: fp }))) return;
+        return gitAction('discard', { files: [fp], includeUntracked: b.dataset.untracked === '1' }, { okMsg: t('Discarded {file}', { file: fp }) });
       }],
-      ['[data-diff-push]', () => gitAction('push', { setUpstream: true }, { busy: 'push', okMsg: 'Pushed branch to remote', aux: true })],
-      ['[data-diff-pull]', () => gitAction('pull', {}, { busy: 'pull', okMsg: 'Pulled latest changes', aux: true })],
+      ['[data-diff-push]', () => gitAction('push', { setUpstream: true }, { busy: 'push', okMsg: t('Pushed branch to remote'), aux: true })],
+      ['[data-diff-pull]', () => gitAction('pull', {}, { busy: 'pull', okMsg: t('Pulled latest changes'), aux: true })],
       ['[data-pr-commits]', async () => {
         const key = prDraftKey(), draft = state.diffPrDrafts.get(key);
         if (!draft || state.diffBusy || state.diffLoading) return;
@@ -4699,7 +4726,7 @@ function bindDiffContainerEvents(container) {
         await withDiffBusy('pr-draft', async () => {
           try {
             const data = await api(`/api/git/pr/draft?${activeGitQueryParams({ base })}`);
-            if (key !== prDraftKey() || data.branch !== state.gitStatus?.branch || draft.base.trim() !== base) throw new Error('The branch or base changed while reading commits. Try again.');
+            if (key !== prDraftKey() || data.branch !== state.gitStatus?.branch || draft.base.trim() !== base) throw new Error(t('The branch or base changed while reading commits. Try again.'));
             for (const f of ['title', 'body']) if (!draft[f].trim() || draft[f] === draft.generated?.[f]) draft[f] = data[f];
             draft.base = data.base;
             draft.generated = data;
@@ -4716,23 +4743,23 @@ function bindDiffContainerEvents(container) {
       ['[data-gh-fix-issue]', async (b) => {
         const num = Number(b.dataset.ghFixIssue || 0), agent = state.githubSelectedAgent;
         if (!num) return;
-        if (!availableGitHubAgents().includes(agent)) return showToast('Choose an AI in this room.', 'info');
+        if (!availableGitHubAgents().includes(agent)) return showToast(t('Choose an AI in this room.'), 'info');
         await withDiffBusy(`issue-${num}`, () => withToast(async () => {
           const res = await startIssueWorktree(num, { agent, repo: activeGitRepo() || undefined, blind: false, base_branch: state.gitStatus?.branch || undefined, channel: composerChannel(), workspace: state.workspaceId || 'default' });
           loadNeedsYou().catch(() => {});
           if (state.view === 'claims' && state.claimsViewMode === 'worktrees') loadWorktrees().catch(() => {});
           return res?.worktree?.branch || `issue-${num}`;
-        }, { okMsg: (br) => `Started worktree ${br} for #${num} with @${agent}`, errMsg: `Could not start worktree for issue #${num}`, duration: 3200 }));
+        }, { okMsg: (br) => t('Started worktree {branch} for #{number} with @{agent}', { branch: br, number: num, agent }), errMsg: t('Could not start worktree for issue #{number}', { number: num }), duration: 3200 }));
       }],
       ['[data-gh-blind-issue]', async (b) => {
         const num = Number(b.dataset.ghBlindIssue || 0), pool = availableGitHubAgents();
         const first = state.githubSelectedAgent, second = state.githubCompareAgent;
         if (!num) return;
-        if (!pool.includes(first) || !pool.includes(second) || first === second) return showToast('Choose two AIs in this room.', 'info');
+        if (!pool.includes(first) || !pool.includes(second) || first === second) return showToast(t('Choose two AIs in this room.'), 'info');
         await withDiffBusy(`issue-blind-${num}`, () => withToast(async () => {
           await startIssueWorktree(num, { agents: [first, second], repo: activeGitRepo() || undefined, blind: true, base_branch: state.gitStatus?.branch || undefined, channel: composerChannel(), workspace: state.workspaceId || 'default' });
           loadNeedsYou().catch(() => {});
-        }, { okMsg: `Asked @${first} and @${second} about issue #${num}`, errMsg: `Could not start a blind compare for issue #${num}`, duration: 3400 }));
+        }, { okMsg: t('Asked @{first} and @{second} about issue #{number}', { first, second, number: num }), errMsg: t('Could not start a blind compare for issue #{number}', { number: num }), duration: 3400 }));
       }],
       ['[data-gh-send-pr-feedback]', async (b) => {
         const num = Number(b.dataset.ghSendPrFeedback || 0);
@@ -4742,9 +4769,9 @@ function bindDiffContainerEvents(container) {
         await withDiffBusy(`pr-feedback-${num}`, () => withToast(async () => {
           const data = await getPrFeedback(num, { ...scope, review: true });
           if (key !== prDraftKey() || state.diffScope !== 'github' || (!state.diffOpen && state.splitMode !== 'diff')) return;
-          if (!data?.review) throw new Error(data?.reason || 'Could not load GitHub feedback.');
+          if (!data?.review) throw new Error(data?.reason || t('Could not load GitHub feedback.'));
           openPrReview(num, state.githubSelectedAgent, scope, data);
-        }, { errMsg: `Could not load PR #${num} feedback` }));
+        }, { errMsg: t('Could not load PR #{number} feedback', { number: num }) }));
       }],
     ];
     for (const [sel, fn] of routes) {
@@ -4785,7 +4812,7 @@ const terminals = createTerminalPanel({
   changed: () => {
     const running = terminals.running();
     $('terminalToggleBtn').classList.toggle('has-running', running > 0);
-    $('terminalToggleBtn').title = `Terminal (Ctrl+J)${running ? `, ${running} running` : ''}`;
+    $('terminalToggleBtn').title = running ? tn(running, 'Terminal (Ctrl+J), {n} running', 'Terminal (Ctrl+J), {n} running') : t('Terminal (Ctrl+J)');
     if (state.terminalOpen || state.splitMode === 'terminal') renderTerminalDrawerUI();
   },
   preview: async (url) => { await openBrowserDrawer(); await openBrowserUrl(url); },
@@ -4896,7 +4923,7 @@ function bindTerminalContainerEvents(container) {
     const preset = e.target.closest('[data-term-preset]');
     if (preset) return runTerminalCommand(preset.dataset.termPreset, preset.dataset.termLabel || '');
     const stopBtn = e.target.closest('[data-term-stop]');
-    if (stopBtn) return withToast(() => postJson(`/api/terminal/runs/${encodeURIComponent(stopBtn.dataset.termStop)}/stop`, {}), { okMsg: 'Stopping terminal command…', variant: 'info', duration: 1800 });
+    if (stopBtn) return withToast(() => postJson(`/api/terminal/runs/${encodeURIComponent(stopBtn.dataset.termStop)}/stop`, {}), { okMsg: t('Stopping terminal command…'), variant: 'info', duration: 1800 });
     if (e.target.closest('[data-term-clear]')) {
       const run = state.terminalRuns.find((r) => r.id === state.terminalActiveRunId);
       if (run) { run.chunks = []; run.cleared = true; }
@@ -4912,7 +4939,7 @@ function bindTerminalContainerEvents(container) {
       persistCurrentDraft();
       updateNotifyBar();
       box.focus();
-      return showToast('Inserted terminal output into composer', 'success', 2200);
+      return showToast(t('Inserted terminal output into composer'), 'success', 2200);
     }
     if (e.target.closest('[data-term-close]')) {
       if (state.splitMode === 'terminal') setSplitMode('off');
@@ -5082,16 +5109,16 @@ function syncBrowserHeaderAndStage() {
   const hasShot = Boolean(b.screenshotDataUrl);
   const badge = $('browserPageBadge');
   if (badge) {
-    if (b.status?.available === false) { badge.textContent = 'Unavailable'; badge.title = 'No local Chromium browser detected'; }
-    else if (b.loading) { badge.textContent = 'Loading…'; badge.title = b.url || 'Loading page'; }
+    if (b.status?.available === false) { badge.textContent = t('Unavailable'); badge.title = t('No local Chromium browser detected'); }
+    else if (b.loading) { badge.textContent = t('Loading…'); badge.title = b.url || t('Loading page'); }
     else if (hasShot) {
-      let hostLabel = b.title || b.url || 'Connected';
+      let hostLabel = b.title || b.url || t('Connected');
       if (!b.title && b.url) try { const p = new URL(b.url); hostLabel = `${p.host}${p.pathname === '/' ? '' : p.pathname}`; } catch { hostLabel = b.url; }
       badge.textContent = hostLabel.length > 34 ? `${hostLabel.slice(0, 33)}…` : hostLabel;
-      badge.title = b.title && b.url ? `${b.title} — ${b.url}` : b.url || b.title || 'Live preview';
+      badge.title = b.title && b.url ? `${b.title} — ${b.url}` : b.url || b.title || t('Live preview');
     } else {
-      badge.textContent = b.status?.binaryName ? `Idle · ${b.status.binaryName}` : 'Idle';
-      badge.title = b.status?.binaryName ? `Detected ${b.status.binaryName}` : 'No page open';
+      badge.textContent = b.status?.binaryName ? t('Idle · {browser}', { browser: b.status.binaryName }) : t('Idle');
+      badge.title = b.status?.binaryName ? t('Detected {browser}', { browser: b.status.binaryName }) : t('No page open');
     }
   }
   $('browserModeTabs')?.querySelectorAll('[data-browser-mode]').forEach((btn) => {
@@ -5107,16 +5134,16 @@ function syncBrowserHeaderAndStage() {
   for (const id of ['browserConsoleBadge', 'browserErrorBadge']) { setText(id, String(errCount)); setHidden(id, errCount === 0); }
 
   for (const id of ['browserModeTabs', 'browserRefreshBtn', 'browserStopBtn']) setHidden(id, !hasShot);
-  setText('browserOpenBtn', hasShot && sameUrl(normalizeBrowserUrl($('browserUrlInput')?.value), b.url) ? 'Reload' : 'Open');
+  setText('browserOpenBtn', hasShot && sameUrl(normalizeBrowserUrl($('browserUrlInput')?.value), b.url) ? t('Reload') : t('Open'));
   setHidden('browserCanvas', !hasShot);
   setHidden('browserStagePlaceholder', hasShot);
   setHidden('browserLoadingBar', !b.loading || !hasShot);
   if (!hasShot) {
     const missing = b.status?.available === false;
-    setText('browserStageTitle', missing ? 'No browser found' : b.loading ? 'Opening the page…' : b.error ? 'The page did not open' : 'No page open yet');
+    setText('browserStageTitle', missing ? t('No browser found') : b.loading ? t('Opening the page…') : b.error ? t('The page did not open') : t('No page open yet'));
     setText('browserStageDesc', missing
-      ? 'Install Chrome or Edge, or set AGENT_HUB_BROWSER_PATH to a Chromium browser.'
-      : b.loading ? b.url : b.error || 'Enter the address of your app and click Open. You can inspect elements, mark up the screenshot and send both to a room.');
+      ? t('Install Chrome or Edge, or set AGENT_HUB_BROWSER_PATH to a Chromium browser.')
+      : b.loading ? b.url : b.error || t('Enter the address of your app and click Open. You can inspect elements, mark up the screenshot and send both to a room.'));
   }
   const vpKey = `${b.viewport?.width || 1280}x${b.viewport?.height || 800}`;
   const vpSel = $('browserViewportSelect');
@@ -5163,7 +5190,7 @@ async function withBrowserBusy(fn, errMsg, { renderBefore = false } = {}) {
     await fn();
   } catch (err) {
     // The panel shows it.
-    state.browser.error = /allowRemote/.test(err?.message) ? 'Only pages on this computer open here, such as http://localhost:3000.' : err?.message || errMsg;
+    state.browser.error = /allowRemote/.test(err?.message) ? t('Only pages on this computer open here, such as http://localhost:3000.') : err?.message || errMsg;
   } finally {
     state.browser.loading = false;
     syncBrowserUi();
@@ -5190,7 +5217,7 @@ async function loadBrowserStatus() {
         if (shotRes && shotRes.ok !== false) { applyBrowserSnapshot(shotRes); return st; }
       }
     }
-  } catch (err) { state.browser.error = err?.message || 'Could not check browser preview status'; }
+  } catch (err) { state.browser.error = err?.message || t('Could not check browser preview status'); }
   syncBrowserUi();
   return state.browser.status;
 }
@@ -5245,7 +5272,7 @@ async function openBrowserUrl(rawUrl, viewportOverride = null) {
       else clearBrowserPage();
       throw err;
     }
-  }, 'Could not open preview URL', { renderBefore: true });
+  }, t('Could not open preview URL'), { renderBefore: true });
 }
 
 async function refreshBrowserPreview() {
@@ -5255,7 +5282,7 @@ async function refreshBrowserPreview() {
     if (Array.isArray(conRes?.entries)) state.browser.consoleEntries = conRes.entries;
     if (Array.isArray(conRes?.network_errors)) state.browser.networkErrors = conRes.network_errors;
     applyBrowserSnapshot(shotRes);
-  }, 'Could not take a new screenshot');
+  }, t('Could not take a new screenshot'));
 }
 
 async function stopBrowserSession() {
@@ -5264,7 +5291,7 @@ async function stopBrowserSession() {
     await closeBrowserPreview();
     clearBrowserPage();
     if (state.browser.status) state.browser.status = { ...state.browser.status, running: false, consoleErrorCount: 0, networkErrorCount: 0 };
-  }, 'Could not stop browser session');
+  }, t('Could not stop browser session'));
 }
 
 async function handleBrowserInspectAt(x, y) {
@@ -5276,12 +5303,12 @@ async function handleBrowserInspectAt(x, y) {
     if (res?.element?.selector) state.browser.typeSelector = String(res.element.selector);
     if (Array.isArray(res?.consoleErrors) && res.consoleErrors.length) state.browser.consoleEntries = res.consoleErrors;
     drawBrowserCanvas();
-  }, 'Could not inspect element at coordinate');
+  }, t('Could not inspect element at coordinate'));
 }
 
 async function handleBrowserInteractClick(x, y) {
   if (state.browser.loading || !state.browser.screenshotDataUrl) return;
-  await withBrowserBusy(async () => { applyBrowserSnapshot(await clickBrowserPreview({ x, y })); }, 'Could not click preview coordinate');
+  await withBrowserBusy(async () => { applyBrowserSnapshot(await clickBrowserPreview({ x, y })); }, t('Could not click preview coordinate'));
 }
 
 async function handleBrowserTypeFormSubmit(form) {
@@ -5290,11 +5317,11 @@ async function handleBrowserTypeFormSubmit(form) {
   const text = form.querySelector('input[name="text"]')?.value ?? '';
   const clear = form.querySelector('input[name="clear"]')?.checked === true;
   const submit = form.querySelector('input[name="submit"]')?.checked === true;
-  if (!selector) return showToast('Enter a CSS selector first.', 'info', 2400);
+  if (!selector) return showToast(t('Enter a CSS selector first.'), 'info', 2400);
   Object.assign(state.browser, { typeSelector: selector, typeText: text, typeClear: clear, typeSubmit: submit });
   await withBrowserBusy(async () => {
     applyBrowserSnapshot(await typeBrowserPreview({ selector, text, clear, submit }));
-  }, 'Could not type into selector', { renderBefore: true });
+  }, t('Could not type into selector'), { renderBefore: true });
 }
 
 function renumberBrowserAnnotations() {
@@ -5324,7 +5351,7 @@ async function handleBrowserSendToChat(kind) {
   const base = { channel, ...(to ? { to } : {}) };
   let payload = null;
   if (kind === 'element') {
-    if (!b.inspectedElement || b.inspectedElement.found === false) return showToast('Click an element on the preview first.', 'info', 2400);
+    if (!b.inspectedElement || b.inspectedElement.found === false) return showToast(t('Click an element on the preview first.'), 'info', 2400);
     payload = { ...base, ...(b.note.trim() ? { note: b.note.trim() } : {}), element: b.inspectedElement, includeScreenshot: true, ...(b.cropDataUrl ? { annotatedImageDataUrl: b.cropDataUrl } : {}) };
   } else if (kind === 'annotated') {
     const canvas = $('browserCanvas');
@@ -5346,10 +5373,10 @@ async function handleBrowserSendToChat(kind) {
   try {
     await sendBrowserToChat(payload);
     b.note = '';
-    const suffix = `to #${channelLabel(channel)}${to ? ` (@${to})` : ''}`;
-    showToast(`Sent the ${kind === 'element' ? 'element' : kind === 'annotated' ? 'screenshot' : 'console output'} ${suffix}`, 'success', 2800);
+    const where = { room: `#${channelLabel(channel)}${to ? ` (@${to})` : ''}` };
+    showToast(kind === 'element' ? t('Sent the element to {room}', where) : kind === 'annotated' ? t('Sent the screenshot to {room}', where) : t('Sent the console output to {room}', where), 'success', 2800);
   } catch (err) {
-    b.error = err?.message || 'Could not send this to the room';
+    b.error = err?.message || t('Could not send this to the room');
   } finally {
     b.sending = false;
     renderBrowserInspectorUI();
@@ -5447,7 +5474,7 @@ function bindBrowserDrawerEvents() {
     });
     delegate(pane, 'submit', [['[data-browser-type-form]', (form, e) => { e.preventDefault(); handleBrowserTypeFormSubmit(form); }]]);
     delegate(pane, 'click', [
-      ['[data-browser-copy-selector]', (b) => copyToClipboard(b.dataset.browserCopySelector, 'CSS selector copied')],
+      ['[data-browser-copy-selector]', (b) => copyToClipboard(b.dataset.browserCopySelector, t('CSS selector copied'))],
       ['[data-browser-target]', (b) => { state.browser.targetAgent = b.dataset.browserTarget || ''; renderBrowserInspectorUI(); }],
       ['[data-annotate-tool]', (b) => { state.browser.annotateTool = b.dataset.annotateTool === 'box' ? 'box' : 'pin'; browserDragBox = null; renderBrowserInspectorUI(); drawBrowserCanvas(); }],
       ['[data-annotate-undo]', () => { if (state.browser.annotations.length) { state.browser.annotations.pop(); renumberBrowserAnnotations(); syncBrowserUi({ redraw: true }); } }],
@@ -5588,7 +5615,7 @@ async function sendAllQueuedPromptsForAgent(agentId, triggerBtn = null) {
     await postJson('/api/messages', { channel: targetChannel, sender: activeActor(), to: [aid], kind: 'chat', body, delivery_mode: 'steer', wake: true });
     state.editingQueueKey = null;
     renderPromptQueueUI();
-  }, { okMsg: `Sent ${count} queued prompts together to @${aid}`, errMsg: `Could not send queued prompts to @${aid}`, duration: 2800 }));
+  }, { okMsg: tn(count, 'Sent {n} queued prompt to @{agent}', 'Sent {n} queued prompts together to @{agent}', { agent: aid }), errMsg: t('Could not send queued prompts to @{agent}', { agent: aid }), duration: 2800 }));
 }
 
 function bindPromptQueueEvents() {
@@ -5627,11 +5654,11 @@ function renderFileAttachmentsDraft() {
   if (!box) return;
   const html = state.fileAttachments.length
     ? `<div class="diff-chips-list">${state.fileAttachments.map((f, idx) => {
-        const sizeLbl = f.uploading ? 'uploading…' : f.size >= 1024 ? `${(f.size / 1024).toFixed(1)} KB` : `${f.size} B`;
+        const sizeLbl = f.uploading ? t('uploading…') : f.size >= 1024 ? `${(f.size / 1024).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} KB` : `${f.size} B`;
         return `<span class="diff-chip file-attach-chip">
           ${iconSvg('paperclip')}<span>${escHtml(f.filename)}</span>
           <span class="mono-meta">${sizeLbl}</span>
-          <button type="button" class="diff-chip-remove" data-remove-file-attach="${idx}" aria-label="Remove ${escHtml(f.filename)}">&times;</button>
+          <button type="button" class="diff-chip-remove" data-remove-file-attach="${idx}" aria-label="${t('Remove {file}', { file: escHtml(f.filename) })}">&times;</button>
         </span>`;
       }).join('')}</div>`
     : '';
@@ -5647,7 +5674,7 @@ async function attachAnyFiles(fileList, target = 'room') {
   if (images.length) attachImageFiles(images, target);
   if (!others.length || target !== 'room') return;
   for (const file of others.slice(0, 6)) {
-    if (file.size > 5 * 1024 * 1024) { showToast(`${file.name} exceeds the 5 MB attachment limit.`, 'error'); continue; }
+    if (file.size > 5 * 1024 * 1024) { showToast(t('{file} exceeds the 5 MB attachment limit.', { file: file.name }), 'error'); continue; }
     const entry = { id: null, filename: file.name, mime: file.type || 'application/octet-stream', size: file.size, uploading: true };
     state.fileAttachments.push(entry);
     renderFileAttachmentsDraft();
@@ -5655,7 +5682,7 @@ async function attachAnyFiles(fileList, target = 'room') {
       const b64 = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
-        reader.onerror = () => reject(new Error('Could not read file'));
+        reader.onerror = () => reject(new Error(t('Could not read file')));
         reader.readAsDataURL(file);
       });
       const res = await postJson('/api/attachments', { workspace_id: state.workspaceId || 'default', filename: file.name, mime: file.type || 'text/plain', data: b64, content_base64: b64 });
@@ -5665,7 +5692,7 @@ async function attachAnyFiles(fileList, target = 'room') {
     } catch (err) {
       state.fileAttachments = state.fileAttachments.filter((x) => x !== entry);
       renderFileAttachmentsDraft();
-      showToast(`Upload failed (${file.name}): ${err.message}`, 'error');
+      showToast(t('Upload failed ({file}): {error}', { file: file.name, error: err.message }), 'error');
     }
   }
 }
@@ -5804,13 +5831,13 @@ function bindAutomationsEvents() {
         if (autoRun) {
           const response = await postJson(`${url}/run`, {});
           if (ws !== state.workspaceId) return;
-          if (response.skipped && response.reason === 'already_running') showToast('This routine is already running.', 'info');
-          else if (!response.ok || response.skipped) showToast(response.run?.error || response.reason || 'Routine failed. Check Runs for details.', 'error');
-          else showToast(state.automations.find((a) => a.id === autoRun)?.action_type === 'agent' ? 'Message posted' : 'Command completed', 'success');
+          if (response.skipped && response.reason === 'already_running') showToast(t('This routine is already running.'), 'info');
+          else if (!response.ok || response.skipped) showToast(response.run?.error || response.reason || t('Routine failed. Check Runs for details.'), 'error');
+          else showToast(state.automations.find((a) => a.id === autoRun)?.action_type === 'agent' ? t('Message posted') : t('Command completed'), 'success');
         } else if (autoToggleEnabled) await patchJson(url, { enabled: enabled !== '1' });
         else {
           await delJson(skillDelete ? `/api/skills/${encodeURIComponent(id)}?workspace=${encodeURIComponent(ws)}` : url);
-          if (ws === state.workspaceId) showToast(skillDelete ? 'Skill removed' : 'Routine deleted', 'info');
+          if (ws === state.workspaceId) showToast(skillDelete ? t('Skill removed') : t('Routine deleted'), 'info');
         }
       } catch (err) { if (ws === state.workspaceId) showToast(err.message, 'error'); }
       finally { pendingRoutines.delete(key); if (ws === state.workspaceId) await loadAutomationsData(); }
@@ -5825,7 +5852,7 @@ function bindAutomationsEvents() {
     const payload = { workspace_id: ws, name: val('name'), prompt: script ? '' : val('prompt') };
     if (routine) {
       const cron = trigger === 'cron' ? scheduleExpression(val('repeat'), val('time'), val('cron_expr')) : '';
-      if (trigger === 'cron' && !cron) return showToast('Choose a time or enter a cron expression.', 'error');
+      if (trigger === 'cron' && !cron) return showToast(t('Choose a time or enter a cron expression.'), 'error');
       Object.assign(payload, {
         trigger_type: trigger,
         cron_expr: cron,
@@ -5843,7 +5870,7 @@ function bindAutomationsEvents() {
     try {
       const result = await postJson(routine ? '/api/automations' : '/api/skills', payload);
       if (routineDrafts.get(key) === draft) routineDrafts.delete(key);
-      if (ws === state.workspaceId) showToast(routine ? `Created routine “${payload.name}”` : `Saved skill /${result.skill?.id || payload.name}`, 'success');
+      if (ws === state.workspaceId) showToast(routine ? t('Created routine “{name}”', { name: payload.name }) : t('Saved skill {name}', { name: `/${result.skill?.id || payload.name}` }), 'success');
     } catch (err) { if (ws === state.workspaceId) showToast(err.message, 'error'); }
     finally { pendingRoutines.delete(key); if (ws === state.workspaceId) await loadAutomationsData(); }
   }]]);
@@ -5875,18 +5902,18 @@ function openRewindDialog(seq, checkpointRef = '') {
   const ch = findLoadedMessageBySeq(seq)?.channel || composerChannel(), inWorktree = Boolean(state.channelWorktrees[ch]?.worktree_path);
   const defaultFiles = Boolean(checkpointRef && inWorktree);
   openTurnActionDialog({
-    title: `Undo back to #${seq}`,
-    desc: 'Roll back file edits and/or chat history to before this reply without touching Git commands.',
+    title: t('Undo back to #{seq}', { seq }),
+    desc: t('Roll back file edits and/or chat history to before this reply without touching Git commands.'),
     bodyHtml: `<form class="turn-action-form">
       <label class="check-row"><input type="radio" name="mode" value="chat"${defaultFiles ? '' : ' checked'} />
-        <span><strong>Undo chat only</strong> (keep current files on disk)</span></label>
+        <span>${t('<strong>Undo chat only</strong> (keep current files on disk)')}</span></label>
       <label class="check-row"><input type="radio" name="mode" value="files_and_chat"${defaultFiles ? ' checked' : ''}${checkpointRef ? '' : ' disabled'} />
-        <span><strong>Undo file edits + chat</strong>${checkpointRef
-          ? (inWorktree ? ' (restores isolated worktree snapshot)' : ' (restores files saved before this turn)')
-          : ' (no file snapshot recorded for this turn)'}</span></label>
+        <span>${!checkpointRef ? t('<strong>Undo file edits + chat</strong> (no file snapshot recorded for this turn)')
+          : inWorktree ? t('<strong>Undo file edits + chat</strong> (restores isolated worktree snapshot)')
+            : t('<strong>Undo file edits + chat</strong> (restores files saved before this turn)')}</span></label>
       <div class="form-actions">
-        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">Cancel</button>
-        <button type="submit" class="btn-primary btn-sm">Undo</button>
+        <button type="button" class="btn-secondary btn-sm" data-cancel-turn-action="1">${t('Cancel')}</button>
+        <button type="submit" class="btn-primary btn-sm">${t('Undo')}</button>
       </div>
     </form>`,
     async onSubmit(form) {
@@ -5899,7 +5926,7 @@ function openRewindDialog(seq, checkpointRef = '') {
         if (revertedPrompt && ch !== composerChannel()) { state.drafts = saveChannelDraft(window.localStorage, ch, revertedPrompt, state.workspaceId); renderChannels(); }
         else if (revertedPrompt) { const box = $('msgInput'); box.value = revertedPrompt; syncComposerRows(box, 2, 8); persistCurrentDraft(ch); box.focus(); }
         if (state.diffOpen) refreshDiffDrawer();
-      }, { okMsg: mode === 'files_and_chat' ? `Undid file edits and chat back to #${seq}` : `Undid chat back to #${seq}` });
+      }, { okMsg: mode === 'files_and_chat' ? t('Undid file edits and chat back to #{seq}', { seq }) : t('Undid chat back to #{seq}', { seq }) });
       return ok;
     },
   });
