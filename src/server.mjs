@@ -2904,27 +2904,20 @@ function createOwnedHubServer(options, config, roomLock) {
     '/api/hooks/antigravity': 'handleAntigravityHook',
   };
 
-  const INVALID_INVITE_HTML = [
-    '<!doctype html><html lang="en"><head><meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<title>Invalid Invite — Utazora</title></head><body><main>',
-    '<h1>Invite link unavailable</h1><p>Invalid, expired, or revoked invite link.</p>',
-    '</main></body></html>',
-  ].join('');
-
-  const INVALID_PAIR_HTML = [
-    '<!doctype html><html lang="en"><head><meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<title>Pairing Code Expired — Utazora</title></head><body><main>',
-    '<h1>Pairing code expired</h1><p>This single-use phone sign-in code is invalid, already used, or expired. Generate a fresh QR code in Settings.</p>',
-    '</main></body></html>',
-  ].join('');
+  /** A page for somebody who cannot get in, in the look of the sign-in page. `kind` is one of the texts in notice.html. */
+  const sendNotice = async (res, status, kind, headers = {}) => {
+    const page = await readStaticAssetCached(path.join(publicRootResolved, 'notice.html'));
+    sendText(res, status, String(page.raw).replace('data-notice="off"', `data-notice="${kind}"`), 'text/html; charset=utf-8', {
+      'Content-Security-Policy': STRICT_HTML_CSP, 'Cache-Control': 'no-store', ...headers,
+    });
+  };
 
   const STATIC_PUBLIC_ROUTES = {
     '/favicon.svg': ['favicon.svg'],
     '/favicon.ico': ['favicon.svg'],
     '/manifest.webmanifest': ['manifest.webmanifest'],
     '/sw.js': ['sw.js', { 'Service-Worker-Allowed': '/' }],
+    '/notice.html': ['notice.html', { 'Content-Security-Policy': STRICT_HTML_CSP }],
   };
 
   const formatSetupResult = (r) => ({
@@ -2981,7 +2974,7 @@ function createOwnedHubServer(options, config, roomLock) {
         const rawInvite = String(urlObj.searchParams.get('invite') || '').trim();
         const invite = db.verifyHumanInviteToken(rawInvite);
         if (!invite) {
-          sendText(res, 401, INVALID_INVITE_HTML, 'text/html; charset=utf-8', { 'Content-Security-Policy': STRICT_HTML_CSP });
+          await sendNotice(res, 401, 'invite');
           return true;
         }
         res.writeHead(302, {
@@ -2994,17 +2987,13 @@ function createOwnedHubServer(options, config, roomLock) {
       if (pathname === '/pair') {
         const rl = checkLoginRateLimit(req);
         if (!rl.allowed) {
-          sendText(res, 429, 'Too many pairing attempts — please wait a minute and try again.', 'text/plain; charset=utf-8', {
-            'Retry-After': String(rl.retryAfterSec), 'Cache-Control': 'no-store',
-          });
+          await sendNotice(res, 429, 'wait', { 'Retry-After': String(rl.retryAfterSec) });
           return true;
         }
         const rawCode = String(urlObj.searchParams.get('code') || '').trim();
         const redeemed = pairingCodes.redeem(rawCode);
         if (!redeemed.ok) {
-          sendText(res, 401, INVALID_PAIR_HTML, 'text/html; charset=utf-8', {
-            'Content-Security-Policy': STRICT_HTML_CSP, 'Cache-Control': 'no-store',
-          });
+          await sendNotice(res, 401, 'code');
           return true;
         }
         res.writeHead(302, {

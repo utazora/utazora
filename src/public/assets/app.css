@@ -8764,6 +8764,14 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
   .auth-page .room-painting { width: min(62vw, 32vh); justify-self: center; }
 }
 
+/* A page for somebody who cannot get in */
+.notice-page { display: grid; grid-template-columns: min(46vw, 74vh, 620px) minmax(0, 380px); place-content: center; align-items: center; gap: clamp(20px, 5vw, 72px); padding: 28px; }
+.notice-page .auth-form { display: none; align-items: flex-start; }
+.notice-page h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
+.notice-page .btn-primary { display: inline-flex; align-items: center; padding: 0 20px; text-decoration: none; }
+[data-notice="off"] [data-for="off"], [data-notice="invite"] [data-for="invite"], [data-notice="code"] [data-for="code"], [data-notice="wait"] [data-for="wait"] { display: flex; }
+@media (max-width: 780px) { .notice-page { grid-template-columns: minmax(0, 420px); gap: 24px; padding: 24px 20px; } }
+
 /* === Room for longer words, as other languages have them === */
 .form-grid > *, .key-row > * { min-width: 0; }
 .board-job-row, .memory-add-row { flex-wrap: wrap; }

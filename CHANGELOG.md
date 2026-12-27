@@ -24,6 +24,7 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 
 ### Improved
 - **Call an AI and it answers**: Naming Claude, Codex or another AI starts it in the room, also when you connected it from its own app. It is left alone while it works in its own window, and you can still switch it off per AI.
+- **The room comes back by itself**: When Utazora is closed on the computer, an open tab or phone says so and opens the room as soon as it is back. An old invite or phone code says what to do next.
 - **A replay worth sharing**: **Save as a replay** in a room's menu makes one file that opens in any browser, also offline. Press the sun and the conversation plays from the first call to the last answer: the rings fill, tables, coloured code and charts look like in the room, and it follows light and dark.
 - **You see who heard you**: A mention shows a ring for each AI you called. It fills when that AI answers.
 - **Replies read well**: Code is coloured, long code folds, wide tables scroll, flow charts and sequence diagrams are drawn, and a file name opens the file. Pictures from other sites load only when you ask.

@@ -93,7 +93,7 @@ function checkLinksAndAnchors() {
 }
 
 function checkHtmlStrictCsp() {
-  const htmlFiles = ['src/public/index.html', 'mobile/welcome/index.html', 'desktop/welcome/index.html', 'docs/index.html'];
+  const htmlFiles = ['src/public/index.html', 'src/public/notice.html', 'mobile/welcome/index.html', 'desktop/welcome/index.html', 'docs/index.html'];
   for (const rel of htmlFiles) {
     const full = path.join(ROOT, rel);
     if (!fs.existsSync(full)) continue;

@@ -59,7 +59,7 @@ export function textsInPage(html) {
 }
 
 export function everyText() {
-  const texts = new Set(textsInPage(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+  const texts = new Set(['index.html', 'notice.html'].flatMap((name) => textsInPage(fs.readFileSync(path.join(ROOT, name), 'utf8'))));
   const bad = [];
   for (const file of fs.readdirSync(path.join(ROOT, 'assets')).filter((name) => name.endsWith('.js') && name !== 'i18n.js')) {
     const got = textsInCode(fs.readFileSync(path.join(ROOT, 'assets', file), 'utf8'), file);

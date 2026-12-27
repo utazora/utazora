@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-notice="off">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d0c10" />
+  <title>Utazora</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/assets/app.css" />
+  <script src="/assets/looks-boot.js"></script>
+  <script type="module" src="/assets/notice.js"></script>
+</head>
+<body>
+  <main class="auth-page notice-page">
+    <div class="room-painting" aria-hidden="true"><span class="room-sun"></span></div>
+    <div class="auth-form" data-for="off" role="status">
+      <h1>The room is closed</h1>
+      <p class="modal-desc">Utazora is not running on the computer, or this device cannot reach it. This page opens the room by itself when it is back.</p>
+      <a class="btn-primary" href="/">Try Again</a>
+    </div>
+    <div class="auth-form" data-for="invite">
+      <h1>This invite has ended</h1>
+      <p class="modal-desc">It ran out or was taken back. Ask the person who sent it for a new one.</p>
+    </div>
+    <div class="auth-form" data-for="code">
+      <h1>This code has ended</h1>
+      <p class="modal-desc">A code works once and only for a few minutes. On the computer, open Settings, then Connections, and scan the new one.</p>
+    </div>
+    <div class="auth-form" data-for="wait">
+      <h1>Too many tries</h1>
+      <p class="modal-desc">Wait a minute, then scan the code again.</p>
+    </div>
+  </main>
+</body>
+</html>

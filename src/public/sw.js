@@ -1,13 +1,17 @@
 /* Utazora Mobile PWA Service Worker
  * Security & freshness contract:
- *   - Caches ONLY public static shell assets (/assets/*, /manifest.webmanifest, /favicon.svg).
+ *   - Caches ONLY public static shell assets (/assets/*, /manifest.webmanifest, /favicon.svg, /notice.html).
  *   - NEVER caches /api/*, /events, /mcp, /health, or any non-GET / credentialed dynamic response.
  *   - Uses network-first so server upgrades take effect immediately without sticky stale bundles.
  */
-const CACHE_NAME = 'ahub-shell-v6';
+const CACHE_NAME = 'ahub-shell-v7';
 const SHELL_ASSETS = [
   '/manifest.webmanifest',
   '/favicon.svg',
+  '/notice.html',
+  '/assets/notice.js',
+  '/assets/i18n.js',
+  '/assets/looks-boot.js',
   '/assets/app.css',
   '/assets/inter.woff2',
   '/assets/wordmark.svg',
@@ -19,29 +23,14 @@ const SHELL_ASSETS = [
   '/assets/app-icon-512.png',
 ];
 
-const OFFLINE_HTML = `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d0c10" />
-  <title>Utazora · Offline</title>
-  <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d0c10; color: #f4efe6; font-family: system-ui, -apple-system, sans-serif; padding: 24px; }
-    main { max-width: 380px; background: #1a181e; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 24px; text-align: center; }
-    h1 { margin: 0 0 8px; font-size: 18px; }
-    p { margin: 0 0 16px; color: #b9b1a8; font-size: 14px; line-height: 1.5; }
-    a { display: inline-block; padding: 10px 18px; border-radius: 8px; background: #d2301f; color: #fff8ee; text-decoration: none; font-weight: 600; font-size: 14px; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>Utazora is unreachable</h1>
-    <p>Make sure your local Utazora server is running and your LAN or Tailscale connection is active, then reload.</p>
-    <a href="/">Reconnect</a>
-  </main>
-</body>
-</html>`;
+/** What a person sees while the room cannot be reached. */
+async function closedRoom() {
+  const page = await caches.match('/notice.html');
+  return new Response(page ? await page.text() : 'Utazora cannot be reached. Open it on the computer, then load this page again.', {
+    status: 503,
+    headers: { 'Content-Type': `text/${page ? 'html' : 'plain'}; charset=utf-8`, 'Cache-Control': 'no-store' },
+  });
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -96,13 +85,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(
-        () =>
-          new Response(OFFLINE_HTML, {
-            status: 503,
-            headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-          }),
-      ),
+      fetch(request).catch(closedRoom),
     );
     return;
   }
