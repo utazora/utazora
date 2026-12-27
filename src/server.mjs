@@ -356,6 +356,13 @@ function isPathInsideRoot(targetPath, rootPath) {
   return normTarget === normRoot || normTarget.startsWith(`${normRoot}${path.sep}`);
 }
 
+/** The room's name, in the letters a file name can have everywhere. */
+function replayFileName(channel, db) {
+  const room = channel && channel !== 'all' ? db.getChannel(channel)?.display_name || channel : '';
+  const name = room.normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/^[-._]+|[-._]+$/g, '').slice(0, 60);
+  return `${name || 'utazora'}-replay.html`;
+}
+
 function matchesIfNoneMatch(headerVal, etag) {
   const inm = String(headerVal || '').trim();
   if (!inm) return false;
@@ -5357,7 +5364,7 @@ function createOwnedHubServer(options, config, roomLock) {
         assertNoSealedBlind('HTML replay');
         const html = db.exportReplayHtml({ channel, workspace_id: workspaceId, limit, hubName: config.hubName });
         return sendText(c.res, 200, html, 'text/html; charset=utf-8', {
-          'Content-Disposition': `${c.sp.get('download') === '1' ? 'attachment' : 'inline'}; filename="agent-hub-replay.html"`,
+          'Content-Disposition': `${c.sp.get('download') === '1' ? 'attachment' : 'inline'}; filename="${replayFileName(channel, db)}"`,
           'Content-Security-Policy': extractReplayCsp(html),
         });
       }
@@ -5369,11 +5376,11 @@ function createOwnedHubServer(options, config, roomLock) {
           claims: db.listClaims({ status: 'all', workspace_id: workspaceId }),
           findings: db.searchFindings({ workspace_id: workspaceId, limit: 300 }),
           messages: readVisibleMessages(),
-        }, { 'Content-Disposition': 'attachment; filename="agent-hub-export.json"' });
+        }, { 'Content-Disposition': 'attachment; filename="utazora-export.json"' });
       }
       assertNoSealedBlind('markdown');
       return sendText(c.res, 200, db.exportMarkdown({ channel, workspace_id: workspaceId, limit }), 'text/markdown; charset=utf-8', {
-        'Content-Disposition': 'attachment; filename="agent-hub-export.md"',
+        'Content-Disposition': 'attachment; filename="utazora-export.md"',
       });
     },
 

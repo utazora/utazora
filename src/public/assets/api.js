@@ -1,5 +1,7 @@
 // Fetch wrapper, toast notifications, clipboard utilities, and REST API helpers.
 
+import { t } from './i18n.js';
+
 let onUnauthorizedCb = () => {};
 
 export function setUnauthorizedHandler(fn) {
@@ -24,13 +26,13 @@ export function showToast(message, variant = 'info', durationMs = 3400) {
   setTimeout(() => el.remove(), durationMs);
 }
 
-export async function copyToClipboard(text, label = 'Copied to clipboard') {
+export async function copyToClipboard(text, label = t('Copied to clipboard')) {
   try {
     await navigator.clipboard.writeText(text);
     showToast(label, 'success', 2200);
     return true;
   } catch {
-    showToast('Clipboard access denied by browser', 'error');
+    showToast(t('Clipboard access denied by browser'), 'error');
     return false;
   }
 }
@@ -51,7 +53,7 @@ export async function api(path, opts = {}) {
   const data = ct.includes('application/json') ? await res.json().catch(() => ({})) : await res.text();
   if (!res.ok) {
     if (res.status === 409 && opts.allowConflict) return { status: 409, data };
-    const err = new Error((typeof data === 'object' && data?.error) || `Request failed (HTTP ${res.status})`);
+    const err = new Error((typeof data === 'object' && data?.error) || t('Request failed (HTTP {status})', { status: res.status }));
     err.status = res.status;
     err.data = data;
     throw err;

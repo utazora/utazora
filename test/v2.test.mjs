@@ -1018,7 +1018,9 @@ test('Transcript exports honor limits above one read page across all formats', a
   assert.deepEqual(json.messages.map(m => m.seq), expected);
   const md = await (await get('md')).text();
   assert.deepEqual([...md.matchAll(/^### #(\d+) /gm)].map(m => Number(m[1])), expected);
-  const html = await (await get('replay')).text();
+  const file = await get('replay', '&limit=250&download=1');
+  assert.equal(file.headers.get('content-disposition'), 'attachment; filename="work-replay.html"');
+  const html = await file.text();
   const replay = JSON.parse(html.match(/<script id="replay-data" type="application\/json">([^<]+)<\/script>/)[1]);
   assert.deepEqual(replay.messages.map(m => m.seq), expected);
   // People share this file: it names who took part and carries nothing it does not show

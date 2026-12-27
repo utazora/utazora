@@ -9575,7 +9575,7 @@ function buildPaletteItems(query) {
     { group: 'Tools', icon: 'copy', label: 'Copy draft as a prompt link', keywords: 'share url', run: () => copyPromptLinkFromDraft() },
     { group: 'Tools', icon: 'download', label: 'Export as Markdown (.md)', keywords: 'transcript download', run: () => triggerExport('md') },
     { group: 'Tools', icon: 'download', label: 'Export as JSON', keywords: 'download', run: () => triggerExport('json') },
-    ...(!isSimple ? [{ group: 'Tools', icon: 'play', label: 'Export as a replay (.html)', keywords: 'share download', run: () => triggerExport('replay') }] : []),
+    { group: 'Tools', icon: 'play', label: 'Save as a replay', keywords: 'share download', run: () => triggerExport('replay') },
     ...(!isTeammate ? [{ group: 'Tools', icon: 'shield', label: 'Export audit log (.jsonl)', keywords: 'download history hash chain', run: () => exportAuditLogJsonl() }] : []),
     ...state.workspaces.filter((w) => !w.archived && w.id !== state.workspaceId).map((w) => ({ group: 'Tools', icon: 'folder', label: `Switch to ${w.name}`, meta: 'Project session', keywords: 'workspace', run: () => selectWorkspace(w.id) })),
     ...(!isTeammate ? [
@@ -9750,13 +9750,19 @@ function openTranscriptDialog(channel, ch) {
   preview();
 }
 
+/** One file that anybody can open and play. It carries the name of the room. */
+function saveReplay(channel, ch) {
+  const qs = new URLSearchParams({ format: 'replay', download: '1', channel, workspace_id: ch?.workspace_id || state.workspaceId || 'default' });
+  downloadAuthenticatedFile(`/api/export?${qs}`, 'replay.html');
+}
+
 function triggerExport(format = 'md') {
   if (format === 'audit-jsonl') return exportAuditLogJsonl();
-  const qs = new URLSearchParams({ format, workspace_id: state.workspaceId || 'default' });
+  const qs = new URLSearchParams({ format, download: '1', workspace_id: state.workspaceId || 'default' });
   const inRoom = state.view === 'chat' && state.channel !== 'all';
   if (inRoom) qs.set('channel', state.channel);
   const ext = format === 'json' ? 'json' : format === 'replay' ? 'html' : 'md';
-  downloadAuthenticatedFile(`/api/export?${qs.toString()}`, `agent-hub-export${inRoom ? `-${state.channel}` : ''}.${ext}`);
+  downloadAuthenticatedFile(`/api/export?${qs.toString()}`, `utazora-export${inRoom ? `-${state.channel}` : ''}.${ext}`);
 }
 
 const downloadAttachment = (id, filename = 'attachment') => { if (id) downloadAuthenticatedFile(`/api/attachments/${encodeURIComponent(id)}`, filename); };
@@ -10292,6 +10298,7 @@ function bindEvents() {
         if (chDlg.name === name && $('channelDialog').open) showChannelConfirm('archive');
       }
     },
+    onReplay: saveReplay,
     onExport: openTranscriptDialog,
     onCopyName: (name) => { const lbl = channelLabel(name); copyToClipboard(`#${lbl}`, `Copied #${lbl}`); },
     onSettings: openChannelDialog,

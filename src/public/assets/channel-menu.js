@@ -24,6 +24,7 @@ export function buildChannelMenuItems(channel, { unread = 0, muted = false, call
     [!owner && callbacks.onEditTopic, 'topic', t('Edit topic…'), callbacks.onEditTopic],
     [owner && !isGeneral && callbacks.onToggleArchive, archived ? 'unarchive' : 'archive', archived ? t('Unarchive') : t('Archive…'), callbacks.onToggleArchive],
     [callbacks.onCopyName, 'copy-name', t('Copy #{name}', { name: (isObj && channel.display_name) || name }), callbacks.onCopyName],
+    [callbacks.onReplay, 'save-replay', t('Save as a replay'), callbacks.onReplay],
     [callbacks.onExport, 'export-transcript', t('Export transcript…'), callbacks.onExport],
     [owner && callbacks.onSettings, 'settings', t('Room settings…'), callbacks.onSettings],
   ].filter(([ok]) => ok).map(([, id, label, action]) => ({ id, label, action }));
