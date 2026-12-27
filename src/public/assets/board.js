@@ -243,7 +243,7 @@ export function renderBoardView(model, {
       : run?.text ? t('Writing a reply…')
       : status === 'model_unavailable' ? t('Last run failed. Choose another model in Agents and retry.')
       : a.focus || '';
-    const primaryBtn = pendingApproval ? btn('btn-primary btn-xs', `data-owner-only="1" data-board-jump-approval="${escHtml(pendingApproval.id)}"`, `${iconSvg('shield')} ${t('Review')}`)
+    const primaryBtn = pendingApproval ? btn('btn-primary btn-xs', `data-owner-only="1" data-board-jump-approval="${escHtml(pendingApproval.id)}"`, `${iconSvg('shield')} ${t('Decide')}`)
       : run ? btn('btn-danger btn-xs', `data-owner-only="1" data-kitchen-stop="${id}"`, `${iconSvg('stop')} ${t('Stop')}`)
       : btn('btn-secondary btn-xs', `data-board-ping="${id}" aria-label="${t('Mention @{name}', { name: id })}"`, '@');
     return `<article class="board-agent-tile ${agentHueClass(a.id)} ${status === 'awaiting_approval' ? 'needs-approval' : ''} ${status === 'offline' ? 'is-offline' : ''}" data-board-agent="${id}">
@@ -286,7 +286,7 @@ export function renderBoardView(model, {
       head: `<span class="tag-pill sev-medium">${iconSvg('shield')} ${t('Approval')}</span><span class="mono-meta">@${escHtml(ap.agent_id)}</span>`,
       title: `${escHtml(ap.tool_name)}${ap.summary ? `: ${escHtml(ap.summary.slice(0, 90))}` : ''}`,
       footLeft: `<span class="mono-meta">${escHtml(formatRelativeTime(ap.created_at))}</span>`,
-      footRight: btn('btn-primary btn-xs', `data-owner-only="1" data-board-jump-approval="${escHtml(ap.id)}"`, t('Review')),
+      footRight: btn('btn-primary btn-xs', `data-owner-only="1" data-board-jump-approval="${escHtml(ap.id)}"`, t('Decide')),
     })),
     ...model.recovery.map((r) => boardCard({
       cls: 'board-card-amber',

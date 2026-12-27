@@ -77,7 +77,7 @@ import { bindGitChanges } from './git-changes.js';
 import { askText, fileRef } from './file-tools.js';
 import { createFileViewer } from './file-viewer.js';
 import { bindPulls } from './pull-requests.js';
-import { bindTalk, whyNoAnswer } from './talk.js';
+import { bindTalk, spokenLanguage, whyNoAnswer } from './talk.js';
 import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
 import { createKeyRegistry } from './keys.js';
@@ -273,7 +273,7 @@ import {
   dailyUpdates,
   isNewVersion,
 } from './ux.js';
-import { language, t, tn } from './i18n.js';
+import { joined, language, t, tn } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (target) => (typeof target === 'string' ? $(target) : target);
@@ -3236,7 +3236,7 @@ function renderRoster() {
   setText('onlineCountPill', String(activeCount));
   const activeText = tn(activeCount, '{n} active', '{n} active'), offlineText = offlineCount > 0 && tn(offlineCount, '{n} offline', '{n} offline');
   if ($('rosterToggleBtn')) {
-    $('rosterToggleBtn').title = t('People in #{room}: {counts}', { room: chDisplay, counts: [activeText, offlineText].filter(Boolean).join(', ') });
+    $('rosterToggleBtn').title = t('People in #{room}: {counts}', { room: chDisplay, counts: joined([activeText, offlineText]) });
   }
   setText('rosterPanelTitle', t('In #{room}', { room: chDisplay }));
   setText('rosterSummary', [
@@ -8263,7 +8263,7 @@ async function applyConnectAllDetected() {
     const failed = results.filter((r) => r?.error).map((r) => `${r.label || r.client}: ${r.error}`);
     const count = new Set(connected.map((r) => r.client)).size; // one result per settings file, and an app can have two
     const summary = tn(count, 'Added Utazora to {n} app', 'Added Utazora to {n} apps');
-    if (failed.length) showToast(`${count ? `${summary}. ` : ''}${t('Not set up: {names}', { names: failed.join('; ') })}`, 'error', 6000);
+    if (failed.length) showToast(joined([count && summary, t('Not set up: {names}', { names: failed.join('; ') })], '. '), 'error', 6000);
     else showToast(connected.some((r) => r.backup) ? t('{done} (backups saved)', { done: summary }) : summary, 'success', 3500);
     await loadSetupClients({ keepApplyResult: false });
     await loadConnectPreview();
@@ -9056,7 +9056,7 @@ function spawnVoiceRecognition() {
   const rec = new Ctor();
   rec.continuous = true;
   rec.interimResults = true;
-  rec.lang = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+  rec.lang = spokenLanguage();
   rec.onstart = () => {
     if (state.voice.recognition !== rec) return;
     state.voice.active = true;
@@ -9397,7 +9397,7 @@ function toggleReadAloud(seq) {
   if (!spokenText) return showToast(t('No readable text in this message'), 'info', 2200);
   try {
     const utter = new UtteranceCtor(spokenText);
-    utter.lang = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+    utter.lang = spokenLanguage();
     state.speakingSeq = num;
     state.speakingUtterance = utter;
     syncReadAloudUI();

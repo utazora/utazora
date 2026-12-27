@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { renderSwarmGraph } from '../src/public/assets/graph.js';
-import { LANGUAGES, language, pickLanguage, t, tn, useWords } from '../src/public/assets/i18n.js';
+import { joined, LANGUAGES, language, pickLanguage, t, tn, useWords } from '../src/public/assets/i18n.js';
 import { renderMcpInspector } from '../src/public/assets/inspector.js';
 import { MODE_WORDS } from '../src/public/assets/runners.js';
 import { APPROVAL_MODES } from '../src/runners/schema.mjs';
@@ -21,6 +21,16 @@ test('A text without a translation stays English, and values go where the langua
   assert.equal(t('Waiting for {names}', { names: 'Claude' }), 'Claude を待っています');
   assert.equal(plural(1, 'run'), '1 回');
   assert.equal(t('toString'), 'toString', 'only our own words count');
+});
+
+test('Parts in a row get the comma and full stop of the language', () => {
+  assert.equal(joined(['2 failed', '', '3 passed']), '2 failed, 3 passed');
+  useWords('ja', {});
+  assert.deepEqual([joined(['a', 'b']), joined(['a', false, 'b'], '. ')], ['a、b', 'a。b']);
+  useWords('zh-TW', {});
+  assert.equal(joined(['a', 'b']), 'a，b');
+  useWords('ko', {});
+  assert.equal(joined(['a', 'b'], '. '), 'a. b');
 });
 
 test('A language gets as many plural forms as it has', () => {

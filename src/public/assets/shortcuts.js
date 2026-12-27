@@ -118,7 +118,7 @@ export function createShortcuts({ registry, storage = globalThis.localStorage, i
       const now = node.getAttribute(attr);
       if (!now) continue;
       const source = known?.[attr]?.made === now ? known[attr].source : now;
-      const made = source.replace(/ ?\(([^()]+)\)/g, (all, keys) => {
+      const made = source.replace(/ ?[(（]([^()（）]+)[)）]/g, (all, keys) => {
         const binding = keys.length < 24 && list().find((b) => b.defaults.some((d) => formatKeyCombo(d, false) === keys));
         return !binding ? all : binding.combos.length ? ` (${formatKeyCombo(binding.combos[0], isMac)})` : '';
       });
@@ -130,7 +130,7 @@ export function createShortcuts({ registry, storage = globalThis.localStorage, i
   }
   function showInTooltips() {
     if (typeof document === 'undefined' || !document.querySelectorAll) return;
-    for (const node of document.querySelectorAll('[title*="("], [placeholder*="("], [aria-label*="("]')) showIn(node);
+    for (const node of document.querySelectorAll('[title*="("], [placeholder*="("], [aria-label*="("], [title*="（"], [placeholder*="（"], [aria-label*="（"]')) showIn(node);
     for (const node of document.querySelectorAll('[data-keys]')) node.textContent = shownKeys(node.dataset.keys);
   }
 
@@ -268,7 +268,7 @@ export function createShortcuts({ registry, storage = globalThis.localStorage, i
     start() {
       apply();
       if (typeof document === 'undefined') return;
-      const late = (e) => { const node = e.target?.closest?.('[title*="("], [placeholder*="("], [aria-label*="("]'); if (node) showIn(node); };
+      const late = (e) => { const node = e.target?.closest?.('[title*="("], [placeholder*="("], [aria-label*="("], [title*="（"], [placeholder*="（"], [aria-label*="（"]'); if (node) showIn(node); };
       document.addEventListener('pointerover', late, true);
       document.addEventListener('focusin', late, true);
       globalThis.addEventListener?.('storage', (e) => { if (e.key === STORE) { kept = loadKeys(storage); apply(); draw(); } });

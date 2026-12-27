@@ -27,6 +27,10 @@ export function tn(n, one, many, vars) {
   return fill(text, { n, ...vars });
 }
 
+const MARKS = { ', ': { zh: '，', ja: '、' }, '. ': { zh: '。', ja: '。' } };
+/** Translated parts in a row, with the comma or full stop of the language between them. */
+export const joined = (parts, by = ', ') => parts.filter(Boolean).join(MARKS[by][language.slice(0, 2)] || by);
+
 /** The saved choice, else the first language of the browser that we have. */
 export function pickLanguage(saved, wanted = []) {
   const codes = LANGUAGES.map(([code]) => code);
@@ -49,7 +53,10 @@ export function useWords(code, dictionary) {
 /** Translates the page as it came from the server, before anything of a room or a person is in it. */
 export function translatePage(root) {
   for (const el of root.querySelectorAll(ATTRIBUTES.map((name) => `[${name}]`).join(','))) {
-    for (const name of ATTRIBUTES) if (el.hasAttribute(name)) el.setAttribute(name, t(oneLine(el.getAttribute(name))));
+    for (const name of ATTRIBUTES) {
+      const key = oneLine(el.getAttribute(name) || '');
+      if (typeof words[key] === 'string') el.setAttribute(name, words[key]);
+    }
   }
   const walk = (el) => {
     if (el.matches(LITERAL)) return;

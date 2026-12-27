@@ -5,7 +5,7 @@ import { iconSvg } from './icons.js';
 import { escHtml, renderMarkdown } from './markdown.js';
 import { checkRing } from './pull-row.js';
 import { formatRelativeTime, joinNames, plural, renderUnifiedDiffLines } from './views.js';
-import { t, tn } from './i18n.js';
+import { joined, t, tn } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 20_000;
@@ -17,7 +17,7 @@ const option = (id, label, chosen) => `<option value="${escHtml(id)}"${id === ch
 export function checksText({ total, passed, failed, pending } = {}) {
   if (!total) return t('No checks');
   if (!failed && !pending) return tn(total, 'The check passed', 'All {n} passed');
-  return [failed && t('{n} failed', { n: failed }), pending && t('{n} running', { n: pending }), passed && t('{n} passed', { n: passed })].filter(Boolean).join(', ');
+  return joined([failed && t('{n} failed', { n: failed }), pending && t('{n} running', { n: pending }), passed && t('{n} passed', { n: passed })]);
 }
 
 function reviewText({ approvedBy, changesBy, waitingFor, needed }, isOpen) {
@@ -27,7 +27,7 @@ function reviewText({ approvedBy, changesBy, waitingFor, needed }, isOpen) {
     isOpen && waitingFor.length && t('Waiting for {names}', { names: names(waitingFor) }),
   ].filter(Boolean);
   if (isOpen && needed && !waitingFor.length) parts.push(approvedBy.length ? t('One more approval is needed') : t('Somebody has to approve it'));
-  return parts.join('. ') || t('Nobody has looked at it yet');
+  return joined(parts, '. ') || t('Nobody has looked at it yet');
 }
 
 const row = (name, html, action = '') => `<tr><th scope="row">${name}</th><td${action ? '' : ' colspan="2"'}>${html}</td>${action ? `<td class="pull-fact-act">${action}</td>` : ''}</tr>`;
@@ -52,7 +52,7 @@ export function renderPullTop(p) {
     <table class="pull-facts"><tbody>
       ${row(t('Changes'), `${plural(files, 'file')}${lines}`, files ? `<button type="button" class="btn-secondary btn-xs" data-pull-read>${t('Read changes')}</button>` : '')}
       ${row(t('Checks'), checks)}
-      ${row(t('Review'), reviewText(p.review, p.state === 'open'))}
+      ${row(t('Reviews'), reviewText(p.review, p.state === 'open'))}
       ${row(t('Merge'), `${escHtml(p.merge.why)}${p.merge.siteWillMerge ? `. ${t('{site} is set to merge it by itself', { site: escHtml(p.siteName) })}` : ''}`)}
     </tbody></table>`;
 }
@@ -77,7 +77,7 @@ export function renderPullSay(p) {
   const act = (verdict, label) => `<button type="submit" class="btn-secondary btn-sm" data-verdict="${verdict}">${label}</button>`;
   return `<form class="pull-say" data-pull-say>
       <textarea class="field-textarea" name="text" rows="2" maxlength="20000" aria-label="${t('Your comment')}" placeholder="${p.you.author ? t('Write to the reviewers') : t('Write to {name}', { name: escHtml(p.author) })}"></textarea>
-      <div class="form-actions">${act('comment', t('Comment'))}${p.you.author ? '' : act('changes', t('Ask for changes'))}${p.you.canApprove ? act('approve', t('Approve')) : ''}</div>
+      <div class="form-actions">${act('comment', t('Add comment'))}${p.you.author ? '' : act('changes', t('Ask for changes'))}${p.you.canApprove ? act('approve', t('Approve')) : ''}</div>
     </form>`;
 }
 

@@ -44,7 +44,7 @@ export function textsInPage(html) {
     if (tag === 'body') continue;
     const node = { tag, attrs: m[3], kids: [], inner: [m.index + m[0].length, 0] };
     top.kids.push(node);
-    for (const a of m[3].matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)) if (oneLine(a[2])) found.push(oneLine(decode(a[2])));
+    for (const a of m[3].matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)) if (oneLine(a[2]) && !a[2].includes('&#10;')) found.push(oneLine(decode(a[2]))); // an example with several lines is no text
     if (!VOID.has(tag) && !m[3].endsWith('/')) open.push(node);
   }
   const walk = (node) => {

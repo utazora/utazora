@@ -3449,7 +3449,7 @@ svg.icon {
 .settings-perm-table tr:last-child td, .mcp-trace-table tr:last-child td {
   border-bottom: none;
 }
-.segmented-toggle { flex-wrap: wrap; max-width: 100%; padding: 2px; gap: 2px; }
+.segmented-toggle { flex: none; flex-wrap: wrap; max-width: 100%; padding: 2px; gap: 2px; }
 .segmented-btn {
   padding: 4px 9px;
   white-space: nowrap;
@@ -8783,6 +8783,11 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
 .usage-days { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
 .approval-actions > .mono-meta { flex-basis: 160px; }
 #connectAppsBtn { white-space: normal; }
+/* Korean breaks between words, and Latin names get a little air in Chinese and Japanese. */
+html:lang(ko) { word-break: keep-all; }
+html:lang(zh), html:lang(ja) { text-autospace: normal; }
+html:lang(ja) :is(h1, h2, h3, h4, p) { word-break: auto-phrase; }
+.empty-state p, .settings-row-item p { text-wrap: pretty; }
 .notify-problem .btn-secondary, .notify-chip > .mono-meta { flex: none; white-space: nowrap; }
 .mcp-inspector-toolbar { flex-wrap: wrap; }
 .mcp-inspector-toolbar .field-input { min-width: 130px; }
@@ -8903,6 +8908,14 @@ html:not([lang="en"]) .mission-title { width: auto; max-width: 92%; height: auto
 }
 .talk-btn:hover { color: var(--text-primary); border-color: var(--text-muted); }
 .talk-btn-sun { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+/* The hint in the empty box ends before it, and beside an open diff only the sun is left. */
+#msgInput:placeholder-shown { padding-inline-end: 100px; }
+.composer-wrap { container: composer / inline-size; }
+@container composer (min-width: 391px) and (max-width: 520px) {
+  .talk-btn { gap: 0; width: 30px; padding: 0; justify-content: center; inset-inline-end: 16px; }
+  .talk-btn > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #msgInput:placeholder-shown { padding-inline-end: 44px; }
+}
 /* It makes room for your words. */
 #msgInput:not(:placeholder-shown) ~ .talk-way, #msgInput:disabled ~ .talk-way { display: none; }
 

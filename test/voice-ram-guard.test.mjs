@@ -227,6 +227,16 @@ test('Voice PTT, pronunciation aliases, and spoken @agent routing', () => {
     'fix the map',
   );
 
+  // Word fixes also find a word where the language writes no space, but never a part of a longer word
+  const heard = [['クロード', '@claude'], ['克劳德', '@claude'], ['클로드', '@claude'], ['клод', '@claude'], ['cloud', '@claude']].map(([from, to]) => ({ from, to }));
+  for (const [said, fixed] of [
+    ['クロードこれを見て', '@claude これを見て'], ['マクロードさん', 'マクロードさん'],
+    ['请克劳德看一下', '请 @claude 看一下'],
+    ['클로드가 고쳐줘', '@claude 가 고쳐줘'], ['안클로드', '안클로드'],
+    ['спроси клод сейчас', 'спроси @claude сейчас'], ['клодович', 'клодович'],
+    ['cloud, fix it', '@claude, fix it'], ['a cloudy day', 'a cloudy day'],
+  ]) assert.equal(applyVoicePostProcess(said, { aliases: heard, agentHandles: [], autoRouteAgents: false }), fixed);
+
   // composeVoiceDraft preserves pre-existing multi-line draft & code blocks untouched
   const multilineBase = 'Error log:\nline 1 with sonnet literal\nline 2\n';
   const composed = composeVoiceDraft(multilineBase, 'hey astrid fix the crate sonnet', {

@@ -1,4 +1,4 @@
-import { language, t, tn } from './i18n.js';
+import { joined, language, t, tn } from './i18n.js';
 import { accountApps, accountMark } from './accounts.js';
 import { contextReading } from './context-usage.js';
 import { highlightDiff } from './highlight.js';
@@ -214,7 +214,7 @@ export function renderChannelList(state) {
       : isTemp ? `<span class="channel-prefix channel-temp-prefix" aria-hidden="true">${iconSvg('gitBranch')}</span>`
       : '<span class="channel-prefix">#</span>';
     const mergedTag = c.archived && c.merged_into
-      ? `<span class="channel-merged-tag" title="${t('Pulled back into {room}', { room: `#${escHtml(c.merged_into)}` })}">${t('merged')}</span>`
+      ? `<span class="channel-merged-tag" title="${t('Pulled back into {room}', { room: `#${escHtml(c.merged_into)}` })}">${t('pulled back')}</span>`
       : '';
     return `<div class="channel-row${c.archived ? ' archived' : ''}${isMuted ? ' is-muted' : ''}${isPinned ? ' is-pinned' : ''}${isTemp ? ' is-temp' : ''}${isSubthread ? ' is-subthread' : ''}${attn ? ` has-attn-${escHtml(attn)}` : ''}">
       <button type="button" class="channel-btn ${isActive ? 'active' : ''}" data-ch="${escHtml(c.name)}" title="${escHtml(c.topic || label)}${isTemp ? ` ${t('(sub-thread)')}` : ''}${isMuted ? ` ${t('(muted)')}` : ''}">
@@ -1161,7 +1161,7 @@ export function renderCallRings(m, state) {
     const text = c.status === 'answered' ? t('{name} answered', { name }) : c.status === 'working' ? t('{name} is working', { name }) : t('{name} has not answered yet', { name });
     const cls = `call-ring is-${c.status} ${agentHueClass(c.id)}`;
     return c.seq
-      ? btn(cls, `data-jump-seq="${Number(c.seq)}" data-jump-ch="${escHtml(m.channel)}" title="${text}" aria-label="${text}. ${t('Show the answer')}"`, '')
+      ? btn(cls, `data-jump-seq="${Number(c.seq)}" data-jump-ch="${escHtml(m.channel)}" title="${text}" aria-label="${joined([text, t('Show the answer')], '. ')}"`, '')
       : `<span class="${cls}" role="img" title="${text}" aria-label="${text}"></span>`;
   }).join('');
   const waiting = called.filter((c) => c.status !== 'answered');
@@ -2420,7 +2420,7 @@ export function renderLedgerSecretsList(secrets = [], { revealed = new Map() } =
       footLeft: `<span>${escHtml(accessLabel)}</span>${s.updated_at ? `<span>${t('Updated {time}', { time: escHtml(formatRelativeTime(s.updated_at)) })}</span>` : ''}`,
       footRight: (isRevealed
         ? btn('btn-secondary btn-xs', `data-hide-secret="${en}"`, `${iconSvg('eyeOff')}<span>${t('Hide')}</span>`)
-        : btn('btn-secondary btn-xs', `data-reveal-secret="${en}"`, `${iconSvg('eye')}<span>${t('Reveal')}</span>`)) +
+        : btn('btn-secondary btn-xs', `data-reveal-secret="${en}"`, `${iconSvg('eye')}<span>${t('Show')}</span>`)) +
         btn('btn-secondary btn-xs', `data-copy-secret="${en}"`, `${iconSvg('copy')}<span>${t('Copy')}</span>`) +
         btn('btn-secondary btn-xs', `data-edit-secret="${en}"`, t('Update')) +
         btn('btn-danger btn-xs', `data-delete-secret="${en}"`, t('Delete')),
@@ -2477,7 +2477,7 @@ export function renderWorktreesList({
     const ahead = Math.max(0, Number(wt.ahead || 0));
     const behind = Math.max(0, Number(wt.behind || 0));
     const dirty = Math.max(0, Number(wt.dirty_count || 0));
-    const syncText = [ahead > 0 ? t('{n} ahead', { n: ahead }) : '', behind > 0 ? t('{n} behind', { n: behind }) : ''].filter(Boolean).join(', ');
+    const syncText = joined([ahead > 0 ? t('{n} ahead', { n: ahead }) : '', behind > 0 ? t('{n} behind', { n: behind }) : '']);
     const syncPill = syncText ? `<span class="tag-pill wt-ahead-behind" title="${wt.base_branch ? t('Commits compared with {branch}', { branch: escHtml(wt.base_branch) }) : t('Commits compared with its base branch')}">${syncText}</span>` : '';
     const diffOpen = selectedDiffId === id;
     const diffStatsText = selectedDiff
@@ -2740,8 +2740,8 @@ export function renderConnectAppGrid({ query = '', activeClient = '', configured
     const isCfg = configuredSet.has(app.id);
     return btn(
       `connect-app-chip${plain ? ' is-plain' : ''}${selected ? ' active' : ''}${isCfg ? ' is-configured' : ''}`,
-      `data-client="${escHtml(app.id)}" role="tab" aria-selected="${selected}" title="${escHtml(`${app.label} (${app.vendor})${isCfg ? ` · ${t('Set up')}` : ''}`)}"`,
-      `${plain ? '' : appLogo(app.id, app.shortLabel)}<span class="connect-app-name">${escHtml(app.shortLabel)}</span>${isCfg ? `<span class="connect-app-right"><span class="connect-app-dot" title="${t('Set up')}" aria-label="${t('Set up')}"></span></span>` : ''}`,
+      `data-client="${escHtml(app.id)}" role="tab" aria-selected="${selected}" title="${escHtml(`${app.label} (${app.vendor})${isCfg ? ` · ${t('Already set up')}` : ''}`)}"`,
+      `${plain ? '' : appLogo(app.id, app.shortLabel)}<span class="connect-app-name">${escHtml(app.shortLabel)}</span>${isCfg ? `<span class="connect-app-right"><span class="connect-app-dot" title="${t('Already set up')}" aria-label="${t('Already set up')}"></span></span>` : ''}`,
     );
   };
   if (String(query).trim()) return matches.map((app) => chip(app)).join('');
@@ -2915,7 +2915,7 @@ export function renderConnectDetails(
 
   const headHtml = absentAi ? '' : `<div class="connect-detail-head">
       <div class="connect-detail-titles">${appLogo(snippet.id, snippet.label)}<strong>${escHtml(snippet.label || snippet.id)}</strong></div>
-      ${isConfigured ? `<span class="connect-connected-pill">${t('Set up')}</span>` : ''}
+      ${isConfigured ? `<span class="connect-connected-pill">${t('Already set up')}</span>` : ''}
     </div>`;
   return `<div class="connect-detail-card">
     ${headHtml}
@@ -3260,7 +3260,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
     return nyItem('ny-blind-item', `data-ny-blind-id="${er}"`, {
       title: t('Blind answers from {names} are in', { names: escHtml(names) }),
       meta: metaOf(br.channel, br.created_at),
-      actions: act('btn-secondary', `data-reveal-blind="${er}"`, t('Reveal'), `blind:${br.id}`),
+      actions: act('btn-secondary', `data-reveal-blind="${er}"`, t('Reveal answers'), `blind:${br.id}`),
     });
   });
 

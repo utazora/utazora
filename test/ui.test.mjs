@@ -2885,7 +2885,7 @@ test('v3.4.0 Unified Needs You Drawer groups by what the owner has to do, with A
 
   // Ready to review: a finished blind round
   assert.match(review, /Blind answers from @claude and @codex are in/);
-  assert.match(review, /data-reveal-blind="bld_ready1"[^>]*>Reveal</);
+  assert.match(review, /data-reveal-blind="bld_ready1"[^>]*>Reveal answers</);
 
   // Ready to review: a worktree with commits to merge
   assert.match(review, /<code>agent\/codex\/issue-12<\/code>/);

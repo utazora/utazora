@@ -1,7 +1,7 @@
 // Talking aloud with your AIs, hands-free: it listens, sends what you said to the AI you named, reads the answer aloud and listens again.
 // The words come first, then the conversation (no page needed, so it is tested in Node), then the window.
 import { escHtml } from './escape.js';
-import { language, LANGUAGES, oneLine, t } from './i18n.js';
+import { language, LANGUAGES, oneLine, savedLanguage, t } from './i18n.js';
 import { renderMarkdown } from './markdown.js';
 
 // ---------------- What people say ----------------
@@ -664,6 +664,8 @@ export function createTalk({ Ears, synth = null, Utterance = null, host, show = 
 const STORE = 'ahub_talk_v1';
 const SPOKEN_AS = { en: 'en-US', 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW', ja: 'ja-JP', ko: 'ko-KR', es: 'es-ES', 'pt-BR': 'pt-BR', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR', vi: 'vi-VN' };
 const regionOf = (code, wanted) => (code.includes('-') ? SPOKEN_AS[code] : wanted.find((w) => w.includes('-') && baseOf(w) === code) || SPOKEN_AS[code]);
+/** The language you most likely speak: the one of the app if you picked it, else the one of the browser. */
+export const spokenLanguage = () => (savedLanguage() ? regionOf(language, navigator.languages || []) : navigator.language || 'en-US');
 const MAKERS = [[/Edg(?:A|iOS)?\//, 'microsoft'], [/Firefox\//, 'firefox'], [/CriOS|FxiOS/, 'apple'], [/OPR\/|SamsungBrowser|YaBrowser|Vivaldi/, 'maker'], [/Chrome\//, 'google'], [/AppleWebKit/, 'apple']];
 
 /**

@@ -18,7 +18,10 @@ export const DEFAULT_VOICE_PREFS = Object.freeze({
 const MAX_ALIASES = 50;
 const WAKE_FILLERS = new Set(['hey', 'yo', 'ok', 'okay', 'hi', 'tell', 'ask', 'please']);
 const ALL_PHRASES = new Set(['everyone', 'everybody', 'all agents', 'everyone here', 'both agents']);
-const isWordChar = (ch) => Boolean(ch && /[A-Za-z0-9_]/.test(ch));
+const isWordChar = (ch) => Boolean(ch && /[\p{L}\p{M}\p{N}_]/u.test(ch));
+const kindOf = (ch) => (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Thai}]/u.test(ch) ? 'no spaces' : /[\p{sc=Katakana}ー]/u.test(ch) ? 'katakana' : /\p{sc=Hangul}/u.test(ch) ? 'hangul' : 'other');
+/** Whether one word can end between these two characters. Chinese, Japanese and Thai write no space there. */
+const wordsPart = (a, b) => !isWordChar(a) || !isWordChar(b) || kindOf(a) !== kindOf(b) || kindOf(a) === 'no spaces';
 
 export function normalizeVoiceAliases(raw) {
   if (!Array.isArray(raw)) return [];
@@ -101,10 +104,10 @@ function replacePhraseLiteral(text, from, to) {
     }
     const prev = idx > 0 ? text[idx - 1] : '';
     const next = idx + needle.length < text.length ? text[idx + needle.length] : '';
-    const leftOk = startsWord ? (!isWordChar(prev) && prev !== '@') : (!prev || /\s/.test(prev));
-    const rightOk = endsWord ? !isWordChar(next) : (!next || /[\s.,!?;:]/.test(next));
+    const leftOk = startsWord ? (wordsPart(prev, from[0]) && prev !== '@') : (!prev || /\s/.test(prev));
+    const rightOk = endsWord ? (wordsPart(from.at(-1), next) || kindOf(next) === 'hangul') : (!next || /[\s.,!?;:]/.test(next));
     if (leftOk && rightOk) {
-      out += text.slice(pos, idx) + to;
+      out += `${text.slice(pos, idx)}${isWordChar(prev) ? ' ' : ''}${to}${isWordChar(next) ? ' ' : ''}`;
       pos = idx + needle.length;
     } else {
       out += text.slice(pos, idx + 1);
