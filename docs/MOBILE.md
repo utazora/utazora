@@ -44,7 +44,7 @@ If both devices are on a trusted private home Wi-Fi:
 
 ### Android (Chrome / Edge / Brave)
 1. Open your private Utazora URL in **Chrome**.
-2. Tap **Install app** inside **Connect Apps -> Phone and Tablet**, or open Chrome's menu (`⋮`) -> **Add to Home screen / Install app**.
+2. Tap **Install App** in **Settings -> Connections**, or open Chrome's menu (`⋮`) -> **Add to Home screen / Install app**.
 3. Launch **Utazora** from your app drawer like any native app.
 
 ---

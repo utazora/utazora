@@ -1339,6 +1339,7 @@ export function renderMessageHtml(
   const canRecover = hasMeta && !atLimit && m.meta.managed && !m.deleted_at && ['error', 'interrupted'].includes(m.meta.status) && state.publicConfig?.currentActor?.role !== 'teammate';
   const runMetaHtml = hasMeta
     ? renderRunMeta(m.meta, { uiMode: state.uiMode || 'full', seq: m.seq }) +
+      (canRecover && m.meta.error_kind === 'auth' && state.onboarding?.aiSetup?.some((ai) => ai.signIn && String(m.body).includes(`\n${ai.command}\n`)) ? btn('btn-secondary btn-xs', 'data-open-ai-apps="1"', `${iconSvg('key')}Sign in`) : '') +
       (canRecover ? `<button type="button" class="btn-secondary btn-xs" data-recover-thread="${Number(m.seq)}">${iconSvg('send')}Continue with another agent</button>` : '')
     : '';
   const blindFeedBarHtml = !inThread && blindRound && !m.deleted_at ? renderBlindRoundBar(blindRound, { inline: true, owner: !isTeammateView(state) }) : '';
@@ -2605,15 +2606,6 @@ export function renderScopedTokensList(tokens = []) {
 const TOS_SAFE_LOCAL_NOTE =
   'Runs privately on your computer. Your accounts stay in their own apps. Nothing is sent to us.';
 
-export const CONNECT_CATEGORIES = [
-  { id: 'all', label: 'All' },
-  { id: 'popular', label: 'Popular' },
-  { id: 'china', label: 'Chinese AI' },
-  { id: 'ide', label: 'IDEs & Extensions' },
-  { id: 'cli', label: 'CLIs' },
-  { id: 'protocol', label: 'Protocols & Rules' },
-];
-
 const mkApp = (id, label, shortLabel, vendor, categories, format, cliClient, keywords) =>
   ({ id, label, shortLabel, vendor, categories, format, cliClient, keywords });
 
@@ -2680,58 +2672,36 @@ export function defaultConnectHandle(clientId = 'claude-desktop') {
   return DEFAULT_HANDLE_BY_CLIENT[id] || id.replace(/[^a-z0-9_-]/g, '') || 'claude';
 }
 
-export function filterConnectApps(category = 'popular', query = '') {
-  const q = String(query || '').trim().toLowerCase();
-  if (q) {
-    const terms = q.split(/\s+/).filter(Boolean);
-    return CONNECT_APPS.filter((a) => {
-      const hay = `${a.id} ${a.label} ${a.shortLabel} ${a.vendor} ${a.format} ${a.keywords} ${a.categories.join(' ')}`.toLowerCase();
-      return terms.every((t) => hay.includes(t));
-    });
-  }
-  return !category || category === 'all' ? CONNECT_APPS : CONNECT_APPS.filter((a) => a.categories.includes(category));
+export function filterConnectApps(query = '') {
+  const terms = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return CONNECT_APPS.filter((a) => {
+    const hay = `${a.id} ${a.label} ${a.shortLabel} ${a.vendor} ${a.format} ${a.keywords} ${a.categories.join(' ')}`.toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  });
 }
 
-export function renderConnectCategories(activeCategory = 'popular', query = '') {
-  const searching = Boolean(String(query || '').trim());
-  return CONNECT_CATEGORIES.map((cat) => {
-    const count = cat.id === 'all' ? CONNECT_APPS.length : CONNECT_APPS.filter((a) => a.categories.includes(cat.id)).length;
-    const isActive = !searching && cat.id === activeCategory;
-    return btn(
-      `connect-cat-pill${isActive ? ' active' : ''}`,
-      `data-connect-cat="${escHtml(cat.id)}" aria-pressed="${isActive}"`,
-      `<span>${escHtml(cat.label)}</span><span class="connect-cat-count">${count}</span>`,
-    );
-  }).join('');
+/** The logo or symbol of an app, or its first letter. */
+function appLogo(id, label) {
+  const icon = emblemFor({ id });
+  return `<span class="app-logo" aria-hidden="true">${icon ? iconSvg(icon) : escHtml(String(label || id).slice(0, 1).toUpperCase())}</span>`;
 }
 
-export function renderConnectAppGrid({ category = 'popular', query = '', activeClient = 'claude-desktop', configuredIds = new Set(), uiMode = 'full' } = {}) {
-  const matches = filterConnectApps(category, query);
-  const q = String(query || '').trim();
+/** `listed`: apps with a row above the grid. They are left out of it until someone searches. */
+export function renderConnectAppGrid({ query = '', activeClient = '', configuredIds = new Set(), listed = [] } = {}) {
+  const matches = filterConnectApps(query).filter((app) => String(query).trim() || !listed.includes(app.id));
   const configuredSet = toSet(configuredIds);
-  const isSimple = uiMode === 'simple';
   if (!matches.length) {
-    return `<div class="connect-empty-state"><span>No apps or models match <code>${escHtml(q)}</code>.</span><button type="button" class="btn-secondary btn-xs" data-connect-reset="1">Show all ${CONNECT_APPS.length}</button></div>`;
+    return `<div class="connect-empty-state"><span>No app matches <code>${escHtml(String(query).trim())}</code>.</span><button type="button" class="btn-secondary btn-xs" data-connect-reset="1">Clear</button></div>`;
   }
-  const chips = matches.map((app) => {
+  return matches.map((app) => {
     const selected = app.id === activeClient;
     const isCfg = configuredSet.has(app.id);
-    const dot = isCfg ? '<span class="connect-app-dot" title="Set up" aria-label="Set up"></span>' : '';
-    const tip = `${app.label} (${app.vendor})${isCfg ? ' · Set up' : ''}${isSimple ? '' : ` · ${app.format}`}`;
     return btn(
       `connect-app-chip${selected ? ' active' : ''}${isCfg ? ' is-configured' : ''}`,
-      `data-client="${escHtml(app.id)}" role="tab" aria-selected="${selected}" title="${escHtml(tip)}"`,
-      `<span class="connect-app-name">${escHtml(app.shortLabel)}</span>${dot ? `<span class="connect-app-right">${dot}</span>` : ''}`,
+      `data-client="${escHtml(app.id)}" role="tab" aria-selected="${selected}" title="${escHtml(`${app.label} (${app.vendor})${isCfg ? ' · Set up' : ''}`)}"`,
+      `${appLogo(app.id, app.shortLabel)}<span class="connect-app-name">${escHtml(app.shortLabel)}</span>${isCfg ? '<span class="connect-app-right"><span class="connect-app-dot" title="Set up" aria-label="Set up"></span></span>' : ''}`,
     );
-  });
-  if (!q && category === 'popular' && CONNECT_APPS.length > matches.length) {
-    chips.push(btn(
-      'connect-app-chip connect-app-more',
-      `data-connect-cat="all" title="Browse all ${CONNECT_APPS.length} supported apps and protocols"`,
-      `<span class="connect-app-name">+${CONNECT_APPS.length - matches.length} more</span>`,
-    ));
-  }
-  return chips.join('');
+  }).join('');
 }
 
 const connectCopyBar = (label, value, { copyLabel = '', title = '', btnText = 'Copy' } = {}) => `<div class="connect-setup-bar">
@@ -2757,32 +2727,28 @@ export const HOOK_APPS = {
   },
 };
 
+const hooksInfo = (hooksStatus, id) => {
+  const key = id === 'claude' ? 'claude-code' : id;
+  return hooksStatus?.clients?.[key] || hooksStatus?.clients?.[id] || hooksStatus?.[key] || hooksStatus?.[id] || null;
+};
+
 function renderConnectHooksSection(snippetId, { hooksStatus, hooksBusy, hooksResult, includeAsyncRewake }) {
   const isClaude = snippetId === 'claude';
   const hookKey = isClaude ? 'claude-code' : snippetId;
   const { feature, does } = HOOK_APPS[hookKey];
   const title = feature[0].toUpperCase() + feature.slice(1);
-  const info = hooksStatus?.clients?.[hookKey] || hooksStatus?.clients?.[snippetId] || hooksStatus?.[hookKey] || hooksStatus?.[snippetId] || null;
+  const info = hooksInfo(hooksStatus, snippetId);
   const installed = Boolean(info?.installed);
   // Claude Code hooks from before file protection only deliver @mentions.
   const mentionsOnly = isClaude && installed && !(info.leaseGuardInstalled ?? info.events?.includes('PreToolUse'));
   const dis = hooksBusy ? ' disabled' : '';
-  const hookBtn = (action, label) => btn('btn-secondary btn-sm', `data-setup-hooks-action="${action}" data-hooks-client="${escHtml(hookKey)}"${dis}`, label);
+  const hookBtn = (action, label) => btn('btn-secondary btn-sm', `title="${does}" data-setup-hooks-action="${action}" data-hooks-client="${escHtml(hookKey)}"${dis}`, label);
   const controls = (mentionsOnly ? hookBtn('install', 'Turn On File Protection') : '') + (installed ? hookBtn('uninstall', 'Turn Off') : hookBtn('install', 'Turn On'));
   const pillHtml = installed
     ? `<span class="connect-hooks-pill"><span class="status-dot status-dot-green" aria-hidden="true"></span>${mentionsOnly ? 'Live @mentions only' : 'On'}</span>`
     : '';
 
-  const cfgPath = String(info?.configPath || info?.path || '').trim();
-  let noteHtml = '';
-  if (hooksResult?.client === hookKey) {
-    noteHtml = hooksResult.ok
-      ? `<div class="connect-hooks-feedback is-ok" role="status" aria-live="polite"><span>Turned ${hooksResult.action === 'uninstall' ? 'off' : 'on'} ${feature}.</span>` +
-        `${hooksResult.backup ? ` <span class="mono-meta">Backup: <code>${escHtml(hooksResult.backup)}</code></span>` : ''}</div>`
-      : `<div class="connect-hooks-feedback is-err" role="alert">${escHtml(hooksResult.error || 'The settings file was not changed.')}</div>`;
-  } else if (cfgPath) {
-    noteHtml = `<div class="connect-hooks-feedback mono-meta">${installed ? 'Set in' : 'Adds hooks to'} <code>${escHtml(cfgPath)}</code>${installed ? '' : ' and saves a backup first'}</div>`;
-  }
+  const noteHtml = hooksResult?.client !== hookKey || hooksResult.ok ? '' : `<div class="connect-hooks-feedback is-err" role="alert">${escHtml(hooksResult.error || 'The settings file was not changed.')}</div>`;
   const rewakeHtml = isClaude
     ? `<label class="connect-hooks-check" for="connectHooksAsyncRewake">` +
       `<input id="connectHooksAsyncRewake" type="checkbox" data-hooks-rewake="1"${includeAsyncRewake !== false ? ' checked' : ''}${dis} />` +
@@ -2791,9 +2757,8 @@ function renderConnectHooksSection(snippetId, { hooksStatus, hooksBusy, hooksRes
 
   return `<section class="connect-hooks-box" aria-label="${title}">
     <div class="connect-hooks-head"><strong>${title}</strong>${pillHtml}</div>
-    <p class="connect-hooks-desc">${does}</p>
-    <div class="connect-hooks-controls">${controls}${rewakeHtml}</div>
-    ${noteHtml}
+    <div class="connect-hooks-controls">${controls}</div>
+    ${rewakeHtml}${noteHtml}
   </section>`;
 }
 
@@ -2801,22 +2766,32 @@ export function renderConnectDetails(
   snippet,
   {
     runnersEnabled = false, agentName = '', localSetupAvailable = true, setupClient = null,
-    preview = null, previewLoading = false, applying = false, applyResult = null, manualOpen = null,
+    preview = null, applying = false, applyResult = null, manualOpen = null,
     hooksStatus = null, hooksAvailable = true, hooksBusy = false, hooksResult = null,
-    includeAsyncRewake = true, remoteAccess = null, remoteOriginsBusy = false,
+    includeAsyncRewake = true, remoteAccess = null, remoteOriginsBusy = false, aiSetup = null,
   } = {},
 ) {
   if (!snippet) return '';
   const appMeta = CONNECT_APPS.find((a) => a.id === snippet.id) || null;
   const isAutoApp = Boolean(appMeta?.cliClient);
+  const absentAi = (Array.isArray(aiSetup) ? aiSetup : []).find((ai) => ai.id === snippet.id && !ai.found && ai.install && !setupClient?.detectedBy?.includes('desktop-app'));
   const cleanAgent = cleanHandle(agentName || defaultConnectHandle(snippet.id), 'claude');
   const isConfigured = Boolean(applyResult?.ok ? applyResult.action !== 'disconnect' && applyResult.connected !== false : setupClient?.configured || preview?.already_connected);
   const restartHint = applyResult?.restart_hint || preview?.restart_hint || setupClient?.restartHint || setupClient?.restart_hint || CONNECT_RESTART_HINTS[snippet.id] || `Restart ${snippet.label || snippet.id}`;
   const shouldOpenManual = manualOpen !== null ? Boolean(manualOpen) : !isAutoApp || !localSetupAvailable;
 
-  const pathItems = [];
+  const hasHooks = ['claude', 'antigravity', 'cursor'].includes(snippet.id) && localSetupAvailable && hooksAvailable !== false;
+  const hooks = hasHooks ? hooksInfo(hooksStatus, snippet.id) : null;
+  const applied = Array.isArray(applyResult?.results) ? applyResult.results : [];
+  // The files on this computer, or where they are on each system.
+  const pathItems = [
+    ['Config file', applied.map((r) => r.path).find(Boolean) || preview?.files?.[0]?.path || setupClient?.paths?.[0]],
+    ['Backup', applied.map((r) => r.backup).find(Boolean)],
+    ['Hooks file', hooks?.configPath || hooks?.path],
+    ['Hooks backup', hooksResult?.client === (snippet.id === 'claude' ? 'claude-code' : snippet.id) && hooksResult.backup],
+  ].filter(([, val]) => localSetupAvailable && val);
   const p = snippet.paths || null;
-  if (p) {
+  if (p && !pathItems.some(([label]) => label === 'Config file')) {
     if (p.global) pathItems.push(['Global', p.global]);
     else if (p.win && p.mac && p.linux && p.mac === p.linux) pathItems.push(['Win', p.win], ['Mac / Linux', p.mac]);
     else {
@@ -2839,62 +2814,25 @@ export function renderConnectDetails(
 
   let autoSectionHtml = '';
   if (isAutoApp) {
-    const stepsHtml = isConfigured ? '' : `<ol class="connect-steps" aria-label="Quick setup steps">
-      <li><span class="connect-step-num" aria-hidden="true">1</span><span>Click <strong>Connect Automatically</strong></span></li>
-      <li><span class="connect-step-num" aria-hidden="true">2</span><span>${escHtml(restartHint)}</span></li>
-      <li><span class="connect-step-num" aria-hidden="true">3</span><span>Say <code data-step-handle="1">@${escHtml(cleanAgent)}</code> in chat</span></li>
-    </ol>`;
     const dis = applying ? ' disabled' : '';
+    const testBtn = btn('btn-primary btn-xs', `data-setup-test-chat="${escHtml(cleanAgent)}"`, 'Test in chat →');
+    const done = applyResult?.ok && applyResult.action !== 'disconnect';
     const actionBarHtml = !localSetupAvailable
-      ? `<div class="connect-action-bar is-remote">
-          ${btn('btn-primary btn-sm', 'disabled', `${iconSvg('plug')}<span>Connect Automatically</span>`)}
-          <span class="connect-action-note">Automatic setup is available only on the computer running Utazora. Use Manual config below.</span>
-        </div>`
-      : isConfigured
-        ? `<div class="connect-action-bar is-connected">
-            <div class="connect-action-btns">
-              ${btn('btn-primary btn-xs', `data-setup-test-chat="${escHtml(cleanAgent)}"`, 'Test in chat →')}
-              ${btn('btn-secondary btn-xs', `data-setup-apply="connect"${dis}`, applying ? 'Updating…' : 'Update')}
-              ${btn('btn-ghost-danger btn-xs', `data-setup-apply="disconnect"${dis}`, 'Disconnect')}
-            </div>
-          </div>`
-        : `<div class="connect-action-bar">
-            ${btn('btn-primary btn-sm', `data-setup-apply="connect"${dis}`, `${iconSvg('plug')}<span>${applying ? 'Connecting…' : 'Connect Automatically'}</span>`)}
-            <span class="connect-action-note">Updates this app’s settings safely and saves a <code>.bak</code> backup first.</span>
-          </div>`;
-
-    let previewHtml = '';
-    if (applyResult) {
-      if (applyResult.ok) {
-        const resItems = Array.isArray(applyResult.results) ? applyResult.results : [];
-        const targetPath = resItems.map((r) => r.path).find(Boolean);
-        const backupPath = resItems.map((r) => r.backup).find(Boolean);
-        const headline = applyResult.action === 'disconnect' ? `Disconnected ${snippet.label || snippet.id}.` : `${snippet.label || snippet.id} is set up. ${restartHint} to finish.`;
-        const testBtn = applyResult.action !== 'disconnect' ? btn('btn-primary btn-xs', `data-setup-test-chat="${escHtml(cleanAgent)}"`, 'Test in chat →') : '';
-        previewHtml = `<div class="connect-preview-box is-success" role="status" aria-live="polite">
-          <div class="connect-preview-head"><strong>${escHtml(headline)}</strong>${testBtn}</div>
-          ${targetPath ? `<div class="connect-preview-line"><span class="connect-preview-key">Config file</span><code>${escHtml(targetPath)}</code></div>` : ''}
-          ${backupPath ? `<div class="connect-preview-line"><span class="connect-preview-key">Backup saved</span><code>${escHtml(backupPath)}</code></div>` : ''}
+      ? '<p class="connect-remote-note">Connect it on the computer that runs Utazora, or by hand:</p>'
+      : `<div class="connect-action-bar"><div class="connect-action-btns">${isConfigured
+        ? `${done ? '' : testBtn}
+           ${btn('btn-secondary btn-xs', `data-setup-apply="connect"${dis}`, applying ? 'Updating…' : 'Update')}
+           ${btn('btn-ghost-danger btn-xs', `data-setup-apply="disconnect"${dis}`, 'Disconnect')}`
+        : btn('btn-primary btn-xs', `data-setup-apply="connect"${dis}`, applying ? 'Connecting…' : 'Connect')}</div></div>`;
+    const resultHtml = !applyResult ? ''
+      : !applyResult.ok ? `<div class="connect-preview-box is-error" role="alert">${escHtml(applyResult.error || 'The settings file was not changed.')}</div>`
+      : `<div class="connect-preview-box is-success" role="status" aria-live="polite">
+          <div class="connect-preview-head"><strong>${escHtml(done ? `${snippet.label || snippet.id} is set up. ${restartHint} to finish.` : `Disconnected ${snippet.label || snippet.id}.`)}</strong>${done ? testBtn : ''}</div>
         </div>`;
-      } else {
-        previewHtml = `<div class="connect-preview-box is-error" role="alert">${escHtml(applyResult.error || 'Automatic setup could not update the config file. Use Manual config below.')}</div>`;
-      }
-    } else if (localSetupAvailable) {
-      const cfgPath = preview?.files?.[0]?.path || setupClient?.paths?.[0] || '';
-      if (previewLoading) previewHtml = '<div class="connect-preview-box mono-meta">Looking for its settings file…</div>';
-      else if (cfgPath) {
-        const hasBak = !preview?.files?.length || preview.files.some((f) => f && (f.backup_guaranteed || f.exists));
-        previewHtml = `<div class="connect-preview-box">
-          <div class="connect-preview-line"><span class="connect-preview-key">Config file</span><code>${escHtml(cfgPath)}</code></div>
-          ${hasBak ? '' : '<div class="connect-preview-note mono-meta">This file does not exist yet. Connect creates it.</div>'}
-        </div>`;
-      }
-    }
-
-    const hooksHtml = ['claude', 'antigravity', 'cursor'].includes(snippet.id) && localSetupAvailable && hooksAvailable !== false
-      ? renderConnectHooksSection(snippet.id, { hooksStatus, hooksBusy, hooksResult, includeAsyncRewake })
-      : '';
-    autoSectionHtml = `${stepsHtml}${actionBarHtml}${previewHtml}${hooksHtml}`;
+    const hooksHtml = hasHooks ? renderConnectHooksSection(snippet.id, { hooksStatus, hooksBusy, hooksResult, includeAsyncRewake }) : '';
+    autoSectionHtml = absentAi
+      ? `<ul class="app-status-list">${renderAppStatus({ id: absentAi.id, label: absentAi.name, status: { state: 'absent' } }, absentAi)}</ul>`
+      : `${actionBarHtml}${resultHtml}${hooksHtml}`;
   }
 
   let chatgptHtml = '';
@@ -2915,7 +2853,7 @@ export function renderConnectDetails(
         <strong>Connect ChatGPT</strong>
         <span class="tag-pill ${enabled ? 'st-active' : ''} remote-origin-pill">${enabled ? 'chatgpt.com allowed' : 'Not allowed yet'}</span>
       </div>
-      <p class="connect-chatgpt-desc">ChatGPT runs in the cloud, so it needs a public HTTPS address for Utazora. In Settings, Connections, start a Quick Tunnel, or run the command below and allow your Tailscale address there. Allow chatgpt.com here, then create the connector in ChatGPT with the address and token below.</p>
+      <p class="connect-chatgpt-desc">ChatGPT needs a public HTTPS address: start a Quick Tunnel in Settings, Connections, or run this command and allow your Tailscale address there. Then create the connector in ChatGPT with the address and token below.</p>
       ${tsHttps ? connectCopyBar('Tailscale URL', `${tsHttps}/mcp?agent=${cleanAgent}`, { copyLabel: 'ChatGPT MCP URL copied', btnText: 'Copy URL' }) : ''}
       <div class="connect-chatgpt-cmds">
         ${connectCopyBar('Tailscale Funnel', tsFunnel, { copyLabel: 'Tunnel command copied' })}
@@ -2924,17 +2862,15 @@ export function renderConnectDetails(
     </section>`;
   }
 
-  const detailStatus = isConfigured
-    ? '<span class="connect-connected-pill">Set up</span>'
-    : snippet.format ? `<span class="mono-meta connect-detail-fmt">${escHtml(snippet.format)}</span>` : '';
+  const headHtml = absentAi ? '' : `<div class="connect-detail-head">
+      <div class="connect-detail-titles">${appLogo(snippet.id, snippet.label)}<strong>${escHtml(snippet.label || snippet.id)}</strong></div>
+      ${isConfigured ? '<span class="connect-connected-pill">Set up</span>' : ''}
+    </div>`;
   return `<div class="connect-detail-card">
-    <div class="connect-detail-head">
-      <div class="connect-detail-titles"><strong>${escHtml(snippet.label || snippet.id)}</strong>${snippet.vendor ? `<span class="mono-meta">${escHtml(snippet.vendor)}</span>` : ''}</div>
-      ${detailStatus}
-    </div>
+    ${headHtml}
     ${autoSectionHtml}${chatgptHtml}${byoCtaHtml}
     <details id="connectManualDetails" class="connect-advanced-details"${shouldOpenManual ? ' open' : ''}>
-      <summary>Manual config (advanced)</summary>
+      <summary>Set up by hand</summary>
       <div class="connect-advanced-body">
         <label class="field-label inline-field connect-handle-field">
           <span>Agent Handle</span>
@@ -3572,18 +3508,116 @@ const APP_STATES = {
   connect: [2, '', 'Not connected'],
   away: [3, '', ''],
   manual: [3, '', 'Connect it by hand'],
+  absent: [4, '', ''],
 };
 const APPS_SHOWN = 6;
+const AIS_SHOWN = 4;
+const canAnswer = (status) => Boolean(status.handle) && ['ready', 'unchecked'].includes(status.state);
+const copyable = (text, after = '') => `<code>${escHtml(text)}</code>${after}${btn('btn-secondary btn-xs', `data-copy-text="${escHtml(text)}"`, 'Copy')}`;
+const outLink = (cls, href, text) => `<a class="${cls}" href="${escHtml(href)}" target="_blank" rel="noopener noreferrer">${escHtml(text)}</a>`;
 
-function renderAppStatus({ id, label, status }) {
-  const [, cls, text] = APP_STATES[status.state];
-  const handle = status.handle ? `<span class="mono-meta">@${escHtml(status.handle)}</span>` : '';
-  const signIn = status.state === 'sign_in' && status.command
-    ? `<span class="app-status-fix">Run <code>${escHtml(status.command)}</code> in a terminal${btn('btn-secondary btn-xs', `data-copy-text="${escHtml(status.command)}"`, 'Copy')}</span>`
-    : '';
-  return `<li class="app-status ${cls}"><span class="app-status-dot" aria-hidden="true"></span>` +
-    `<span class="app-status-name">${escHtml(label || id)} ${handle}</span>` +
-    `<span class="app-status-text">${text || `Last here ${escHtml(formatRelativeTime(status.seen_at))}`}</span>${signIn}</li>`;
+/**
+ * One app or AI: what is true of it, what is running, and the one thing to do next. `ai` is its row of the setup table,
+ * known only to whoever sits at this computer. `main`: this is the next step for the whole screen. `manage`: the Connect
+ * Apps window, where a row also connects its app and opens its settings.
+ */
+function renderAppStatus({ id, label, status }, ai = null, { main = false, manage = null } = {}) {
+  let [, cls, text] = APP_STATES[status.state];
+  if (status.state === 'away') text = `Last here ${formatRelativeTime(status.seen_at)}`;
+  const { step, state: ran, line, page, code, opened, error } = ai?.job || {};
+  const act = (attr, name, primary = main) => btn(`${primary ? 'btn-primary' : 'btn-secondary'} btn-xs`, `data-ai-${attr}="${escHtml(attr === 'hello' ? status.handle : id)}"`, escHtml(name));
+  const command = status.command || ai?.command || '';
+  const inTerminal = command ? `<span>${ai?.signIn ? 'Or run' : 'Run'} ${copyable(command, ' in a terminal')}</span>` : '';
+  const actions = [];
+  const below = [];
+  if (ran === 'stopping') [cls, text] = ['is-busy', 'Stopping…'];
+  else if (ran === 'running') {
+    const yours = step === 'sign_in' && opened;
+    [cls, text] = yours ? ['is-warn', 'Waiting for you'] : ['is-busy', step === 'install' ? 'Installing…' : 'Opening the sign-in page…'];
+    actions.push(act('cancel', 'Cancel', false));
+    if (line) below.push(`<span class="ai-line">${escHtml(line)}</span>`);
+    if (yours) below.push('<span>Finish signing in on the page in your browser.</span>');
+    if (code) below.push(`<span>Your code is ${copyable(code)}</span>`);
+    if (page) below.push(outLink('ai-page', page, 'Open the page again'));
+  } else if (status.state === 'absent') {
+    const { needs } = ai.install;
+    if (ran === 'failed') { [cls, text] = ['is-bad', 'Not installed']; below.push(`<span>${escHtml(error)}</span>`); }
+    else below.push(`<span>${escHtml(ai.account)}</span>`);
+    if (needs) { text = `Needs ${needs} first`; actions.push(outLink('btn-secondary btn-xs', 'https://nodejs.org/en/download', `Get ${needs}`)); }
+    else actions.push(act('install', ran === 'failed' ? 'Try again' : 'Install'));
+    below.push(`<details class="ai-runs" data-fold="runs-${escHtml(id)}"><summary>What this runs</summary><code>${escHtml(ai.install.command)}</code>${outLink('', ai.install.source, `From ${new URL(ai.install.source).hostname}`)}</details>`);
+  } else if (ran === 'failed' && step === 'sign_in' && !['ready', 'connected'].includes(status.state)) {
+    [cls, text] = ['is-bad', 'Not signed in'];
+    actions.push(act('sign-in', 'Try again'));
+    below.push(`<span>${escHtml(error)}</span>`, inTerminal);
+  } else if (status.state === 'sign_in' || (status.state === 'unchecked' && ran === 'done' && step === 'install')) {
+    [, cls, text] = APP_STATES.sign_in;
+    if (ai?.signIn) actions.push(act('sign-in', 'Sign in'));
+    else if (inTerminal) below.push(inTerminal);
+  } else {
+    if (status.state === 'unchecked' && ai?.signIn) actions.push(act('sign-in', 'Sign in', false));
+    if (canAnswer(status) && (main || ran === 'done')) actions.push(act('hello', `Say hello to ${ai?.call || label || id}`));
+    const byHand = manage && (status.state === 'manual' || (status.state === 'connect' && !manage.local));
+    if (byHand) { text = ''; actions.push(btn('btn-secondary btn-xs', `data-client="${escHtml(id)}"`, 'Set up')); }
+    else if (manage && status.state === 'connect') {
+      if (manage.busy === id || manage.busy === 'all') [cls, text] = ['is-busy', 'Connecting…'];
+      else { text = ''; actions.push(btn('btn-secondary btn-xs', `data-app-connect="${escHtml(id)}"`, 'Connect')); }
+    }
+  }
+  if (manage && status.state !== 'absent') {
+    actions.push(btn('ghost-icon-btn app-status-more-btn', `data-client="${escHtml(id)}" aria-expanded="${manage.open === id}" aria-label="Settings of ${escHtml(label || id)}"`, iconSvg('more')));
+  }
+  const handle = status.handle ? ` <span class="mono-meta">@${escHtml(status.handle)}</span>` : '';
+  const said = text ? `<span class="app-status-text"><span class="app-status-dot" aria-hidden="true"></span>${escHtml(text)}</span>` : '';
+  return `<li class="app-status ${cls}" data-ai-row="${escHtml(id)}">${appLogo(id, label)}` +
+    `<span class="app-status-name">${escHtml(label || id)}${handle}</span>` +
+    `<span class="app-status-end">${said}${actions.join('')}</span>` +
+    `${below.length ? `<span class="app-status-fix">${below.join('')}</span>` : ''}</li>`;
+}
+
+/** The AIs and apps of the first screen, and the row that holds the next step. */
+function appRows(st, pickAi, manage = null) {
+  const ais = (Array.isArray(st.aiSetup) ? st.aiSetup : []).filter((ai) => ai.found || ai.install);
+  const aiOf = new Map(ais.map((ai) => [ai.id, ai]));
+  const rank = (c) => APP_STATES[c.status.state][0];
+  const apps = (Array.isArray(st.detectedClients) ? st.detectedClients : [])
+    .filter((c) => c && c.installed !== false && APP_STATES[c.status?.state])
+    // Files of an AI that is no longer here are not the AI. Its desktop app is.
+    .filter((c) => aiOf.get(c.id)?.found !== false || ['connected', 'away'].includes(c.status.state) || c.detectedBy?.includes('desktop-app'));
+  for (const ai of ais) if (ai.found && !apps.some((c) => c.id === ai.id)) apps.push({ id: ai.id, label: ai.name, supportsAutoConnect: false, status: { state: 'checking' } });
+  apps.sort((a, b) => rank(a) - rank(b) || (a.everydayRank || 0) - (b.everydayRank || 0));
+
+  const latest = ais.filter((ai) => ai.job?.state === 'done').sort((a, b) => b.job.endedAt - a.job.endedAt)[0];
+  const next = apps.find((c) => c.id === latest?.id) ||
+    (st.isFreshRoom && ais.length && !manage ? apps.find((c) => c.status.state === 'ready') || apps.find((c) => c.status.state === 'sign_in' && aiOf.get(c.id)?.signIn) || apps.find((c) => canAnswer(c.status)) : null);
+  const row = (c) => renderAppStatus({ ...c, label: aiOf.get(c.id)?.name || c.label }, aiOf.get(c.id), { main: c === next, manage });
+  const absent = (ai) => renderAppStatus({ id: ai.id, label: ai.name, status: { state: 'absent' } }, ai);
+  const list = (rows, label) => rows.length ? `<ul class="app-status-list" aria-label="${label}">${rows.join('')}</ul>` : '';
+  const more = (id, title, rows) => rows.length ? `<details class="app-status-more" data-fold="${id}"><summary>${title}</summary>${list(rows, title)}</details>` : '';
+
+  // Without any AI, the list to pick from comes first and keeps its order while one is set up.
+  const pick = ais.length > 0 && (pickAi ?? !ais.some((ai) => ai.found));
+  const others = pick ? apps.filter((c) => !aiOf.get(c.id)?.found) : apps;
+  const rows = others.map(row);
+  const hidden = !manage && rows.length > APPS_SHOWN + 1 ? rows.splice(APPS_SHOWN) : [];
+  const appsHtml = list(rows, 'Apps on this computer') + more('moreApps', `${hidden.length} more apps`, hidden);
+  let html = appsHtml;
+  if (pick) {
+    const shown = (ai, i) => i < AIS_SHOWN || ai.found || ai.job;
+    const aiRow = (ai) => ai.found ? row(apps.find((c) => c.id === ai.id)) : absent(ai);
+    html = `<h3 class="ai-pick-title">Pick an AI to start with</h3>${list(ais.filter(shown).map(aiRow), 'AIs')}${manage ? '' : more('moreAis', 'More AIs', ais.filter((ai, i) => !shown(ai, i)).map(aiRow))}` +
+      (rows.length ? `<h3 class="ai-pick-title">Other apps on this computer</h3>${appsHtml}` : '');
+  } else if (!manage) html += more('moreAis', 'Add another AI', ais.filter((ai) => !ai.found).map(absent));
+  return { apps, html, next: ais.some((ai) => ai.job?.state === 'running') || Boolean(next && (canAnswer(next.status) || aiOf.get(next.id)?.signIn)), offered: ais.length > 0, first: pick && !others.length };
+}
+
+/** Connect Apps: what is on this computer, and one button for everything else. '' where nothing is known or found. */
+export function renderFoundApps(onboarding, { local = true, busy = '', open = '', showAll = false } = {}) {
+  const { apps, html } = appRows(onboarding || {}, undefined, { local, busy, open });
+  if (!html) return '';
+  const connectable = local ? apps.filter((c) => c.status.state === 'connect').length : 0;
+  return `${html}<div class="connect-foot">${btn('btn-secondary btn-sm', `data-connect-show-all="1" aria-expanded="${showAll}" aria-controls="connectAll"`, showAll ? 'Show less' : 'Show all')}` +
+    `${connectable > 1 ? btn('btn-secondary btn-sm', `data-connect-all-detected="1"${busy ? ' disabled' : ''}`, `Connect all ${connectable}`) : ''}</div>`;
 }
 
 export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
@@ -3591,23 +3625,18 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
   const connecting = Boolean(opts?.connecting);
   const connectResult = opts?.connectResult || null;
   const includeLockGuards = opts?.includeLockGuards !== false;
-  const installed = (Array.isArray(st.detectedClients) ? st.detectedClients : [])
-    .filter((c) => c && c.installed !== false && APP_STATES[c.status?.state])
-    .sort((a, b) => APP_STATES[a.status.state][0] - APP_STATES[b.status.state][0] || (a.everydayRank || 0) - (b.everydayRank || 0));
+  // `first`: a computer without any AI or app. Until one answers, connecting apps and protecting files is not the topic.
+  const { apps: installed, html: listHtml, next, offered, first } = appRows(st, opts?.pickAi);
   const hooksAvail = st.hooksAvailable && typeof st.hooksAvailable === 'object' ? st.hooksAvailable : {};
   const unprotected = (key) => hooksAvail[key] && !st.hooksStatus?.[key]?.leaseGuardInstalled;
-  const hookTargets = [unprotected('claudeCode') ? 'Claude Code' : '', unprotected('cursor') ? 'Cursor' : ''].filter(Boolean);
+  const hookTargets = first ? [] : [unprotected('claudeCode') ? 'Claude Code' : '', unprotected('cursor') ? 'Cursor' : ''].filter(Boolean);
   const unconnectedCount = typeof st.unconnectedCount === 'number' && Number.isFinite(st.unconnectedCount)
     ? Math.max(0, st.unconnectedCount)
     : installed.filter((c) => !c.configured && c.supportsAutoConnect !== false).length;
 
-  const nothingLeft = !connecting && installed.length > 0 && unconnectedCount === 0;
+  const nothingLeft = !connecting && installed.length > 0 && (first ? installed.some((c) => canAnswer(c.status)) : unconnectedCount === 0);
 
-  const rows = installed.map(renderAppStatus);
-  const more = rows.length > APPS_SHOWN + 1 ? rows.splice(APPS_SHOWN) : [];
-  const appsHtml = rows.length
-    ? `<ul class="app-status-list" aria-label="Apps on this computer">${rows.join('')}</ul>${more.length ? `<details class="app-status-more"><summary>${more.length} more apps</summary><ul class="app-status-list">${more.join('')}</ul></details>` : ''}`
-    : '<p class="onboarding-empty-note">No AI apps found on this computer. Choose an app to see how to connect it.</p>';
+  const appsHtml = listHtml || '<p class="onboarding-empty-note">No AI apps found on this computer. Choose an app to see how to connect it.</p>';
 
   let resultBoxHtml = '';
   if (connecting) {
@@ -3665,11 +3694,11 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
     </section>
     <footer class="onboarding-footer">
       ${nothingLeft ? '' : btn('btn-secondary btn-sm', 'data-onboarding-dismiss="1"', connectResult?.ok ? 'Done' : 'Skip for now')}
-      ${btn(`${canConnect || nothingLeft ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-open-connect="1"', 'Choose apps')}
-      ${nothingLeft ? btn('btn-primary btn-sm', 'data-onboarding-dismiss="1"', 'Done') : ''}
-      ${canConnect || connecting ? btn('btn-primary btn-sm onboarding-connect-btn', `data-onboarding-connect-all="1"${connecting ? ' disabled' : ''}`, `<span data-connect-label>${connectAllText}</span>`) : ''}
+      ${btn(`${canConnect || nothingLeft || offered ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-open-connect="1"', 'Choose apps')}
+      ${nothingLeft ? btn(`${next ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-dismiss="1"', 'Done') : ''}
+      ${canConnect || connecting ? btn(`${next ? 'btn-secondary' : 'btn-primary'} btn-sm onboarding-connect-btn`, `data-onboarding-connect-all="1"${connecting ? ' disabled' : ''}`, `<span data-connect-label>${connectAllText}</span>`) : ''}
     </footer>
-    <details class="onboarding-prompts hidden">
+    <details class="onboarding-prompts hidden" data-fold="starters">
       <summary>Try a starter prompt</summary><div id="starterParticipants"></div>
       <div class="onboarding-starter-grid">${starterCardsHtml}</div>
     </details>

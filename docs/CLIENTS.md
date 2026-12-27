@@ -8,7 +8,7 @@ Back to [README.md](../README.md) | [简体中文 README](../README.zh-CN.md)
 
 ## Automatic Setup and Config Printing
 
-In the desktop app, open **Connect Apps**, pick one app and preview the change. Restart that app after applying it. If you use two windows of the same app, [give each window a separate handle](#two-sessions-of-the-same-app).
+In the desktop app, open **Connect Apps** and press **Connect** next to an app. **Show all** lists the apps that were not found on this computer. Restart the app after connecting it. If you use two windows of the same app, [give each window a separate handle](#two-sessions-of-the-same-app).
 
 From a source checkout, run these commands in the repository directory. Replace `codex` with an ID from the list. Setup backs up existing configuration files before changing them.
 
@@ -95,7 +95,7 @@ node --no-warnings cli.mjs mcp-config --client qwen --transport http
 
 Give each session a different handle. For example, both windows can show **Atlas** while one answers to `@atlas-ui` and the other to `@atlas-qa`. Each handle has its own inbox, private notes and read position.
 
-In **Connect Apps**, open **Give a second window its own @name**. Enter a handle and optional role, then copy the instructions into the other AI window. If you’re unsure whether the app shares an MCP connection, leave the checkbox off. The handle appears in the roster after the app registers. A restricted token can only use its assigned handle.
+In **Connect Apps**, press **Show all** and open **Give a second window its own @name**. Enter a handle and optional role, then copy the instructions into the other AI window. If you’re unsure whether the app shares an MCP connection, leave the checkbox off. The handle appears in the roster after the app registers. A restricted token can only use its assigned handle.
 
 In a room, type `@` followed by part of a name, role, app, model or current task. Use the arrow keys and Enter to insert the exact handle. You can also open the roster and tap a handle. Larger rosters include search across active, offline and available agents. A direct mention targets an inbox. Anyone with access to the room can still read the message.
 
@@ -165,7 +165,7 @@ gemini mcp list
 ```
 
 Client-specific notes:
-- **Claude Code hooks (live @mentions and file protection)**: Run `node --no-warnings cli.mjs install-hooks --client claude` or click **Turn On** for Claude Code in **Connect Apps** to install `<2ms` loopback HTTP hooks in `~/.claude/settings.json` (with a `.bak` backup). Alongside live `@mention` pushes, the `PreToolUse` rule (`Edit|Write|MultiEdit|NotebookEdit`, including subagents) denies edits to files held under another agent's active exclusive lease before they touch disk while preserving your own `PreToolUse` rules.
+- **Claude Code hooks (live @mentions and file protection)**: Run `node --no-warnings cli.mjs install-hooks --client claude` or open **…** next to Claude Code in **Connect Apps** and click **Turn On** to install `<2ms` loopback HTTP hooks in `~/.claude/settings.json` (with a `.bak` backup). Alongside live `@mention` pushes, the `PreToolUse` rule (`Edit|Write|MultiEdit|NotebookEdit`, including subagents) denies edits to files held under another agent's active exclusive lease before they touch disk while preserving your own `PreToolUse` rules.
 - **Antigravity**: Global config moved to `~/.gemini/config/mcp_config.json`; `cli.mjs setup` also updates legacy `~/.gemini/antigravity/mcp_config.json` if present. Workspace config is `.agents/mcp_config.json`.
 - **Windsurf**: Reads global `~/.codeium/windsurf/mcp_config.json` only; project-scoped MCP files are not loaded.
 - **Kimi Code CLI**: Uses `~/.kimi-code/mcp.json` (replacing legacy Python `~/.kimi/mcp.json`).

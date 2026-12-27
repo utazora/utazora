@@ -9,6 +9,7 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 - **One app after the update**: The Windows installer removes the installed Agent Hub before it puts Utazora in place.
 
 ### Added
+- **Install and sign in without a terminal**: "Your AI Apps" has one button per AI. **Install** runs the vendor's own installer and **Sign in** opens the vendor's page in your browser. The row shows each step, and ends with **Say hello**, which gets you the first answer. "What this runs" shows the exact command and where it comes from. This works only at the computer the app runs on. OpenCode, Qwen Code and Gemini CLI still sign in from a terminal.
 - **Carry on with what you started in Claude Code or Codex**: **Threads** has a section **Other apps** that lists your conversations on this computer and searches what was said. **Continue here** opens one as a room. The same AI reopens the original session with its full memory, and other AIs can read what was said. Only the owner sees the list, and only on the computer itself.
 - **See what is left of your plan**: The AI you are writing to shows how much of its 5-hour and weekly limit is used. When a limit stops it, the room counts down and the work goes on by itself after the reset, never on paid extra usage. You can also choose who takes over.
 
@@ -22,6 +23,7 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 - **A new About window**: The dragon, its story, and one update button. Press the red sun.
 - **Real logos**: Claude, Codex, Gemini, Cursor, OpenCode and Ollama show their own logo in the room, the message rings and Radar.
 - **An AI that is working hears you**: A message to Claude Code, Codex or an OpenAI-compatible model that is in the middle of a job now reaches it during that job. The line above the message box says for each AI whether it hears the message now or reads it when it finishes, and one button lets it finish first. Under the message you see whether it was read, still waits or came too late and got its own answer. Older versions and other tools wait for the end, as before. **Stop** is next to the activity line when the AI's card is out of view.
+- **Connect Apps starts with your computer**: It lists the apps it found, each with its logo and one button. All other apps are behind **Show all**, and **Install App** for phones is now in **Settings → Connections**.
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.
 - **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.
 

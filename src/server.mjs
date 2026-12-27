@@ -54,6 +54,8 @@ import {
   executeTool, handleMcpRpc, mcpCaller, stripVisualHtmlFromMessage,
 } from './mcp-core.mjs';
 import { discoverWorkspaceRepos, initProjectConfig, loadProjectConfig, resolveWorkspaceRepo } from './project-config.mjs';
+import { AiSetup } from './runners/ai-setup.mjs';
+import { clearPresetBinaryCache } from './runners/cli-tools.mjs';
 import { Keychain, KEY_NAME_RE } from './runners/keychain.mjs';
 import { createRamGuard, normalizeRamMode, RAM_MODES } from './ram-guard.mjs';
 import { prepareHandoff, RunnerManager } from './runners/manager.mjs';
@@ -1689,6 +1691,14 @@ function createOwnedHubServer(options, config, roomLock) {
     cooldownMs: options.autoWakeCooldownMs,
   });
   runtime.autoWake = autoWake;
+  const aiSetup = new AiSetup({
+    env: runner?.baseEnv,
+    shellFor: options.aiSetupShellFor, openPage: options.aiSetupOpenPage, limits: options.aiSetupLimits,
+    checkSignIn: async (cli, opts) => runner && canCheckSignIn(cli) ? runner.cliSignIn(cli, opts) : 'unknown',
+    onChange: (id) => broadcastEvent('ai_setup_updated', { id }, null, true),
+    onInstalled: () => { clearPresetBinaryCache(); autoWake.listDetectedClis({ refresh: true }); autoWake.broadcastReachability(); },
+    onSignedIn: (cli) => runner?.cliSignedIn(cli),
+  });
   if (runner) runner.onAgentDeleted = (id) => autoWake?.onRunnerDeleted?.(id);
 
   let keepAwake = null;
@@ -2309,6 +2319,8 @@ function createOwnedHubServer(options, config, roomLock) {
   ]);
 
   const ownerWeb = (what) => `${what} is limited to the owner in the web UI`;
+  const AI_SETUP_OWNER = 'Installing and signing in AIs is limited to the local owner in the web UI';
+  const AI_SETUP_REMOTE = 'AIs can only be installed and signed in on the computer running Utazora';
   const ownerApi = (what) => `${what} is limited to the owner in the web UI (set AGENT_HUB_API_ADMIN=1 for automation)`;
   const withOwner = (msg, fn) => (c, m) => { c.requireOwner(msg); return fn(c, m); };
   const withLocalOwner = (msg, remoteMsg, fn) => (c, m) => { c.requireLocalOwner(c.req, msg, remoteMsg); return fn(c, m); };
@@ -3676,7 +3688,7 @@ function createOwnedHubServer(options, config, roomLock) {
       const apps = clients.filter((cl) => cl.detected && cl.installed);
       const facts = {
         apps, reach: autoWake ? autoWake.getReachability().agents : [], agents: db.listAgents(getActiveWaiters()),
-        signIn: (cli) => !runner || !canCheckSignIn(cli) ? 'unknown' : c.sp.get('check') === '1' ? runner.cliSignIn(cli) : null,
+        signIn: (cli) => !runner ? 'unknown' : c.sp.get('check') === '1' || !canCheckSignIn(cli) ? runner.cliSignIn(cli) : null,
       };
       const statuses = new Map(await Promise.all(apps.map(async (app) => [app.id, await appStatus(app, facts)])));
       const detectedClients = clients.filter((cl) => cl.detected).map((cl) => ({ ...cl, status: statuses.get(cl.id) || null }));
@@ -3698,6 +3710,8 @@ function createOwnedHubServer(options, config, roomLock) {
         showWizard: !meta.dismissed && !meta.completed && (isFreshRoom || unconnectedCount > 0),
         isFreshRoom, messageCount: db.getTotalMessageCount(), nonSystemMessageCount: nonSystemMessages,
         detectedClients, detectedClis, unconnectedCount,
+        // Only who sits at this computer can install and sign in here. Everyone else gets no buttons for it.
+        aiSetup: runner && c.actor === 'human' && !c.boundAgent && isDirectLoopbackRequest(c.req) ? aiSetup.list() : null,
         hooksAvailable: { claudeCode: claudeDetected, cursor: cursorDetected },
         hooksStatus: { claudeCode: hooksStatus.clients?.['claude-code'] || null, cursor: hooksStatus.clients?.cursor || null },
         starterPrompts: ONBOARDING_STARTERS,
@@ -3769,6 +3783,18 @@ function createOwnedHubServer(options, config, roomLock) {
       const saved = writeOnboardingMeta({ ...readOnboardingMeta(), dismissed: true, dismissed_at: nowIso() });
       broadcastEvent('onboarding_updated', { dismissed: true }, null, true);
       return { ok: true, dismissed: true, dismissed_at: saved.dismissed_at };
+    }),
+
+    'GET /api/setup/ai': withLocalOwner(AI_SETUP_OWNER, AI_SETUP_REMOTE, () => ({ ok: true, ais: aiSetup.list() })),
+    'POST /api/setup/ai': withLocalOwner(AI_SETUP_OWNER, AI_SETUP_REMOTE, async (c) => {
+      const body = await readJsonObject(c.req);
+      if (Object.keys(body).some((key) => key !== 'id' && key !== 'step')) throw new HttpError(400, 'Only id and step are accepted');
+      await aiSetup.start(body.id, body.step);
+      return { ok: true, ais: aiSetup.list() };
+    }),
+    'POST /api/setup/ai/cancel': withLocalOwner(AI_SETUP_OWNER, AI_SETUP_REMOTE, async (c) => {
+      await aiSetup.cancel((await readJsonObject(c.req)).id);
+      return { ok: true, ais: aiSetup.list() };
     }),
 
     'GET /api/setup/clients': async (c) => {
@@ -6220,6 +6246,7 @@ function createOwnedHubServer(options, config, roomLock) {
       await terminalManager?.shutdown().catch(() => {});
       await browserCdp?.close().catch(() => {});
       computerUse?.close();
+      await aiSetup.close();
       await runner?.close();
       const drainWaiters = (list, payload) => {
         for (const w of list) {

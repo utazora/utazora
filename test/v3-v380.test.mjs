@@ -478,6 +478,12 @@ test('The first screen says what is true of each app: ready, signed out, not che
     ctx.hub.db.db.prepare("UPDATE agents SET last_seen = ? WHERE id = 'cursor'").run('2026-01-02T03:04:05.000Z');
     assert.deepEqual((await statuses()).cursor, { state: 'away', seen_at: '2026-01-02T03:04:05.000Z' });
 
+    // An AI that joined from its own window still answers here, unless it is busy there.
+    await join('claude', 'claude-code');
+    assert.deepEqual((await statuses('?check=1')).claude, { state: 'ready', handle: 'claude' });
+    ctx.hub.db.db.prepare("UPDATE agents SET status = 'working' WHERE id = 'claude'").run();
+    assert.deepEqual((await statuses('?check=1')).claude, { state: 'connected', handle: 'claude' });
+
     // The answer follows a sign-in in the terminal; a "no" is not kept for long.
     codexSignIn = 'signed_in';
     ctx.hub.runtime.runner.signInAnswers.get('codex').until = 0;

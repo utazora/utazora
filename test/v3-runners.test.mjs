@@ -2158,6 +2158,9 @@ test('Where the sign-in cannot be checked, the next question of a person is trie
     assert.equal(turns, 1);
     await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@grok again' });
     await finished(2);
+    // Signed in with the button of the app: it answers what was waiting, without a new question.
+    await hub.runtime.runner.cliSignedIn({ provider: 'acp', preset: 'grok' });
+    await finished(3);
   } finally {
     sse.close();
     await cleanup();
