@@ -38,7 +38,7 @@ Full CI runs also open a temporary room in Chromium and WebKit. The tests cover 
 ```bash
 npm install --prefix test/browser --no-save --no-package-lock --ignore-scripts --no-fund --no-audit playwright@1.63.0
 node test/browser/node_modules/playwright/cli.js install --only-shell chromium webkit
-node --no-warnings --test test/browser/room.mjs
+node --no-warnings --import ./test/tidy.mjs --test test/browser/room.mjs
 ```
 
 On Linux, add `--with-deps` to the browser install command if system libraries are missing. The browsers use an isolated test database and in-memory keychain. No provider credentials or running hub are required.
