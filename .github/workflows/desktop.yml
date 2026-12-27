@@ -141,6 +141,7 @@ jobs:
           ls -lh release-files
           cat release-files/SHA256SUMS.txt
       - name: Write the winget files for this release
+        if: ${{ !contains(github.ref_name, '-') }}
         env:
           TAG: ${{ github.ref_name }}
         run: node scripts/winget.mjs "${TAG#v}" release-files/SHA256SUMS.txt winget
@@ -148,6 +149,7 @@ jobs:
         with:
           name: winget
           path: winget/
+          if-no-files-found: ignore
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
