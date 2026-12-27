@@ -1997,7 +1997,7 @@ test('v2.5.0 Everyday Starters, Mission Card mode toggle, and renderPlaybookCard
 });
 
 test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, closed manual details & zero #seqBadge', async () => {
-  // 1. Every app is in the grid, with its logo or its first letter, and a search finds one by any of its words
+  // 1. Every app is in the grid, and a search finds one by any of its words
   assert.equal(CONNECT_APPS[0].id, 'claude-desktop');
   assert.equal(filterConnectApps('').length, CONNECT_APPS.length);
   assert.deepEqual(filterConnectApps('claude desktop').map((a) => a.id), ['claude-desktop']);
@@ -2009,9 +2009,15 @@ test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, clos
   // 2. A quiet dot on what is set up
   const grid = renderConnectAppGrid({ activeClient: 'claude-desktop', configuredIds: new Set(['claude-desktop']) });
   assert.equal(grid.match(/connect-app-dot/g).length, 1);
-  assert.equal(grid.match(/class="app-logo"/g).length, CONNECT_APPS.length);
+  const [known, more, wired] = grid.split('class="connect-app-group"');
+  const ids = (html) => [...html.matchAll(/data-client="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(ids(known).length, known.match(/class="app-logo"/g).length, 'first the apps with a logo');
+  assert.ok(ids(known).includes('chatgpt') && ids(more).includes('windsurf'));
+  assert.doesNotMatch(more + wired, /app-logo/, 'then plain names');
+  assert.deepEqual(ids(wired), ['http', 'cli', 'agents-md', 'a2a', 'model-apis']);
+  assert.equal(shown({}).length, CONNECT_APPS.length);
   assert.match(grid, /data-client="codex"[^>]*><span class="app-logo"[^>]*><svg[^]*?ai-codex\.svg/);
-  assert.match(grid, /data-client="windsurf"[^>]*><span class="app-logo" aria-hidden="true">W</);
+  assert.match(renderConnectAppGrid({ query: 'windsurf' }), /data-client="windsurf"[^>]*><span class="app-logo" aria-hidden="true">W</);
   assert.match(grid, /data-client="chatgpt"[^>]*><span class="app-logo" aria-hidden="true">C</, 'no logo of another product');
   assert.doesNotMatch(grid, /\sstyle=/i);
 

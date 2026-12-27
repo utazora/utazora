@@ -8455,3 +8455,10 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
   .onboarding-card > .modal-head { padding: 0 16px; }
   .onboarding-card > .onboarding-body { flex: none; padding: 0 16px 16px; overflow: visible; }
 }
+
+/* === Connect Apps: logos first, then names === */
+.connect-app-group { grid-column: 1 / -1; margin: 14px 0 2px; color: var(--text-muted); font-size: 12px; font-weight: 500; }
+.connect-app-chip:not(.is-plain) { gap: 7px; padding: 10px 9px; }
+.connect-app-chip.is-plain { min-height: 24px; padding: 2px 0; border-color: transparent; background: transparent; color: var(--text-secondary); }
+.connect-app-chip.is-plain:is(:hover, .active) { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 780px) { .connect-app-chip.is-plain { min-height: 40px; } }

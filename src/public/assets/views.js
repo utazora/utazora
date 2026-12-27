@@ -2700,15 +2700,23 @@ export function renderConnectAppGrid({ query = '', activeClient = '', configured
   if (!matches.length) {
     return `<div class="connect-empty-state"><span>No app matches <code>${escHtml(String(query).trim())}</code>.</span><button type="button" class="btn-secondary btn-xs" data-connect-reset="1">Clear</button></div>`;
   }
-  return matches.map((app) => {
+  const chip = (app, plain) => {
     const selected = app.id === activeClient;
     const isCfg = configuredSet.has(app.id);
     return btn(
-      `connect-app-chip${selected ? ' active' : ''}${isCfg ? ' is-configured' : ''}`,
+      `connect-app-chip${plain ? ' is-plain' : ''}${selected ? ' active' : ''}${isCfg ? ' is-configured' : ''}`,
       `data-client="${escHtml(app.id)}" role="tab" aria-selected="${selected}" title="${escHtml(`${app.label} (${app.vendor})${isCfg ? ' · Set up' : ''}`)}"`,
-      `${appLogo(app.id, app.shortLabel)}<span class="connect-app-name">${escHtml(app.shortLabel)}</span>${isCfg ? '<span class="connect-app-right"><span class="connect-app-dot" title="Set up" aria-label="Set up"></span></span>' : ''}`,
+      `${plain ? '' : appLogo(app.id, app.shortLabel)}<span class="connect-app-name">${escHtml(app.shortLabel)}</span>${isCfg ? '<span class="connect-app-right"><span class="connect-app-dot" title="Set up" aria-label="Set up"></span></span>' : ''}`,
     );
-  }).join('');
+  };
+  if (String(query).trim()) return matches.map((app) => chip(app)).join('');
+  // The apps people know by their logo come first, then the other names, then what is wired up by hand.
+  const byHand = (app) => app.id !== 'chatgpt' && app.categories.includes('protocol');
+  const known = (app) => app.id === 'chatgpt' || (app.categories.includes('popular') && Boolean(emblemFor({ id: app.id })));
+  const group = (title, apps) => (apps.length ? `<h3 class="connect-app-group" role="presentation">${title}</h3>${apps.map((app) => chip(app, true)).join('')}` : '');
+  return matches.filter((app) => !byHand(app) && known(app)).map((app) => chip(app)).join('')
+    + group('More apps', matches.filter((app) => !byHand(app) && !known(app)))
+    + group('By hand', matches.filter(byHand));
 }
 
 const connectCopyBar = (label, value, { copyLabel = '', title = '', btnText = 'Copy' } = {}) => `<div class="connect-setup-bar">
