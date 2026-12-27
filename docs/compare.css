@@ -11,13 +11,12 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
 .guide-heading .painting { position: relative; right: 0; translate: none; height: auto; width: 252px; flex: none; }
 .guide-heading h1 { --size: .82px; margin: 20px 0 26px; }
 .guide-heading p:last-child { font-size: clamp(16px, 1.5vw, 19px); color: var(--body); }
-.stamp, .column-titles, .index-head {
+.column-titles, .index-head {
   font: 12px/1.5 var(--mono);
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--quiet);
 }
-.stamp span { color: var(--accent); margin: 0 5px; }
 .chooser { border-block: 1px solid var(--line); padding: 17px 0; flex-wrap: wrap; font-weight: 560; }
 .chooser select {
   appearance: auto;
@@ -50,7 +49,7 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
 .column-titles span:last-child, .match p:last-child b { color: var(--accent); }
 .column-titles i { font-style: normal; color: var(--quiet); text-transform: lowercase; letter-spacing: 0; }
 .match { padding: 21px 0; align-items: start; }
-.match p, .notes p, #directory p, .try-links { color: var(--body); }
+.match p, .notes, #directory p, .try-links { color: var(--body); }
 .match h3 { font-size: 17px; font-weight: 580; letter-spacing: -.035em; }
 .match b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .match code { font: .92em var(--mono); color: var(--ink); }
@@ -68,11 +67,8 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
 #index-links a span:nth-child(2), #index-links a span:last-child { color: var(--body); font-weight: 400; }
 #index-links a span:last-child, .index-head span:last-child { text-align: right; font-family: var(--mono); }
 #index-links a span:last-child::before { content: '☆'; color: var(--accent); margin-right: 8px; }
-.notes { display: grid; grid-template-columns: 30% 1fr; gap: 6%; }
-.notes p { margin-bottom: 18px; }
-.notes details { border-block: 1px solid var(--line); margin-bottom: 22px; }
-.notes summary::after { content: '+'; color: var(--accent); }
-.notes details[open] summary::after { content: '−'; }
+.notes { padding-block: 40px 64px; }
+.notes a { text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 840px) {
   .column-titles { display: none; }
   .guide-heading .painting { width: 172px; }
@@ -86,8 +82,6 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
   .match { grid-template-columns: 1fr 1fr; row-gap: 12px; }
   .match h3 { grid-column: 1/-1; font-size: 19px; }
   .match b { display: block; position: static; width: auto; height: auto; clip-path: none; font: 12px/1.6 var(--mono); color: var(--ink); text-transform: uppercase; margin-bottom: 4px; }
-  .notes { display: block; }
-  .notes h2 { margin-bottom: 20px; }
   .index-head, #index-links a { grid-template-columns: 1fr auto; }
   .index-head span:nth-child(2) { display: none; }
   #index-links a span:nth-child(2) { grid-row: 2; grid-column: 1/-1; font-size: 14px; }

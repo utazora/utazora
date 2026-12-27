@@ -729,18 +729,19 @@ test('v3.0.2 Auto-Wake reuses existing managed runner for (provider, role) inste
       ['claude-2', 'codex-2'],
     );
 
-    // Without per_agent opt-in, external codex & claude own those handles:
-    // codex-2 and claude-2 MUST NOT steal @codex/@claude mentions!
-    await ctx.req('POST', '/api/messages', { channel: 'general', body: '@codex check build without opt-in' });
-    await ctx.req('POST', '/api/messages', { channel: 'general', body: '@claude review diff without opt-in' });
+    // Switched off per agent, the external codex & claude keep those handles to themselves:
+    // codex-2 and claude-2 MUST NOT answer for them.
+    await ctx.req('PUT', '/api/auto-wake', { per_agent: { codex: false, claude: false } });
+    await ctx.req('POST', '/api/messages', { channel: 'general', body: '@codex check build while switched off' });
+    await ctx.req('POST', '/api/messages', { channel: 'general', body: '@claude review diff while switched off' });
     await sleep(180);
     assert.equal(
       ctx.createdSessions.filter((s) => s.opts.config.id === 'codex-2' || s.opts.config.id === 'claude-2').length,
       0,
-      'shadow managed runners must NOT steal mentions from external MCP apps without explicit opt-in',
+      'managed runners must NOT answer for external MCP apps that are switched off',
     );
 
-    // With explicit per_agent opt-in, Auto-Wake fires after grace_ms and MUST reuse codex-2 and claude-2
+    // Switched on, Auto-Wake fires after grace_ms and MUST reuse codex-2 and claude-2
     // without creating codex-3 or claude-3!
     await ctx.req('PUT', '/api/auto-wake', { per_agent: { codex: true, claude: true } });
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@codex check build' });

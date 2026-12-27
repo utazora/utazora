@@ -71,9 +71,31 @@
     says.textContent = open.length ? `Waiting for ${open.join(' and ')}` : 'Answered';
   }
 
+  // The room opens by itself: the first call goes out when you can see it.
+  const opening = [];
+  function open() {
+    if (talk.classList.contains('is-open')) return;
+    talk.classList.add('is-open');
+    rings.replaceChildren(says);
+    if (calm.matches) { ring('claude', 'answered'); ring('codex', 'answered'); return; }
+    for (const [at, step] of [
+      [0, () => { ring('claude', 'waiting'); ringOut($('sun')); }],
+      [1200, () => { ring('claude', 'answered'); ring('codex', 'waiting'); ringOut($('sun')); }],
+      [2900, () => ring('codex', 'answered')],
+    ]) opening.push(setTimeout(step, at));
+  }
+  if (calm.matches || !('IntersectionObserver' in window)) open();
+  else new IntersectionObserver(([{ isIntersecting }], watch) => {
+    if (!isIntersecting) return;
+    watch.disconnect();
+    opening.push(setTimeout(open, Math.max(0, 1700 - performance.now())));
+  }, { threshold: .4 }).observe($('room'));
+
   async function play(ai, button) {
     if (busy) return;
     busy = true;
+    opening.forEach(clearTimeout);
+    talk.classList.add('is-open', 'is-live');
     call.setAttribute('aria-disabled', 'true');
     rings.replaceChildren(says);
     for (const [who, text] of SCRIPT[ai]) {

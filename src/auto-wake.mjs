@@ -24,6 +24,7 @@ export const DEFAULT_AUTO_WAKE_CONFIG = Object.freeze({
 
 const DEFAULT_COOLDOWN_MS = 5000;
 const MAX_WAKE_DELAY_MS = 30_000;
+const JUST_SPOKE_MS = 3 * 60_000;
 const CIRCUIT_BREAKER_THRESHOLD = 3;
 const CLI_DETECT_CACHE_TTL_MS = 30_000;
 const MAX_STOP_CONTINUATIONS = 2;
@@ -239,6 +240,7 @@ export class AutoWakeEngine {
     this.claimedSeq = new Map();
     this.lastWokenSeq = new Map();
     this.agentLastWokenSeq = new Map();
+    this.lastSpokeAt = new Map();
     this.channelHops = new Map();
     this.lastWakeAt = new Map();
     this.consecutiveFailures = new Map();
@@ -506,9 +508,29 @@ export class AutoWakeEngine {
     return Boolean(clean && Object.hasOwn(this.settings.per_agent, clean) && this.settings.per_agent[clean] === true);
   }
 
-  #isShadowCloneBlocked(targetId, resolved, { manual = false } = {}) {
+  /** Its own window is open and in the middle of something: a task it reported, or files it claimed. */
+  #isBusyElsewhere(dbAgent, claimOwners = null) {
+    if (!dbAgent || dbAgent.status === 'offline' || dbAgent.status === 'idle') return false;
+    if (dbAgent.status === 'working' || dbAgent.status === 'busy') return true;
+    return (claimOwners || this.#claimOwners()).has(dbAgent.id);
+  }
+
+  #claimOwners() {
+    return new Set((this.db?.listClaims?.({ status: 'active' }) || []).map((c) => c.owner));
+  }
+
+  /** You called it by name, its own window is idle or closed, and its CLI is on this computer: it answers here. */
+  #answersHere(targetId, dbAgent, cliFound, claimOwners = null) {
+    const clean = cleanHandle(targetId);
+    return Boolean(cliFound && resolveCliSpec(clean) && !dbAgent?.metadata?.teammate) &&
+      this.#isPerAgentEnabled(clean, null) && !this.hasActivePushSubscriber(clean) && !this.#isBusyElsewhere(dbAgent, claimOwners);
+  }
+
+  /** `called`: a person or a built-in agent named it. Two apps that work in their own windows never start copies of each other. */
+  #isShadowCloneBlocked(targetId, resolved, { manual = false, called = false } = {}) {
     if (manual || !this.#hasExternalAgentFor(targetId, resolved?.dbAgent)) return false;
-    return !this.#isExplicitPerAgentOptIn(targetId) && resolved?.managed?.config?.id !== targetId;
+    if (this.#isExplicitPerAgentOptIn(targetId) || resolved?.managed?.config?.id === targetId) return false;
+    return !(called && this.#answersHere(targetId, resolved?.dbAgent, resolved?.cliFound));
   }
 
   #isManagedRunnerKickedInRoster(roster, targetId, managed = null, kickedSetOverride = null, memberSetOverride = null) {
@@ -1033,6 +1055,7 @@ export class AutoWakeEngine {
 
     const defaultHuman = this.config?.defaultHuman || 'human';
     const isHuman = msg.meta?.actor === 'human' || (msg.sender === defaultHuman && !msg.meta?.managed);
+    if (!isHuman && msg.sender && !onlyTarget) setCapped(this.lastSpokeAt, msg.sender, Date.now());
     if (isHuman && !onlyTarget) this.channelHops.set(msg.channel, 0);
     if (msg.kind === 'status' || msg.kind === 'alert' || msg.kind === 'system') return outcomes;
 
@@ -1095,7 +1118,8 @@ export class AutoWakeEngine {
         outcomes.push({ agent: targetId, status: 'already_handled', reason: 'waiter', via: 'auto_wake' });
         continue;
       }
-      if (this.#isShadowCloneBlocked(targetId, resolved)) {
+      const called = (isHuman || fromManaged) && !viaBroadcastAll;
+      if (this.#isShadowCloneBlocked(targetId, resolved, { called })) {
         if (this.hasActivePushSubscriber(targetId)) {
           outcomes.push({ agent: targetId, status: 'already_handled', reason: 'push', via: 'auto_wake' });
         } else if (resolved.cliFound && resolveCliSpec(targetId)) {
@@ -1144,7 +1168,9 @@ export class AutoWakeEngine {
       const elapsedMs = Math.max(0, Date.now() - lastWake);
       const remaining = lastWake ? Math.max(0, this.cooldownMs - elapsedMs) : 0;
       const rawGrace = this.settings.grace_ms;
-      const delayMs = Math.max(rawGrace, Math.min(MAX_WAKE_DELAY_MS, remaining));
+      // An app that just wrote here is probably still in its turn and may read this by itself, so it gets longer.
+      const justSpoke = this.#hasExternalAgentFor(targetId, resolved.dbAgent) && Date.now() - (this.lastSpokeAt.get(targetId) || 0) < JUST_SPOKE_MS;
+      const delayMs = Math.max(justSpoke ? Math.min(MAX_WAKE_DELAY_MS, rawGrace * 8) : rawGrace, Math.min(MAX_WAKE_DELAY_MS, remaining));
       // CE-13: reject invalid delay (including negative grace_ms) before mutating an active pending wake.
       if (!Number.isFinite(rawGrace) || rawGrace < 0 || delayMs > MAX_WAKE_DELAY_MS || delayMs < 0 || !Number.isFinite(delayMs)) {
         recordBlocked(targetId, 'invalid_wake_delay', viaBroadcastAll);
@@ -1158,6 +1184,7 @@ export class AutoWakeEngine {
         existing.channel = msg.channel;
         existing.seqs.push(msg.seq);
         existing.isHuman = existing.isHuman || isHuman;
+        existing.called = existing.called || called;
         existing.viaBroadcastAll = Boolean(existing.viaBroadcastAll && viaBroadcastAll);
         existing.rawTarget = rawTarget;
       }
@@ -1169,6 +1196,7 @@ export class AutoWakeEngine {
         channel: msg.channel,
         seqs: [msg.seq],
         isHuman,
+        called,
         pushActive,
         viaBroadcastAll,
         rawTarget,
@@ -1205,7 +1233,7 @@ export class AutoWakeEngine {
     if (this.#isRosterBlocked(roster, targetId, resolvedNow, { rawTarget: entry.rawTarget || targetId, viaBroadcastAll: Boolean(entry.viaBroadcastAll) })) {
       return cancel('channel_roster_blocked');
     }
-    if (this.#isShadowCloneBlocked(targetId, resolvedNow, { manual: false })) return cancel('external_app_protected');
+    if (this.#isShadowCloneBlocked(targetId, resolvedNow, { called: entry.called })) return cancel('external_app_protected', 'blocked');
     const pauseReason = this.#pauseReasonFor(resolvedNow?.managed);
     if (pauseReason) return cancel(pauseReason);
     if (!this.settings.enabled || !this.#isPerAgentEnabled(targetId, resolveCliSpec(targetId)?.id)) return cancel('disabled');
@@ -1217,7 +1245,7 @@ export class AutoWakeEngine {
       this.queuedAfterInFlight.set(`${targetId}#${msg.channel}`, entry);
       return;
     }
-    await this.#executeWake(targetId, msg, { manual: false, isHuman });
+    await this.#executeWake(targetId, msg, { manual: false, isHuman, called: entry.called });
   }
 
   /** Explicit 1-click "Wake now": bypasses grace, cooldown, toggles, and resets circuit breaker. */
@@ -1286,13 +1314,14 @@ export class AutoWakeEngine {
     return this.#executeWake(targetId, msg, { manual: true, isHuman: true });
   }
 
-  #ensureManagedRunnerFor(resolved, channel, { manual = false } = {}) {
+  #ensureManagedRunnerFor(resolved, channel, { manual = false, called = false } = {}) {
     if (!this.runnerManager) throw new Error('Managed runners are disabled (AGENT_HUB_RUNNERS=0)');
     const targetId = resolved.id;
     const wsId = this.#workspaceForChannel(channel);
     const roster = this.db?.getChannelRoster?.(channel, wsId) || null;
 
-    if (!manual && this.#isShadowCloneBlocked(targetId, resolved, { manual: false })) {
+    const blocked = this.#isShadowCloneBlocked(targetId, resolved, { manual, called });
+    if (blocked) {
       throw new Error(`External MCP app @${targetId} owns this handle (shadow CLI clone blocked)`);
     }
     let existing = resolved.managed || this.#findManagedRunnerFor(targetId, resolved.cli);
@@ -1302,9 +1331,6 @@ export class AutoWakeEngine {
 
     if (existing) {
       const id = existing.config.id;
-      if (!manual && id !== targetId && this.#hasExternalAgentFor(targetId, resolved.dbAgent) && !this.#isExplicitPerAgentOptIn(targetId)) {
-        throw new Error(`Managed runner @${id} cannot steal @${targetId} from external MCP app`);
-      }
       if (!manual && existing.state?.auth_paused) throw new Error(`Managed runner @${id} is paused after auth error`);
 
       const patch = {};
@@ -1360,7 +1386,7 @@ export class AutoWakeEngine {
     return created;
   }
 
-  async #executeWake(targetId, msg, { manual = false, isHuman = false } = {}) {
+  async #executeWake(targetId, msg, { manual = false, isHuman = false, called = false } = {}) {
     if (this.closed) return { ok: false, agent: targetId, reason: 'closed' };
     const channel = msg.channel || 'general';
     const seq = msg.seq ?? null;
@@ -1377,7 +1403,7 @@ export class AutoWakeEngine {
       this.#emitWakeStatus({ agent: targetId, channel, seq, phase: 'waking', ...(manual ? { manual: true } : {}) });
 
       if (this.runnerManager?.paused) throw new Error('Managed runners are paused');
-      const managed = this.#ensureManagedRunnerFor(this.resolveTarget(targetId), channel, { manual });
+      const managed = this.#ensureManagedRunnerFor(this.resolveTarget(targetId), channel, { manual, called });
       const managedId = managed?.config?.id || targetId;
 
       this.activeWakeTargets.set(managedId, targetId);
@@ -1453,7 +1479,7 @@ export class AutoWakeEngine {
       if (rec.dbAgent?.metadata?.teammate) {
         return extOnline ? { state: 'listening', detail: 'Has Utazora open.' } : { state: 'manual', detail: 'Sees messages when they open Utazora.' };
       }
-      if (extOnline) return { state: 'listening', detail: 'Its app is open. It sees messages when it next checks Utazora, and Auto-Wake does not start a second copy.' };
+      if (extOnline) return { state: 'listening', detail: 'Working in its own app. It sees messages when it next checks Utazora.' };
       return {
         state: 'manual',
         detail: wakeable && resolveCliSpec(id) && !this.runnerManager?.paused
@@ -1569,6 +1595,7 @@ export class AutoWakeEngine {
       addWithSpec(rId, spec, { managed_id: mapped?.config?.id || null, managed: mapped });
     }
 
+    const claimOwners = this.#claimOwners();
     const agents = [];
     for (const rec of entries.values()) {
       const { id, cli_id: cliId, managed } = rec;
@@ -1580,10 +1607,11 @@ export class AutoWakeEngine {
       const wakeable = Boolean(cliId || managedId);
       const externalApp = this.#hasExternalAgentFor(id, rec.dbAgent);
       const exactManaged = managed?.config?.id === id ? managed : null;
-      const effectiveManaged = exactManaged || (!externalApp ? managed : null);
+      const answersHere = externalApp && this.#answersHere(id, rec.dbAgent, Boolean(cliId), claimOwners);
+      const effectiveManaged = exactManaged || (!externalApp || answersHere ? managed : null);
       const authPaused = Boolean(effectiveManaged?.state?.auth_paused || (rec.dbAgent?.metadata?.managed && rec.dbAgent?.metadata?.auth_paused));
       const budgetPaused = Boolean(effectiveManaged?.state?.budget_paused);
-      const isExternalUnopted = externalApp && !this.#isExplicitPerAgentOptIn(id) && !exactManaged;
+      const isExternalUnopted = externalApp && !answersHere && !this.#isExplicitPerAgentOptIn(id) && !exactManaged;
 
       let membership = 'default';
       if (kickedSet.has(id)) membership = 'kicked';

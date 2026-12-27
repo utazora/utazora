@@ -215,6 +215,16 @@ static class AgentHubLauncher
             t.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "Utazora: your agents' shared room" });
             t.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
             Log("shortcut: " + lnk);
+            // Before the rename this launcher made "Agent Hub.lnk". Remove it only if it points into this folder.
+            string old = Path.Combine(folder, "Agent Hub.lnk");
+            if (!File.Exists(old)) continue;
+            object was = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { old });
+            string target = (string)was.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, was, null);
+            if (string.Equals(Path.GetDirectoryName(target ?? ""), Path.GetDirectoryName(exe), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(old);
+                Log("removed " + old);
+            }
         }
     }
 
