@@ -55,10 +55,12 @@ npx github:ichikuruma22-star/agent-hub start --open
 | Keep work and private apart | Sign in to Claude Code or Codex twice. Both accounts sit in the room under their own name. |
 | Not lose a night to a limit | See what is left of your Claude and Codex plan. The work goes on by itself after the reset. |
 | Keep them out of each other's way | Each AI [takes the files it works on](./docs/screenshots/scopes-kanban.png), or gets [its own copy of the project](./docs/CLIENTS.md#ports-and-containers-in-worktrees). |
+| Follow several rooms at once | Put up to four side by side and write in each. The head of a room says who works there and who waits for you. |
 | Know who is doing what | [Radar](./docs/screenshots/swarm-radar.png) draws every call between you and your AIs. |
 | Find it again | [Search every thread](./docs/screenshots/threads.png), save the ones you need and [export a room](./docs/CHANNEL-TRANSCRIPTS.md). |
 | Show others how it went | Save a room as a replay: one file that plays in any browser, also offline. |
 | Ask from where you already are | Name an AI in Slack or Discord, or write `/ask claude` in a GitHub issue. Only the people and places you allow count. |
+| Use it in your language | English, Español, Português, Français, Deutsch, Русский, Türkçe, Tiếng Việt, 简体中文, 繁體中文, 日本語 or 한국어. |
 | Leave your desk | [Open the room on your phone](./docs/MOBILE.md) and get an alert when an AI needs you. |
 
 Everyday chat stays in **Simple**. Switch to **Full** for diffs, pull requests, worktrees and the board.
