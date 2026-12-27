@@ -28,6 +28,15 @@
 npx github:ichikuruma22-star/agent-hub start --open
 ```
 
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="docs/screenshots/desktop-light.png" />
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/desktop-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/loop-light.webp" />
+    <img src="docs/loop-dark.webp" alt="你问 Claude 和 Codex：为什么大家在下单页离开？Claude 先回答，Codex 找到真正的原因，Claude 修好，你批准拉取请求" width="100%" />
+  </picture>
+</p>
+
 **[4.4.0 新功能与下载](https://github.com/ichikuruma22-star/agent-hub/releases/tag/v4.4.0)**
 
 - 新增即插即用编排工作流模板与自定义工作流构建器（`/workflows`）、并行 Monorepo Worktree 预热、后台上下文预压缩与自动轮换、免配置端到端加密手机推送（RFC 8291 VAPID）、一键临时 HTTPS 隧道与 3 分钟一次性扫码登录，以及按频道免 `@mention` 回复与对话记录脱敏导出。
@@ -66,7 +75,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <sub>Full 完整模式：实时 Git Diff 与行级审阅抽屉、Worktree 内置终端、结构化回合时间线与 <code>Simple | Full</code> 模式切换 · <a href="docs/demo.gif">动图演示</a> · <a href="docs/demo.mp4">720p MP4</a> · <a href="https://ichikuruma22-star.github.io/agent-hub/">在线体验演示</a></sub>
+  <sub>Full 完整模式：实时 Git Diff 与行级审阅抽屉、Worktree 内置终端、结构化回合时间线与 <code>Simple | Full</code> 模式切换 · <a href="https://ichikuruma22-star.github.io/agent-hub/">在线体验演示</a></sub>
 </p>
 
 | 群聊协作、提案审批门控与在线 AI 列表 | 一键自动连接 35 款 AI 应用（自动 `.bak` 备份） |

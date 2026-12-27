@@ -1,8 +1,10 @@
 import { contextReading } from './context-usage.js';
+import { highlightDiff } from './highlight.js';
 import { emblemFor, iconSvg } from './icons.js';
 import { MAX_SCREENSHOTS, screenshotUrl } from './chat-images.js';
-import { escHtml, renderMarkdown } from './markdown.js';
+import { escHtml, previewText, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
+import { renderLimitWait } from './plan-limits.js';
 import { ONBOARDING_STARTERS } from './starters.js';
 import {
   findUnansweredWakeTargets,
@@ -1121,7 +1123,10 @@ export function renderMessageWakeStrip(m, state) {
   const chips = [];
   const ownApp = [];
   // Once an AI has answered, why it was slow to start no longer matters.
-  const answered = calledAgents(m, state).filter((c) => c.status === 'answered').map((c) => c.id.toLowerCase());
+  const called = calledAgents(m, state);
+  const answered = called.filter((c) => c.status === 'answered').map((c) => c.id.toLowerCase());
+  const ringed = new Set(called.map((c) => c.id.toLowerCase()));
+  const handedOver = new Set();
   const shownAgents = new Set(answered);
 
   for (const entry of entries) {
@@ -1162,7 +1167,11 @@ export function renderMessageWakeStrip(m, state) {
     }
     const receipts = new Map();
     for (const entry of delivery.delivered.filter((d) => d?.agent && !shownAgents.has(String(d.agent).toLowerCase()))) {
-      const label = ['external_inbox', 'human_inbox', 'external_online'].includes(entry.via) ? 'Saved to inbox' : ['waiter', 'push', 'bus'].includes(entry.via) ? 'Delivered to' : 'Queued';
+      const arrived = ['waiter', 'push', 'bus'].includes(entry.via), id = String(entry.agent).toLowerCase();
+      if (arrived) handedOver.add(id);
+      // Its ring already says that this AI was called.
+      if (arrived && ringed.has(id)) continue;
+      const label = ['external_inbox', 'human_inbox', 'external_online'].includes(entry.via) ? 'Saved to inbox' : arrived ? 'Delivered to' : 'Queued';
       if (!receipts.has(label)) receipts.set(label, []);
       receipts.get(label).push(entry);
     }
@@ -1178,12 +1187,15 @@ export function renderMessageWakeStrip(m, state) {
     }
   }
 
+  // An AI that has the message gets time to answer before you are asked to call it again.
+  const fresh = (state?._nowMs ?? Date.now()) - Date.parse(m.created_at) < 90_000;
   for (const agentId of owner ? nudgeTargets : []) {
+    if (fresh && handedOver.has(String(agentId).toLowerCase())) continue;
     const ea = escHtml(agentId);
     const nudgeBtn = btn(
       'btn-secondary btn-xs msg-wake-now-btn',
-      `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${escHtml(ch)}" title="Wake @${ea} to reply to this message"`,
-      `${iconSvg('zap')}<span>Wake @${ea} now</span>`,
+      `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${escHtml(ch)}" title="Start @${ea} so it answers this message"`,
+      `<span>Call @${ea} again</span>`,
     );
     chips.push(wakeChip('is-nudge', '', '', ` data-wake-phase="nudge" data-wake-chip-agent="${ea}"`, nudgeBtn));
   }
@@ -1226,12 +1238,13 @@ export function renderMessageHtml(
     : isBlindRevealedReply ? `<span class="tag-pill tag-blind-revealed">${iconSvg('shield')}<span>Blind · Independent</span></span>`
     : compareAgents.length >= 2 ? `<span class="tag-pill tag-kind-handoff">Compare · ${compareAgents.length} agents</span>` : '';
 
-  const replyQuote = !inThread && m.reply_to
+  const imported = m.meta?.imported; // A conversation from another app is one thread, and reads as a plain chat in its room.
+  const replyQuote = !inThread && m.reply_to && !imported
     ? btn(
         'reply-quote',
         `data-open-thread="${m.reply_to}"`,
         `<span>↳ #${m.reply_to}${m.reply_preview ? ` @${escHtml(m.reply_preview.sender)}` : ''}</span>` +
-        (m.reply_preview?.preview ? `<span class="reply-quote-text">${escHtml(m.reply_preview.preview)}</span>` : ''),
+        (m.reply_preview?.preview ? `<span class="reply-quote-text">${escHtml(previewText(m.reply_preview.preview))}</span>` : ''),
       )
     : '';
   const filesHtml = !isBlindSealedReply && (m.files || []).length
@@ -1264,7 +1277,7 @@ export function renderMessageHtml(
     screenshotHtml = count > 1 ? `<div class="screenshot-gallery">${btns}</div>` : btns;
   }
 
-  const proposalHtml = !isBlindSealedReply && m.kind === 'proposal' && !m.deleted_at ? renderProposalCard(m, !isTeammateView(state)) : '';
+  const proposalHtml = !isBlindSealedReply && m.kind === 'proposal' && !m.deleted_at ? renderProposalCard(m, !isTeammateView(state), state.publicConfig?.defaultHuman || 'human') : '';
   const visualHtml = !isBlindSealedReply && !m.deleted_at && (m.meta?.has_visual || m.meta?.visual_html) ? renderVisualReplyCard(m) : '';
   const ackHtml = m.ack_required && !m.deleted_at ? renderAckReceiptBar(m, currentActor) : '';
   const reactionsHtml = Object.entries(m.reactions || {})
@@ -1275,12 +1288,13 @@ export function renderMessageHtml(
     ))
     .join('');
 
-  const threadPill = !inThread && (card || compareAgents.length >= 2 || m.reply_count > 0)
+  const replyCount = (m.reply_count || 0) - (Number(imported?.replies) || 0);
+  const threadPill = !inThread && ((card && m.kind !== 'proposal') || compareAgents.length >= 2 || replyCount > 0)
     ? `<button type="button" class="thread-pill" data-open-thread="${m.seq}">${
         blindRound
           ? blindRound.status === 'sealed' ? 'Open thread' : `Compare replies (${Math.max(m.reply_count || 0, blindSubmitted)}/${blindRound.targets.length})`
           : compareAgents.length >= 2 ? `Compare replies (${m.reply_count || 0}/${compareAgents.length})`
-          : m.reply_count ? plural(m.reply_count, 'reply', 'replies') : 'Open thread'
+          : replyCount > 0 ? plural(replyCount, 'reply', 'replies') : 'Open thread'
       }</button>`
     : '';
   const quickAckBtn = card && m.kind !== 'proposal' && !m.ack_required && !m.reactions?.ack?.length
@@ -1288,8 +1302,12 @@ export function renderMessageHtml(
     : '';
   const footerHtml = reactionsHtml || threadPill ? `<div class="msg-footer">${threadPill}${quickAckBtn}${reactionsHtml}</div>` : '';
 
-  const hasMeta = !isBlindSealedReply && hasRunMetaData(m.meta);
-  const canRecover = hasMeta && m.meta.managed && !m.deleted_at && ['error', 'interrupted'].includes(m.meta.status) && state.publicConfig?.currentActor?.role !== 'teammate';
+  const atLimit = Boolean(m.meta?.limit) && !isBlindSealedReply && !m.deleted_at;
+  const limitHtml = atLimit
+    ? `<div class="limit-wait" data-limit-notice="${Number(m.seq)}" data-limit-agent="${escHtml(m.sender)}">${renderLimitWait(m.seq, state.managed?.[m.sender]?.state?.plan_limits)}</div>`
+    : '';
+  const hasMeta = !isBlindSealedReply && hasRunMetaData(m.meta) && !(atLimit && !m.meta.tools?.length);
+  const canRecover = hasMeta && !atLimit && m.meta.managed && !m.deleted_at && ['error', 'interrupted'].includes(m.meta.status) && state.publicConfig?.currentActor?.role !== 'teammate';
   const runMetaHtml = hasMeta
     ? renderRunMeta(m.meta, { uiMode: state.uiMode || 'full', seq: m.seq }) +
       (canRecover && m.meta.error_kind === 'auth' && state.onboarding?.aiSetup?.some((ai) => ai.signIn && String(m.body).includes(`\n${ai.command}\n`)) ? btn('btn-secondary btn-xs', 'data-open-ai-apps="1"', `${iconSvg('key')}Sign in`) : '') +
@@ -1337,7 +1355,7 @@ export function renderMessageHtml(
   const ackActBtn = (inThread || !quickAckBtn) && m.kind !== 'proposal' && !m.ack_required && m.sender !== currentActor && !m.reactions?.ack?.includes(currentActor)
     ? actBtn(`data-react-seq="${m.seq}" data-reaction="ack"`, 'Acknowledge this message', 'Ack') : '';
   const moreBtn = actBtn(`data-msg-menu="${m.seq}" aria-label="More actions for message #${m.seq}" aria-haspopup="menu"`, 'More actions', iconSvg('more'));
-  const subjectHtml = m.subject ? `<div class="msg-subject">${escHtml(m.subject)}</div>` : '';
+  const subjectHtml = m.subject ? `<div class="msg-subject">${escHtml(previewText(m.subject))}</div>` : '';
   const handoffHtml = !isBlindSealedReply && m.meta?.handoff ? renderHandoffCard(m.meta.handoff) : '';
   const mergedFromCh = !isBlindSealedReply && m.meta?.merged_from_channel ? String(m.meta.merged_from_channel) : '';
   const mergedFromLabel = mergedFromCh ? String(m.meta?.merged_from_label || mergedFromCh) : '';
@@ -1357,7 +1375,7 @@ export function renderMessageHtml(
           ${readAloudBtn}${ackActBtn}${copyMsgBtn}${moreBtn}
         </div>
       </div>
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${limitHtml}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}
       ${reactionsHtml ? `<div class="msg-footer">${reactionsHtml}</div>` : ''}
     </article>`;
   }
@@ -1397,7 +1415,7 @@ export function renderMessageHtml(
     <div class="msg-avatar-col">${grouped ? '<span class="agent-swatch-bar" aria-hidden="true"></span>' : avatar(author, null, 'message', state.publicConfig.defaultHuman)}</div>
     <div class="msg-content">
       ${replyQuote}${msgHeadHtml}
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${limitHtml}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
     </div>
     <div class="msg-actions" role="toolbar" aria-label="Message actions">${feedActions}</div>
   </article>`;
@@ -1440,45 +1458,30 @@ export function renderMessageMenu(m, state = {}, { inThread = false } = {}) {
   return [work, keep, remove].filter(Boolean).join(MENU_SEP);
 }
 
-const PROPOSAL_STATUS_LABELS = {
-  pending: 'Pending approval',
-  approved: 'Approved',
-  changes_requested: 'Changes requested',
-  rejected: 'Rejected',
-};
+const DECIDED = { approved: 'Approved', changes_requested: 'Changes requested', rejected: 'Rejected' };
+/** A paper is approved with a red seal, pressed on once. */
+const SEAL = '<svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="m7.2 12.4 3.2 3.2 6.4-6.8"/></svg>';
 
-function renderProposalCard(m, owner) {
+function renderProposalCard(m, owner, human, nowMs = Date.now()) {
   const raw = String(m.proposal_status || m.meta?.proposal?.status || 'pending').toLowerCase();
-  const status = PROPOSAL_STATUS_LABELS[raw] ? raw : 'pending';
   const kind = String(m.meta?.proposal?.kind || '').trim();
-  const decidedBy = String(m.proposal_decided_by || m.meta?.proposal?.decided_by || '').trim();
-  const decisionNote = String(m.proposal_decision_note || m.meta?.proposal?.decision_note || '').trim();
-  const decidedAt = m.proposal_decided_at || m.meta?.proposal?.decided_at || '';
   const seq = Number(m.seq);
+  const card = (cls, html) => `<div class="proposal-card ${cls}" data-proposal-seq="${seq}" role="group" aria-label="Your decision">${html}</div>`;
+  const button = (cls, decision, label) => `<button type="button" class="${cls} btn-xs" data-decide-seq="${seq}" data-decision="${decision}">${label}</button>`;
+  const kindHtml = kind ? `<span class="proposal-kind">${escHtml(kind)}</span>` : '';
 
-  const bodyHtml = status === 'pending' && !owner
-    ? '<p class="approval-hint">Only the owner can decide this.</p>'
-    : status === 'pending'
-    ? `<div class="proposal-decide-row">
-        <input type="text" class="field-input compact proposal-note-input" data-decide-note-seq="${seq}" placeholder="Optional decision note or requested changes…" maxlength="500" aria-label="Decision note for proposal #${seq}" />
-        <div class="proposal-actions">
-          <button type="button" class="btn-primary btn-xs proposal-btn-approve" data-decide-seq="${seq}" data-decision="approved">Approve</button>
-          <button type="button" class="btn-secondary btn-xs proposal-btn-changes" data-decide-seq="${seq}" data-decision="changes_requested">Request changes</button>
-          <button type="button" class="btn-ghost-danger btn-xs proposal-btn-reject" data-decide-seq="${seq}" data-decision="rejected">Reject</button>
-        </div>
-      </div>`
-    : `<div class="proposal-decision-meta">
-        ${decidedBy ? `<span class="mono-meta">Decided by @${escHtml(decidedBy)}${decidedAt ? ` · ${escHtml(formatRelativeTime(decidedAt))}` : ''}</span>` : ''}
-        ${decisionNote ? `<div class="proposal-decision-note">${escHtml(decisionNote)}</div>` : ''}
-      </div>`;
-
-  return `<div class="proposal-card proposal-status-${escHtml(status)}" data-proposal-seq="${seq}" role="region" aria-label="Proposal approval gate">
-    <div class="proposal-card-head">
-      <span class="proposal-title">Proposal${kind ? ` · ${escHtml(kind)}` : ''}</span>
-      <span class="proposal-status-label proposal-status-${escHtml(status)}"><span class="status-dot" aria-hidden="true"></span>${escHtml(PROPOSAL_STATUS_LABELS[status])}</span>
-    </div>
-    ${bodyHtml}
-  </div>`;
+  if (!DECIDED[raw]) {
+    return card('is-pending', owner
+      ? `${kindHtml}${button('btn-primary', 'approved', 'Approve')}${button('btn-secondary', 'changes_requested', 'Request changes')}${button('btn-ghost-danger', 'rejected', 'Reject')}
+        <input type="text" class="field-input compact proposal-note-input" data-decide-note-seq="${seq}" placeholder="Add a note" maxlength="500" aria-label="A note with your decision" />`
+      : `${kindHtml}<span>Only the owner can decide this.</span>`);
+  }
+  const by = String(m.proposal_decided_by || m.meta?.proposal?.decided_by || '').trim();
+  const note = String(m.proposal_decision_note || m.meta?.proposal?.decision_note || '').trim();
+  const at = m.proposal_decided_at || m.meta?.proposal?.decided_at || '';
+  const justNow = Math.abs(nowMs - Date.parse(at)) < 4000;
+  return card(`is-${raw}${justNow ? ' is-fresh' : ''}`,
+    `${raw === 'approved' ? SEAL : ''}${kindHtml}<strong>${DECIDED[raw]}</strong>${by ? `<span class="proposal-by">by ${owner && by === human ? 'you' : `@${escHtml(by)}`}${at ? ` · ${escHtml(formatRelativeTime(at))}` : ''}</span>` : ''}${note ? `<p class="proposal-note">${escHtml(note)}</p>` : ''}`);
 }
 
 // A reply or an explicit MCP acknowledgement can be recorded without a reaction.
@@ -2189,7 +2192,7 @@ export function renderPlaybookCards({ mode = 'full' } = {}) {
 }
 
 /** An empty room: the painting, the line it stands for, and the AIs you can call by name. */
-export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple', agents = [], human = 'human' } = {}) {
+export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple', agents = [], human = 'human', pastApps = [] } = {}) {
   const isSimple = uiMode !== 'full';
   const callable = agents.filter((a) => a?.id && a.id !== human && a.id !== 'system' && !isTeammateAgent(a));
   const rank = (a) => (String(a.status || '').toLowerCase() === 'offline' ? 1 : 0);
@@ -2205,6 +2208,7 @@ export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false
     <p class="mission-sub">${chips ? 'Pick who you want, or type @ and a name.' : 'Connect an AI you already use, then call it by name.'}</p>
     ${chips ? `<div class="call-chips">${chips}</div>` : `<div class="call-chips">${btn('btn-primary', 'data-mission-action="connect" data-owner-only="1"', 'Connect your AIs')}</div>`}
     <div class="mission-links">
+      ${pastApps?.length ? link('past', `Continue something you started in ${escHtml(pastApps.join(' or '))}`, ' data-owner-only="1"') : ''}
       ${chips ? link('connect', 'Connect another AI', ' data-owner-only="1"') : ''}
       ${runnersEnabled && !isSimple ? link('agents', 'Add a built-in AI', ' data-owner-only="1"') : ''}
       ${link('playbooks', playbooksOpen ? 'Hide ideas' : 'Ideas to start with', ` aria-expanded="${playbooksOpen ? 'true' : 'false'}"`)}
@@ -2298,12 +2302,12 @@ export function renderLedgerHandoffsList(messages = [], state = {}) {
       ? pill(String(m.proposal_status).replace(/_/g, ' '), `proposal-pill proposal-pill-${escHtml(m.proposal_status)}`)
       : m.reactions?.done?.length ? '<span class="tag-pill st-done">done</span>'
       : pill(m.kind || 'handoff', `tag-kind-${escHtml(m.kind || 'handoff')}`);
-    const bodyPreview = String(m.body || '').replace(/\s+/g, ' ').trim();
+    const bodyPreview = previewText(m.body);
     const ec = escHtml(m.channel || '');
     return entryRow({
       cls: agentHueClass(m.sender),
       attrs: ` data-handoff-seq="${seq}"`,
-      headLeft: `<button type="button" class="tag-pill clickable" data-jump-seq="${seq}" data-jump-ch="${ec}">#${seq}</button><span class="entry-title">${escHtml(m.subject || bodyPreview.slice(0, 88) || 'Handoff')}</span>`,
+      headLeft: `<button type="button" class="tag-pill clickable" data-jump-seq="${seq}" data-jump-ch="${ec}">#${seq}</button><span class="entry-title">${escHtml(previewText(m.subject) || bodyPreview.slice(0, 88) || 'Handoff')}</span>`,
       headRight: `${pill(`#${chLabel}`)}${statusBadge}`,
       body: bodyPreview ? `<div class="entry-detail-line">${escHtml(bodyPreview.slice(0, 260))}${bodyPreview.length > 260 ? '…' : ''}</div>` : '',
       footLeft: `<span>@${escHtml(m.sender)}${escHtml(targetStr)}</span><span>${escHtml(formatRelativeTime(m.created_at))}</span>`,
@@ -2353,11 +2357,15 @@ export function renderUnifiedDiffLines(diffText, maxLines = 360) {
   const raw = String(diffText || '');
   if (!raw.trim()) return '<p class="mono-meta wt-diff-empty">No changes compared with its base branch.</p>';
   const allLines = raw.split('\n');
-  const rows = allLines.slice(0, maxLines).map((line) => {
-    const cls = line.startsWith('diff --git ') || line.startsWith('--- ') || line.startsWith('+++ ') || line.startsWith('index ') ? 'meta'
-      : line.startsWith('@@') ? 'hunk' : line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : 'ctx';
-    return `<div class="diff-line ${cls}"><span class="diff-code">${escHtml(line || ' ')}</span></div>`;
-  }).join('');
+  let file = '';
+  const parsed = allLines.slice(0, maxLines).map((text) => {
+    const cls = text.startsWith('diff --git ') || text.startsWith('--- ') || text.startsWith('+++ ') || text.startsWith('index ') ? 'meta'
+      : text.startsWith('@@') ? 'hunk' : text.startsWith('+') ? 'add' : text.startsWith('-') ? 'del' : 'ctx';
+    if (cls === 'meta' && /^(?:---|\+\+\+) [ab]\//.test(text)) file = text.slice(6).trim();
+    return { cls, text, file, line: text[0] === ' ' };
+  });
+  const colours = highlightDiff(parsed);
+  const rows = parsed.map(({ cls, text }, i) => `<div class="diff-line ${cls}"><span class="diff-code">${colours[i] ?? escHtml(text || ' ')}</span></div>`).join('');
   return `<div class="kitchen-diff-code wt-diff-code" role="region" aria-label="Worktree unified diff">${rows}</div>` +
     (allLines.length > maxLines ? `<div class="wt-diff-trunc mono-meta">Showing the first ${maxLines} of ${allLines.length} lines.</div>` : '');
 }
@@ -3069,7 +3077,7 @@ export function summarizeNeedsYou(data) {
 export function mentionsOnlyInbox({ unread_mentions = [], pending_acks = [] }, workspaceOf) {
   const row = ({ seq, channel, sender, subject, body, created_at }) => ({
     seq, channel, workspace_id: workspaceOf(channel), sender, created_at,
-    preview: String(subject || body).replace(/\s+/g, ' ').trim().slice(0, 160),
+    preview: previewText(subject || body, 160),
   });
   const mentions = unread_mentions.filter((m) => !pending_acks.some((ack) => ack.seq === m.seq));
   return {
@@ -3085,7 +3093,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
   const messageItem = (m, title, label) => nyItem('ny-message-item', `data-ny-seq="${Number(m.seq)}"`, {
     title,
     meta: metaOf(m.channel, m.created_at),
-    body: nyText(m.preview),
+    body: nyText(previewText(m.preview)),
     actions: act('btn-secondary', `data-ny-open-message="${Number(m.seq)}" data-channel="${escHtml(String(m.channel || ''))}" data-workspace="${escHtml(String(m.workspace_id || ''))}"`, label),
   });
 

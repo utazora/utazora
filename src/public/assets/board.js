@@ -1,6 +1,6 @@
 // Board: agents, approvals, scopes, handoffs, usage and background jobs on one page.
 import { iconSvg } from './icons.js';
-import { escHtml } from './markdown.js';
+import { escHtml, previewText } from './markdown.js';
 import {
   agentBadges, agentHueClass, avatar, formatRelativeTime, formatTime,
   messageAcknowledgements, plural, presence, renderHandoffCard, statusBadge,
@@ -71,8 +71,8 @@ export function buildBoardModel({
   const openHandoffs = handoffs.filter((m) => !completedBy(m)).slice(-12).reverse();
   const recentDone = [
     ...claims.filter((c) => c.status === 'done').slice(0, 6).map((c) => ({ kind: 'claim', time: c.updated_at, title: c.target, owner: c.owner, project: c.project || c.contest || 'general', data: c })),
-    ...handoffs.filter(completedBy).slice(-6).map((m) => ({ kind: 'handoff', time: m.created_at, title: m.subject || m.body || 'Handoff', owner: completedBy(m), channel: m.channel, seq: m.seq, data: m })),
-    ...messages.filter((m) => !m.deleted_at && m.kind === 'decision').slice(-6).map((m) => ({ kind: 'decision', time: m.created_at, title: m.subject || m.body.slice(0, 90), owner: m.sender, channel: m.channel, seq: m.seq, data: m })),
+    ...handoffs.filter(completedBy).slice(-6).map((m) => ({ kind: 'handoff', time: m.created_at, title: previewText(m.subject || m.body) || 'Handoff', owner: completedBy(m), channel: m.channel, seq: m.seq, data: m })),
+    ...messages.filter((m) => !m.deleted_at && m.kind === 'decision').slice(-6).map((m) => ({ kind: 'decision', time: m.created_at, title: previewText(m.subject || m.body, 90), owner: m.sender, channel: m.channel, seq: m.seq, data: m })),
     ...findings.slice(0, 6).map((f) => ({ kind: 'ledger', time: f.updated_at || f.created_at, title: f.title, owner: f.owner || 'team', severity: f.severity, status: f.status, data: f })),
   ].sort((a, b) => String(b.time || '').localeCompare(String(a.time || ''))).slice(0, 12);
 
@@ -295,7 +295,7 @@ export function renderBoardView(model, {
     ...model.humanMentions.map((m) => boardCard({
       cls: agentHueClass(m.sender),
       head: `<span class="tag-pill">@${escHtml(m.sender)}</span><span class="mono-meta">#${escHtml(channelLabel(m.channel))} · #${Number(m.seq)}</span>`,
-      title: escHtml((m.subject || m.body || '').slice(0, 120)),
+      title: escHtml(previewText(m.subject || m.body, 120)),
       footLeft: `<span class="mono-meta">${escHtml(formatRelativeTime(m.created_at))}</span>`,
       footRight: `<div class="board-card-btns">${btn('btn-secondary btn-xs', `data-board-ack="${Number(m.seq)}" aria-label="Acknowledge message #${Number(m.seq)}"`, 'Ack')}${jumpBtn(m.seq, m.channel, 'Open')}</div>`,
     })),
@@ -325,7 +325,7 @@ export function renderBoardView(model, {
       cls: `board-card-handoff ${agentHueClass(m.sender)}`,
       head: `<span class="mono-meta">${escHtml(route)} · #${escHtml(channelLabel(m.channel))}</span>`,
       extra: m.meta?.handoff ? renderHandoffCard(m.meta.handoff) : '',
-      title: escHtml((m.subject || m.body || '').slice(0, 120)),
+      title: escHtml(previewText(m.subject || m.body, 120)),
       sub: names ? `<span class="mono-meta board-ack-names">Acknowledged by ${escHtml(names)}</span>` : '',
       footLeft: `<span class="mono-meta">#${seq} · ${escHtml(formatRelativeTime(m.created_at))}</span>`,
       footRight: `<div class="board-card-btns">${
@@ -355,7 +355,7 @@ export function renderBoardView(model, {
     ['Recently Completed', doneItems, 'Nothing finished yet.'],
   ];
   const pinnedHtml = model.pinnedMessages.map((m) =>
-    jumpBtn(m.seq, m.channel, `${iconSvg('pin')} <strong>#${Number(m.seq)}</strong> <span>${escHtml((m.subject || m.body || '').slice(0, 72))}</span>`, 'board-pin-chip'),
+    jumpBtn(m.seq, m.channel, `${iconSvg('pin')} <strong>#${Number(m.seq)}</strong> <span>${escHtml(previewText(m.subject || m.body, 72))}</span>`, 'board-pin-chip'),
   ).join('');
 
   const pauseToggleBtn = !runnersEnabled ? ''

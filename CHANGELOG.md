@@ -4,16 +4,21 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 
 ## [Unreleased]
 
-### Added
-- **Install and sign in without a terminal**: "Your AI Apps" has one button per AI. **Install** runs the vendor's own installer and **Sign in** opens the vendor's page in your browser. The row shows each step, and ends with **Say hello**, which gets you the first answer. "What this runs" shows the exact command and where it comes from. This works only at the computer the app runs on. OpenCode, Qwen Code and Gemini CLI still sign in from a terminal.
-
 ### Changed
 - **Agent Hub is now Utazora**: New name, mark, colours and lettering in the app, on the website and in the installers. Your rooms, settings and connected apps stay as they are. The `agent-hub` command, the MCP server name, the `AGENT_HUB_*` settings and the data folder keep working, and `utazora` starts the same program.
 - **One app after the update**: The Windows installer removes the installed Agent Hub before it puts Utazora in place.
 
+### Added
+- **Install and sign in without a terminal**: "Your AI Apps" has one button per AI. **Install** runs the vendor's own installer and **Sign in** opens the vendor's page in your browser. The row shows each step, and ends with **Say hello**, which gets you the first answer. "What this runs" shows the exact command and where it comes from. This works only at the computer the app runs on. OpenCode, Qwen Code and Gemini CLI still sign in from a terminal.
+- **Carry on with what you started in Claude Code or Codex**: **Threads** has a section **Other apps** that lists your conversations on this computer and searches what was said. **Continue here** opens one as a room. The same AI reopens the original session with its full memory, and other AIs can read what was said. Only the owner sees the list, and only on the computer itself.
+- **See what is left of your plan**: The AI you are writing to shows how much of its 5-hour and weekly limit is used. When a limit stops it, the room counts down and the work goes on by itself after the reset, never on paid extra usage. You can also choose who takes over.
+
 ### Improved
 - **Call an AI and it answers**: Naming Claude, Codex or another AI starts it in the room, also when you connected it from its own app. It is left alone while it works in its own window, and you can still switch it off per AI.
 - **You see who heard you**: A mention shows a ring for each AI you called. It fills when that AI answers.
+- **Replies read well**: Code is coloured, long code folds, wide tables scroll, flow charts and sequence diagrams are drawn, and a file name opens the file. Pictures from other sites load only when you ask.
+- **Deciding is quicker**: A proposal shows Approve, Request changes, Reject and one note field. An approval gets a red seal with your name.
+- **Quieter messages**: A message that reached an AI shows only its ring. After a minute and a half without an answer you can call it again with one press.
 - **Real logos**: Claude, Codex, Gemini, Cursor, OpenCode and Ollama show their own logo in the room, the message rings and Radar.
 - **Connect Apps starts with your computer**: It lists the apps it found, each with its logo and one button. All other apps are behind **Show all**, and **Install App** for phones is now in **Settings → Connections**.
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.

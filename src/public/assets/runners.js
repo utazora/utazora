@@ -511,9 +511,9 @@ export function attachRunnerSSE(es) {
       invalidateContexts(payload.agent || prevRun?.agent);
       for (const store of [rs.live, rs.openSteps, rs.openThinking, rs.openOutput]) store.delete(run_id);
       for (const [id, a] of rs.approvals) if (a.run_id === run_id) rs.approvals.delete(id);
-      // The message in the room already says how to sign in.
-      const saysSignIn = payload?.error_kind === 'auth' && payload.message_seq;
-      if (payload?.status === 'error' && !payload.fallback_retrying && !saysSignIn) {
+      // The message in the room already says how to sign in, or what happens after a limit.
+      const saidInRoom = payload?.limit || (payload?.error_kind === 'auth' && payload.message_seq);
+      if (payload?.status === 'error' && !payload.fallback_retrying && !saidInRoom) {
         const [agent, channel] = [payload.agent || prevRun?.agent || '', payload.channel || prevRun?.channel || ''];
         clearFailedFor(agent, channel);
         rs.failedRuns.set(run_id, {
@@ -1373,8 +1373,26 @@ function applyProviderToForm(pid, cfg = {}) {
   if (isByo) applyPreset(cfg.preset ?? rs.preset ?? 'deepseek', cfg);
   syncByoCapBadge();
   if (pid === 'antigravity') setVal('acAgyAccount', cfg.agyAccount || '');
+  show('acAccountFolderWrap', Boolean(p.accountFolderEnv));
+  setVal('acAccountFolder', cfg.env?.[p.accountFolderEnv] || '');
+  renderTakeOver(pid, cfg);
   renderTermsBox(pid);
   updateYoloVisibility(cfg.approvalMode);
+}
+
+/** Whether an agent uses a plan of the same vendor as `cfg`. At a limit it cannot take over: the plan is the same, or the vendor's terms forbid using a second account for that. */
+export const onSameVendorPlan = ({ config: c, state }, cfg) => Boolean(state?.plan_limits && c.provider === cfg?.provider && (c.provider !== 'acp' || c.preset === cfg.preset));
+
+/** Who goes on when this agent's plan is used up. */
+function renderTakeOver(pid, cfg) {
+  const chosen = cfg.fallbackAgents?.[0] || '';
+  const others = rs.agents.filter((a) => a.config.id !== cfg.id && (a.config.id === chosen || !onSameVendorPlan(a, { ...cfg, provider: pid })));
+  show('acTakeOverWrap', Boolean(others.length));
+  $('acTakeOver').replaceChildren(
+    new Option(provider(pid)?.accountFolderEnv && !cfg.apiKeyEnv ? 'Wait, then continue by itself' : 'Stop and tell me', ''),
+    ...others.map(({ config: c }) => new Option(`Hand over to @${c.id}`, c.id)),
+  );
+  setVal('acTakeOver', others.some(({ config: c }) => c.id === chosen) ? chosen : '');
 }
 
 function updateYoloVisibility(prevMode) {
@@ -1413,7 +1431,7 @@ function fillForm(cfg, quickProvider = null) {
   if ($('acPromptDrawer')) $('acPromptDrawer').open = Boolean(cfg?.systemPrompt?.trim());
   applyProviderToForm(pid, cfg || {});
   $('acAdvanced').open = Boolean(
-    pid === 'omp' || (cfg && (cfg.trigger !== 'mention' || cfg.hubTools === false || (cfg.role && cfg.role !== provider(cfg.provider)?.defaultRole) || ADV_KEYS.some((k) => (Array.isArray(cfg[k]) ? cfg[k].length : cfg[k])))),
+    pid === 'omp' || (cfg && (cfg.trigger !== 'mention' || cfg.hubTools === false || (cfg.role && cfg.role !== provider(cfg.provider)?.defaultRole) || cfg.env?.[provider(cfg.provider)?.accountFolderEnv] || ADV_KEYS.some((k) => (Array.isArray(cfg[k]) ? cfg[k].length : cfg[k])))),
   );
   $('acSaveBtn').textContent = cfg ? 'Save changes' : 'Create agent';
   setVis([['acDeleteBtn', Boolean(cfg)], ['acResetBtn', Boolean(cfg)], ['acMemorySection', Boolean(cfg)]]);
@@ -1439,6 +1457,11 @@ function readForm() {
   if (isByo) Object.assign(body, byoKeyFields(), { preset: rs.preset || '', fallbackModels: splitList(val('acFallbackModels')) });
   else if (rs.agents.some((a) => a.config.id === rs.editingId && a.config.provider !== pid)) body.apiKeyRef = '';
   if (pid === 'antigravity') body.agyAccount = val('acAgyAccount');
+  if (provider(pid)?.accountFolderEnv) body.accountFolder = trimVal('acAccountFolder');
+  if (!$('acTakeOverWrap').classList.contains('hidden')) {
+    const [next, before] = [val('acTakeOver'), rs.agents.find((a) => a.config.id === rs.editingId)?.config.fallbackAgents || []];
+    if (next !== (before[0] || '')) body.fallbackAgents = next ? [next] : [];
+  }
   if (pid === 'claude') body.autocompact = val('acAutocompact') ? Number(val('acAutocompact')) : null;
   if (pid === 'acp') { const parts = splitList(val('acCommand'), /\s+/); if (parts.length) body.command = parts; }
   if (!$('acTransportWrap').classList.contains('hidden')) body.transport = val('acTransport');

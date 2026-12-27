@@ -8,13 +8,21 @@
 //   SLOW                  -> streams delta and waits 700 ms (or cancels on turn/interrupt)
 //   NEED_APPROVAL: <cmd>  -> sends item/commandExecution/requestApproval
 //   EDIT_FILE: <path>     -> sends item/fileChange/requestApproval + turn/diff/updated
+// FAKE_LOST_SESSION=<id> makes `thread/resume` fail for that thread.
 // While the file FAKE_SIGNED_OUT_FILE names `codex`, it behaves as Codex 0.177.4 does after its login
 // was revoked: `login status` still says it is logged in, `account/read` and every turn say it is not.
+// FAKE_LIMITS_FILE is JSON, read again each time: { codex: { <CODEX_HOME folder or 'default'>: { read: the answer to
+//   account/rateLimits/read, updated: the params of account/rateLimits/updated, refuse: true (the turn ends at the limit) } } }
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline';
 
 const argv = process.argv.slice(2);
+const account = process.env.CODEX_HOME ? path.basename(process.env.CODEX_HOME) : 'default';
+const limits = () => {
+  try { return JSON.parse(fs.readFileSync(process.env.FAKE_LIMITS_FILE, 'utf8')).codex?.[account] || {}; } catch { return {}; }
+};
 const signedOut = () => {
   try { return fs.readFileSync(process.env.FAKE_SIGNED_OUT_FILE, 'utf8').includes('codex'); } catch { return false; }
 };
@@ -79,6 +87,12 @@ if (argv[0] === 'app-server') {
       return;
     }
 
+    if (msg.method === 'account/rateLimits/read') {
+      const { read } = limits();
+      out(read ? { id: msg.id, result: read } : { id: msg.id, error: { code: -32600, message: 'usage is unavailable for this account' } });
+      return;
+    }
+
     if (msg.method === 'thread/start') {
       threadId = crypto.randomUUID();
       resumed = false;
@@ -97,6 +111,11 @@ if (argv[0] === 'app-server') {
           thread: { id: threadId, cliVersion: '0.172.0', createdAt: Math.floor(Date.now() / 1000), cwd: process.cwd(), ephemeral: false, modelProvider: 'openai' },
         },
       });
+      return;
+    }
+
+    if (msg.method === 'thread/resume' && process.env.FAKE_LOST_SESSION === msg.params?.threadId) {
+      out({ id: msg.id, error: { code: -32600, message: `no rollout found for thread id ${msg.params.threadId}` } });
       return;
     }
 
@@ -134,6 +153,7 @@ if (argv[0] === 'app-server') {
       const startedAt = Date.now();
       const inputText = (msg.params?.input || []).map((x) => x.text || '').join('\n');
       const turnNum = turnCounter;
+      if (process.env.FAKE_CODEX_PROMPTS_FILE) fs.appendFileSync(process.env.FAKE_CODEX_PROMPTS_FILE, `${JSON.stringify({ text: inputText, threadId, resumed, cwd: msg.params?.cwd })}\n`);
       const effectiveResumed = resumed || turnNum > 1;
       const effectiveInstructions = turnNum === 1 ? hasInstructions : false;
       out({ id: msg.id, result: { turn: { id: turnId, items: [], status: 'inProgress' } } });
@@ -141,6 +161,13 @@ if (argv[0] === 'app-server') {
       if (signedOut()) {
         const message = 'Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.';
         out({ method: 'turn/completed', params: { threadId, turn: { id: turnId, items: [], status: 'failed', error: { message, codexErrorInfo: 'unauthorized' } } } });
+        return;
+      }
+
+      const { updated, refuse } = limits();
+      if (updated) out({ method: 'account/rateLimits/updated', params: updated });
+      if (refuse) {
+        out({ method: 'turn/completed', params: { threadId, turn: { id: turnId, items: [], status: 'failed', error: { message: "You've hit your usage limit. Try again later.", codexErrorInfo: 'usageLimitExceeded', additionalDetails: null } } } });
         return;
       }
 

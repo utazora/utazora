@@ -101,6 +101,7 @@ import {
   renderToolsSettingsTab,
   renderWebhooksSettingsTab,
 } from './settings.js';
+import { renderLimitWait, renderPlanLines, renderPlanTable } from './plan-limits.js';
 import { isOwnerCommand, matchSlashCommands, parseSlashCommand } from './slash.js';
 import { isSoundEnabled, playCue, setSoundEnabled } from './sound.js';
 import {
@@ -199,6 +200,7 @@ import {
   interruptManagedAgent,
   jumpToApprovalById,
   managedAgentStates,
+  onSameVendorPlan,
   openAgentsModal,
   patchManagedAgent,
   removeQueuedTurn,
@@ -215,6 +217,7 @@ import {
 } from './runners.js';
 import { initWorkflows, openWorkflowsDialog } from './workflows.js';
 import { blindDraftPlan, renderNotifyBar, resolveRecipients } from './recipients.js';
+import { replyHandlers } from './reply-actions.js';
 import { HELLO, starterDraft, starterParticipants } from './starters.js';
 import {
   SEEN_MENTIONS_STORAGE_KEY,
@@ -255,6 +258,7 @@ import {
   saveSplitMode,
   saveWorkspaceMode,
   toggleMutedChannel,
+  starAsk,
 } from './ux.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1928,6 +1932,15 @@ function selectChannel(nextChannel, { resetPinned = true } = {}) {
   return messages;
 }
 
+/** The room made from (or already holding) a conversation of another app. It can be in another session. */
+async function openContinuedRoom(channel) {
+  state.pastApps = [];
+  await refreshChannels();
+  if (channel.workspace_id !== state.workspaceId) await selectWorkspace(channel.workspace_id);
+  await selectChannel(channel.name);
+  $('msgInput').focus();
+}
+
 /** A teammate can lose a room while it is open. */
 function leaveClosedRooms() {
   const closed = (name) => Boolean(name) && name !== 'all' && !state.channels.some((c) => c.name === name);
@@ -2180,7 +2193,7 @@ function renderUsageTelemetry() {
   setText('aboutValSpend', compact);
   syncSpendPill();
   setHidden('agentsSpendBadge', compact === formatCompactSpend(null));
-  if ($('usageDialog')?.open) patchHtml('usageDialogBody', renderSpendBreakdown(state.usageData, state.usageWindows));
+  if ($('usageDialog')?.open) renderUsageDialog();
   resetHtmlCache('kitchenBar');
   renderKitchenBarUI();
 }
@@ -2355,13 +2368,31 @@ async function loadUsageData() {
   return null;
 }
 
+const renderUsageDialog = () => patchHtml('usageDialogBody', renderPlanTable(runnerSnapshot().agents) + renderSpendBreakdown(state.usageData, state.usageWindows));
+
+/** The countdown under a message about a used-up plan. Only its words change, so a focused button keeps the focus. */
+function paintLimitWaits() {
+  const boxes = document.querySelectorAll('[data-limit-notice]');
+  const managed = boxes.length ? managedAgentStates() : null;
+  for (const box of boxes) {
+    const fresh = document.createElement('template');
+    fresh.innerHTML = renderLimitWait(box.dataset.limitNotice, managed[box.dataset.limitAgent]?.state.plan_limits);
+    const [old, text] = [box, fresh.content].map((n) => n.querySelector('.limit-wait-text'));
+    if (old && text) old.textContent = text.textContent;
+    if (box.innerHTML === fresh.innerHTML) continue;
+    const focused = box.contains(document.activeElement);
+    box.replaceChildren(fresh.content);
+    if (focused) box.querySelector('button')?.focus({ preventScroll: true });
+  }
+}
+
 function openUsageDialog() {
   const dlg = $('usageDialog');
   if (!dlg) return;
   closeMobileDrawers();
   $('aboutDialog')?.close();
   $('needsYouDrawer')?.close();
-  patchHtml('usageDialogBody', renderSpendBreakdown(state.usageData, state.usageWindows));
+  renderUsageDialog();
   if (!dlg.open) dlg.showModal();
   loadUsageData().catch(() => {});
 }
@@ -3293,8 +3324,12 @@ function renderPlaybookStrip() {
   const show = isFirstRunRoom();
   strip.classList.toggle('hidden', !show);
   if (!show) return patchHtml(strip, '');
+  if (!state.pastApps && state.publicConfig.thisComputer) {
+    state.pastApps = [];
+    api('/api/past-sessions/apps').then(({ apps }) => { state.pastApps = apps; if (apps.length) renderPlaybookStrip(); }).catch(() => {});
+  }
   const missionHtml = renderMissionCard({ runnersEnabled: Boolean(state.publicConfig.runnersEnabled), playbooksOpen: state.missionPlaybooksOpen, uiMode: state.uiMode,
-    agents: [...(state.agents || [])], human: state.publicConfig.defaultHuman || 'human',
+    agents: [...(state.agents || [])], human: state.publicConfig.defaultHuman || 'human', pastApps: state.pastApps,
   });
   const playbooksHtml = state.missionPlaybooksOpen
     ? `<div id="missionPlaybooksWrap" class="mission-playbooks-wrap"><div class="playbook-strip-head"><h3>Ideas to start with</h3></div>${renderPlaybookCards({ mode: state.uiMode })}</div>`
@@ -4066,7 +4101,7 @@ async function decideProposal(seq, decision, note = '', cardEl = null) {
       if (state.threadSeq && (state.threadSeq === numSeq || state.threadData?.replies?.some((r) => r.seq === numSeq))) openThread(state.threadSeq, { refresh: true });
     }
     playCue('done');
-    showToast(`Proposal #${numSeq} ${String(decision).replace(/_/g, ' ')}`, 'success', 2600);
+    if (!cardEl) showToast({ approved: 'Approved', changes_requested: 'Changes requested', rejected: 'Rejected' }[decision] || 'Saved', 'success', 2600);
     loadNeedsYou();
   } catch (err) {
     showToast(err.message, 'error');
@@ -5878,10 +5913,11 @@ async function executeThreadHandoff({ to_agent, prompt = '', context_id }, scope
   return true;
 }
 
-function openHandoffDialog(scope = handoffScope()) {
+function openHandoffDialog(scope = handoffScope(), { atLimit = false } = {}) {
   if (isTeammateSession()) return;
   const { channel, reply_to } = scope;
-  const targets = eligibleManagedAgents(channel).filter(({ config }) => config.id !== scope.from_agent);
+  const from = atLimit ? managedAgentStates()[scope.from_agent] : null;
+  const targets = eligibleManagedAgents(channel).filter((a) => a.config.id !== scope.from_agent && !(from && onSameVendorPlan(a, from.config)));
   let contextId, contextText = '', revision = 0;
   const form = openTurnActionDialog({
     title: reply_to ? `Hand off thread #${reply_to}` : `Hand off #${channelLabel(channel)}`,
@@ -6751,6 +6787,7 @@ function flushSseBurstPaint() {
   if (flags.has('radar')) renderRadar();
   if (flags.has('kitchenInspector')) renderKitchenInspectorUI();
   if (flags.has('docTitle') && !flags.has('channels')) updateDocumentTitle();
+  if (flags.has('limits')) { paintLimitWaits(); updateNotifyBar(); if ($('usageDialog')?.open) renderUsageDialog(); }
   if (flags.has('wakeBarsAll')) syncVisibleMessageWakeBars();
   else if (wakeSeqs) for (const seq of wakeSeqs) syncMessageWakeBar(seq);
   if (state.splitMode === 'room' && (flags.has('wakeBarsAll') || wakeSeqs)) renderSplitPane();
@@ -6878,6 +6915,7 @@ function connectSSE() {
     if (isNew) {
       const actor = activeActor(), mentioned = messageMentionsActor(msg, actor);
       if (msg.sender !== actor) {
+        if (msg.meta?.managed && !isTeammateSession()) setHidden('starAsk', !starAsk(window.localStorage, { answered: true }));
         if (msg.kind === 'proposal') {
           playCue('proposal');
           // The inbox leaves out a proposal that is addressed only to other agents.
@@ -7610,7 +7648,7 @@ function updateNotifyBar() {
     ? `<button type="button" class="notify-count btn-secondary btn-xs" data-toggle-notify-list aria-controls="notifyList" aria-expanded="false">${result.everyone ? 'Everyone · ' : ''}${count} recipients ${iconSvg('chevronDown')}</button>`
     : '';
   const baseHtml = summary ? `${summary}<div class="notify-list" id="notifyList">${preview}</div>${blindControlHtml}${blindHint}` : preview + blindControlHtml + blindHint;
-  const html = baseHtml + quotaHtml;
+  const html = baseHtml + renderPlanLines(targetIds, managedAgentStates()) + quotaHtml;
   patchHtml(bar, html);
   state.blindNeedsAgents = missingForBlind;
   $('sendBtn').disabled = missingForBlind || $('msgInput').disabled || sendingMessage;
@@ -9979,6 +10017,8 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-wake-agent]': (b) => wakeAgentNow(b.dataset.wakeAgent, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b }),
     '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', 'Code block copied'),
     '[data-copy-msg]': (b) => copyMsg(Number(b.dataset.copyMsg)),
+    // Someone who unfolds code at the end of the chat wants to read on from there, not from the new end.
+    ...replyHandlers(() => { syncChatScroll($('viewChat'), false); syncSplitScroll($('splitPaneBody'), false); }),
     '[data-read-aloud-seq]': (b) => toggleReadAloud(Number(b.dataset.readAloudSeq)),
     '[data-copy-prompt-link-seq]': (b) => copyPromptLinkBySeq(Number(b.dataset.copyPromptLinkSeq)),
     '[data-decide-seq]': (b) => {
@@ -10008,6 +10048,11 @@ function bindEvents() {
   onClick('changesBtn', () => { closeMobileOverflowMenu(); showGitChanges(); });
   threadLibrary = createThreadLibrary({
     workspace: currentWorkspace, isOwner: () => !isTeammateSession(), roomName: channelLabel,
+    thisComputer: () => Boolean(state.publicConfig.thisComputer),
+    continued: async (channel, agent) => {
+      await openContinuedRoom(channel);
+      if (agent && !$('msgInput').value.trim()) appendParticipantMention(agent);
+    },
     currentThread: () => state.threadData?.root, handoff: openHandoffDialog,
     review: (t) => handlePickCompareWinner(null, t.root.seq, t), notify: showToast,
     open: (row) => { if (row.channel !== state.channel) selectChannel(row.channel); else switchView('chat'); openThread(row.seq); },
@@ -10088,6 +10133,8 @@ function bindEvents() {
   // Simple buttons & dialogs
   onClick('markAllReadBtn', markAllChannelsRead);
   onClick('shortcutsBtn', openShortcutsDialog);
+  setHidden('starAsk', isTeammateSession() || !starAsk(window.localStorage));
+  for (const id of ['starAskLink', 'starAskClose']) onClick(id, () => setHidden('starAsk', !starAsk(window.localStorage, { close: true })));
   onClick('versionBadge', () => openAboutDialog());
   onClick('feedbackBtn', openFeedbackDialog);
   onClick('settingsAboutBtn', () => openAboutDialog());
@@ -10248,7 +10295,16 @@ function bindEvents() {
     const recoverBtn = e.target.closest('[data-recover-thread]');
     if (recoverBtn && !isTeammateSession()) {
       const msg = findLoadedMessageBySeq(recoverBtn.dataset.recoverThread);
-      if (msg) openHandoffDialog({ channel: msg.channel, reply_to: msg.reply_to || msg.seq, from_agent: msg.sender });
+      if (msg) openHandoffDialog({ channel: msg.channel, reply_to: msg.reply_to || msg.seq, from_agent: msg.sender }, { atLimit: Boolean(msg.meta?.limit) });
+      return;
+    }
+    const limitBtn = e.target.closest('[data-limit-wait]');
+    if (limitBtn) {
+      // Not `disabled`: that would take the keyboard focus away from the button that comes in its place.
+      if (limitBtn.getAttribute('aria-busy')) return;
+      limitBtn.setAttribute('aria-busy', 'true');
+      postJson(`/api/runner/limit-waits/${encodeURIComponent(limitBtn.dataset.limitWait)}`, { action: limitBtn.dataset.limitAct })
+        .catch((err) => { limitBtn.removeAttribute('aria-busy'); showToast(err.message, 'error'); });
       return;
     }
     if (e.target.closest('[data-open-ai-apps]')) return openOnboardingWizard();
@@ -10306,6 +10362,7 @@ function bindEvents() {
         const act = b.dataset.missionAction;
         if (act === 'connect') openConnectDialog();
         else if (act === 'agents') openAgentsModal();
+        else if (act === 'past') threadLibrary.show('apps');
         else if (act === 'toggle-ui-mode') applyWorkspaceMode(state.uiMode === 'simple' ? 'full' : 'simple');
         else if (act === 'playbooks') {
           state.missionPlaybooksOpen = !state.missionPlaybooksOpen;
@@ -10533,6 +10590,8 @@ function bindEvents() {
     }),
   };
   delegate('messageList', messageRoutes);
+  const inReplies = ['[data-copy-code]', '[data-open-file]', '[data-code-more]', '[data-diagram-source]', '[data-show-image]'];
+  for (const id of ['liveRuns', 'compareReviewList']) delegate(id, Object.fromEntries(inReplies.map((sel) => [sel, messageRoutes[sel]])));
   delegate(messageMenu.el, messageRoutes);
   on('messageList', 'click', (e) => {
     if (window.innerWidth > 780 || e.target.closest('button, a, input, textarea, select, summary, pre, code')) return;
@@ -11628,6 +11687,8 @@ function bindEvents() {
     if (state.agents.length || state.view === 'radar') scheduleSseBurstPaint({ roster: state.agents.length > 0, radar: state.view === 'radar' });
     if (state.view === 'claims' && state.claimsViewMode !== 'worktrees' && state.claims.length > 0 && !state.draggingScopeKey && !$('claimsList')?.querySelector('.is-armed')) renderClaims();
     if ($('needsYouDrawer')?.open) renderNeedsYouDrawerUI();
+    paintLimitWaits();
+    updateNotifyBar(); // a plan limit may have reset
     // The server sends no event when an agent goes offline, which is what ends the work on a claimed worktree.
     if (state.needsYou?.unmerged_worktrees?.some((wt) => wt.in_progress)) loadNeedsYou();
     if (!isTeammateSession()) loadRamSnapshot({ refresh: false }).catch(() => {});
@@ -11780,7 +11841,7 @@ initRunners({
       runnersWerePaused = snap.paused;
       loadChannelMembers(); // who can answer in this room
     }
-    scheduleSseBurstPaint({ kitchenBar: true, promptQueue: true, channels: true, board: true, radar: true, kitchenInspector: true, docTitle: true, wakeBarsAll: true });
+    scheduleSseBurstPaint({ kitchenBar: true, promptQueue: true, channels: true, board: true, radar: true, kitchenInspector: true, docTitle: true, wakeBarsAll: true, limits: true });
   },
 });
 initWorkflows({

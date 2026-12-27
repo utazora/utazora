@@ -13,6 +13,10 @@ export const RIGHT_PANEL_WIDTH_STORAGE_KEY = 'ahub_right_panel_w_v1';
 export const SPLIT_MODE_STORAGE_KEY = 'ahub_split_mode_v1';
 export const DESKTOP_SHELL_SESSION_KEY = 'ahub_desktop_shell_v1';
 
+const STAR_ASK_STORAGE_KEY = 'ahub_star_ask_v1';
+const STAR_ASK_ANSWERS = 30;
+const STAR_ASK_AGE_MS = 2 * 24 * 60 * 60 * 1000;
+
 const MAX_SAVED_CHANNELS = 80;
 const MAX_DRAFT_LENGTH = 12000;
 const MAX_TRACKED_READ_CHANNELS = 160;
@@ -34,6 +38,14 @@ const writeJson = (s, key, val, empty = false) => {
   if (typeof s?.setItem !== 'function') return;
   safe(() => (empty && typeof s.removeItem === 'function' ? s.removeItem(key) : s.setItem(key, JSON.stringify(val))));
 };
+
+/** Asks for a GitHub star once, after the room has been useful for a while. Returns whether to show it now. */
+export function starAsk(storage, { answered = false, close = false, now = Date.now() } = {}) {
+  const seen = readPlainObj(storage, STAR_ASK_STORAGE_KEY) || { answers: 0, since: now };
+  if (seen.done) return false;
+  if (close || answered) writeJson(storage, STAR_ASK_STORAGE_KEY, close ? { done: true } : { ...seen, answers: Math.min(seen.answers + 1, STAR_ASK_ANSWERS) });
+  return !close && seen.answers + (answered ? 1 : 0) >= STAR_ASK_ANSWERS && now - seen.since >= STAR_ASK_AGE_MS;
+}
 const putCapped = (obj, k, v, max) => {
   delete obj[k];
   obj[k] = v;

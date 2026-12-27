@@ -41,8 +41,16 @@ const SIGN_IN = {
 
 const signInOf = ({ provider, preset }) => SIGN_IN[provider === 'acp' ? preset : provider] || null;
 
+/** An agent with its own account folder has to sign in there, or the first account would be signed in again. */
+function inAccountFolder(command, { provider, env }) {
+  const name = PROVIDERS[provider]?.accountFolderEnv;
+  const folder = name && env?.[name];
+  if (!folder || !command) return command;
+  return process.platform === 'win32' ? `$env:${name}='${folder.replaceAll("'", "''")}'; ${command}` : `${name}='${folder.replaceAll("'", `'\\''`)}' ${command}`;
+}
+
 /** The terminal command that signs this CLI in, or '' when Utazora does not know one. */
-export const signInCommand = (cli) => signInOf(cli)?.command || '';
+export const signInCommand = (cli) => inAccountFolder(signInOf(cli)?.command || '', cli);
 export const canCheckSignIn = (cli) => Boolean(signInOf(cli)?.check);
 
 /** 'signed_in', 'signed_out' or 'unknown'. Costs no usage: a CLI that cannot tell for free stays 'unknown'. */

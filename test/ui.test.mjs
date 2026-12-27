@@ -159,6 +159,7 @@ import {
   saveWorkspaceMode,
   scopeChannelKey,
   toggleMutedChannel,
+  starAsk,
 } from '../src/public/assets/ux.js';
 import { channelContext, contextReading } from '../src/public/assets/context-usage.js';
 import { renderKitchenBar, renderKitchenInspector, renderRunDiff, renderRunOutput, resolveActiveChef } from '../src/public/assets/kitchen.js';
@@ -195,7 +196,7 @@ test('Git changes keeps file boundaries, treats patches as text and labels workt
   assert.deepEqual(parts.map(part => part.file), ['file one.txt', 'second']);
   assert.match(parts[0].patch, /pretend/);
   const diff = renderUnifiedDiffLines(parts[0].patch);
-  assert.ok(diff.includes('+&lt;script&gt; &amp; &lt;SCRIPT&gt;'));
+  assert.ok(diff.includes('<span class="diff-sign">+</span>&lt;script&gt; &amp; &lt;SCRIPT&gt;'));
   assert.doesNotMatch(diff, /<script\b/i);
   assert.deepEqual(changeFiles(''), []);
   const button = checkoutButton({ id: 'demo', branch: '<test>', agent: 'codex', dirty_count: 2, ahead: 1 }, true);
@@ -2262,8 +2263,8 @@ test('Batch 5 hardening: markdown URL protection & streaming fences, recipients 
 
   // 2. Unclosed trailing code fence during streaming renders as a proper code block
   const streamingMd = renderMarkdown('Working:\n```js\nconst total = 42;', []);
-  assert.match(streamingMd, /<div class="code-block-head"><span>js<\/span>/);
-  assert.match(streamingMd, /<pre><code>const total = 42;<\/code><\/pre>/);
+  assert.match(streamingMd, /<div class="code-block-head"><span>JavaScript<\/span>/);
+  assert.match(streamingMd.replace(/<\/?span[^>]*>/g, ''), /<pre><code>const total = 42;<\/code><\/pre>/);
 
   // 3. Recipients: case-insensitive @role#qual, runnersPaused, and live busy steer/queue honesty
   const ctx = {
@@ -5691,7 +5692,7 @@ test('A message offers to wake an AI only once the hub has said who is working',
     agents: [managedAgent('builder', 'claude')], managed: { builder: inst('builder', 'claude') }, channels: [{ name: 'general' }], channel: 'general',
     publicConfig: { defaultHuman: 'human', runnersEnabled: true }, messages: [msg], _nowMs: Date.parse('2026-12-22T10:01:00Z'),
   };
-  assert.match(visibleText(renderMessageWakeStrip(msg, state)), /Wake @builder now/);
+  assert.match(visibleText(renderMessageWakeStrip(msg, state)), /Call @builder again/);
   assert.equal(renderMessageWakeStrip(msg, { ...state, runsUnknown: true }), '');
 });
 
@@ -5793,4 +5794,43 @@ test('A paused AI is called Paused and gets no Wake button', () => {
   assert.doesNotMatch(menu({ agents_paused: true }), /data-wake-agent/);
   assert.equal(label({ external_app: true, auto_wake: false, agents_paused: true }), 'Manual');
   assert.equal(label({ external_app: true, auto_wake: true, agents_paused: true }), 'Paused', 'with its own Auto-Wake on, the pause holds it back');
+});
+
+test('The room asks for a GitHub star once: after 30 answers over two days, and never again', () => {
+  const kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const day = 24 * 60 * 60 * 1000;
+  for (let i = 0; i < 40; i += 1) assert.equal(starAsk(storage, { answered: true, now: i }), false, 'a busy first day is not enough');
+  assert.equal(starAsk(storage, { now: day }), false);
+  assert.equal(starAsk(storage, { now: 2 * day }), true);
+  assert.equal(starAsk(storage, { close: true, now: 2 * day }), false);
+  assert.equal(starAsk(storage, { answered: true, now: 9 * day }), false);
+  assert.equal(starAsk(null, { answered: true }), false, 'no storage, no ask');
+});
+
+test('A message an AI already has shows only its ring, and offers to call again after a while', () => {
+  const now = Date.now();
+  const msg = { seq: 5, channel: 'general', sender: 'human', kind: 'chat', body: '@codex hello', mentions: ['codex'], to: [], created_at: new Date(now).toISOString() };
+  const state = {
+    channel: 'general', agents: [{ id: 'human', role: 'human' }, { id: 'codex', display_name: 'Codex', status: 'online' }], publicConfig: { defaultHuman: 'human' }, messages: [msg],
+    managed: { codex: { id: 'codex' } }, deliveryBySeq: new Map([[5, { delivered: [{ agent: 'codex', via: 'waiter' }], undelivered: [], warnings: [] }]]),
+  };
+  const fresh = renderMessageHtml(msg, { ...state, _nowMs: now + 5_000 });
+  assert.match(fresh, /call-ring is-waiting/);
+  assert.doesNotMatch(fresh, /Delivered to|data-wake-phase="nudge"/);
+  assert.match(renderMessageHtml(msg, { ...state, _nowMs: now + 120_000 }), /data-wake-phase="nudge"[\s\S]*Call @codex again/);
+});
+
+test('A proposal shows three choices and a note, then a seal and who decided', () => {
+  const m = { seq: 9, channel: 'general', sender: 'claude', kind: 'proposal', body: 'Open the pull request?', proposal_status: 'pending', created_at: new Date().toISOString() };
+  const state = { channel: 'general', agents: [], publicConfig: { defaultHuman: 'human' }, messages: [m] };
+  const open = renderMessageHtml(m, state);
+  assert.deepEqual([...open.matchAll(/data-decision="([a-z_]+)"/g)].map((x) => x[1]), ['approved', 'changes_requested', 'rejected']);
+  assert.match(open, /data-decide-note-seq="9"/);
+  assert.doesNotMatch(open, /class="seal"/);
+  const done = renderMessageHtml({ ...m, proposal_status: 'approved', proposal_decided_by: 'human', proposal_decision_note: 'Go <b>on</b>', proposal_decided_at: '2026-12-22T10:00:00Z' }, state);
+  assert.match(done, /class="seal"[\s\S]*Approved[\s\S]*by you[\s\S]*Go &lt;b&gt;on&lt;\/b&gt;/);
+  assert.doesNotMatch(done, /data-decision=|is-fresh/, 'an old decision does not play the seal again');
+  const no = renderMessageHtml({ ...m, proposal_status: 'rejected', proposal_decided_by: 'mia' }, state);
+  assert.match(no, /Rejected[\s\S]*by @mia/);
+  assert.doesNotMatch(no, /class="seal"/);
 });

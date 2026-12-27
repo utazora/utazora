@@ -107,6 +107,10 @@
       <div id="channelList" class="channel-list" role="navigation" aria-label="Rooms"></div>
 
       <div class="sidebar-footer">
+        <div id="starAsk" class="star-ask hidden">
+          <a id="starAskLink" href="https://github.com/ichikuruma22-star/agent-hub" target="_blank" rel="noopener noreferrer"><span data-icon="star"></span>Star Utazora on GitHub</a>
+          <button type="button" id="starAskClose" class="ghost-icon-btn" aria-label="Don’t ask again"><span data-icon="close"></span></button>
+        </div>
         <div id="bridgeFooterRow" class="bridge-row hidden">
           <span id="bridgeStat" class="mono-meta">bus: 0 in / 0 out</span>
           <button type="button" id="syncBtn" class="btn-secondary btn-xs" title="Scan configured file-bus inbox">Sync Bus</button>
@@ -1535,6 +1539,10 @@
               <span>Spending cap (USD, optional)</span>
               <input id="acMaxBudget" class="field-input mono-input" type="number" min="0.01" max="10000" step="0.01" placeholder="No cap" />
             </label>
+            <label class="field-label" id="acTakeOverWrap">
+              <span>When its plan is used up</span>
+              <select id="acTakeOver" class="field-select"></select>
+            </label>
           </div>
 
           <div class="field-label hidden" id="acCommandWrap">
@@ -1642,6 +1650,11 @@
               <label class="field-label" id="acAutocompactWrap">
                 <span>Compact the session at (tokens)</span>
                 <input id="acAutocompact" class="field-input mono-input" type="number" min="100000" step="50000" placeholder="Tool's default" />
+              </label>
+              <label class="field-label hidden" id="acAccountFolderWrap">
+                <span>Account folder (for a second account)</span>
+                <input id="acAccountFolder" class="field-input mono-input" type="text" placeholder="Your usual account" aria-describedby="acAccountFolderHint" />
+                <span id="acAccountFolderHint" class="field-hint">Each folder has its own sign-in.</span>
               </label>
               <label class="field-label hidden" id="acTransportWrap">
                 <span>Session transport</span>
@@ -1856,6 +1869,7 @@
         <button type="button" data-thread-filter="recent" aria-pressed="true">Recent</button>
         <button type="button" data-thread-filter="review" aria-pressed="false">Needs review</button>
         <button type="button" data-thread-filter="saved" aria-pressed="false">Saved</button>
+        <button type="button" data-thread-filter="apps" aria-pressed="false" hidden>Other apps</button>
         <button type="button" id="threadsRefresh" class="ghost-icon-btn" aria-label="Refresh threads"><span data-icon="refresh"></span></button>
       </div>
       <div id="threadResults" aria-label="Matching threads" role="region" tabindex="0"></div>
@@ -2141,7 +2155,7 @@
       <div class="modal-head">
         <div>
           <h2 id="usageDialogTitle">Usage and Spending Limits</h2>
-          <p class="modal-desc tight">Turns recorded in this session. Agent limits apply across all sessions. Provider quotas and activity outside Utazora aren’t included.</p>
+          <p class="modal-desc tight">Spending counts the turns in this session. Agent limits apply across all sessions. Plan limits are what each AI’s own tool last reported.</p>
         </div>
         <div class="panel-head-actions">
           <button type="button" id="refreshUsageBtn" class="btn-secondary btn-xs" title="Refresh usage">

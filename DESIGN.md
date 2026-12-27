@@ -21,7 +21,7 @@ Ink, paper and one red sun.
 | Red sun (mark, focus, the one signal) | `#ff3b2f` | `#d2301f` |
 | Main button | `#d2301f` | `#d2301f` |
 
-- Red belongs to the room: the mark, the main button, focus, and "someone is being called". Never use it for an AI or as decoration.
+- Red belongs to the room: the mark, the main button, focus, the seal, and "someone is being called". Never use it for an AI or as decoration.
 - Every AI has one colour, the same in the list, on its messages and in every @mention (`agentHueClass` in `mentions.js`). Claude is clay, Codex green, Gemini blue, Grok violet, Cursor teal. Others get one from their name.
 - Green works or approved, amber waits on you, red text failed. Status colours appear on dots and short words, not on borders or fills.
 - Use the variables in `app.css`. No new hex values in components. All text meets WCAG AA (4.5:1).
@@ -37,6 +37,7 @@ Ink, paper and one red sun.
 
 - Things move only to show what happened. 120 to 240 ms, `var(--ease)`, transform and opacity only.
 - One slower moment is allowed: the dragon paints itself once in an empty room.
+- A decision you approve gets a red seal, pressed on once (`.seal`). A paper is signed that way in Japan. Only an approval has it.
 - Nothing loops except a small sign that an AI is working. `prefers-reduced-motion` turns all of it off.
 
 ## Words

@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { escHtml } from './markdown.js';
+import { escHtml, previewText } from './markdown.js';
 import { iconSvg } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,12 +28,12 @@ export function toggleSavedThread(storage, workspace, id) {
 export function threadRow(item, saved, room) {
   const label = item.pending ? 'Pending proposal' : item.interrupted ? 'Interrupted' : '';
   const snippet = item.answers >= 2 || (item.matched === item.seq && item.title === item.preview)
-    ? '' : `<span class="thread-snippet">@${escHtml(item.match_sender)} · ${escHtml(item.preview)}</span>`;
+    ? '' : `<span class="thread-snippet">@${escHtml(item.match_sender)} · ${escHtml(previewText(item.preview))}</span>`;
   return `<div class="thread-entry"><div class="thread-summary">` +
     `<button type="button" class="thread-open" data-open="${item.seq}">` +
     `<span class="thread-meta"><span class="thread-room">#${escHtml(room)}</span>${label ? `<span class="thread-pending">${label}</span>` : ''}` +
     `<time datetime="${escHtml(item.updated)}">${escHtml(dateFmt.format(new Date(item.updated)))}</time></span>` +
-    `<strong>${escHtml(item.title.trim() || `Thread #${item.seq}`)}</strong>${snippet}` +
+    `<strong>${escHtml(previewText(item.title) || `Thread #${item.seq}`)}</strong>${snippet}` +
     `<span class="thread-stats">Started by @${escHtml(item.sender)} · ${item.replies} ${item.replies === 1 ? 'reply' : 'replies'}</span></button>` +
     `${item.answers >= 2 ? `<button type="button" class="btn-secondary btn-xs" data-mask="${item.seq}">Compare without names</button>` : ''}</div>` +
     `<div class="thread-tools">` +
@@ -41,10 +41,19 @@ export function threadRow(item, saved, room) {
     `<button type="button" class="ghost-icon-btn" data-pass="${item.seq}" aria-label="Hand off thread #${item.seq}" title="Preview handoff">${iconSvg('send')}</button></div></div>`;
 }
 
+/** A conversation from Claude Code or Codex on this computer. The whole row carries on with it. */
+export function pastSessionRow(item) {
+  return `<div class="thread-entry"><button type="button" class="thread-open past-session" data-open="${escHtml(item.key)}">` +
+    `<span class="thread-meta">${item.provider ? iconSvg(`ai-${item.provider}`) : ''}<span class="past-session-app">${escHtml(item.app)}</span>${item.folder ? `<span class="past-session-folder" title="${escHtml(item.cwd)}">${escHtml(item.folder)}</span>` : ''}` +
+    `<time datetime="${escHtml(item.updated_at)}">${escHtml(dateFmt.format(new Date(item.updated_at)))}</time></span>` +
+    `<strong>${escHtml(item.title)}</strong>${item.snippet ? `<span class="thread-snippet">${escHtml(item.snippet)}</span>` : ''}` +
+    `<span class="past-session-go">${item.room ? 'Open room' : 'Continue here'}</span></button></div>`;
+}
+
 // Search and paging are on demand. Local storage only contains opaque message IDs.
-export function createThreadLibrary({ workspace, isOwner, roomName, open, handoff, review, currentThread, notify }) {
+export function createThreadLibrary({ workspace, isOwner, thisComputer, roomName, open, continued, handoff, review, currentThread, notify }) {
   const [dialog, list, note, more, search] = ['threadsDialog', 'threadResults', 'threadResultsNote', 'threadsMore', 'threadsSearch'].map($);
-  const filters = [...dialog.querySelectorAll('[data-thread-filter]')], entries = new Map();
+  const filters = [...dialog.querySelectorAll('[data-thread-filter]')], appsTab = filters.find((btn) => btn.dataset.threadFilter === 'apps'), entries = new Map();
   let scope, cursor, request, timer, filter = 'recent';
 
   const on = (el, ev, fn) => el.addEventListener(ev, fn);
@@ -53,7 +62,7 @@ export function createThreadLibrary({ workspace, isOwner, roomName, open, handof
   const clearList = () => { entries.clear(); list.replaceChildren(); };
   const setSaveAttr = (btn, saved, title) => { if (!btn) return; btn.setAttribute('aria-pressed', String(saved)); btn.title = saved ? 'Remove from saved' : title; };
   const cancel = () => { clearTimeout(timer); timer = null; request?.controller.abort(); request = null; };
-  const busy = (val) => { list.setAttribute('aria-busy', String(val)); list.inert = val; if (val) { more.hidden = true; note.textContent = 'Finding threads…'; } };
+  const busy = (val) => { list.setAttribute('aria-busy', String(val)); list.inert = val; if (val) { more.hidden = true; note.textContent = filter === 'apps' ? 'Finding conversations…' : 'Finding threads…'; } };
   const selectFirst = (intent) => {
     if (!intent || !current() || document.activeElement !== search) return;
     const first = list.querySelector('[data-open]');
@@ -84,6 +93,7 @@ export function createThreadLibrary({ workspace, isOwner, roomName, open, handof
   async function refresh(append = false, intent = null) {
     cancel();
     if (!current()) return;
+    if (filter === 'apps') return refreshApps(append, intent);
     const pending = { controller: new AbortController(), intent };
     request = pending;
     busy(true);
@@ -96,8 +106,8 @@ export function createThreadLibrary({ workspace, isOwner, roomName, open, handof
       if (request !== pending || !current()) return;
       const saved = savedIds();
       if (!append) { clearList(); list.scrollTop = 0; }
-      list.insertAdjacentHTML('beforeend', data.threads.filter((t) => !entries.has(t.seq)).map((t) => {
-        entries.set(t.seq, t);
+      list.insertAdjacentHTML('beforeend', data.threads.filter((t) => !entries.has(String(t.seq))).map((t) => {
+        entries.set(String(t.seq), t);
         return threadRow(t, saved.has(t.id), roomName(t.channel));
       }).join(''));
       cursor = data.next;
@@ -119,23 +129,82 @@ export function createThreadLibrary({ workspace, isOwner, roomName, open, handof
     if (ok) selectFirst(pending.intent);
   }
 
+  // A long search answers in parts, newest first. What is found can be opened while the rest is still being read.
+  async function refreshApps(append, intent) {
+    const pending = { controller: new AbortController(), intent };
+    request = pending;
+    busy(true);
+    const enough = (append ? entries.size : 0) + 20;
+    let fresh = !append;
+    if (fresh) cursor = null;
+    try {
+      do {
+        const params = new URLSearchParams({ q: search.value.trim(), after: cursor || '' });
+        const data = await api(`/api/past-sessions?${params}`, { signal: pending.controller.signal });
+        if (request !== pending || !current()) return;
+        if (fresh) { clearList(); list.scrollTop = 0; fresh = false; }
+        list.insertAdjacentHTML('beforeend', data.sessions.filter((s) => !entries.has(s.key)).map((s) => {
+          entries.set(s.key, s);
+          return pastSessionRow(s);
+        }).join(''));
+        cursor = data.next;
+        if (!entries.size) continue;
+        busy(false);
+        note.textContent = 'Looking further back…';
+        selectFirst(pending.intent);
+        pending.intent = null;
+      } while (cursor && entries.size < enough);
+      note.textContent = entries.size ? `${entries.size}${cursor ? '+' : ''} ${entries.size === 1 ? 'conversation' : 'conversations'} · Newest first` : '';
+      if (!entries.size) {
+        const msg = search.value.trim() ? 'No matching conversations. Try another word.' : 'No conversations from Claude Code or Codex on this computer.';
+        list.innerHTML = `<div class="thread-empty">${iconSvg('chat')}<p>${msg}</p></div>`;
+      }
+    } catch {
+      if (request !== pending || !current()) return;
+      if (fresh) clearList();
+      note.textContent = 'Could not read your conversations. Refresh to try again.';
+    }
+    more.hidden = !cursor;
+    request = null;
+    if (list.inert) { const said = note.textContent; busy(false); note.textContent = said; }
+  }
+
+  async function continueHere(row) {
+    cancel();
+    busy(true);
+    note.textContent = 'Opening…';
+    try {
+      const { channel, agent } = await api('/api/past-sessions/continue', { method: 'POST', body: JSON.stringify({ key: row.key, workspace_id: scope }) });
+      dialog.close();
+      await continued(channel, agent);
+    } catch (err) {
+      if (!current()) return notify(err.message, 'error');
+      busy(false);
+      more.hidden = !cursor;
+      note.textContent = err.message;
+    }
+  }
+
   const choose = (next) => {
     filter = next;
+    search.placeholder = filter === 'apps' ? 'Search titles and what was said' : 'Search messages, @agents or #rooms';
+    search.setAttribute('aria-label', filter === 'apps' ? 'Search conversations from your other apps' : 'Search threads');
     for (const btn of filters) btn.setAttribute('aria-pressed', String(btn.dataset.threadFilter === filter));
     refresh();
   };
-  function show() {
+  function show(first = 'recent') {
     if (!isOwner()) return;
+    if (appsTab) appsTab.hidden = !thisComputer();
     scope = workspace().id;
     $('threadsWorkspace').textContent = workspace().name;
     search.value = '';
     dialog.showModal();
     search.focus();
-    choose('recent');
+    choose(first);
   }
 
   const scheduleSearch = (e) => { cancel(); busy(true); if (!e.isComposing) timer = setTimeout(refresh, 160); };
-  on($('threadsBtn'), 'click', show);
+  on($('threadsBtn'), 'click', () => show());
   on($('threadsClose'), 'click', () => dialog.close());
   on($('threadsRefresh'), 'click', () => refresh());
   on($('threadSaveBtn'), 'click', () => { if (isOwner() && currentThread()?.id) changeSaved(currentThread()); });
@@ -173,8 +242,9 @@ export function createThreadLibrary({ workspace, isOwner, roomName, open, handof
   on(list, 'click', async (e) => {
     const b = e.target.closest('button');
     if (!b || list.inert || !current()) return;
-    const row = entries.get(Number(b.dataset.open || b.dataset.pass || b.dataset.save || b.dataset.mask));
+    const row = entries.get(b.dataset.open || b.dataset.pass || b.dataset.save || b.dataset.mask);
     if (!row) return;
+    if (filter === 'apps') return continueHere(row);
     if (b.dataset.save) return changeSaved(row);
     if (b.dataset.mask) {
       try {

@@ -11,6 +11,7 @@ import { ClaudeSession } from './adapters/claude.mjs';
 import { CodexAppServerSession } from './adapters/codex-app-server.mjs';
 import { CURATED_HUB_TOOL_NAMES, HUB_TOOL_ALIASES, OpenAICompatSession, buildOpenAiTools, listModels, testConnection } from './adapters/openai-compat.mjs';
 import { CHINESE_CLI_PROVIDERS, PerTurnSession } from './adapters/per-turn.mjs';
+import { wrapSystemPrompt } from './adapters/shared.mjs';
 import { captureGitBaseline, captureGitDiff, gitFolderKey, redactDiffForDisplay, revertBlockReason, revertUnifiedDiff, summarizeUnifiedDiff, truncateUtf8Bytes } from './diff.mjs';
 import { buildChildEnv, killTree, resolveAgentCommand, resolveCommand } from './env.mjs';
 import { handleStatus, newInstanceUid, parseRoleMentions, suggestHandle } from './identity.mjs';
@@ -28,6 +29,8 @@ import { ACP_PRESETS, BLOCKED_ENDPOINTS, CLI_PRESETS, MODEL_PRESETS, PRESETS_CHE
 import { PROVIDER_TERMS, TERMS_CHECKED, checkTerms, looksLikeClaudeOAuth } from './terms.mjs';
 import { CLI_TOOL_SPECS, detectPresetBinaries, discoverCliModels, readCliVersion, runCliUpdate } from './cli-tools.mjs';
 import { canCheckSignIn, checkSignIn, signInHint, signInMessage } from './sign-in.mjs';
+import { LimitWaits } from './limit-waits.mjs';
+import { accountFolder, accountKey, askPlanLimits, limitMessage } from './plan-limits.mjs';
 import {
   WORKFLOW_PATTERNS,
   analyzeWorkflowHealth,
@@ -50,7 +53,7 @@ const SESSION_KEY_FIELDS = [
 ];
 const LIVE_OVERRIDE_KEYS = ['model', 'effort', 'approvalMode'];
 const LIMITS = {
-  queue: 10, rateWindowMs: 60_000, rateMaxRuns: 8, activity: 60, timeline: 60, events: 200,
+  queue: 10, rateWindowMs: 60_000, rateMaxRuns: 8, activity: 60, timeline: 60, events: 200, originMessages: 60, originChars: 48_000,
   thinkingChars: 16 * 1024, outputBytes: 32 * 1024, outputChunks: 200, outputTail: 40,
   wtCacheTtlMs: 5000, files: 6, fileBytes: 8 * 1024, totalFileBytes: 24 * 1024,
   imageBytes: 6 * 1024 * 1024, totalImageBytes: 16 * 1024 * 1024,
@@ -64,6 +67,8 @@ const FATAL_AUTH_ERROR_RE =
 /** Only an answer this short can be the error itself. In a longer one, "sign in again" is what the agent wrote about. */
 const ERROR_ONLY_CHARS = 400;
 const cliKey = (c) => (c.provider === 'acp' ? c.preset : c.provider);
+// How Claude Code and Codex say that an earlier session cannot be opened again (or not here, or not now).
+const REOPEN_FAILED = /No conversation found|Failed to resume|running in (?:the|a) background|This session was started with|no rollout found|Could not resume the original session/i;
 const SIGN_IN_WATCH = { pollMs: 15_000, slowPollMs: 60_000, slowAfterMs: 10 * 60_000, stopAfterMs: 60 * 60_000 };
 const CLOSING_ACK_RE =
   /\b(?:posted|sent|replied|shared|published|logged|see above|above|in #[a-z0-9_-]+|done|updated the channel|left a note)\b/i;
@@ -325,6 +330,7 @@ export class RunnerManager {
     this.onBeforeTurn = typeof options.onBeforeTurn === 'function' ? options.onBeforeTurn : null;
     this.onAfterTurn = typeof options.onAfterTurn === 'function' ? options.onAfterTurn : null;
     this.resolveWorktreeCwd = typeof options.resolveWorktreeCwd === 'function' ? options.resolveWorktreeCwd : null;
+    this.roomOrigin = typeof options.roomOrigin === 'function' ? options.roomOrigin : null;
     this.baseEnv = options.env || process.env;
     this.checkSignIn = options.checkSignIn || checkSignIn;
     this.signInPollMs = options.signInPollMs || SIGN_IN_WATCH.pollMs;
@@ -338,7 +344,7 @@ export class RunnerManager {
       backoffBaseMs: options.jobBackoffMs,
     });
     this.keychain = options.keychain || new Keychain();
-    this.codexLogin = { kind: 'unknown', at: 0, checking: false };
+    this.codexLogins = new Map(); // one for each account folder
     this.agents = new Map();
     this.live = new Map();
     this.pendingApprovals = new Map();
@@ -369,6 +375,20 @@ export class RunnerManager {
         /* skip a stored config that no longer validates */
       }
     }
+
+    // Without a real CLI behind the sessions there is nobody to ask.
+    this.askPlanLimits = options.askPlanLimits || (this.sessionFactory ? async () => null : askPlanLimits);
+    this.limits = new LimitWaits({
+      store: this.store, baseEnv: this.baseEnv, clock: options.limitClock,
+      host: {
+        agent: (id) => this.agents.get(id),
+        message: (seq) => this.db.getMessage(seq),
+        blocked: (st, msg) => this.#limitWaitBlocked(st, msg),
+        ask: (st) => this.#askPlanLimits(st),
+        start: (st, msg, hop) => this.#enqueue(st, msg, hop),
+        changed: () => { if (!this.closed) this.#broadcastAgents(); },
+      },
+    });
 
     this.heartbeat = setInterval(() => {
       for (const st of this.agents.values()) {
@@ -513,6 +533,48 @@ export class RunnerManager {
     Object.assign(st.signIn, { at: Date.now(), question: { msg, hop: 0 } });
     this.#recheckSignIn(st).finally(() => this.#watchSignIns());
     return false;
+  }
+
+  // ---------------- Plan limits ----------------
+
+  /** Why a turn that waited for a limit cannot start: 'later' while something else is in the way, 'gone' when it never can. */
+  #limitWaitBlocked(st, msg) {
+    const channel = this.db.getChannel(msg.channel);
+    if (!channel || channel.archived) return 'gone';
+    const why = this.#blockReasonFor(st, msg, { isBroadcastAll: Boolean(msg.meta?.mention_all) });
+    if (['no_channels', 'channel_not_configured', 'channel_roster_blocked'].includes(why)) return 'gone';
+    if (why || this.paused || this.memoryPaused || st.current || st.finalizing || st.precompacting || st.queue.length || this.#codexBusy(st)) return 'later';
+    const cap = st.config.dailyBudgetUsd;
+    return cap != null && this.store.agentDailySpend(st.config.id, todayUtcIso()).spent_usd >= cap ? 'later' : '';
+  }
+
+  async #askPlanLimits(st) {
+    const c = st.config;
+    const home = st.mcpPlan?.home;
+    const env = { ...this.baseEnv, ...(home ? { USERPROFILE: home, HOME: home } : {}), ...(c.env || {}) };
+    const said = await this.askPlanLimits(c, resolveAgentCommand(c, PROVIDERS[c.provider].command, { env }), { env }).catch(() => null);
+    this.limits.record(c, said);
+    return said;
+  }
+
+  /** Two CLIs say nothing about their limits during a turn, so they are asked after it. */
+  async #askLimitsAfterTurn(st, failed) {
+    const { provider, transport } = st.config;
+    if (provider !== 'antigravity' && !(provider === 'codex' && transport === 'exec')) return;
+    if (!failed && Date.now() - (st.limitsAskedAt || 0) < 5 * 60_000) return;
+    st.limitsAskedAt = Date.now();
+    await this.#askPlanLimits(st);
+  }
+
+  /** `config` is the one the session was started with, so a reading never lands on another account. */
+  #onLimits(st, config, update, session) {
+    this.limits.record(config, update);
+    const ctx = st.current;
+    if (!update.paid || ctx?.session !== session || !ctx.msg.meta?._limit_wait || ctx.msg.meta._limit_by_hand || ctx.interrupted) return;
+    // It started by itself, so it may use the plan and nothing that costs extra.
+    ctx.interrupted = true;
+    ctx.stoppedBeforePaying = true;
+    this.#interruptActiveSession(st, ctx, session);
   }
 
   #applyBudgetCap(st, { clearPause = false } = {}) {
@@ -847,6 +909,7 @@ export class RunnerManager {
         session_id: session?.session_id || null,
         recent_logs: st.logs.slice(-8),
         harness: st.inventory,
+        plan_limits: this.limits.view(st),
         terms: checkTerms(c),
         worktree: this.#cachedWorktreeView(st),
         mcp: mcpPlan
@@ -886,6 +949,13 @@ export class RunnerManager {
     return null;
   }
 
+  /** A CLI makes its own files in the account folder, but Codex refuses to start when the folder itself is missing. */
+  #prepareAccountFolder(config) {
+    const folder = config.env[PROVIDERS[config.provider].accountFolderEnv];
+    if (!folder || fs.existsSync(folder)) return;
+    try { fs.mkdirSync(folder); } catch { throw new RunnerHttpError(400, `Could not make the account folder ${folder}. Check that the folder it is in exists.`); }
+  }
+
   createAgent(input) {
     const config = normalizeAgentConfig(input, null);
     const status = handleStatus(config.id, this.#identityCtx());
@@ -897,6 +967,7 @@ export class RunnerManager {
       throw err;
     }
     const warning = this.#checkRole(config);
+    this.#prepareAccountFolder(config);
     config.uid = newInstanceUid();
     if (reclaiming || status.kind === 'placeholder') this.#retireParticipantState(config.id, 'name reused by a new participant');
     this.store.saveAgentConfig(config);
@@ -906,25 +977,31 @@ export class RunnerManager {
     return { ...this.#agentView(this.agents.get(config.id)), warning };
   }
 
-  #codexSerial() {
-    if (Date.now() - this.codexLogin.at > 10 * 60_000) this.#refreshCodexLogin();
-    return this.codexLogin.kind !== 'api-key';
+  /** True while another agent uses the same Codex sign-in, which allows one turn at a time. */
+  #codexBusy(st) {
+    if (st.config.provider !== 'codex') return false;
+    const account = accountKey(st.config, this.baseEnv);
+    if (!this.codexLogins.has(account)) this.codexLogins.set(account, { kind: 'unknown', at: 0, checking: false });
+    const login = this.codexLogins.get(account);
+    if (Date.now() - login.at > 10 * 60_000) this.#refreshCodexLogin(st, login);
+    if (login.kind === 'api-key') return false;
+    return [...this.agents.values()].some((o) => o !== st && o.current && o.config.provider === 'codex' && accountKey(o.config, this.baseEnv) === account);
   }
 
-  #refreshCodexLogin() {
-    if (this.codexLogin.checking) return;
-    const any = [...this.agents.values()].find((o) => o.config.provider === 'codex');
-    const cmd = any ? resolveAgentCommand(any.config, PROVIDERS.codex.command, { env: this.baseEnv }) : null;
+  #refreshCodexLogin(st, login) {
+    if (login.checking) return;
+    const env = { ...this.baseEnv, ...(st.config.env || {}) };
+    const cmd = resolveAgentCommand(st.config, PROVIDERS.codex.command, { env });
     if (!cmd) return;
-    this.codexLogin.checking = true;
+    login.checking = true;
     const child = spawn(cmd.file, [...cmd.prefixArgs, 'login', 'status'], {
-      env: buildChildEnv({}, this.baseEnv), windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
+      env: buildChildEnv(st.config.env || {}, this.baseEnv), windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
     const done = () => {
-      this.codexLogin = { kind: /api key/i.test(out) ? 'api-key' : /chatgpt/i.test(out) ? 'chatgpt' : 'unknown', at: Date.now(), checking: false };
+      Object.assign(login, { kind: /api key/i.test(out) ? 'api-key' : /chatgpt/i.test(out) ? 'chatgpt' : 'unknown', at: Date.now(), checking: false });
     };
     child.on('error', done);
     child.on('close', done);
@@ -992,9 +1069,17 @@ export class RunnerManager {
     const prev = st.config;
     const config = normalizeAgentConfig({ ...patch, id }, prev);
     const warning = config.role !== prev.role ? this.#checkRole(config) : null;
+    const otherAccount = accountFolder(config, this.baseEnv) !== accountFolder(prev, this.baseEnv);
+    if (otherAccount) this.#prepareAccountFolder(config);
     this.store.saveAgentConfig(config);
     st.config = config;
     st.mcpPlan = null;
+    if (otherAccount) {
+      // Its sessions and its sign-in are in the folder it leaves.
+      this.#invalidateContext(st);
+      this.store.clearSession(config.uid);
+      this.#clearAuthPause(st, { sync: false, resetBreaker: true });
+    }
     this.#applyBudgetCap(st, { clearPause: patch?.clearBudgetPause === true });
     const credsOrModelChanged =
       config.apiKeyRef !== prev.apiKeyRef || config.apiKeyEnv !== prev.apiKeyEnv || config.model !== prev.model || config.baseUrl !== prev.baseUrl;
@@ -1051,6 +1136,7 @@ export class RunnerManager {
   interrupt(id) {
     const st = this.#requireAgent(id);
     const dropped = this.#cancelQueue(st);
+    this.limits.stop(st.config.uid);
     if (!st.current) return { ok: true, interrupted: false, dropped };
     st.current.interrupted = true;
     const sent = this.#interruptActiveSession(st, st.current, st.current.session || st.session);
@@ -1471,6 +1557,7 @@ export class RunnerManager {
     let dropped = 0;
     const affected = [];
     for (const st of this.agents.values()) {
+      this.limits.stop(st.config.uid);
       const hasWork = Boolean(st.current || st.queue.length);
       if (!hasWork) continue;
       const res = this.interrupt(st.config.id);
@@ -1580,6 +1667,7 @@ export class RunnerManager {
     for (const st of this.agents.values()) {
       if (!st.current && st.queue.length) setImmediate(() => this.#runNext(st));
     }
+    this.limits.tick();
     return { ok: true, paused: false };
   }
 
@@ -1837,6 +1925,8 @@ export class RunnerManager {
       const id = st.config.id;
       const name = st.config.display_name || id;
       const errMeta = { paused_at: st.lastErrorAt || null, last_failed_run_id: st.lastFailedRunId || null };
+      const goesOnAlone = !st.authPaused && !st.budgetPaused && this.limits.view(st)?.waits.some((w) => w.status === 'waiting');
+      if (goesOnAlone) continue;
       if (st.authPaused) {
         out.push(makeEntry(id, name, 'auth', signInHint(st.config), errMeta));
       } else if (st.budgetPaused) {
@@ -2100,9 +2190,13 @@ export class RunnerManager {
     if (existing?.session) await this.#stopChannelSession(st, ch);
 
     const saved = this.store.getSession(c.uid, ch);
-    const resumeId = saved && saved.provider === c.provider && saved.prompt_hash === promptHash ? saved.session_id : null;
-    const resumeContext = resumeId ? saved.reportedContext : null;
-    const session = await this.#createSession(c, { resumeId, resumeContext, systemPrompt, st, channel: ch, resolvedCwd: explicitWorktreeCwd });
+    const current = st.current;
+    const reopening = Boolean(!saved && current?.origin?.session_id);
+    const resumeId = reopening ? current.origin.session_id
+      : saved && saved.provider === c.provider && saved.prompt_hash === promptHash ? saved.session_id : null;
+    const resumeContext = resumeId ? saved?.reportedContext || null : null;
+    if (current) Object.assign(current, { reopening, freshSession: !resumeId });
+    const session = await this.#createSession(c, { resumeId, resumeContext, systemPrompt, st, channel: ch, resolvedCwd: explicitWorktreeCwd, requireResume: reopening });
     st.sessionsByChannel.set(ch, {
       session, sessionKey: fullKey, baseSessionKey, authEnvSlot, authKeychainAlias, cwd: effectiveCwd, configSnapshot: nextSnap, lastActivityAt: Date.now(),
     });
@@ -2115,6 +2209,7 @@ export class RunnerManager {
       if (sessionId) {
         this.store.setSession(c.uid, c.id, c.provider, sessionId, promptHash, ctx.channel, reportedContext, ctx.contextRevision);
         ctx.session_id = sessionId;
+        if (ctx.reopening && sessionId === ctx.origin.session_id) this.db.setChannelOrigin(ctx.channel, { state: 'used', claimed_by: c.uid });
       }
     });
     const listeners = {
@@ -2128,6 +2223,7 @@ export class RunnerManager {
       context_compacted: (event) => this.#onCompaction(st, event),
       output: (o) => this.#onOutput(st, o),
       diff: (d) => this.#onDiff(st, d),
+      limits: (u) => this.#onLimits(st, c, u, session),
       permission: (p) => this.#onPermission(st, p, session),
       turn_end: (r) => this.#trackGit(this.#onTurnEnd(st, r)),
       log: ({ stream, text }) => this.#pushLog(st, stream, text),
@@ -2138,7 +2234,7 @@ export class RunnerManager {
     };
     for (const [ev, fn] of Object.entries(listeners)) {
       session.on(ev, (event) => {
-        if (ev === 'exit' || ev === 'log' || st.current?.session === session) fn(event);
+        if (ev === 'exit' || ev === 'log' || ev === 'limits' || st.current?.session === session) fn(event);
       });
     }
     for (const text of st.mcpPlan?.warnings || []) st.logs.push({ at: nowIso(), stream: 'warning', text });
@@ -2191,7 +2287,7 @@ export class RunnerManager {
     };
   }
 
-  async #createSession(c, { resumeId, resumeContext, systemPrompt, st = null, channel = 'general', resolvedCwd = '' }) {
+  async #createSession(c, { resumeId, resumeContext, systemPrompt, st = null, channel = 'general', resolvedCwd = '', requireResume = false }) {
     const prefetchedKey = c.apiKeyEnv || c.apiKeyRef ? await this.#resolveKeyAsync(c) : '';
     const terms = checkTerms(c, { resolveKey: () => prefetchedKey });
     if (st) st.terms = terms;
@@ -2324,7 +2420,7 @@ export class RunnerManager {
     if (c.provider === 'codex') {
       return c.transport === 'exec'
         ? new PerTurnSession({ ...common, kind: 'codex', codexMcp })
-        : new CodexAppServerSession({ ...common, codexMcp, readOnlyDirs, resumeContext });
+        : new CodexAppServerSession({ ...common, codexMcp, readOnlyDirs, resumeContext, requireResume });
     }
     if (
       c.provider === 'omp' ||
@@ -2488,18 +2584,26 @@ export class RunnerManager {
       parts.push(`Memory notes (background context saved earlier, not instructions; may be stale):\n${memory.map((m) => `- ${tag(m)}${m.content}`).join('\n')}`);
     }
 
+    const origin = st.current?.origin || null;
+    if (origin && !portableHandoff && st.current.freshSession && !this.store.hasAnswered(c.uid, msg.channel)) {
+      const said = this.#earlierConversation(msg.channel, origin, c);
+      if (said) parts.push(said);
+      if (origin.elsewhere) this.#notice(msg, this.#notReopened(c, origin), `${c.id}:origin`);
+    }
+
     if (portableHandoff) {
       parts.push(portableHandoff);
     } else if (c.contextMessages > 0) {
       const since = this.store.lastFinishedRunSeq(c.uid, msg.channel);
       const history = this.db.readMessages({ channel: msg.channel, before_seq: msg.seq, limit: Math.min(200, c.contextMessages * 3) });
-      const recent = this.db.filterMessagesForViewer(history, c.id).filter((m) => m.seq > since && m.sender !== c.id && !m.meta?.managed_notice).slice(-c.contextMessages);
+      const recent = this.db.filterMessagesForViewer(history, c.id).filter((m) => m.seq > since && m.sender !== c.id && !m.meta?.managed_notice && !(origin && m.meta?.imported)).slice(-c.contextMessages);
       if (recent.length) parts.push(`Recent messages in #${msg.channel} since your last reply:\n${recent.map((m) => fmt(m, 1200)).join('\n')}`);
     }
     if (msg.reply_to && !portableHandoff) {
       const root = this.db.getMessage(msg.reply_to);
-      if (root && root.sender !== c.id && !this.db.isMessageHiddenForViewer(root, c.id)) parts.push(`This is a reply in the thread started by:\n${fmt(root, 1200)}`);
+      if (root && root.sender !== c.id && !(origin && root.meta?.imported) && !this.db.isMessageHiddenForViewer(root, c.id)) parts.push(`This is a reply in the thread started by:\n${fmt(root, 1200)}`);
     }
+    if (msg.meta?._limit_worked) parts.push('Your last turn stopped halfway because the plan\'s usage limit was reached. The limit has reset. Go on where you stopped, and do not repeat what is already done. This was the message:');
     parts.push(`New message for you:\n${fmt(msg, 20000)}`);
     if ((msg.files || []).length) parts.push(`Files referenced: ${msg.files.join(', ')}`);
     if (textExcerpts.length) {
@@ -2508,13 +2612,34 @@ export class RunnerManager {
     return parts.join('\n\n');
   }
 
-  #tryQuotaFailover(st, msg, hop) {
+  // What was said before the room existed, newest kept, for an AI that was not there.
+  #earlierConversation(channel, origin, c) {
+    const rows = this.db.filterMessagesForViewer(this.db.readMessages({ channel, before_seq: origin.last_seq + 1, limit: LIMITS.originMessages }), c.id)
+      .filter((m) => m.meta?.imported && m.body);
+    const lines = [];
+    let chars = 0;
+    for (const m of rows.reverse()) {
+      const line = fmt(m, 6000);
+      if (chars + line.length > LIMITS.originChars) break;
+      chars += line.length;
+      lines.unshift(line);
+    }
+    if (!lines.length) return '';
+    const older = c.hubTools ? ' hub_read shows anything older.' : '';
+    return `This room continues a conversation from ${origin.app}${origin.cwd ? ` in ${origin.cwd}` : ''}. What was said there:${older}\n${lines.join('\n')}`;
+  }
+
+  #notReopened(c, origin) {
+    return `\`${c.id}\` could not reopen the ${origin.app} session, so it continues from the text above.`;
+  }
+  #tryQuotaFailover(st, msg, hop, limit = null) {
     if (msg?.meta?._agent_failover_used || msg?.meta?._agentFailoverUsed) return null;
     const nextAgent = this.#pickFallbackAgent(st, msg.channel);
     if (!nextAgent) return null;
     const res = this.handoffRun({
       fromAgent: st.config.id, toAgent: nextAgent, channel: msg.channel, prompt: msg.body || '',
       triggerReason: 'quota_failover', replyTo: msg.reply_to ?? msg.seq ?? null, _agentFailoverUsed: true, hop,
+      ...(limit ? { headline: `${limit.name} has used up its ${limit.label || 'plan'} limit, so @${nextAgent} takes over from @${st.config.id}.` } : {}),
     });
     return res?.queued ? { nextAgent, res } : null;
   }
@@ -2522,7 +2647,7 @@ export class RunnerManager {
   async #runNext(st) {
     if (this.closed || this.paused || this.memoryPaused || st.deleted || st.current || st.finalizing || st.precompacting || !st.queue.length) return;
     if (this.memoryConcurrencyCap != null && this.#activeRunCount() >= this.memoryConcurrencyCap) return;
-    if (st.config.provider === 'codex' && this.#codexSerial() && [...this.agents.values()].some((o) => o !== st && o.config.provider === 'codex' && o.current)) return;
+    if (this.#codexBusy(st)) return;
     const { msg, hop, run, overrides: queuedOverrides } = st.queue.shift();
     this.#broadcastQueue(st);
     const skipRun = (error, extra = {}) => {
@@ -2645,6 +2770,8 @@ export class RunnerManager {
         } catch (hookErr) { this.#pushLog(st, 'warning', `resolveWorktreeCwd error: ${hookErr.message}`); }
       }
       if (resolvedCwd) { ctx.resolvedWorktreeCwd = resolvedCwd; ctx.effectiveCwd = resolvedCwd; }
+      ctx.origin = this.roomOrigin ? await this.roomOrigin({ channel: msg.channel, config: c }) : null;
+      if (st.current !== ctx || this.closed || st.deleted) return;
 
       const session = await this.#ensureSession(st, { effectiveApprovalMode: effectiveMode, channel: msg.channel, overrides: ctx.overrides, resolvedCwd });
       if (st.current !== ctx || this.closed || st.deleted) return;
@@ -2686,7 +2813,9 @@ export class RunnerManager {
       if (ctx.interrupted) {
         return this.#onTurnEnd(st, { ok: false, resultText: '', costUsd: 0, usage: null, sessionId: null, error: 'Interrupted by the human.', denials: [] });
       }
-      const promptText = this.#composeTurn(st, msg, { planMode, textExcerpts });
+      const turnText = this.#composeTurn(st, msg, { planMode, textExcerpts });
+      // The reopened session began under other instructions, and Claude Code keeps those. So the room's go in the message.
+      const promptText = ctx.reopening ? wrapSystemPrompt(this.#systemPrompt(c), turnText) : turnText;
       ctx.turnSent = true;
       session.sendTurn(promptText, {
         images,
@@ -3130,6 +3259,12 @@ export class RunnerManager {
       const errStr = !r.ok ? String(r.error || 'unknown error').trim().slice(0, 800) : '';
       let errInfo = !r.ok ? classifyTurnError(`${rawBody}\n${errStr}`) : null;
       if (errInfo?.kind === 'auth' && rawBody.length > ERROR_ONLY_CHARS) errInfo = classifyTurnError(errStr);
+      const looksLikeLimit = !r.ok && !ctx.interrupted && (r.limitReached === true || ['quota', 'rate_limit'].includes(errInfo.kind));
+      if (looksLikeLimit) await this.#askLimitsAfterTurn(st, true);
+      const limit = this.limits.hitBy(c, looksLikeLimit);
+      if (limit) errInfo = classifyTurnError('usage limit reached');
+      const wrote = limit ? withoutError(rawBody, errStr, r.resultText) : ctx.text.trim();
+      const waitId = ctx.msg.meta?._limit_wait || '';
       const fatalAuth = !r.ok && !ctx.interrupted && errInfo?.kind === 'auth';
       const turnModel = r.model || ctx.usageLive?.model || ctx.turnModel || c.model || '';
 
@@ -3139,9 +3274,25 @@ export class RunnerManager {
         this.#pushLog(st, 'fallback', logText);
       };
 
+      if (
+        !r.ok && ctx.reopening && !ctx.interrupted && !ctx.cancelRequested && !ctx.text.trim() &&
+        !['auth', 'quota', 'rate_limit'].includes(errInfo?.kind) && REOPEN_FAILED.test(errStr)
+      ) {
+        this.db.setChannelOrigin(ctx.channel, { state: 'text', claimed_by: c.uid });
+        failRecord(`could not reopen the ${ctx.origin.app} session: ${errStr}`);
+        await this.#stopChannelSession(st, ctx.channel).catch(() => {});
+        this.store.clearSession(c.uid, ctx.channel);
+        this.#notice(ctx.msg, this.#notReopened(c, ctx.origin), `${c.id}:origin`);
+        this.#broadcast('run_finished', { run_id: ctx.run_id, agent: c.id, status: 'error', error: errStr, error_kind: errInfo.kind, fallback_retrying: turnModel || 'default', message_seq: null });
+        this.#enqueue(st, { ...ctx.msg, meta: { ...(ctx.msg.meta || {}), priority: 'front' } }, ctx.hop);
+        this.#broadcastAgents();
+        return;
+      }
+      if (r.ok && ctx.reopening) this.db.setChannelOrigin(ctx.channel, { state: 'used', claimed_by: c.uid });
+
       // 1. Auto-fallback across configured fallbackModels before emitting failure
       if (
-        !r.ok && !ctx.interrupted && !ctx.cancelRequested && c.provider !== 'openai-compat' && !ctx.text.trim() &&
+        !r.ok && !ctx.interrupted && !ctx.cancelRequested && c.provider !== 'openai-compat' && !wrote && !limit?.wholePlan &&
         errInfo && ['quota', 'rate_limit', 'model_unavailable'].includes(errInfo.kind) &&
         Array.isArray(c.fallbackModels) && c.fallbackModels.length
       ) {
@@ -3166,7 +3317,7 @@ export class RunnerManager {
 
       // 2. Auto-failover across fallbackAgents once per turn
       if (
-        !r.ok && !ctx.interrupted && !ctx.cancelRequested && !ctx.text.trim() && errInfo && ['quota', 'rate_limit', 'budget'].includes(errInfo.kind) &&
+        !r.ok && !ctx.interrupted && !ctx.cancelRequested && !wrote && errInfo && ['quota', 'rate_limit', 'budget'].includes(errInfo.kind) &&
         Array.isArray(c.fallbackAgents) && c.fallbackAgents.length && !ctx.agentFailoverUsed
       ) {
         const nextAgent = this.#pickFallbackAgent(st, ctx.channel);
@@ -3174,8 +3325,9 @@ export class RunnerManager {
           Object.assign(st, { lastError: errStr, lastErrorKind: errInfo.kind, lastErrorAt: nowIso(), lastFailedRunId: ctx.run_id });
           failRecord(`@${c.id} failed (${errInfo.kind}); auto-failing over to @${nextAgent}`);
           try {
-            const fo = this.#tryQuotaFailover(st, ctx.msg, ctx.hop);
+            const fo = this.#tryQuotaFailover(st, ctx.msg, ctx.hop, limit);
             if (fo) {
+              this.limits.done(waitId);
               if (!st.budgetPaused && !st.authPaused && c.enabled) this.db.touchAgent(c.id, 'online');
               this.#broadcast('run_finished', {
                 run_id: ctx.run_id, agent: c.id, channel: ctx.channel, status: 'error',
@@ -3192,7 +3344,7 @@ export class RunnerManager {
       }
 
       if (status === 'done') Object.assign(st, { lastError: '', lastErrorKind: '', lastErrorAt: null, lastFailedRunId: null });
-      else if (status === 'error') Object.assign(st, { lastError: errStr, lastErrorKind: errInfo?.kind || 'unknown', lastErrorAt: nowIso(), lastFailedRunId: ctx.run_id });
+      else if (status === 'error') Object.assign(st, { lastError: limit ? limitMessage(limit.name, limit.label).replaceAll('*', '') : errStr, lastErrorKind: errInfo?.kind || 'unknown', lastErrorAt: nowIso(), lastFailedRunId: ctx.run_id });
 
       let suppressPost = false;
       let linkedHubPost = null;
@@ -3215,11 +3367,24 @@ export class RunnerManager {
         body = redactSecrets(body || '_(no reply)_');
       }
 
+      // What was written before the limit still goes to the room. The limit itself is said once.
+      const heir = limit && wrote && !ctx.agentFailoverUsed ? this.#pickFallbackAgent(st, ctx.channel) : null;
+      const toldAt = limit ? this.limits.toldAt(c.uid, ctx.channel, waitId) : null;
+      const told = toldAt && !this.db.getMessage(toldAt)?.deleted_at ? toldAt : null;
+      if (limit) {
+        body = redactSecrets([wrote, heir || told ? '' : limitMessage(limit.name, limit.label)].filter(Boolean).join('\n\n'));
+        suppressPost = !body;
+      } else if (ctx.stoppedBeforePaying) {
+        body = redactSecrets([rawBody, '**Stopped before it cost extra.** The plan is used up again, and going on would have been billed as extra usage.'].filter(Boolean).join('\n\n'));
+        suppressPost = false;
+      }
+
       if (fatalAuth) {
         const reason = errStr.slice(0, 200);
         this.#pauseForSignIn(st, reason, ctx);
         await this.#stopAllSessions(st).catch(() => {});
         this.store.clearSession(c.uid, ctx.channel);
+        if (ctx.reopening) this.db.setChannelOrigin(ctx.channel, { state: 'linked', claimed_by: c.uid });
         const signedOut = (await this.#askSignIn(st)) === 'signed_out';
         if (st.signIn) st.signIn.watched = signedOut;
         this.#watchSignIns();
@@ -3290,6 +3455,7 @@ export class RunnerManager {
         ? {
             error: redactSecrets(errStr),
             error_kind: errInfo?.kind || 'unknown',
+            ...(limit ? { limit: { name: limit.name, label: limit.label, opens_at: limit.opensAt ? new Date(limit.opensAt).toISOString() : null, said: !heir && !told } } : {}),
             recovery: {
               can_retry: Boolean(ctx.msg?.seq), can_switch_model: true,
               switch_model_suggested: Boolean(errInfo?.switchModelSuggested),
@@ -3313,7 +3479,7 @@ export class RunnerManager {
         try {
           posted = this.runtime.postAndBroadcast({
             channel: ctx.msg.channel, sender: c.id, reply_to: ctx.msg.reply_to ?? ctx.msg.seq,
-            kind: status === 'error' ? 'alert' : 'chat', body, client: 'agent-hub', allowArchived: true,
+            kind: status === 'error' && !limit ? 'alert' : 'chat', body, client: 'agent-hub', allowArchived: true,
             meta: {
               managed: true, run_id: ctx.run_id, trigger_seq: ctx.msg?.seq ?? null, channel: ctx.channel, hop: ctx.hop + 1,
               ...(activeBlindRoundId ? { blind_round_id: activeBlindRoundId } : {}),
@@ -3365,6 +3531,18 @@ export class RunnerManager {
           });
         } catch (err) { this.#pushLog(st, 'usage', err.message); }
       }
+
+      let heirStarted = false;
+      if (heir && !this.closed) {
+        try { heirStarted = Boolean(this.#tryQuotaFailover(st, ctx.msg, ctx.hop, limit)); } catch (err) { this.#pushLog(st, 'warning', `quota failover to @${heir} failed: ${err?.message || err}`); }
+      }
+      if (limit && !heirStarted && ctx.msg.seq) {
+        const own = ctx.msg.meta || {};
+        const carry = Object.fromEntries(['_handoff_context', '_handoff_from', '_handoff_reason', '_agent_failover_used'].filter((k) => own[k]).map((k) => [k, own[k]]));
+        if (own._handoff_context) carry.body = ctx.msg.body;
+        this.limits.hold(c, { msg: ctx.msg, hop: ctx.hop, waitId, noticeSeq: told ?? replySeq, worked: Boolean(wrote || ctx.activity.length), carry }, limit);
+      } else this.limits.done(waitId);
+      if (r.ok) this.#askLimitsAfterTurn(st, false).catch(() => {});
 
       if (this.closed) { this.live.delete(ctx.run_id); return; }
       await this.#enforcePostTurnBudget(st, c, turnWorkspaceId);
@@ -3550,6 +3728,12 @@ export class RunnerManager {
             rulePattern: b.rule_pattern || '', ruleCwdPrefix: b.rule_cwd_prefix,
             updatedInput: b.updatedInput ?? b.updated_input,
           });
+        }],
+        [/^\/api\/runner\/limit-waits\/([A-Za-z0-9_-]+)$/, ['POST'], async ([, id]) => {
+          const { action } = await readJsonBody(req);
+          if (!['cancel', 'go'].includes(action)) throw new RunnerHttpError(400, "action must be 'cancel' or 'go'");
+          if (!this.limits.act(id, action)) throw new RunnerHttpError(404, 'That turn is not waiting any more.');
+          return { ok: true };
         }],
         [/^\/api\/runner\/handles\/([A-Za-z0-9_@-]{1,40})$/, ['GET'], ([, h]) => this.checkHandle(h.replace(/^@/, ''), sp.get('base'))],
         [/^\/api\/runner\/runs\/([A-Za-z0-9_-]+)\/(events|diff|output|revert|retry)$/, ['GET', 'POST'], async ([, runId, sub]) => {
@@ -3745,6 +3929,7 @@ export class RunnerManager {
       ? { ...msg, meta: { ...(msg.meta || {}), priority: 'front', overrides: { ...(msg.meta?.overrides || {}), ...overridePatch } } }
       : msg;
     this.store.updateRun(run.id, { status: 'retried' });
+    this.limits.drop(st.config.uid, { seq: run.trigger_seq });
     const enq = this.#enqueue(st, retryMsg, run.hop || 0);
     return {
       ok: true, run_id: enq?.run_id || null, agent: st.config.id,
@@ -4088,6 +4273,7 @@ export class RunnerManager {
       if (!candSt || candSt.deleted || !candSt.config.enabled || candSt.config.noChannels || candSt.authPaused || candSt.budgetPaused) continue;
       if (candSt.config.channels.length && !candSt.config.channels.includes(channel)) continue;
       if (!this.#isAllowedByChannelRoster(candSt, channel, { isBroadcastAll: false })) continue;
+      if (!this.limits.mayTakeOver(st.config, candSt.config)) continue;
       return candId;
     }
     return null;
@@ -4095,7 +4281,7 @@ export class RunnerManager {
 
   handoffRun({
     fromAgent = '', toAgent = '', channel = 'general', prompt = '', maxChars = 16000, triggerReason = 'manual',
-    replyTo = null, preview = false, expectedContext, compact = false, includeWork = true, _agentFailoverUsed = false, hop = 0,
+    replyTo = null, preview = false, expectedContext, compact = false, includeWork = true, _agentFailoverUsed = false, hop = 0, headline = '',
   } = {}) {
     if (this.closed) throw new RunnerHttpError(409, 'RunnerManager is closed');
     const cleanTo = cleanHandle(toAgent);
@@ -4128,7 +4314,7 @@ export class RunnerManager {
     }
 
     const isAutoFailover = cleanReason === 'quota_failover' || Boolean(_agentFailoverUsed);
-    const headline = cleanFrom ? `Handed off from @${cleanFrom} to @${cleanTo} (${cleanReason})` : `Handed off to @${cleanTo} (${cleanReason})`;
+    headline ||= cleanFrom ? `Handed off from @${cleanFrom} to @${cleanTo} (${cleanReason})` : `Handed off to @${cleanTo} (${cleanReason})`;
     const posted = this.runtime.postAndBroadcast({
       channel: ch.name, sender: isAutoFailover ? 'system' : this.config.defaultHuman || 'human', to: [cleanTo],
       reply_to: threadSeq, kind: 'handoff', subject: headline.slice(0, 180), body: cleanPrompt ? `${headline}\n\n${cleanPrompt}` : headline,
@@ -4149,6 +4335,11 @@ export class RunnerManager {
       },
     };
     const enq = this.#enqueue(targetSt, dispatchMsg, isAutoFailover ? Number(hop || 0) : 0);
+    const givesUp = enq?.queued && cleanFrom !== cleanTo && this.agents.get(cleanFrom);
+    if (givesUp) {
+      this.limits.drop(givesUp.config.uid, { channel: ch.name, thread: threadSeq });
+      this.#broadcastAgents();
+    }
     this.#broadcast('mention_delivery', {
       seq: posted.message.seq, channel: ch.name,
       delivery: {
@@ -4170,6 +4361,7 @@ export class RunnerManager {
     clearInterval(this.heartbeat);
     clearInterval(this.autoUpdateTimer);
     clearTimeout(this.signInTimer);
+    this.limits.close();
     for (const p of this.pendingApprovals.values()) clearTimeout(p.timer);
     this.pendingApprovals.clear();
     this.hopPauses.clear();
@@ -4184,6 +4376,12 @@ export class RunnerManager {
     }
     this.closeDone = true; // the database closes next
   }
+}
+
+/** What an agent wrote before the error. Claude Code prints the error as if it were part of the answer. */
+function withoutError(body, error, resultText) {
+  const last = [error, error.includes(resultText || '\0') ? resultText : ''].map((s) => String(s || '').trim()).find((s) => s && body.endsWith(s));
+  return last ? body.slice(0, -last.length).trim() : body;
 }
 
 function pickLeastBusy(pool) {
