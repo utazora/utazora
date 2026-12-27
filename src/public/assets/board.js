@@ -369,7 +369,7 @@ export function renderBoardView(model, {
         ${btn('btn-secondary btn-xs', 'data-board-action="refresh"', `${iconSvg('refresh')} Refresh`)}
       </div>
     </div>
-    ${columns.every(([, items]) => !items.length) ? '<div class="empty-state"><h3>Nobody is working right now</h3><p>Mention an AI in a room, and its work shows up here.</p></div>' : `<section class="board-columns" aria-label="Coordination board">${columns
+    ${columns.every(([, items]) => !items.length) ? (activeTeam.some((t) => ['working', 'awaiting_approval'].includes(t.status)) ? '' : '<div class="empty-state"><h3>Nobody is working right now</h3><p>Mention an AI in a room, and its work shows up here.</p></div>') : `<section class="board-columns" aria-label="Coordination board">${columns
       .map(([t, items, empty]) => `<div class="board-col"><div class="board-col-head"><h4>${t}</h4><span class="mono-meta">${items.length}</span></div><div class="board-col-body">${capColumnItems(items, `<p class="board-col-empty">${empty}</p>`, 4)}</div></div>`)
       .join('')}</section>`}
     ${model.pinnedMessages.length ? `<section class="board-pins" aria-label="Pinned decisions"><span class="board-pins-label">Pinned</span><div class="board-pins-list">${pinnedHtml}</div></section>` : ''}

@@ -1122,7 +1122,9 @@ export function calledAgents(m, state) {
 
 /** One ring for each AI you called. It fills when that AI has answered; press it to go to the answer. */
 export function renderCallRings(m, state) {
-  const called = calledAgents(m, state);
+  // What happened to a message sent while an AI works has a line of its own.
+  const told = state.followups?.get(Number(m.seq));
+  const called = calledAgents(m, state).filter((c) => c.status === 'answered' || !told?.get(c.id)?.followup);
   const answered = called.filter((c) => c.status === 'answered').length;
   if (!called.length || (called.length === 1 && answered)) return '';
   const label = { answered: 'answered', working: 'is working', waiting: 'has not answered yet' };
@@ -1134,7 +1136,8 @@ export function renderCallRings(m, state) {
       : `<span class="${cls}" role="img" title="${text}" aria-label="${text}"></span>`;
   }).join('');
   const waiting = called.filter((c) => c.status !== 'answered');
-  const line = waiting.length ? `Waiting for ${waiting.map((c) => escHtml(c.name)).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : called.length === 2 ? 'Both answered' : `All ${called.length} answered`;
+  const names = waiting.map((c) => escHtml(c.name)).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const line = waiting.length ? (waiting.every((c) => c.status === 'working') ? `${names} ${waiting.length > 1 ? 'are' : 'is'} on it` : `Waiting for ${names}`) : called.length === 2 ? 'Both answered' : `All ${called.length} answered`;
   return `<div class="msg-calls" role="group" aria-label="Who you called">${rings}<span class="msg-calls-text">${line}</span></div>`;
 }
 
@@ -1156,6 +1159,7 @@ export function renderMessageWakeStrip(m, state) {
   const shownAgents = new Set(answered);
   for (const f of followups) {
     shownAgents.add(f.agent.toLowerCase());
+    if (f.followup === 'read' && answered.includes(f.agent.toLowerCase())) continue;
     chips.push(followupChip(m, f, state, owner));
   }
 

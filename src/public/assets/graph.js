@@ -209,7 +209,7 @@ function renderRadarSvg(nodes, edges, nodeMap, latestEdgeSeq, activeFilter, hubS
   const painting = (theme) => svgEl('image', { class: `radar-dragon radar-dragon-${theme}`, href: `/assets/dragon-${theme}.webp`, x: G.cx - size / 2, y: G.cy - size / 2, width: size, height: fc(size * 0.968) });
   const hub = svgCircle('radar-hub-core', G.cx, G.cy, G.hubR) + painting('dark') + painting('light') +
     (nodes.some((n) => !n.person && ACTIVE_STATUSES.has(n.status)) ? svgCircle('radar-sun-ring', ...sun, 13) : '') + svgCircle('radar-sun', ...sun, 13.4) +
-    svgText('radar-hub-sub', G.cx, G.cy + 90, escHtml(hubSub));
+    svgEl('text', { class: 'radar-hub-sub', x: 20, y: 30 }, escHtml(hubSub));
   return svgEl('svg', { class: 'radar-svg', viewBox: `0 0 ${G.w} ${G.h}`, role: 'img', 'aria-label': 'Who is working and who mentioned whom' },
     svgEl('defs', {}, markers) + svgEl('g', { class: 'radar-backdrop', 'aria-hidden': 'true' }, backdrop) +
     svgEl('g', { class: 'radar-spokes' }, spokes) + svgEl('g', { class: 'radar-arcs' }, arcs) +
