@@ -75,6 +75,7 @@ import { createThreadLibrary } from './thread-library.js';
 import { bindGitChanges } from './git-changes.js';
 import { askText, fileRef } from './file-tools.js';
 import { createFileViewer } from './file-viewer.js';
+import { bindPulls } from './pull-requests.js';
 import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
 import { createKeyRegistry } from './keys.js';
@@ -477,6 +478,7 @@ const state = {
   mcpTraces: [],
   mcpTraceFilter: { query: '', agent: 'all' },
   diffChips: [],
+  diffPull: null,
   selectedChefId: null,
   inspectedAgentId: null,
   inspectedData: { runs: [], memory: [] },
@@ -909,6 +911,7 @@ function syncActorSession() {
   document.documentElement.dataset.actorRole = isTeammate ? 'teammate' : 'owner'; // app.css hides [data-owner-only] from teammates
   if (isTeammate) {
     $('changesDialog')?.close();
+    $('pullsDialog')?.close();
     if ($('threadsDialog')?.open) { $('compareReviewDialog')?.close(); $('threadsDialog').close(); }
     if ($('workflowsDialog')?.open) $('workflowsDialog').close();
     if ($('onboardingDialog')?.open) $('onboardingDialog').close();
@@ -4430,9 +4433,8 @@ function eligibleManagedAgents(channel) {
     isAgentInChannelRoom(c.id, { channelRoster, channel, role: c.role, reachability: state.reachability }));
 }
 
-function availableGitHubAgents() {
+function availableGitHubAgents(channel = composerChannel()) {
   const defaultHuman = String(state.publicConfig.defaultHuman || 'human').toLowerCase();
-  const channel = composerChannel();
   const channelRoster = activeChannelRoster(channel);
   const managed = managedAgentStates();
   const regIds = (state.agents || [])
@@ -4441,6 +4443,9 @@ function availableGitHubAgents() {
     .map((a) => a.id);
   return [...new Set([...eligibleManagedAgents(channel).map(({ config }) => config.id), ...regIds])];
 }
+
+/** The AIs that can take work about a pull request or an issue in this room. */
+const handoverAgents = (channel) => availableGitHubAgents(channel || undefined).map((id) => ({ id, name: state.agents.find((a) => a.id === id)?.display_name || id }));
 
 const prDraftKey = () => JSON.stringify([state.workspaceId, composerChannel(), activeGitRepo(), state.gitStatus?.branch]);
 
@@ -4463,7 +4468,7 @@ function renderDiffDrawerUI() {
     commitMessage: state.diffCommitMsg, prFormOpen: state.diffPrDrafts.has(prDraftKey()), prDraft: state.diffPrDrafts.get(prDraftKey()),
     loading: state.diffLoading, busyAction: state.diffBusy, error: state.diffError, diffChips: state.diffChips,
     githubIssues: state.githubIssues, githubPrs: state.githubPrs, githubLoading: state.githubLoading, githubError: state.githubError,
-    githubAgents: ghAgents, githubSelectedAgent: state.githubSelectedAgent, githubCompareAgent: state.githubCompareAgent,
+    githubAgents: ghAgents, githubSelectedAgent: state.githubSelectedAgent, githubCompareAgent: state.githubCompareAgent, pull: state.diffPull?.where.workspace === state.workspaceId ? state.diffPull : null,
   });
   for (const container of [state.diffOpen ? $('diffBody') : null, state.splitMode === 'diff' ? $('splitPaneBody') : null].filter(Boolean)) {
     // A line comment belongs to the folder it was typed for.
@@ -4473,7 +4478,8 @@ function renderDiffDrawerUI() {
     keepTyping(container, () => { container.innerHTML = html; });
   }
   if ($('diffSub') && state.gitStatus?.isGit) {
-    if (state.diffScope === 'github') {
+    if (state.diffScope === 'pull') setText('diffSub', `${state.diffPull.ref} · ${state.diffPull.route}`);
+    else if (state.diffScope === 'github') {
       const iCount = Array.isArray(state.githubIssues?.issues) ? state.githubIssues.issues.length : 0;
       const pCount = Array.isArray(state.githubPrs?.prs) ? state.githubPrs.prs.length : 0;
       setText('diffSub', `${state.gitStatus.branch || 'HEAD'} · ${iCount} ${iCount === 1 ? 'issue' : 'issues'} · ${pCount} ${pCount === 1 ? 'PR' : 'PRs'}`);
@@ -4486,6 +4492,7 @@ function renderDiffDrawerUI() {
 
 let diffRevision = 0;
 async function refreshDiffDrawer({ loadAux = false } = {}) {
+  if (state.diffScope === 'pull' && state.diffPull.where.workspace !== state.workspaceId) state.diffScope = 'unstaged';
   const revision = ++diffRevision;
   const scope = state.diffScope, github = scope === 'github', workspace = state.workspaceId, channel = composerChannel();
   const current = () => revision === diffRevision && scope === state.diffScope && workspace === state.workspaceId && channel === composerChannel();
@@ -4522,6 +4529,7 @@ async function refreshDiffDrawer({ loadAux = false } = {}) {
       }
       if (!current()) return;
       if (scope === 'checkpoint' && !state.diffSelectedCheckpoint) state.gitDiff = { ok: true, scope, files: [], diff: '' };
+      else if (scope === 'pull') jobs.push(api(`/api/git/prs/${state.diffPull.number}/diff?${new URLSearchParams(state.diffPull.where)}`).then((r) => { if (current()) state.gitDiff = r; }));
       else {
         // The file list of these two comes with the diff, so they are always read whole. The checkpoints of a worktree room are in its worktree.
         const range = scope === 'checkpoint' ? { repo: state.channelWorktrees[channel] ? undefined : opts.repo, from: state.diffSelectedCheckpoint, to: state.diffTurnEnd || undefined } : scope === 'branch' ? {} : { file: state.diffSelectedFile || undefined };
@@ -7017,6 +7025,7 @@ function connectSSE() {
     if (Object.values(state.needsYou || {}).some((items) => Array.isArray(items) && items.some((item) => item.seq === deleted.seq))) loadNeedsYou().catch(() => {});
   });
 
+  es.addEventListener('pull_changed', (ev) => pulls.changed(safeJson(ev) || {}));
   es.addEventListener('blind_round_updated', (ev) => { const d = safeJson(ev); if (d) { applyBlindRoundUpdate(d, { revealed: false }); refreshSplitRoomSoon(); loadNeedsYou().catch(() => {}); } });
   es.addEventListener('blind_round_revealed', (ev) => {
     const d = safeJson(ev);
@@ -9493,11 +9502,11 @@ function buildPaletteItems(query) {
         group: 'Agents', icon: a.metadata?.managed ? 'bot' : 'plug', label: `Inspect @${a.id}${a.display_name && a.display_name !== a.id ? ` (${a.display_name})` : ''}`, meta: rosterStatusLabel(managedAgentStates()?.[a.id]?.state?.status || a.status || ''), searchOnly: true, keywords: `agent details ${a.client || ''} ${a.model || ''}`, run: () => openKitchenInspector(a.id),
       })),
     ] : []),
-    ...(!isTeammate ? [{ group: 'Tools', icon: 'gitDiff', label: 'Git changes', keywords: 'branch files worktrees diff merge', run: () => showGitChanges() }] : []),
+    ...(!isTeammate ? [{ group: 'Tools', icon: 'gitDiff', label: 'Git changes', keywords: 'branch files worktrees diff merge', run: () => showGitChanges() },
+      { group: 'Tools', icon: 'pullRequest', label: 'Pull requests and issues', keywords: 'github gitlab merge request review approve watch checks ci feedback', run: () => pulls.open() }] : []),
     ...(!isSimple ? [
       ...(!isTeammate ? [
         { group: 'Tools', icon: 'gitDiff', label: 'Git Diff', shortcut: formatKeyCombo('mod+shift+d'), keywords: 'review comment commit push pr pull request ci', run: () => (state.diffOpen ? closeDiffDrawer() : openDiffDrawer()) },
-        { group: 'Tools', icon: 'gitBranch', label: 'GitHub issues & PRs', keywords: 'pull requests ci feedback', run: () => openDiffDrawer({ scope: 'github' }) },
         { group: 'Tools', icon: 'gitBranch', label: 'Worktrees', keywords: 'git branch merge isolation', run: () => { switchView('claims'); setClaimsViewMode('worktrees'); } },
         { group: 'Tools', icon: 'eye', label: 'Browser', keywords: 'preview design inspect annotate screenshot console', run: () => openBrowserDrawer() },
         { group: 'Tools', icon: 'terminal', label: 'Terminal', shortcut: formatKeyCombo('mod+j'), keywords: 'shell command test lint', run: () => toggleTerminalDrawer() },
@@ -10085,7 +10094,7 @@ function bindSettingsDialog() {
 
 // ---------------- Event Wiring ----------------
 
-let showGitChanges, fileViewer;
+let showGitChanges, fileViewer, pulls;
 
 function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () => 0, copyMsg = (seq) => copyMessageBySeq(seq) } = {}) {
   return {
@@ -10139,6 +10148,19 @@ function bindEvents() {
     },
   });
   onClick('filesBtn', () => { closeMobileOverflowMenu(); fileViewer.toggle(); });
+  pulls = bindPulls({
+    isOwner: () => !isTeammateSession(), agents: handoverAgents,
+    scope: (channel) => ({ workspace: state.workspaceId, channel: channel || composerChannel(), repo: activeGitRepo() || undefined }),
+    readInDrawer: (pull, where) => {
+      if (state.uiMode === 'simple') return false;
+      state.diffPull = { number: pull.number, ref: pull.ref, route: `${pull.branch} into ${pull.base}`, channel: where.channel, where: Object.fromEntries(Object.entries(where).filter(([, v]) => v)) };
+      openDiffDrawer({ scope: 'pull' });
+      return true;
+    },
+    openMessage: async (m) => { if (m.channel !== state.channel) await selectChannel(m.channel); else switchView('chat'); openThread(m.reply_to || m.seq); },
+  });
+  state.handoverAgents = handoverAgents;
+  onClick('pullsBtn', () => { closeMobileOverflowMenu(); pulls.open(); });
   onClick('changesBtn', () => { closeMobileOverflowMenu(); showGitChanges(); });
   threadLibrary = createThreadLibrary({
     workspace: currentWorkspace, isOwner: () => !isTeammateSession(), roomName: channelLabel,
@@ -10694,7 +10716,7 @@ function bindEvents() {
   };
   delegate('messageList', messageRoutes);
   const inReplies = ['[data-copy-code]', '[data-open-file]', '[data-code-more]', '[data-diagram-source]', '[data-show-image]'];
-  for (const id of ['liveRuns', 'compareReviewList']) delegate(id, Object.fromEntries(inReplies.map((sel) => [sel, messageRoutes[sel]])));
+  for (const id of ['liveRuns', 'compareReviewList', 'pullsBody']) delegate(id, Object.fromEntries(inReplies.map((sel) => [sel, messageRoutes[sel]])));
   delegate(messageMenu.el, messageRoutes);
   on('messageList', 'click', (e) => {
     if (window.innerWidth > 780 || e.target.closest('button, a, input, textarea, select, summary, pre, code')) return;

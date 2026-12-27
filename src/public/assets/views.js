@@ -6,6 +6,7 @@ import { MAX_SCREENSHOTS, screenshotUrl } from './chat-images.js';
 import { escHtml, previewText, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
 import { renderLimitWait } from './plan-limits.js';
+import { renderWorkRow } from './pull-row.js';
 import { ONBOARDING_STARTERS } from './starters.js';
 import {
   findUnansweredWakeTargets,
@@ -1358,6 +1359,8 @@ export function renderMessageHtml(
     : '';
   const wakeStripHtml = !m.deleted_at ? renderMessageWakeStrip(m, state) : '';
   const callRingsHtml = renderCallRings(m, state);
+  const workHtml = isBlindSealedReply || m.deleted_at || isTeammateView(state) ? ''
+    : renderWorkRow(m, { agents: m.meta?.work ? state.handoverAgents?.(m.channel) : [], nameOf: (id) => state.agents.find((a) => a.id === id)?.display_name || id });
 
   const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderMarkdown(m.body, knownAgents)}</div>`;
   const bodyBlock = state.editingSeq === m.seq
@@ -1410,7 +1413,7 @@ export function renderMessageHtml(
           ${readAloudBtn}${ackActBtn}${copyMsgBtn}${moreBtn}
         </div>
       </div>
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${limitHtml}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${limitHtml}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${callRingsHtml}${wakeStripHtml}
       ${reactionsHtml ? `<div class="msg-footer">${reactionsHtml}</div>` : ''}
     </article>`;
   }
@@ -1450,7 +1453,7 @@ export function renderMessageHtml(
     <div class="msg-avatar-col">${grouped ? '<span class="agent-swatch-bar" aria-hidden="true"></span>' : avatar(author, null, 'message', state.publicConfig.defaultHuman)}</div>
     <div class="msg-content">
       ${replyQuote}${msgHeadHtml}
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${limitHtml}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${limitHtml}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
     </div>
     <div class="msg-actions" role="toolbar" aria-label="Message actions">${feedActions}</div>
   </article>`;
@@ -1501,7 +1504,9 @@ function renderProposalCard(m, owner, human, nowMs = Date.now()) {
   const raw = String(m.proposal_status || m.meta?.proposal?.status || 'pending').toLowerCase();
   const kind = String(m.meta?.proposal?.kind || '').trim();
   const seq = Number(m.seq);
-  const card = (cls, html) => `<div class="proposal-card ${cls}" data-proposal-seq="${seq}" role="group" aria-label="Your decision">${html}</div>`;
+  const pull = Number(m.meta?.proposal?.pull_request) || 0;
+  const pullBtn = pull && owner ? `<button type="button" class="btn-secondary btn-xs proposal-pull" data-open-pull="${pull}" data-channel="${escHtml(m.channel)}">${iconSvg('pullRequest')}<span>Open pull request ${pull}</span></button>` : '';
+  const card = (cls, html) => `<div class="proposal-card ${cls}" data-proposal-seq="${seq}" role="group" aria-label="Your decision">${html}${pullBtn}</div>`;
   const button = (cls, decision, label) => `<button type="button" class="${cls} btn-xs" data-decide-seq="${seq}" data-decision="${decision}">${label}</button>`;
   const kindHtml = kind ? `<span class="proposal-kind">${escHtml(kind)}</span>` : '';
 

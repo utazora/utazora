@@ -3276,6 +3276,14 @@ export class HubDB {
     return { root, replies: this.hydrateMessages(replyRows, { viewer }) };
   }
 
+  /** Adds to what is known about a message. Its words, and who they reach, stay as they are. */
+  patchMessageMeta(seq, patch) {
+    const row = this._stmt('SELECT meta_json FROM messages WHERE seq = ? AND deleted_at IS NULL').get(Number(seq));
+    if (!row) return null;
+    this._stmt('UPDATE messages SET meta_json = ? WHERE seq = ?').run(JSON.stringify({ ...safeJsonParse(row.meta_json, {}), ...patch }), Number(seq));
+    return this.getMessage(seq);
+  }
+
   editMessage(seq, { body, subject }) {
     const num = Number(seq);
     const existing = this._stmt('SELECT * FROM messages WHERE seq = ? AND deleted_at IS NULL').get(num);
