@@ -375,7 +375,7 @@ test('v3.8.0 Onboarding Wizard: status, connect-all with .bak backups & lock gua
     assert.ok(Array.isArray(claudeSettings.hooks?.PreToolUse) && claudeSettings.hooks.PreToolUse.length > 0);
     const cursorHooks = JSON.parse(fs.readFileSync(path.join(fakeHome, '.cursor', 'hooks.json'), 'utf8'));
     assert.ok(Array.isArray(cursorHooks.hooks?.preToolUse) && cursorHooks.hooks.preToolUse.length > 0);
-    assert.equal(conn.summary, 'Connected 3 apps and turned on file protection.');
+    assert.equal(conn.summary, 'Added Agent Hub to 3 apps and turned on file protection.');
 
     // After connect-all, onboarding is marked completed -> showWizard === false, unconnectedCount === 0
     const afterConn = await (await fetch(`${ctx.url}/api/onboarding/status`, { headers: ctx.ownerHeaders })).json();
@@ -387,7 +387,7 @@ test('v3.8.0 Onboarding Wizard: status, connect-all with .bak backups & lock gua
     const goodSettings = fs.readFileSync(hookSettings, 'utf8');
     fs.writeFileSync(hookSettings, goodSettings.slice(0, 40), 'utf8');
     const partly = await (await fetch(`${ctx.url}/api/onboarding/connect-all`, { method: 'POST', headers: ctx.ownerHeaders, body: '{}' })).json();
-    assert.equal(partly.summary, 'Connected 3 apps and turned on file protection for Cursor. Claude Code was not protected: ~/.claude/settings.json is not valid JSON.');
+    assert.equal(partly.summary, 'Added Agent Hub to 3 apps and turned on file protection for Cursor. Claude Code was not protected: ~/.claude/settings.json is not valid JSON.');
     fs.writeFileSync(hookSettings, goodSettings, 'utf8');
 
     // 2d. POST /api/onboarding/dismiss persists across server restarts
@@ -414,6 +414,77 @@ test('v3.8.0 Onboarding Wizard: status, connect-all with .bak backups & lock gua
     if (ctx) await ctx.close({ keepDataDir: true });
     removeTempDir(fakeHome);
     removeTempDir(dataDir);
+  }
+});
+
+test('The first screen says what is true of each app: ready, signed out, not checked, set up but never seen, or connected', async () => {
+  const fakeHome = createTempDir('ahub-app-status-');
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(fakeHome, rel)), { recursive: true });
+    fs.writeFileSync(path.join(fakeHome, rel), text);
+  };
+  put('.claude.json', '{"numStartups":3}');
+  put('.codex/config.toml', 'model = "gpt-5.5"\n');
+  put('.grok/config.toml', 'theme = "dark"\n');
+  put('.cursor/argv.json', '{}');
+  put('.gemini/settings.json', '{"theme":"dark"}');
+  put('.gemini/antigravity/state.json', '{}');
+  // Left behind by other tools or by Agent Hub itself: no sign that the app is here.
+  put('.vibe/skills/review/SKILL.md', '# Review');
+  put('.factory/mcp.json', '{"mcpServers":{"agent-hub":{"command":"node","args":[]}}}');
+  put('.factory/mcp.json.bak-20261227', '{}');
+  const asked = [];
+  let codexSignIn = 'signed_out';
+  let ctx = null;
+  try {
+    ctx = await startTestHub({
+      setupHomeDir: fakeHome,
+      setupDetectCli: false,
+      autoWakeDetectCliTools: () => ['claude', 'codex', 'grok'].map((id) => ({ id, found: true })),
+      runnerCheckSignIn: async (cli) => { asked.push(cli.provider); return cli.provider === 'codex' ? codexSignIn : 'signed_in'; },
+    });
+    const onboarding = async (query = '') => (await fetch(`${ctx.url}/api/onboarding/status${query}`, { headers: ctx.ownerHeaders })).json();
+    const statuses = async (query) => Object.fromEntries((await onboarding(query)).detectedClients.filter((c) => c.installed).map((c) => [c.id, c.status]));
+
+    const atOnce = await statuses();
+    assert.deepEqual(asked, [], 'the screen does not wait for the CLIs');
+    assert.deepEqual([atOnce.claude.state, atOnce.codex.state], ['checking', 'checking']);
+
+    const checked = await statuses('?check=1');
+    assert.deepEqual(checked, {
+      claude: { state: 'ready', handle: 'claude' },
+      codex: { state: 'sign_in', command: 'codex login' },
+      grok: { state: 'unchecked', handle: 'grok' },
+      cursor: { state: 'connect' }, antigravity: { state: 'connect' }, 'gemini-cli': { state: 'connect' },
+    });
+    assert.deepEqual(asked.sort(), ['claude', 'codex'], 'only CLIs that can tell without using a turn are asked');
+    assert.equal((await onboarding()).unconnectedCount, 6);
+
+    const done = await (await fetch(`${ctx.url}/api/onboarding/connect-all`, { method: 'POST', headers: ctx.ownerHeaders, body: '{"includeLockGuards":false}' })).json();
+    assert.deepEqual([...new Set(done.connected.map((c) => c.client))].sort(), ['antigravity', 'claude', 'codex', 'cursor', 'gemini-cli', 'grok']);
+    assert.equal(fs.existsSync(path.join(fakeHome, '.vibe', 'config.toml')), false, 'nothing is written for an app that is not here');
+    const afterSetup = await statuses();
+    assert.deepEqual([afterSetup.cursor, afterSetup.antigravity], [{ state: 'restart' }, { state: 'restart' }], 'a written settings file is not a connection');
+
+    // An app that opens its connection is connected. Gemini CLI and Antigravity share a handle, so the name decides.
+    const join = (agent, name) => ctx.mcpRpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name, version: '1' } }, { agent });
+    await join('cursor', 'cursor-vscode');
+    await join('gemini', 'gemini-cli-mcp-client');
+    const joined = await statuses();
+    assert.deepEqual(joined.cursor, { state: 'connected', handle: 'cursor' });
+    assert.deepEqual(joined['gemini-cli'], { state: 'connected', handle: 'gemini' });
+    assert.deepEqual(joined.antigravity, { state: 'restart' });
+
+    ctx.hub.db.db.prepare("UPDATE agents SET last_seen = ? WHERE id = 'cursor'").run('2026-01-02T03:04:05.000Z');
+    assert.deepEqual((await statuses()).cursor, { state: 'away', seen_at: '2026-01-02T03:04:05.000Z' });
+
+    // The answer follows a sign-in in the terminal; a "no" is not kept for long.
+    codexSignIn = 'signed_in';
+    ctx.hub.runtime.runner.signInAnswers.get('codex').until = 0;
+    assert.deepEqual((await statuses('?check=1')).codex, { state: 'ready', handle: 'codex' });
+  } finally {
+    if (ctx) await ctx.close();
+    removeTempDir(fakeHome);
   }
 });
 

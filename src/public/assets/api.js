@@ -195,7 +195,7 @@ export function sendBrowserToChat(payload = {}) {
 }
 
 // Onboarding, usage windows & approval-gated Computer Use
-export const getOnboardingStatus = () => get('/api/onboarding/status');
+export const getOnboardingStatus = ({ check = false } = {}) => get(`/api/onboarding/status${check ? '?check=1' : ''}`);
 export const onboardingConnectAll = (payload = {}) => post('/api/onboarding/connect-all', buildObj(payload, { bool: ['includeLockGuards'] }));
 export const dismissOnboarding = () => post('/api/onboarding/dismiss');
 export const getUsageWindows = (opts = {}) => get('/api/usage/windows', { workspace_id: opts?.workspace_id });

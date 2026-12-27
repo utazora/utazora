@@ -128,7 +128,7 @@ export function resolveRecipients(
     const modeVal = deliveryMode === 'queue' ? 'queue' : 'steer';
     const pauseNote = isRunnersPaused ? 'agents paused: waits until you resume them'
       : budgetPaused ? 'spending cap reached: raise it in Agents'
-      : authPaused ? 'needs sign-in: sign in to its CLI or check its API key, then click Wake' : '';
+      : authPaused ? 'needs sign-in: sign in to its CLI or check its API key, then ask it again' : '';
     const run = m ? (blockedInChannel || pauseNote ? false : (runHint !== undefined ? runHint : eligible(m))) : null;
     const note = m && run === false
       ? (blockedInChannel ? reasonFor(m) : pauseNote || reasonFor(m))
@@ -298,7 +298,7 @@ export function blindDraftPlan(result, defaultHuman = 'human') {
 
 function reachabilityPresentation(r) {
   const mk = (dot, text, tip) => ({ dot, text, tip });
-  if (r.authPaused) return mk('failed', 'needs sign-in', 'It could not sign in. Sign in to its CLI again or check its API key in Agents, then click Wake.');
+  if (r.authPaused) return mk('failed', 'needs sign-in', 'It is not signed in. Sign in to its CLI, or check its API key in Agents, then ask it again.');
   if (r.budgetPaused) return mk('failed', 'budget paused', 'It reached its spending cap. Raise or clear the cap in Agents.');
   if (r.runnersPaused) return mk('manual', 'agents paused', 'All agents are paused. The message waits until you resume them.');
   if (r.isBusy && r.run === true) {

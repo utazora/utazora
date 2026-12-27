@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -30,7 +31,7 @@ async function withRoom(t, engine, check, mode = 'simple', opts = {}) {
     rootDir: root, homeDir: root, setupHomeDir: root, dataDir: path.join(root, 'room'),
     configPath: path.join(root, 'hub.config.json'), skillsHomeDir: root, includeExternalSkills: false,
     autoWakeEnabled: false, runnersEnabled: Boolean(opts.runnersEnabled), bridgeEnabled: false, automationsAutoStart: false,
-    secretKeychain: new Keychain({ backend: memoryBackend() }),
+    secretKeychain: new Keychain({ backend: memoryBackend() }), ...opts.hub,
   });
   const { url } = await hub.listen();
   hub.db.updateWorkspace('default', { cwd: root });
@@ -48,11 +49,11 @@ async function withRoom(t, engine, check, mode = 'simple', opts = {}) {
     return response;
   };
   await post('/api/auth/login', { token });
-  await page.addInitScript((mode) => {
-    window.__ahubChangeRoom = () => {};
+  await page.addInitScript(({ mode, firstRun }) => {
+    if (!firstRun) window.__ahubChangeRoom = () => {};
     localStorage.setItem('ahub_workspace_mode_v1', mode);
-  }, mode);
-  await check({ page, post, db: hub.db, url, broadcast: hub.runtime.broadcastEvent });
+  }, { mode, firstRun: Boolean(opts.firstRun) });
+  await check({ page, post, db: hub.db, url, root, broadcast: hub.runtime.broadcastEvent });
   assert.deepEqual(errors, []);
 }
 
@@ -1597,7 +1598,74 @@ async function pausedAgents({ page, post, url }) {
   assert.equal(await page.getByText('Build mode').count(), 0);
 }
 
+/** A new user with Claude Code signed in and Codex signed out: what the first screen says, and what a question to Codex does. */
+const signIn = { codex: 'signed_out' };
+const signedOutCli = {
+  autoWakeDetectCliTools: () => ['claude', 'codex'].map((id) => ({ id, found: true })), autoWakeEnabled: true,
+  runnerSignInPollMs: 200, runnerCheckSignIn: async (cli) => signIn[cli.provider] || 'signed_in',
+  runnerSessionFactory: (provider) => Object.assign(new EventEmitter(), {
+    persistent: true, alive: true, stop() { this.alive = false; },
+    sendTurn() {
+      const out = signIn[provider] === 'signed_out';
+      const text = out ? '' : provider === 'claude' ? '@codex please check this too.' : 'Checked.';
+      setTimeout(() => {
+        if (text) this.emit('text', { delta: text });
+        this.emit('turn_end', { ok: !out, resultText: text, error: out ? 'Your refresh token was revoked. Please log out and sign in again.' : '', usage: null });
+      }, 30);
+    },
+  }),
+};
+async function signedOut({ page, url, root, db }) {
+  signIn.codex = 'signed_out';
+  for (const [file, text] of [['.claude.json', '{"numStartups":3}'], ['.codex/config.toml', 'model = "gpt-5.5"\n'], ['.vibe/skills/a/SKILL.md', 'a']]) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  }
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  const rows = page.locator('#onboardingBody .app-status');
+  const row = (name) => rows.filter({ hasText: name });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.locator('#onboardingDialog[open]').waitFor();
+  await row('Claude Code').getByText('Ready', { exact: true }).waitFor();
+  await page.locator('#onboardingDesc').waitFor();
+  await row('Codex').getByText('Needs sign-in').waitFor();
+  await row('Codex').locator('[data-copy-text="codex login"]').waitFor();
+  assert.equal(await rows.count(), 2);
+  assert.ok(await fits());
+  await page.locator('#onboardingBody summary').click();
+  assert.deepEqual(await page.locator('#starterParticipants input').evaluateAll((all) => all.map((i) => i.value)), ['claude']);
+  await page.locator('#onboardingBody [data-onboarding-dismiss]').first().click();
+  await page.locator('#onboardingDialog').waitFor({ state: 'hidden' });
+
+  const box = page.locator('#msgInput'), list = page.locator('#messageList');
+  await box.fill('@claude @codex what is this?');
+  await box.press('Enter');
+  await list.getByText('Codex CLI is not signed in.').waitFor();
+  await list.getByText('please check this too').waitFor();
+  await page.waitForTimeout(700);
+  const said = () => db.readMessages({ channel: 'general', sender: 'codex', limit: 20 }).length;
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await settleLayout(page);
+    assert.equal(await list.getByText('not signed in').count(), 1, 'the error is said once');
+    assert.equal(await page.locator('.run-card-failed').count(), 0);
+    assert.ok(await fits());
+  }
+  assert.equal(said(), 1);
+  await page.locator('#needsYouBtn').click();
+  await page.locator('#needsYouBody').getByText('Run codex login in a terminal to sign in.').waitFor();
+  assert.equal(await page.locator('#needsYouBody').getByText('@codex').count(), 1, 'the inbox names the reason once');
+  await page.locator('#closeNeedsYouBtn').click();
+  signIn.codex = 'signed_in';
+  await list.getByText('Checked.').waitFor();
+  assert.equal(said(), 2);
+}
+
 for (const engine of [chromium, webkit]) {
+  test(`${engine.name()} • tell a new user which app is ready and which needs a sign-in, once`, { timeout: 35_000 },
+    t => withRoom(t, engine, signedOut, 'simple', { runnersEnabled: true, firstRun: true, hub: signedOutCli }));
+
   test(`${engine.name()} • keep a mention in the inbox until it was read, and keep your place in the list`, { timeout: 35_000 },
     t => withRoom(t, engine, needsYou, 'full'));
 

@@ -436,7 +436,7 @@ const CLIENT_SPECS = [
   },
   {
     id: 'claude-desktop', group: 'core', label: 'Claude Desktop', agent: 'claude',
-    a: ['desktop'], r: 'Quit and reopen Claude Desktop',
+    a: ['desktop', 'claude-ai'], r: 'Quit and reopen Claude Desktop',
     u: ({ appSupport }) => [{ path: path.join(appSupport, 'Claude', 'claude_desktop_config.json'), format: 'json-mcpServers' }],
   },
   {
@@ -591,6 +591,13 @@ export function resolveSetupClientId(raw) {
   if (typeof raw !== 'string') return null;
   const key = raw.trim().toLowerCase();
   return key && hasOwn(CLIENT_ALIASES, key) ? CLIENT_ALIASES[key] : null;
+}
+
+/** The app behind the name it gave when it connected, such as `claude-ai` or `gemini-cli-mcp-client`. */
+export function clientIdFromName(name) {
+  const clean = String(name || '').trim().toLowerCase();
+  const key = Object.keys(CLIENT_ALIASES).filter((k) => clean.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+  return key ? CLIENT_ALIASES[key] : null;
 }
 
 function stripTrailingSlashes(raw) {
@@ -915,6 +922,32 @@ function detectClient(def, { scope, projectTargets, detectCli, env, platform }) 
   return { detected: detectedBy.length > 0, detectedBy };
 }
 
+const EMPTY_SETTINGS_RE = /^[\s{}]*(?:"?[\w.]+"?\s*:\s*)?[\s{}]*$/;
+
+/**
+ * False when nothing in the app's folder is from the app itself: only the entry that Agent Hub added,
+ * or a skills folder, which other tools create for every app they know.
+ */
+function hasOwnFiles(def, targets) {
+  const inside = (dir) => fs.readdirSync(dir).some((name) => isFromApp(path.join(dir, name)));
+  const isFromApp = (p) => {
+    const target = targets.find((t) => t.path === p);
+    if (target) {
+      const rest = computeClientMutation({ targetPath: p, format: target.format, uninstall: true });
+      return !rest.changed || !EMPTY_SETTINGS_RE.test(rest.nextContent);
+    }
+    if (/^skills$|\.bak(?:-|$)/i.test(path.basename(p))) return false;
+    return targets.some((t) => t.path.startsWith(p + path.sep)) ? inside(p) : true;
+  };
+  return def.detectPaths().some((p) => {
+    try {
+      return fs.statSync(p).isDirectory() ? inside(p) : isFromApp(p);
+    } catch (err) {
+      return err.code !== 'ENOENT'; // a file that cannot be read is there all the same
+    }
+  });
+}
+
 export function listSetupClients(options = {}) {
   const { platform, env, scope, detectCli, defs } = resolveSetupEnv(options);
   const clients = defs.map((def, idx) => {
@@ -942,6 +975,7 @@ export function listSetupClients(options = {}) {
       ...(snippet ? { snippet } : {}),
       detected,
       detectedBy,
+      installed: detectedBy.some((by) => by !== 'config') || (detected && hasOwnFiles(def, userTargets)),
       configured: configuredPaths.length > 0,
       configuredPaths,
       restartHint: getClientRestartHint(def.id, def.label),

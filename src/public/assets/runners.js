@@ -511,14 +511,16 @@ export function attachRunnerSSE(es) {
       invalidateContexts(payload.agent || prevRun?.agent);
       for (const store of [rs.live, rs.openSteps, rs.openThinking, rs.openOutput]) store.delete(run_id);
       for (const [id, a] of rs.approvals) if (a.run_id === run_id) rs.approvals.delete(id);
-      if (payload?.status === 'error' && !payload?.fallback_retrying) {
+      // The message in the room already says how to sign in.
+      const saysSignIn = payload?.error_kind === 'auth' && payload.message_seq;
+      if (payload?.status === 'error' && !payload.fallback_retrying && !saysSignIn) {
         const [agent, channel] = [payload.agent || prevRun?.agent || '', payload.channel || prevRun?.channel || ''];
         clearFailedFor(agent, channel);
         rs.failedRuns.set(run_id, {
           run_id, agent, channel, trigger_seq: payload.trigger_seq ?? prevRun?.trigger_seq ?? null,
           model: payload.model || prevRun?.model || '', error: payload.error || 'Run failed',
           error_kind: payload.error_kind || payload.recovery?.error_kind || 'unknown',
-          recovery: payload.recovery || null, finished_at: new Date().toISOString(),
+          recovery: payload.recovery || null, posted: Boolean(payload.message_seq), finished_at: new Date().toISOString(),
         });
         if (rs.failedRuns.size > 8) rs.failedRuns.delete(rs.failedRuns.keys().next().value);
       }
@@ -653,7 +655,7 @@ function failedCardHtml(f) {
         ${f.model ? metaSpan(f.model) : ''}${f.trigger_seq ? btnHtml('tag-pill clickable', `data-jump-seq="${Number(f.trigger_seq)}"`, `↳ #${Number(f.trigger_seq)}`) : ''}
         <span class="flex-1"></span>${btnHtml('ghost-icon-btn', `data-failed-dismiss="${runIdEsc}" title="Dismiss" aria-label="Dismiss failure card"`, iconSvg('close'))}
       </div>
-      <div class="failed-run-error">${esc(String(f.error || '').slice(0, 420))}</div>
+      ${f.posted ? '' : `<div class="failed-run-error">${esc(String(f.error || '').slice(0, 420))}</div>`}
       ${f.recovery?.summary ? `<div class="mono-meta failed-run-hint">${esc(f.recovery.summary)}</div>` : ''}
       ${actions}
     </div>

@@ -23,6 +23,7 @@ import { isDuplicateOfHubPost, isFatalAuthError } from '../src/runners/manager.m
 import { estimateTurnCost, getContextWindow, getModelPricing } from '../src/runners/presets.mjs';
 import { evaluateAutoSafe, planModeBlockReason, unwrapWindowsShellCommand } from '../src/runners/protected.mjs';
 import { normalizeAgentConfig } from '../src/runners/schema.mjs';
+import { checkSignIn } from '../src/runners/sign-in.mjs';
 import { RunnerStore } from '../src/runners/store.mjs';
 import { ensureAgentWorktree, removeAgentWorktree } from '../src/runners/workspace.mjs';
 
@@ -50,6 +51,9 @@ async function startHub(opts = {}) {
     runnerSessionFactory: opts.runnerSessionFactory || null,
     runnerEnv: opts.runnerEnv || process.env,
     runnerKeychain: opts.runnerKeychain || null,
+    // The mocked agents have no CLI, so the CLIs of this computer are not asked either.
+    runnerCheckSignIn: opts.runnerCheckSignIn || (async () => 'unknown'),
+    runnerSignInPollMs: opts.runnerSignInPollMs,
   });
   const { url } = await hub.listen();
 
@@ -1927,6 +1931,9 @@ test('v3.0.3 Fix #3: Fatal auth errors deduplicate error text, evict stale sessi
     'HTTP Unauthorized (401)',
     '401 Unauthorized',
     'Login required',
+    'Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again. — unauthorized',
+    'Provided authentication token is expired. Please try signing in again.',
+    'token_expired',
   ]) {
     assert.equal(isFatalAuthError(sample), true, `expected fatal auth match for: ${sample}`);
   }
@@ -1937,7 +1944,7 @@ test('v3.0.3 Fix #3: Fatal auth errors deduplicate error text, evict stale sessi
   const afterTurns = [];
   let failWithAuth = true;
 
-  const { hub, url, owner, cleanup } = await startHub({
+  const { hub, url, owner, call, cleanup } = await startHub({
     runnerSessionFactory: (_provider, opts) => {
       const idx = createdSessions.length + 1;
       const s = new MockAdapterSession((sess) => {
@@ -1999,7 +2006,7 @@ test('v3.0.3 Fix #3: Fatal auth errors deduplicate error text, evict stale sessi
 
     // Error text must appear ONCE (deduplicated)
     const errMsg = hub.db.getMessage(fin1.data.message_seq);
-    assert.equal(errMsg.body, '**Run failed:** Not logged in · Please run /login');
+    assert.equal(errMsg.body, '**Claude Code is not signed in.** Sign in from a terminal, then ask again:\n\n```terminal\nclaude auth login\n```');
 
     // Stale persistent session must be stopped AND cleared from runner_sessions
     assert.equal(createdSessions.length, 1);
@@ -2029,7 +2036,7 @@ test('v3.0.3 Fix #3: Fatal auth errors deduplicate error text, evict stale sessi
     await owner('PATCH', '/api/runner/agents/authbot', { enabled: true });
     assert.equal((await owner('GET', '/api/runner/agents/authbot')).json.agent.state.auth_paused, false);
 
-    // Trigger fatal auth failure a second time, verify automatic mention is ignored while auth_paused,
+    // Trigger fatal auth failure a second time, verify an agent's mention is ignored while auth_paused,
     // then recover via wakeAgent(..., { meta: { manual_wake: true } }) with a brand-new session!
     await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@authbot second fail' });
     const fin2 = await sse.waitFor(
@@ -2038,11 +2045,12 @@ test('v3.0.3 Fix #3: Fatal auth errors deduplicate error text, evict stale sessi
     );
     assert.equal((await owner('GET', '/api/runner/agents/authbot')).json.agent.state.auth_paused, true);
 
-    // Ordinary mention while auth_paused must not spawn a 3rd session
+    // An agent's mention while auth_paused must not spawn a 3rd session
     const countBeforeBlocked = createdSessions.length;
-    await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@authbot ignored while paused' });
+    const handoff = await call('POST', '/api/messages', { channel: 'general', sender: 'claude', body: '@authbot ignored while paused' });
+    assert.deepEqual(handoff.json.delivery.undelivered, [{ agent: 'authbot', reason: 'auth_paused' }]);
     await new Promise((r) => setTimeout(r, 150));
-    assert.equal(createdSessions.length, countBeforeBlocked, 'ordinary mention must not fire while auth_paused');
+    assert.equal(createdSessions.length, countBeforeBlocked, 'an agent must not start a run while auth_paused');
 
     // User runs /login and triggers manual wake via wakeAgent -> clears auth_paused & spawns fresh session (resumeSessionId: null)
     failWithAuth = false;
@@ -2074,6 +2082,105 @@ test('v3.0.3 Fix #3: Fatal auth errors deduplicate error text, evict stale sessi
   } finally {
     sse.close();
     await cleanup();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 14b. An agent that is signed out: one message, no second run, and an answer as soon as it is signed in
+// ---------------------------------------------------------------------------
+test('A signed-out agent says once how to sign in, is not started again, and answers by itself after the sign-in', async () => {
+  const signedOutFile = path.join(mkTmp('ahub-signed-out-'), 'signed-out');
+  fs.writeFileSync(signedOutFile, 'codex');
+  const { hub, url, owner, cleanup } = await startHub({
+    runnerEnv: { ...process.env, FAKE_SIGNED_OUT_FILE: signedOutFile },
+    runnerCheckSignIn: checkSignIn,
+    runnerSignInPollMs: 100,
+  });
+  const sse = sseCollector(url);
+  await sse.ready;
+  const add = (id, provider, fixture) =>
+    owner('POST', '/api/runner/agents', { id, provider, command: [process.execPath, path.join(__dirname, 'fixtures', fixture)], hubTools: false, contextMessages: 0 });
+  const said = (id) => hub.db.readMessages({ channel: 'general', sender: id, limit: 20 }).map((m) => m.body);
+  try {
+    assert.equal((await add('claude', 'claude', 'fake-claude.mjs')).status, 201);
+    assert.equal((await add('codex', 'codex', 'fake-codex.mjs')).status, 201);
+
+    // The person asks both, and Claude's answer mentions Codex once more.
+    await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@claude @codex MENTION: codex' });
+    const failed = await sse.waitFor((e) => e.event === 'run_finished' && e.data.agent === 'codex', 15000, 'codex fails');
+    await sse.waitFor((e) => e.event === 'run_finished' && e.data.agent === 'claude', 15000, 'claude hands over');
+    assert.equal(failed.data.error_kind, 'auth');
+    const oneMessage = ['**Codex CLI is not signed in.** Sign in from a terminal, and the answer comes here by itself:\n\n```terminal\ncodex login\n```'];
+    await new Promise((r) => setTimeout(r, 400));
+    assert.deepEqual(said('codex'), oneMessage);
+    assert.equal(hub.runtime.runner.store.listRuns({ agent: 'codex' }).length, 1, 'Claude\'s mention starts no second run');
+    const paused = (await owner('GET', '/api/runner/agents/codex')).json.agent.state;
+    assert.equal(paused.status, 'auth_paused');
+    assert.match(paused.auth_paused_reason, /refresh token was revoked/, 'the text of the provider stays available');
+
+    // Asked again while signed out, it waits instead of failing a second time.
+    const again = await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@codex are you there?' });
+    assert.deepEqual(again.json.delivery.undelivered, [{ agent: 'codex', reason: 'auth_paused' }]);
+    await new Promise((r) => setTimeout(r, 400));
+    assert.deepEqual(said('codex'), oneMessage);
+
+    fs.writeFileSync(signedOutFile, '');
+    const answered = await sse.waitFor((e) => e.event === 'run_finished' && e.data.agent === 'codex' && e.data.run_id !== failed.data.run_id, 15000, 'codex answers');
+    assert.equal(answered.data.status, 'done');
+    assert.equal(answered.data.trigger_seq, again.json.message.seq, 'the newest question is answered');
+    assert.equal(said('codex').length, 2);
+    assert.equal((await owner('GET', '/api/runner/agents/codex')).json.agent.state.auth_paused, false);
+  } finally {
+    sse.close();
+    await cleanup();
+    fs.rmSync(path.dirname(signedOutFile), { recursive: true, force: true });
+  }
+});
+
+test('Where the sign-in cannot be checked, the next question of a person is tried once more', async () => {
+  let turns = 0;
+  const { url, owner, call, hub, cleanup } = await startHub({
+    runnerSessionFactory: () => new MockAdapterSession((sess) => {
+      turns += 1;
+      sess.emit('turn_end', { ok: false, resultText: '', costUsd: 0, usage: null, sessionId: 's', error: 'Invalid API key', denials: [] });
+    }),
+  });
+  const sse = sseCollector(url);
+  await sse.ready;
+  const finished = (n) => sse.waitFor((e) => e.event === 'run_finished' && e.data.agent === 'grok' && turns === n, 8000, `turn ${n}`);
+  try {
+    await owner('POST', '/api/runner/agents', { id: 'grok', provider: 'acp', preset: 'grok', command: ['grok', 'agent', 'stdio'], hubTools: false, contextMessages: 0 });
+    await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@grok hello' });
+    const first = await finished(1);
+    assert.equal(hub.db.getMessage(first.data.message_seq).body, '**Grok CLI is not signed in.** Sign in from a terminal, then ask again:\n\n```terminal\ngrok login\n```');
+    await call('POST', '/api/messages', { channel: 'general', sender: 'claude', body: '@grok your turn' });
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(turns, 1);
+    await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@grok again' });
+    await finished(2);
+  } finally {
+    sse.close();
+    await cleanup();
+  }
+});
+
+test('Sign-in is asked from the CLI itself, and "unknown" where that would cost usage', async () => {
+  const dir = mkTmp('ahub-sign-in-');
+  const env = { ...process.env, FAKE_SIGNED_OUT_FILE: path.join(dir, 'signed-out') };
+  const cli = (fixture) => ({ file: process.execPath, prefixArgs: [path.join(__dirname, 'fixtures', fixture)] });
+  const check = async () => [
+    await checkSignIn({ provider: 'claude' }, cli('fake-claude.mjs'), { env }),
+    await checkSignIn({ provider: 'codex' }, cli('fake-codex.mjs'), { env }),
+  ];
+  try {
+    assert.deepEqual(await check(), ['signed_in', 'signed_in']);
+    fs.writeFileSync(env.FAKE_SIGNED_OUT_FILE, 'claude codex');
+    assert.deepEqual(await check(), ['signed_out', 'signed_out']);
+    assert.equal(await checkSignIn({ provider: 'acp', preset: 'grok' }, cli('fake-codex.mjs'), { env }), 'unknown');
+    assert.equal(await checkSignIn({ provider: 'codex' }, null, { env }), 'unknown');
+    assert.equal(await checkSignIn({ provider: 'claude' }, { file: path.join(dir, 'gone.exe'), prefixArgs: [] }, { env }), 'unknown');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

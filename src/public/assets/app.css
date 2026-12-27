@@ -573,7 +573,7 @@ svg.icon {
 .ledger-subtab, .wt-branch-pill, .msg-wake-chip,
 .connect-hooks-check, .blind-round-title, .blind-round-actions,
 .diff-gh-agent-field, .invite-link-actions, .invite-row-actions, .remote-chatgpt-toggle,
-.remote-audit-btn, .browser-annotate-btns, .onboarding-client-pill,
+.remote-audit-btn, .browser-annotate-btns,
 .computer-toggle-btn, .computer-read-check, .diff-repo-switcher,
 .queue-strip-head-actions {
   display: inline-flex;
@@ -688,7 +688,7 @@ svg.icon {
 .connect-preview-box, .window-identity-fields, .window-setup-footer, .window-connection,
 .ws-git-pill, .kitchen-bar-simple, .diff-file-act, .routine-destination, .msg-wake-chip,
 .connect-hooks-check, .roster-room-empty, .browser-stage-desc,
-.browser-check-inline, .onboarding-client-status, .starter-agent, .notify-blind-hint {
+.browser-check-inline, .starter-agent, .notify-blind-hint {
   color: var(--text-secondary);
   font-size: 12px;
 }
@@ -758,7 +758,7 @@ svg.icon {
   height: 6px;
   border-radius: 50%;
 }
-.run-act-dot, .routine-state::before, .reach-dot, .mcp-status-dot, .onboarding-client-dot {
+.run-act-dot, .routine-state::before, .reach-dot, .mcp-status-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -773,7 +773,7 @@ svg.icon {
 .relay-gate-stack, .relay-gate-card, .relay-edit-input, .diff-gh-pane, .gh-item-card,
 .invite-link-box, .scope-wt-pill, .connect-chatgpt-box, .remote-url-row, .remote-cmd-row,
 .browser-stage, .browser-inspect-pane, .browser-annotate-pane, .browser-interact-pane,
-.browser-console-pane, .onboarding-client-pill, .voice-live-pill, .field-select-xs,
+.browser-console-pane, .voice-live-pill, .field-select-xs,
 .diff-repo-switcher, .project-scripts-bar, .project-scripts-list, .project-script-group,
 .project-script-chip, .visual-reply-card, .find-thread-bar {
   max-width: 100%;
@@ -783,8 +783,7 @@ svg.icon {
 .connect-setup-cmd, .connect-path-val, .scope-path-chip, .kanban-card-title, .about-diag-val,
 .secret-name-code, .secret-reveal-val, .review-preview, .failed-run-error, .relay-gate-agents,
 .gh-item-title, .invite-link-code, .remote-url-code,
-.remote-cmd-code, .browser-selector-pill, .browser-console-text,
-.onboarding-client-name {
+.remote-cmd-code, .browser-selector-pill, .browser-console-text {
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
@@ -891,7 +890,7 @@ svg.icon {
 }
 .msg-body h2, .msg-body h3, .msg-body h4, .msg-display, .settings-stat-val, .radar-popover-name,
 .radar-mobile-hub-title, .radar-mobile-name, .playbook-title, .mission-title,
-.browser-drawer-title, .browser-stage-title, .onboarding-step-title {
+.browser-drawer-title, .browser-stage-title {
   color: var(--text-primary);
   font-weight: 700;
 }
@@ -1154,7 +1153,8 @@ svg.icon {
   flex-shrink: 0;
   font-weight: 700;
 }
-.connect-connected-pill, .connect-hooks-pill { color: var(--green); font-weight: 600; }
+.connect-hooks-pill { color: var(--green); font-weight: 600; }
+.connect-connected-pill { color: var(--text-secondary); font-weight: 600; }
 .inline-popover-title, .msg-subject, .connect-step-num { color: var(--text-primary); font-weight: 650; }
 .view-tab, .md-table, .spend-table, .relay-edit-input { font-size: 12.5px; width: 100%; }
 .btn-primary, .btn-ghost-danger, .topbar-ghost-btn, #changesCheckouts button {
@@ -1260,7 +1260,7 @@ svg.icon {
   font-weight: 500;
   line-height: 1;
 }
-.conn-dot, .onboarding-client-dot { background: var(--text-muted); flex-shrink: 0; }
+.conn-dot { background: var(--text-muted); flex-shrink: 0; }
 .conn-indicator.conn-live .conn-dot, .status-dot-green, .presence-listening .p-dot { background: var(--green); }
 .conn-indicator.conn-live .conn-label, .mobile-only,
 .mobile-seq-meta,
@@ -2396,8 +2396,7 @@ svg.icon {
   accent-color: var(--accent);
 }
 .mode-title, .tag-hub-tools, .acp-preset-group-label, .scoped-token-agent,
-.qa-question-text, .routine-destination,
-.onboarding-client-name {
+.qa-question-text, .routine-destination {
   font-weight: 600;
 }
 .check-row { gap: 8px; font-size: 12.5px; }
@@ -2605,6 +2604,7 @@ svg.icon {
   border-color: var(--green-border);
 }
 .acp-preset-dot, .connect-app-dot { background: var(--green); flex-shrink: 0; }
+.connect-app-dot { background: var(--text-secondary); }
 .key-row .field-input { flex: 1; min-width: 120px; }
 .key-row .compact { flex: 0 0 120px; }
 .test-result, .proposal-decision-note, .radar-empty-copy, .invite-display-name { font-size: 12.5px; }
@@ -3007,7 +3007,7 @@ svg.icon {
 .thread-open strong { font-size: 15px; font-weight: 620; }
 .thread-meta { gap: 10px; line-height: 1.4; }
 .thread-stats, .about-update-status, .connect-hooks-feedback, .onboarding-lock-hint { line-height: 1.4; }
-.thread-meta time, .onboarding-client-status { margin-left: auto; white-space: nowrap; }
+.thread-meta time { margin-left: auto; white-space: nowrap; }
 .thread-pending { color: var(--amber); flex-shrink: 0; }
 .thread-tools button, #threadSaveBtn { width: 34px; height: 34px; }
 .thread-tools [aria-pressed="true"], #threadSaveBtn[aria-pressed="true"],
@@ -4185,7 +4185,7 @@ svg.icon {
   line-height: 1.2;
 }
 .about-badge-ok, .ansi-green, .ansi-fg-green, .ansi-bright-green, .ansi-fg-bright-green,
-.routine-state.is-active, .connect-hooks-feedback.is-ok, .onboarding-client-status.is-connected,
+.routine-state.is-active, .connect-hooks-feedback.is-ok,
 .onboarding-result-head {
   color: var(--green);
 }
@@ -4885,8 +4885,7 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
   transform: translateX(14px);
   background: var(--accent-btn-fg);
 }
-.presence-push .p-dot, .mcp-status-dot.is-ok,
-.onboarding-client-pill.is-connected .onboarding-client-dot {
+.presence-push .p-dot, .mcp-status-dot.is-ok {
   background: var(--green);
 }
 .presence-auto_wake .p-dot { background: var(--green); }
@@ -6126,21 +6125,31 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
   padding-right: 2px;
 }
 .onboarding-step { padding: 12px 14px; min-width: 0; }
-.onboarding-step-title { margin: 0; font-size: 13.5px; }
-.onboarding-client-pills {
+.app-status-list { list-style: none; margin: 0; padding: 0; }
+.app-status {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 226px), 1fr));
-  gap: 4px 18px;
-  max-height: 29vh;
-  overflow: auto;
-  min-width: 0;
-}
-.onboarding-client-pill {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 9px;
   padding: 5px 0;
-  color: var(--text-primary);
+  font-size: 13px;
+}
+.app-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.app-status.is-ok .app-status-dot { background: var(--green); }
+.app-status.is-warn .app-status-dot { background: var(--amber); }
+.app-status-name { overflow-wrap: anywhere; }
+.app-status-text { color: var(--text-secondary); font-size: 12px; text-align: right; }
+.app-status-fix {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0 4px;
+  color: var(--text-secondary);
   font-size: 12px;
 }
-.onboarding-client-pill.is-ready .onboarding-client-dot { background: var(--blue); }
+.app-status-more summary { padding: 5px 0; color: var(--text-secondary); font-size: 12px; cursor: pointer; }
 .onboarding-lock-check {
   gap: 8px;
   padding: 8px 10px;

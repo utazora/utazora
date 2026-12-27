@@ -8,11 +8,13 @@ export const ONBOARDING_STARTERS = Object.freeze([
   starter('test-hardening', 'Review a change', 'Review my latest change independently. Which behavior needs a regression test? Give one example and the expected result.', true),
 ]);
 
-export function starterParticipants(buckets, { channel, sender, paused } = {}) {
+/** Everyone who answers when mentioned here: who is in the room, and the apps on this computer that a mention starts. */
+export function starterParticipants(buckets, { channel, sender, paused, apps = [] } = {}) {
   const participants = [];
+  const signedOut = apps.filter((app) => app.status?.state === 'sign_in').map((app) => app.defaultAgent);
   for (const { agent, managed, authPaused, reach } of buckets.activeInRoomAgents) {
     const { id, metadata } = agent;
-    if (!id || id === sender || metadata?.placeholder || authPaused || reach?.auth_paused) continue;
+    if (!id || id === sender || signedOut.includes(id) || metadata?.placeholder || authPaused || reach?.auth_paused) continue;
     if (managed) {
       const { config: c, state: s } = managed;
       if (paused || c.enabled === false || c.noChannels || s?.budget_paused || s?.auth_paused) continue;
@@ -23,6 +25,10 @@ export function starterParticipants(buckets, { channel, sender, paused } = {}) {
       role: agent.role || managed?.config?.role || agent.model || agent.client || '',
       inboxOnly: Boolean(reach?.inbox_only && !reach.waiter_active),
     });
+  }
+  for (const { label, status } of buckets.restricted ? [] : apps) {
+    if (!['ready', 'unchecked'].includes(status?.state) || participants.some((p) => p.id === status.handle)) continue;
+    participants.push({ id: status.handle, role: label, inboxOnly: false });
   }
   return participants;
 }

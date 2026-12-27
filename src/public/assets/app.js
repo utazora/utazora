@@ -7986,7 +7986,7 @@ async function applyConnectSetup(action = 'connect') {
     const first = Array.isArray(res?.results) ? res.results[0] : null;
     const label = first?.label || CONNECT_APPS.find((a) => a.id === clientId)?.label || clientId;
     if (res?.ok !== false && !first?.error) {
-      showToast(action === 'disconnect' ? `Disconnected ${label}` : `Connected ${label} (backup saved)`, action === 'disconnect' ? 'info' : 'success', 3200);
+      showToast(action === 'disconnect' ? `Disconnected ${label}` : `${label} is set up (backup saved)`, action === 'disconnect' ? 'info' : 'success', 3200);
     } else if (first?.error) {
       state.setupApplyResult = { ok: false, error: first.error };
       showToast(first.error, 'error', 4000);
@@ -8006,7 +8006,7 @@ async function applyConnectSetup(action = 'connect') {
 
 async function applyConnectAllDetected() {
   if (state.setupApplyingAll || !state.setupLocalAvailable) return;
-  const targets = (state.setupClientsData?.clients || []).filter((c) => c?.detected && !c.configured).map((c) => c.id);
+  const targets = (state.setupClientsData?.clients || []).filter((c) => c?.detected && c.installed !== false && !c.configured).map((c) => c.id);
   if (!targets.length) return;
   state.setupApplyingAll = true;
   renderDetectedBarUI();
@@ -8016,8 +8016,8 @@ async function applyConnectAllDetected() {
     const connected = results.filter((r) => ['created', 'updated', 'unchanged'].includes(r?.status));
     const failed = results.filter((r) => r?.error).map((r) => `${r.label || r.client}: ${r.error}`);
     const count = new Set(connected.map((r) => r.client)).size; // one result per settings file, and an app can have two
-    const summary = `Connected ${count} detected ${count === 1 ? 'app' : 'apps'}`;
-    if (failed.length) showToast(`${count ? `${summary}. ` : ''}Not connected: ${failed.join('; ')}`, 'error', 6000);
+    const summary = `Added Agent Hub to ${count} ${count === 1 ? 'app' : 'apps'}`;
+    if (failed.length) showToast(`${count ? `${summary}. ` : ''}Not set up: ${failed.join('; ')}`, 'error', 6000);
     else showToast(`${summary}${connected.some((r) => r.backup) ? ' (backups saved)' : ''}`, 'success', 3500);
     await loadSetupClients({ keepApplyResult: false });
     await loadConnectPreview();
@@ -8301,7 +8301,7 @@ const selectedStarterIds = () => Array.from(document.querySelectorAll('#starterP
 function roomStarterParticipants(buckets) {
   const channel = composerChannel();
   const active = buckets || computeRoomRosterBuckets(state.agents, managedAgentStates(), state.publicConfig.defaultHuman, { reachability: state.reachability, channel, channelRoster: activeChannelRoster(channel) });
-  return starterParticipants(active, { channel, sender: state.currentSender, paused: runnerSnapshot()?.paused });
+  return starterParticipants(active, { channel, sender: state.currentSender, paused: runnerSnapshot()?.paused, apps: state.onboarding?.detectedClients });
 }
 
 function syncStarterParticipants(buckets, selected = selectedStarterIds()) {
@@ -8319,9 +8319,9 @@ function syncStarterParticipants(buckets, selected = selectedStarterIds()) {
     }
   }
   const count = selectedStarterIds().length;
-  const grid = $('onboardingBody').querySelector('.onboarding-starter-grid');
-  grid.classList.toggle('hidden', participants.length === 0);
-  for (const btn of grid.querySelectorAll('button')) btn.disabled = state.onboardingConnecting || count < Number(btn.dataset.minAgents);
+  const prompts = $('onboardingBody').querySelector('.onboarding-prompts');
+  for (const el of [prompts, $('onboardingDesc')]) el.classList.toggle('hidden', participants.length === 0);
+  for (const btn of prompts.querySelectorAll('.onboarding-starter-grid button')) btn.disabled = state.onboardingConnecting || count < Number(btn.dataset.minAgents);
   const hint = $('starterRecipientHint');
   if (hint) {
     const next = count === 0 ? 'Choose who should receive your draft.' : count < 2 ? 'Ready to check the connection. Select a second AI for the other drafts.' : `${count} selected. Pick a draft to edit before sending.`;
@@ -8333,10 +8333,26 @@ function renderOnboardingWizardUI() {
   const body = $('onboardingBody');
   if (!body) return;
   const selected = selectedStarterIds();
-  const wasOpen = body.querySelector('.onboarding-prompts')?.open;
+  const open = ['.onboarding-prompts', '.app-status-more'].filter((part) => body.querySelector(part)?.open);
   body.innerHTML = renderOnboardingWizard(state.onboarding || {}, { connecting: Boolean(state.onboardingConnecting), connectResult: state.onboardingResult, includeLockGuards: state.onboardingIncludeLockGuards !== false });
-  if (wasOpen) body.querySelector('.onboarding-prompts').open = true;
+  for (const part of open) body.querySelector(part)?.setAttribute('open', '');
   syncStarterParticipants(null, selected);
+}
+
+function showOnboardingStatus(status) {
+  if (!status || status.ok === false) return;
+  const changed = JSON.stringify(status) !== JSON.stringify(state.onboarding);
+  state.onboarding = status;
+  if (changed && $('onboardingDialog').open) renderOnboardingWizardUI();
+}
+
+let onboardingTimer = 0;
+/** Asks the CLIs whether they are signed in, and looks again while something is still to do, so the list follows the user. */
+async function watchOnboardingApps() {
+  clearTimeout(onboardingTimer);
+  if (!document.hidden) showOnboardingStatus(await getOnboardingStatus({ check: true }).catch(() => null));
+  const waiting = (state.onboarding?.detectedClients || []).some((c) => ['sign_in', 'restart', 'checking'].includes(c.status?.state));
+  if (waiting && $('onboardingDialog').open) onboardingTimer = setTimeout(watchOnboardingApps, 8000);
 }
 
 async function openOnboardingWizard({ refresh = true } = {}) {
@@ -8344,14 +8360,10 @@ async function openOnboardingWizard({ refresh = true } = {}) {
   const dlg = $('onboardingDialog');
   if (!dlg) return;
   closeMobileDrawers();
+  if (refresh) showOnboardingStatus(await getOnboardingStatus().catch(() => null));
   renderOnboardingWizardUI();
   if (!dlg.open) dlg.showModal();
-  if (refresh) {
-    try {
-      const status = await getOnboardingStatus();
-      if (status && status.ok !== false) { state.onboarding = status; if (dlg.open) renderOnboardingWizardUI(); }
-    } catch { /* keep fallback state */ }
-  }
+  watchOnboardingApps();
 }
 
 async function checkOnboardingAutoOpen() {
@@ -8359,13 +8371,9 @@ async function checkOnboardingAutoOpen() {
   if (typeof window.__ahubChangeRoom === 'function') return;
   state.onboardingAutoChecked = true;
   try {
-    const status = await getOnboardingStatus();
-    if (!status || status.ok === false) return;
-    state.onboarding = status;
-    if (status.showWizard === true && !status.dismissed && !document.querySelector('dialog[open]')) {
-      renderOnboardingWizardUI();
-      $('onboardingDialog')?.showModal();
-    }
+    showOnboardingStatus(await getOnboardingStatus());
+    const { showWizard, dismissed } = state.onboarding || {};
+    if (showWizard === true && !dismissed && !document.querySelector('dialog[open]')) await openOnboardingWizard({ refresh: false });
   } catch { /* endpoint optional */ }
 }
 
@@ -8377,8 +8385,7 @@ async function handleOnboardingConnectAll() {
   try {
     const res = await onboardingConnectAll({ includeLockGuards: state.onboardingIncludeLockGuards !== false });
     state.onboardingResult = res || { ok: true, connected: [], skipped: [], hooksInstalled: [], backups: [], summary: 'Setup complete.' };
-    showToast(res?.ok === false ? 'Some apps were not connected' : res?.summary || 'Connected the apps found here', res?.ok === false ? 'error' : 'success', 3400);
-    const [freshStatus] = await Promise.all([getOnboardingStatus().catch(() => null), loadOverview().catch(() => {}), loadReachability().catch(() => {})]);
+    const [freshStatus] = await Promise.all([getOnboardingStatus({ check: true }).catch(() => null), loadOverview().catch(() => {}), loadReachability().catch(() => {})]);
     if (freshStatus && freshStatus.ok !== false) state.onboarding = freshStatus;
   } catch (err) {
     state.onboardingResult = { ok: false, error: err?.message || 'The apps were not connected.' };
@@ -8386,6 +8393,7 @@ async function handleOnboardingConnectAll() {
   } finally {
     state.onboardingConnecting = false;
     renderOnboardingWizardUI();
+    watchOnboardingApps();
   }
 }
 
@@ -8440,6 +8448,7 @@ function bindOnboardingWizardEvents() {
     }
   });
   delegate('onboardingBody', {
+    '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
     '[data-onboarding-connect-all]': () => handleOnboardingConnectAll(),
     '[data-onboarding-protect]': (btn) => handleOnboardingProtect(btn),
     '[data-onboarding-dismiss]': () => handleOnboardingDismiss(),

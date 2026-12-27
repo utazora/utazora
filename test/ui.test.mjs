@@ -2081,11 +2081,12 @@ test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, coll
   });
   assert.match(bulkHtml, /data-connect-all-detected="1"/);
   assert.match(bulkHtml, /Connect All Detected \(2\)/);
-  assert.match(bulkHtml, /1 connected/);
-  assert.doesNotMatch(bulkHtml, /Claude Desktop/, 'the grid below already shows what is connected');
+  assert.match(bulkHtml, /1 set up/);
+  assert.doesNotMatch(bulkHtml, /Claude Desktop/, 'the grid below already shows what is set up');
   assert.doesNotMatch(bulkHtml, /\sstyle=/i);
   const allConnected = renderSetupDetectedBar({ local_setup_available: true, clients: [{ id: 'codex', label: 'Codex CLI', detected: true, configured: true }] });
-  assert.match(allConnected, /1 app on this computer is connected/);
+  assert.match(allConnected, /1 app on this computer is set up/, 'an entry in a settings file is not a connection');
+  assert.doesNotMatch(allConnected, /connected|status-dot-green/);
   assert.doesNotMatch(allConnected, /<button/);
 
   // 7. index.html: zero #seqBadge in topbar, 3 mode controls & strict CSP
@@ -2189,7 +2190,7 @@ test('v3.0.3 Room Roster UX: separates Active vs collapsed Offline drawer, says 
   assert.match(html, /data-kick-offline="1"[^>]*>Remove from room \(15\)<\/button>/);
   assert.match(html, /data-agent-id="claude" title="Runs in its own app · claude-desktop"/);
   assert.match(html, /data-agent-id="codex-2" title="Runs inside Agent Hub"/);
-  assert.match(html, /title="[^"]*Sign in to its CLI again[^"]*click Wake[^"]*"[^>]*>(?:<span[^>]*><\/span>)?<span>Needs sign-in</);
+  assert.match(html, /title="[^"]*Sign in to its CLI[^"]*ask it again[^"]*"[^>]*>(?:<span[^>]*><\/span>)?<span>Needs sign-in</);
   assert.match(html, /data-wake-agent="claude-2"/, 'Auth-paused managed runner keeps actionable Wake button');
   assert.doesNotMatch(html, /\sstyle=/i, 'roster list must contain zero inline style attributes');
   assert.doesNotMatch(html, /\son[a-z]+=/i, 'roster list must contain zero inline event handlers');
@@ -2251,7 +2252,7 @@ test('v3.0.3 Room Roster UX: separates Active vs collapsed Offline drawer, says 
   });
   const notifyHtml = renderNotifyBar(notifyAuth);
   assert.match(notifyHtml, /needs sign-in/);
-  assert.match(notifyHtml, /It could not sign in\. Sign in to its CLI again or check its API key in Agents, then click Wake\./);
+  assert.match(notifyHtml, /It is not signed in\. Sign in to its CLI, or check its API key in Agents, then ask it again\./);
 
   const fallbackAll = resolveRecipients('@all hello', {
     agents: [
@@ -4252,7 +4253,12 @@ test('starter drafts use selected room participants, preserve exact handles and 
   assert.match(html, /value="atlas-qa"/);
   assert.match(html, /A&amp;B · inbox/);
   assert.doesNotMatch(html, / checked/);
-  assert.match(renderStarterParticipants([]), /No AIs have joined/);
+  assert.equal(renderStarterParticipants([]), '');
+  // Apps on this computer that a mention starts can take a draft too; one that is signed out cannot, in the room or not.
+  const app = (defaultAgent, state) => ({ label: defaultAgent, defaultAgent, status: { state, handle: defaultAgent } });
+  const apps = [app('atlas-qa', 'sign_in'), app('claude', 'ready'), app('grok', 'unchecked'), app('codex', 'sign_in'), app('cursor', 'restart'), app('atlas', 'ready'), { id: 'vibe', status: null }];
+  assert.deepEqual(starterParticipants({ activeInRoomAgents }, { sender: 'me', channel: 'general', apps }).map((a) => a.id), ['atlas', 'claude', 'grok']);
+  assert.deepEqual(starterParticipants({ activeInRoomAgents, restricted: true }, { sender: 'me', channel: 'general', apps }).map((a) => a.id), ['atlas'], 'a mention starts nobody in a room for invited AIs only');
   assert.match(starterDraft('Compare', ['atlas'], participants, 2).error, /at least two/);
   assert.match(starterDraft('Compare', ['atlas', 'atlas'], participants, 2).error, /at least two/);
   assert.match(starterDraft('Compare', ['atlas', 'gone'], participants, 2).error, /room changed/);
@@ -4274,10 +4280,10 @@ test('v3.8.0 renderOnboardingWizard renders detected/connected/unconnected tools
       unconnectedCount: 2,
       hooksAvailable: { claudeCode: true, cursor: true },
       detectedClients: [
-        { id: 'claude', label: 'Claude Code', installed: true, configured: true, supportsAutoConnect: true },
-        { id: 'codex', label: 'Codex CLI', installed: true, configured: false, supportsAutoConnect: true },
-        { id: 'cursor', label: 'Cursor <IDE>', installed: true, configured: false, supportsAutoConnect: true },
-        { id: 'zed', label: 'Zed', installed: false, configured: false, supportsAutoConnect: true },
+        { id: 'cursor', label: 'Cursor <IDE>', installed: true, configured: false, supportsAutoConnect: true, status: { state: 'connect' } },
+        { id: 'claude', label: 'Claude Code', installed: true, configured: true, supportsAutoConnect: true, status: { state: 'ready', handle: 'claude' } },
+        { id: 'codex', label: 'Codex CLI', installed: true, configured: false, supportsAutoConnect: true, status: { state: 'sign_in', command: 'codex login' } },
+        { id: 'zed', label: 'Zed', installed: false, configured: false, supportsAutoConnect: true, status: null },
       ],
       starterPrompts: [
         {
@@ -4297,13 +4303,11 @@ test('v3.8.0 renderOnboardingWizard renders detected/connected/unconnected tools
     { includeLockGuards: true },
   );
 
-  assert.match(wizardHtml, /Found on this computer/);
-  assert.match(wizardHtml, /<details class="onboarding-prompts">/);
+  assert.match(visibleText(wizardHtml), /^Claude Code @claude Ready Codex CLI Needs sign-in Run codex login in a terminal Copy Cursor &lt;IDE&gt; Not connected /);
+  assert.match(wizardHtml, /data-copy-text="codex login"/);
   assert.doesNotMatch(renderOnboardingWizard({ detectedClients: [] }), /data-onboarding-connect-all/);
-  assert.match(wizardHtml, /Claude Code[\s\S]*?onboarding-client-status is-connected">Connected<\/span>/);
-  assert.match(wizardHtml, /Codex CLI[\s\S]*?onboarding-client-status is-ready">Ready to connect<\/span>/);
   assert.match(wizardHtml, /Cursor &lt;IDE&gt;/);
-  assert.doesNotMatch(wizardHtml, />Zed</, 'uninstalled tools are omitted from detected pills');
+  assert.doesNotMatch(wizardHtml, />Zed</, 'an app that is not installed is left out');
   assert.match(wizardHtml, /id="onboardingLockGuardsCheck"[^>]*checked/);
   assert.match(wizardHtml, /Protect files in Claude Code and Cursor/);
   assert.match(wizardHtml, /data-onboarding-connect-all="1"[^>]*>[\s\S]*?Connect all with file protection/);
@@ -4322,7 +4326,7 @@ test('v3.8.0 renderOnboardingWizard renders detected/connected/unconnected tools
   assert.doesNotMatch(connectingHtml, /\sstyle=/i);
 
   const doneHtml = renderOnboardingWizard(
-    { detectedClients: [{ id: 'codex', label: 'Codex CLI', installed: true, configured: true, supportsAutoConnect: true }], unconnectedCount: 0 },
+    { detectedClients: [{ id: 'codex', label: 'Codex CLI', installed: true, configured: true, supportsAutoConnect: true, status: { state: 'restart' } }], unconnectedCount: 0 },
     {
       connectResult: {
         ok: true,
@@ -4335,18 +4339,19 @@ test('v3.8.0 renderOnboardingWizard renders detected/connected/unconnected tools
     },
   );
   assert.match(doneHtml, /onboarding-result-box is-success/);
-  assert.match(doneHtml, /Restart the apps you configured/);
+  assert.match(visibleText(doneHtml), /^Codex CLI Open or restart it to connect /);
   assert.match(doneHtml, /data-onboarding-starter-blind="1" data-min-agents="2" disabled/);
   assert.match(doneHtml, /Connected 1 tool &amp; enabled &lt;lock&gt; guard/);
   assert.match(doneHtml, /1 backup saved/);
 
-  // 3. Nothing left to connect: one line instead of a list, and Done is the main button
-  const clients = ['codex', 'zed', 'cursor'].map((id) => ({ id, label: id, installed: true, configured: true, supportsAutoConnect: true }));
+  // 3. Nothing left to connect: the apps with what is true of each, and Done is the main button
+  const clients = ['codex', 'zed', 'cursor'].map((id) => ({ id, label: id, installed: true, configured: true, supportsAutoConnect: true, status: { state: 'restart' } }));
   const guard = { leaseGuardInstalled: true };
   const allSet = renderOnboardingWizard({ detectedClients: clients, unconnectedCount: 0, hooksAvailable: { cursor: true }, hooksStatus: { cursor: guard } });
-  assert.match(visibleText(allSet), /^All 3 apps found on this computer are connected\./);
+  assert.match(visibleText(allSet), /^codex Open or restart it to connect zed Open/);
+  assert.doesNotMatch(visibleText(allSet), /connected/i, 'a settings file is not a connection');
   assert.match(allSet, /btn-primary btn-sm" data-onboarding-dismiss="1">Done</);
-  assert.doesNotMatch(allSet, /data-onboarding-connect-all|onboarding-client-pill|Skip for now/);
+  assert.doesNotMatch(allSet, /data-onboarding-connect-all|Skip for now/);
   const unprotected = renderOnboardingWizard({ detectedClients: clients, unconnectedCount: 0, hooksAvailable: { cursor: true }, hooksStatus: { cursor: { leaseGuardInstalled: false } } });
   assert.match(visibleText(unprotected), /Protect files in Cursor Stops it from editing files that another AI has claimed\. Turn On/);
   assert.match(unprotected, /data-onboarding-protect="1">Turn On</);
@@ -4354,6 +4359,12 @@ test('v3.8.0 renderOnboardingWizard renders detected/connected/unconnected tools
   const notProtected = renderOnboardingWizard({ detectedClients: clients, unconnectedCount: 0 }, { connectResult: { ok: true, connected: clients, skipped: [{ client: 'chatgpt', reason: 'manual' }, { client: 'claude-code', reason: 'Invalid JSON in settings.json' }] } });
   assert.match(visibleText(notProtected), /File protection is not on in Claude Code: Invalid JSON in settings\.json/);
   assert.doesNotMatch(notProtected, /manual/);
+
+  // A long list shows the first six and keeps the rest one click away.
+  const long = (n) => renderOnboardingWizard({ detectedClients: Array.from({ length: n }, (_, i) => ({ id: `a${i}`, label: `App ${i}`, configured: true, status: { state: i === n - 1 ? 'connected' : 'away', seen_at: new Date(Date.now() - 7.5e6).toISOString() } })) });
+  assert.doesNotMatch(long(7), /more apps/);
+  assert.match(visibleText(long(9)), /^App 8 Connected App 0 Last here 2h ago /);
+  assert.match(long(9), /<details class="app-status-more"><summary>3 more apps</);
 
   // 4. An app that could not be connected is named with its reason
   const partly = renderOnboardingWizard({ detectedClients: clients, unconnectedCount: 1 }, { connectResult: { ok: false, connected: [], errors: [{ client: 'zed', label: 'Zed', error: 'settings.json is not valid JSON' }] } });

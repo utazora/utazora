@@ -6,6 +6,7 @@
 //   SLOW                   -> streams slowly so the test can interrupt
 //   MENTION: <agent>       -> replies "Handing over to @<agent>"
 //   anything else          -> "Echo (<model>/<mode>): <last line>"
+// While the file FAKE_SIGNED_OUT_FILE names `claude`, `auth status` and every turn say it is signed out.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import readline from 'node:readline';
@@ -13,6 +14,13 @@ import readline from 'node:readline';
 const argv = process.argv.slice(2);
 if (process.env.FAKE_CLAUDE_ARGS_FILE) {
   fs.appendFileSync(process.env.FAKE_CLAUDE_ARGS_FILE, `${JSON.stringify({ argv, cwd: process.cwd(), hasHostVar: Boolean(process.env.CLAUDECODE) })}\n`);
+}
+const signedOut = () => {
+  try { return fs.readFileSync(process.env.FAKE_SIGNED_OUT_FILE, 'utf8').includes('claude'); } catch { return false; }
+};
+if (argv[0] === 'auth' && argv[1] === 'status') {
+  process.stdout.write(`${JSON.stringify({ loggedIn: !signedOut(), authMethod: signedOut() ? 'none' : 'claude.ai', apiProvider: 'firstParty' }, null, 2)}\n`);
+  process.exit(signedOut() ? 1 : 0);
 }
 const flag = (name) => {
   const i = argv.indexOf(name);
@@ -61,6 +69,7 @@ async function handleTurn(fullText) {
   const text = idx >= 0 ? fullText.slice(idx) : fullText;
   init();
   interrupted = false;
+  if (signedOut()) return result('Not logged in · Please run /login', true);
   const lastLine = text.split(/\r?\n/).filter(Boolean).slice(-1)[0] || '';
   const editFile = /EDIT_FILE:\s*(\S+)/i.exec(text);
   if (editFile) {

@@ -207,7 +207,7 @@ export function mapDetectedClientTab(name) {
 }
 
 const detectedShell = (headInner, pills) => `<div class="detected-clients-head">${headInner}</div><div class="detected-clients-pills">${pills}</div>`;
-const detectedTitle = (label, connected = false) => `<span class="detected-clients-title">${connected ? '<span class="status-dot status-dot-green" aria-hidden="true"></span>' : ''}<strong>${label}</strong></span>`;
+const detectedTitle = (label) => `<span class="detected-clients-title"><strong>${label}</strong></span>`;
 
 /** Render the desktop client's latest local app scan (`GET /api/runner/detected-clients`). */
 export function renderDetectedClients(scan) {
@@ -219,13 +219,13 @@ export function renderDetectedClients(scan) {
   return detectedShell(`${detectedTitle('Detected on this PC')}${metaSpan(when.replace(/^ · /, ''))}`, pills);
 }
 
-/** Connect Apps, above the grid: the apps found on this computer (`GET /api/setup/clients`) that are not connected yet. */
+/** Connect Apps, above the grid: the apps found on this computer (`GET /api/setup/clients`) that are not set up yet. */
 export function renderSetupDetectedBar(setupData, { applyingAll = false } = {}) {
-  const detected = arr(setupData?.clients).filter((c) => c && (c.detected || c.configured));
+  const detected = arr(setupData?.clients).filter((c) => c && c.installed !== false && (c.detected || c.configured));
   if (!detected.length) return '';
   const unconnected = detected.filter((c) => c.detected && !c.configured);
   const configuredCount = detected.filter((c) => c.configured).length;
-  if (!unconnected.length) return `<div class="detected-clients-meta">${detectedTitle(`${plural(configuredCount, 'app')} on this computer ${configuredCount === 1 ? 'is' : 'are'} connected`, true)}</div>`;
+  if (!unconnected.length) return `<div class="detected-clients-meta">${detectedTitle(`${plural(configuredCount, 'app')} on this computer ${configuredCount === 1 ? 'is' : 'are'} set up`)}</div>`;
   const pills = unconnected.map((c) => {
     const label = String(c.label || c.id || '');
     return btn('kitchen-detect-chip', { 'data-detected-tab': String(c.id || ''), title: `Select ${label} to connect` }, `<span>${escHtml(label)}</span>`);
@@ -233,7 +233,7 @@ export function renderSetupDetectedBar(setupData, { applyingAll = false } = {}) 
   const bulkBtn = setupData.local_setup_available && unconnected.length >= 2
     ? btn('btn-primary btn-xs', { 'data-connect-all-detected': '1', disabled: applyingAll }, `${iconSvg('plug')}<span>${applyingAll ? 'Connecting…' : `Connect All Detected (${unconnected.length})`}</span>`)
     : '';
-  return detectedShell(`<div class="detected-clients-meta">${detectedTitle('Found on this computer, not connected yet')}${configuredCount ? metaSpan(`${configuredCount} connected`) : ''}</div>${bulkBtn}`, pills);
+  return detectedShell(`<div class="detected-clients-meta">${detectedTitle('Found on this computer, not set up yet')}${configuredCount ? metaSpan(`${configuredCount} set up`) : ''}</div>${bulkBtn}`, pills);
 }
 
 let diffCommentHandler = null;

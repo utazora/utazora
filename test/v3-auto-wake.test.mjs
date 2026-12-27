@@ -216,6 +216,7 @@ async function startWakeTestHub(extraOpts = {}) {
     autoWakeCooldownMs: extraOpts.autoWakeCooldownMs ?? 0,
     autoWakeEnabled: extraOpts.autoWakeEnabled ?? true,
     seed: extraOpts.seed ?? false,
+    runnerCheckSignIn: async () => 'unknown',
     ...extraOpts,
   });
 
@@ -1580,7 +1581,7 @@ test('v3.0.3 Kicked managed runner never wakes or re-enables on @claude, and fat
       'must NOT bypass kicked claude-2 by creating claude-3',
     );
 
-    // Part B: End-to-end fatalAuth: true opens circuit breaker IMMEDIATELY on failure #1 (not 3!) and disables auto-created runner
+    // Part B: End-to-end fatalAuth: true opens circuit breaker IMMEDIATELY on failure #1 (not 3!) and holds the auto-created runner
     const reachEventsBefore = sse.events.filter((e) => e.event === 'reachability_updated').length;
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@kimi trigger fatal auth on turn 1' });
     await waitFor(
@@ -1593,11 +1594,9 @@ test('v3.0.3 Kicked managed runner never wakes or re-enables on @claude, and fat
       .reduce((n, s) => n + s.turns.length, 0);
     assert.equal(kimiTurnsAfter1, 1, 'circuit breaker must open immediately after 1 fatalAuth failure');
     assert.ok((ctx.hub.autoWake.consecutiveFailures.get('kimi') || 0) >= 3, 'consecutiveFailures set to threshold immediately');
-    assert.equal(
-      ctx.hub.runtime.runner.listAgents().find((a) => a.config.id === 'kimi')?.config.enabled,
-      false,
-      'fatalAuth must immediately disable auto-created runner',
-    );
+    const kimiState = ctx.hub.runtime.runner.listAgents().find((a) => a.config.id === 'kimi');
+    assert.equal(kimiState?.state.auth_paused, true, 'fatalAuth must immediately hold the auto-created runner');
+    assert.equal(kimiState?.config.enabled, true, 'it goes on after the sign-in, so it is not turned off');
     await waitFor(
       () => sse.events.filter((e) => e.event === 'reachability_updated').length > reachEventsBefore,
       { label: 'reachability_updated broadcast after fatalAuth' },
@@ -1610,10 +1609,10 @@ test('v3.0.3 Kicked managed runner never wakes or re-enables on @claude, and fat
     assert.equal(kimiReach?.circuit_open, true);
     assert.equal(kimiReach?.state, 'manual');
     assert.equal(kimiReach?.status, 'offline');
-    assert.match(kimiReach?.detail || '', /Sign in to its CLI again or check its API key/);
+    assert.match(kimiReach?.detail || '', /Sign in to its CLI, or check its API key/);
 
-    // Subsequent automatic mention is blocked immediately (zero extra turns!)
-    await ctx.req('POST', '/api/messages', { channel: 'general', body: '@kimi blocked after fatalAuth' });
+    // The mention of another agent is blocked immediately (zero extra turns!)
+    await ctx.req('POST', '/api/messages', { channel: 'general', sender: 'claude-2', body: '@kimi blocked after fatalAuth' }, { asOwner: false });
     await sleep(180);
     const kimiTurnsBlocked = ctx.createdSessions
       .filter((s) => s.opts.config.id === 'kimi')

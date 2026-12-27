@@ -783,7 +783,8 @@ export class AutoWakeEngine {
       this.circuitOpen.set(targetId, true);
       if (fatalAuth && clean !== targetId) this.circuitOpen.set(clean, true);
       const managedId = this.managedIdByTarget.get(targetId) || (this.autoCreatedRunners.has(clean) ? clean : null);
-      if (managedId && this.autoCreatedRunners.has(managedId) && typeof this.runnerManager?.updateAgent === 'function') {
+      // The runner already holds an agent without a sign-in, and lets it go on afterwards.
+      if (!fatalAuth && managedId && this.autoCreatedRunners.has(managedId) && typeof this.runnerManager?.updateAgent === 'function') {
         try {
           this.runnerManager.updateAgent(managedId, { enabled: false });
         } catch {
@@ -1109,7 +1110,8 @@ export class AutoWakeEngine {
         continue;
       }
       // A paused built-in agent would not answer with Auto-Wake on either, so its pause is the reason to give.
-      const pauseReason = this.#pauseReasonFor(resolved.managed, { checkDisabled: true });
+      let pauseReason = this.#pauseReasonFor(resolved.managed, { checkDisabled: true });
+      if (pauseReason === 'auth_paused' && isHuman && !viaBroadcastAll && this.runnerManager.askSignedOutAgent?.(resolved.managed.config.id, msg)) pauseReason = null;
       if ((!this.settings.enabled || !this.#isPerAgentEnabled(targetId, resolved.cli?.id)) && !(resolved.managed && pauseReason)) {
         recordBlocked(targetId, 'auto_wake_disabled', viaBroadcastAll);
         continue;
@@ -1460,7 +1462,7 @@ export class AutoWakeEngine {
       };
     }
     if (waiterActive) return { state: 'listening', detail: listeningDetail };
-    if (authPaused) return { state: 'manual', detail: 'It could not sign in. Sign in to its CLI again or check its API key in Agents, then click Wake.' };
+    if (authPaused) return { state: 'manual', detail: 'It is not signed in. Sign in to its CLI, or check its API key in Agents, then ask it again.' };
     if (budgetPaused) return { state: 'manual', detail: 'It reached its spending cap. Raise or clear the cap in Agents.' };
     if (managedListeningInChannel) {
       return {

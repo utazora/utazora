@@ -14,6 +14,7 @@ import {
   createAutomationEngine, deleteWorkspaceSkill, invalidateFileCache,
   listWorkspaceFiles, loadWorkspaceSkills, saveWorkspaceSkill, validateCron,
 } from './automations.mjs';
+import { appStatus } from './app-status.mjs';
 import { AutoWakeEngine } from './auto-wake.mjs';
 import { AgentBusBridge, TELEGRAM_TOKEN_KEY, TelegramBridge } from './bridge.mjs';
 import { createBrowserCdpManager } from './browser-cdp.mjs';
@@ -57,6 +58,7 @@ import { prReviewMessage } from './public/assets/pr-review.js';
 import { ONBOARDING_STARTERS } from './public/assets/starters.js';
 import { ACP_PRESETS, CLI_PRESETS, MODEL_PRESETS } from './runners/presets.mjs';
 import { redactSecrets } from './runners/schema.mjs';
+import { canCheckSignIn } from './runners/sign-in.mjs';
 import { isInsideDir } from './runners/workspace.mjs';
 import { isOwnerEvent, roomOfEvent, teammateView } from './teammate-view.mjs';
 import { createTerminalManager, detectPresets } from './terminal.mjs';
@@ -1605,6 +1607,7 @@ function createOwnedHubServer(options, config, roomLock) {
       getBaseUrl: () => `http://${localHost}:${serverPort}`,
       maxHops: config.runners.maxHops,
       sessionFactory: options.runnerSessionFactory || null,
+      checkSignIn: options.runnerCheckSignIn, signInPollMs: options.runnerSignInPollMs,
       env: runnerEnv,
       keychain: secretKeychain, // shared OS keychain (or test in-memory keychain)
       resolveWorktreeCwd: async ({ channel }) => {
@@ -2018,8 +2021,7 @@ function createOwnedHubServer(options, config, roomLock) {
       }
       if (a.auth_paused) {
         alerts.push({ agent_id: a.id, kind: 'auth_paused', severity: 'critical', message: `@${a.id} is paused due to an authentication error` });
-      }
-      if (a.circuit_open) {
+      } else if (a.circuit_open) {
         alerts.push({ agent_id: a.id, kind: 'circuit_open', severity: 'warning', message: `@${a.id} is no longer woken automatically, because its last wakes failed.` });
       }
     }
@@ -2509,6 +2511,7 @@ function createOwnedHubServer(options, config, roomLock) {
           const entry = (mappedId ? byId.get(mappedId) : null) || byLowerLabel.get(key) || null;
           if (entry) {
             entry.detected = true;
+            entry.installed = true;
             if (!entry.detectedBy.includes('desktop-app')) entry.detectedBy.push('desktop-app');
           }
         }
@@ -3610,11 +3613,18 @@ function createOwnedHubServer(options, config, roomLock) {
       };
     }),
 
-    'GET /api/onboarding/status': withOwner(ownerApi('Viewing onboarding status'), async () => {
+    // With ?check=1 the CLIs are asked whether they are signed in. That takes seconds, so the screen first comes without it.
+    'GET /api/onboarding/status': withOwner(ownerApi('Viewing onboarding status'), async (c) => {
       const setupOpts = buildLocalSetupOptions({ scope: 'user' });
       const clients = await listEnrichedSetupClients(setupOpts);
-      const detectedClients = clients.filter((cl) => cl.detected);
-      const unconnectedCount = detectedClients.filter((cl) => cl.supportsAutoConnect !== false && !cl.configured).length;
+      const apps = clients.filter((cl) => cl.detected && cl.installed);
+      const facts = {
+        apps, reach: autoWake ? autoWake.getReachability().agents : [], agents: db.listAgents(getActiveWaiters()),
+        signIn: (cli) => !runner || !canCheckSignIn(cli) ? 'unknown' : c.sp.get('check') === '1' ? runner.cliSignIn(cli) : null,
+      };
+      const statuses = new Map(await Promise.all(apps.map(async (app) => [app.id, await appStatus(app, facts)])));
+      const detectedClients = clients.filter((cl) => cl.detected).map((cl) => ({ ...cl, status: statuses.get(cl.id) || null }));
+      const unconnectedCount = apps.filter((cl) => cl.supportsAutoConnect !== false && !cl.configured).length;
       const effectiveHome = setupOpts.homeDir || os.homedir();
       const hooksStatus = getHooksStatus(baseHooksOpts(effectiveHome));
       const claudeDetected = detectedClients.some((cl) => cl.id === 'claude') || fs.existsSync(path.join(effectiveHome, '.claude'));
@@ -3644,11 +3654,11 @@ function createOwnedHubServer(options, config, roomLock) {
         assertNoRawPaths(body);
         const setupOpts = buildLocalSetupOptions({ scope: 'user' });
         const effectiveHome = setupOpts.homeDir || os.homedir();
-        const listing = listSetupClients({ ...setupOpts, port: serverPort });
-        const clientIds = listing.clients.filter((cl) => cl.detected && cl.supportsAutoConnect !== false).map((cl) => cl.id);
+        const apps = (await listEnrichedSetupClients(setupOpts)).filter((cl) => cl.detected);
+        const clientIds = apps.filter((cl) => cl.installed && cl.supportsAutoConnect !== false).map((cl) => cl.id);
         const connected = [];
-        const skipped = listing.clients
-          .filter((cl) => cl.detected && cl.supportsAutoConnect === false)
+        const skipped = apps
+          .filter((cl) => cl.supportsAutoConnect === false)
           .map((cl) => ({ client: cl.id, label: cl.label, reason: `${cl.label} requires manual remote MCP connector setup` }));
         const [backups, errors, hooksInstalled, protectedApps, unprotected] = [[], [], [], [], []];
         if (clientIds.length > 0) {
@@ -3694,7 +3704,7 @@ function createOwnedHubServer(options, config, roomLock) {
         const protection = protectedApps.length ? ` and turned on file protection${unprotected.length ? ` for ${protectedApps.join(' and ')}` : ''}` : '';
         return {
           ok: errors.length === 0, connected, skipped, hooksInstalled, backups,
-          summary: [`Connected ${connected.length} ${connected.length === 1 ? 'app' : 'apps'}${protection}.`, ...unprotected].join(' '), ...(errors.length ? { errors } : {}),
+          summary: [`Added Agent Hub to ${connected.length} ${connected.length === 1 ? 'app' : 'apps'}${protection}.`, ...unprotected].join(' '), ...(errors.length ? { errors } : {}),
         };
       },
     ),

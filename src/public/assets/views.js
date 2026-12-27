@@ -395,7 +395,7 @@ export function avatar(agent, config, status, human) {
 }
 
 const AUTH_PAUSED_LABEL = 'Needs sign-in';
-const AUTH_PAUSED_TIP = 'It could not sign in. Sign in to its CLI again or check its API key in Agents, then click Wake.';
+const AUTH_PAUSED_TIP = 'It is not signed in. Sign in to its CLI, or check its API key in Agents, then ask it again.';
 
 const isAgentAuthPaused = (agent, managedEntry, reach, avail) =>
   Boolean(managedEntry?.state?.auth_paused || agent?.metadata?.auth_paused || reach?.auth_paused || avail?.auth_paused);
@@ -1011,7 +1011,7 @@ export function renderRosterList(
 
 const NOT_WOKEN_REASONS = {
   agent_removed: 'it was removed from the hub',
-  auth_paused: 'it needs to sign in again',
+  auth_paused: 'it is not signed in',
   auto_wake_disabled: 'Auto-Wake is off for it',
   blind_sealed: 'that answer is still sealed',
   budget_paused: 'it reached its spending cap',
@@ -2658,8 +2658,8 @@ export function renderConnectAppGrid({ category = 'popular', query = '', activeC
   const chips = matches.map((app) => {
     const selected = app.id === activeClient;
     const isCfg = configuredSet.has(app.id);
-    const dot = isCfg ? '<span class="connect-app-dot" title="Connected" aria-label="Connected"></span>' : '';
-    const tip = `${app.label} (${app.vendor})${isCfg ? ' · Connected' : ''}${isSimple ? '' : ` · ${app.format}`}`;
+    const dot = isCfg ? '<span class="connect-app-dot" title="Set up" aria-label="Set up"></span>' : '';
+    const tip = `${app.label} (${app.vendor})${isCfg ? ' · Set up' : ''}${isSimple ? '' : ` · ${app.format}`}`;
     return btn(
       `connect-app-chip${selected ? ' active' : ''}${isCfg ? ' is-configured' : ''}`,
       `data-client="${escHtml(app.id)}" role="tab" aria-selected="${selected}" title="${escHtml(tip)}"`,
@@ -2811,7 +2811,7 @@ export function renderConnectDetails(
         const resItems = Array.isArray(applyResult.results) ? applyResult.results : [];
         const targetPath = resItems.map((r) => r.path).find(Boolean);
         const backupPath = resItems.map((r) => r.backup).find(Boolean);
-        const headline = applyResult.action === 'disconnect' ? `Disconnected ${snippet.label || snippet.id}.` : `Connected ${snippet.label || snippet.id}. ${restartHint} to finish.`;
+        const headline = applyResult.action === 'disconnect' ? `Disconnected ${snippet.label || snippet.id}.` : `${snippet.label || snippet.id} is set up. ${restartHint} to finish.`;
         const testBtn = applyResult.action !== 'disconnect' ? btn('btn-primary btn-xs', `data-setup-test-chat="${escHtml(cleanAgent)}"`, 'Test in chat →') : '';
         previewHtml = `<div class="connect-preview-box is-success" role="status" aria-live="polite">
           <div class="connect-preview-head"><strong>${escHtml(headline)}</strong>${testBtn}</div>
@@ -2867,7 +2867,7 @@ export function renderConnectDetails(
   }
 
   const detailStatus = isConfigured
-    ? '<span class="connect-connected-pill"><span class="status-dot status-dot-green" aria-hidden="true"></span>Connected</span>'
+    ? '<span class="connect-connected-pill">Set up</span>'
     : snippet.format ? `<span class="mono-meta connect-detail-fmt">${escHtml(snippet.format)}</span>` : '';
   return `<div class="connect-detail-card">
     <div class="connect-detail-head">
@@ -3492,9 +3492,7 @@ export function renderBrowserInspectorPane(browserState = {}, opts = {}) {
 /* First-Run Wizard & Live Usage / Window Reset Tracker */
 
 export function renderStarterParticipants(participants) {
-  if (!participants.length) {
-    return '<p class="onboarding-step-sub">No AIs have joined this room yet. Choose an app above, reopen it and ask it to join Agent Hub.</p>';
-  }
+  if (!participants.length) return '';
   return `<fieldset class="starter-recipients">
     <legend>Who should reply?</legend>
     <div class="starter-choices">${participants.map(({ id, role, inboxOnly }) =>
@@ -3505,12 +3503,39 @@ export function renderStarterParticipants(participants) {
   </fieldset>`;
 }
 
+// Per state: where the app stands in the list, the dot, and what is true.
+const APP_STATES = {
+  sign_in: [0, 'is-warn', 'Needs sign-in'],
+  ready: [0, 'is-ok', 'Ready'],
+  connected: [0, 'is-ok', 'Connected'],
+  checking: [0, '', 'Checking sign-in…'],
+  unchecked: [1, '', 'Sign-in not checked'],
+  restart: [2, '', 'Open or restart it to connect'],
+  connect: [2, '', 'Not connected'],
+  away: [3, '', ''],
+  manual: [3, '', 'Connect it by hand'],
+};
+const APPS_SHOWN = 6;
+
+function renderAppStatus({ id, label, status }) {
+  const [, cls, text] = APP_STATES[status.state];
+  const handle = status.handle ? `<span class="mono-meta">@${escHtml(status.handle)}</span>` : '';
+  const signIn = status.state === 'sign_in' && status.command
+    ? `<span class="app-status-fix">Run <code>${escHtml(status.command)}</code> in a terminal${btn('btn-secondary btn-xs', `data-copy-text="${escHtml(status.command)}"`, 'Copy')}</span>`
+    : '';
+  return `<li class="app-status ${cls}"><span class="app-status-dot" aria-hidden="true"></span>` +
+    `<span class="app-status-name">${escHtml(label || id)} ${handle}</span>` +
+    `<span class="app-status-text">${text || `Last here ${escHtml(formatRelativeTime(status.seen_at))}`}</span>${signIn}</li>`;
+}
+
 export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
   const st = onboardingState && typeof onboardingState === 'object' ? onboardingState : {};
   const connecting = Boolean(opts?.connecting);
   const connectResult = opts?.connectResult || null;
   const includeLockGuards = opts?.includeLockGuards !== false;
-  const installed = (Array.isArray(st.detectedClients) ? st.detectedClients : []).filter((c) => c && c.installed !== false);
+  const installed = (Array.isArray(st.detectedClients) ? st.detectedClients : [])
+    .filter((c) => c && c.installed !== false && APP_STATES[c.status?.state])
+    .sort((a, b) => APP_STATES[a.status.state][0] - APP_STATES[b.status.state][0] || (a.everydayRank || 0) - (b.everydayRank || 0));
   const hooksAvail = st.hooksAvailable && typeof st.hooksAvailable === 'object' ? st.hooksAvailable : {};
   const unprotected = (key) => hooksAvail[key] && !st.hooksStatus?.[key]?.leaseGuardInstalled;
   const hookTargets = [unprotected('claudeCode') ? 'Claude Code' : '', unprotected('cursor') ? 'Cursor' : ''].filter(Boolean);
@@ -3520,36 +3545,26 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
 
   const nothingLeft = !connecting && installed.length > 0 && unconnectedCount === 0;
 
-  const clientPillsHtml = nothingLeft
-    ? `<p class="onboarding-empty-note">${installed.length === 1 ? 'The app' : `All ${installed.length} apps`} found on this computer ${installed.length === 1 ? 'is' : 'are'} connected.</p>`
-    : installed.length
-    ? `<div class="onboarding-client-pills" role="list" aria-label="Apps found on this computer">${installed.map((c) => {
-        const isConn = Boolean(c.configured);
-        const canAuto = c.supportsAutoConnect !== false;
-        const cls = isConn ? 'is-connected' : canAuto ? 'is-ready' : 'is-manual';
-        const lbl = isConn ? 'Connected' : canAuto ? 'Ready to connect' : 'Manual setup';
-        return `<span class="onboarding-client-pill ${cls}" role="listitem">` +
-          `<span class="onboarding-client-dot" aria-hidden="true"></span>` +
-          `<span class="onboarding-client-name">${escHtml(String(c.label || c.id || 'App'))}</span>` +
-          `<span class="onboarding-client-status ${cls}">${lbl}</span></span>`;
-      }).join('')}</div>`
-    : '<p class="onboarding-empty-note">No apps found on this computer. Choose an app to see how to connect it.</p>';
+  const rows = installed.map(renderAppStatus);
+  const more = rows.length > APPS_SHOWN + 1 ? rows.splice(APPS_SHOWN) : [];
+  const appsHtml = rows.length
+    ? `<ul class="app-status-list" aria-label="Apps on this computer">${rows.join('')}</ul>${more.length ? `<details class="app-status-more"><summary>${more.length} more apps</summary><ul class="app-status-list">${more.join('')}</ul></details>` : ''}`
+    : '<p class="onboarding-empty-note">No AI apps found on this computer. Choose an app to see how to connect it.</p>';
 
   let resultBoxHtml = '';
   if (connecting) {
-    resultBoxHtml = '<div class="onboarding-progress" role="status" aria-live="polite"><span>Connecting the apps found here. Each settings file is backed up first…</span></div>';
+    resultBoxHtml = '<div class="onboarding-progress" role="status" aria-live="polite"><span>Adding Agent Hub to the apps…</span></div>';
   } else if (connectResult) {
     if (connectResult.ok !== false && !connectResult.error) {
       const conn = Array.isArray(connectResult.connected) ? connectResult.connected : [];
       const hooks = Array.isArray(connectResult.hooksInstalled) ? connectResult.hooksInstalled : [];
       const baks = Array.isArray(connectResult.backups) ? connectResult.backups : [];
       const unguarded = (Array.isArray(connectResult.skipped) ? connectResult.skipped : []).filter((s) => s?.client === 'claude-code' || s?.client === 'cursor');
-      const summary = String(connectResult.summary || '').trim() || `Connected ${plural(conn.length, 'app')}${hooks.length ? ' and turned on file protection' : ''}.`;
+      const summary = String(connectResult.summary || '').trim() || `Added Agent Hub to ${plural(conn.length, 'app')}${hooks.length ? ' and turned on file protection' : ''}.`;
       resultBoxHtml = `<div class="onboarding-result-box is-success" role="status" aria-live="polite">
         <div class="onboarding-result-head">${iconSvg('checkCircle')}<strong>${escHtml(summary)}</strong></div>
         ${unguarded.map((s) => `<span>File protection is not on in ${escHtml(HOOK_APPS[s.client].app)}: ${escHtml(s.reason)}</span>`).join('')}
         ${baks.length ? `<span class="mono-meta">${plural(baks.length, 'backup')} saved</span>` : ''}
-        ${conn.length || hooks.length ? '<span>Restart the apps you configured, then ask each one to join Agent Hub.</span>' : ''}
       </div>`;
     } else {
       const failed = (Array.isArray(connectResult.errors) ? connectResult.errors : []).map((f) => `${f.label || f.client}: ${f.error}`);
@@ -3585,10 +3600,9 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
   const connectAllText = connecting ? 'Connecting…' : hookTargets.length && includeLockGuards ? 'Connect all with file protection' : 'Connect all';
   return `<div class="onboarding-wizard">
     <section class="onboarding-step" aria-label="Apps on this computer">
-      ${nothingLeft ? '' : '<h3 class="onboarding-step-title">Found on this computer</h3>'}
-      ${clientPillsHtml}
+      ${appsHtml}
       ${lockCheckHtml}
-      ${canConnect ? '<p class="onboarding-step-sub">Agent Hub adds itself to each app\'s settings file and saves a backup first.</p>' : ''}
+      ${canConnect ? '<p class="onboarding-step-sub">Connect all adds Agent Hub to the settings of these apps and backs up each file first.</p>' : ''}
       ${resultBoxHtml}
     </section>
     <footer class="onboarding-footer">
@@ -3597,9 +3611,9 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
       ${nothingLeft ? btn('btn-primary btn-sm', 'data-onboarding-dismiss="1"', 'Done') : ''}
       ${canConnect || connecting ? btn('btn-primary btn-sm onboarding-connect-btn', `data-onboarding-connect-all="1"${connecting ? ' disabled' : ''}`, `<span data-connect-label>${connectAllText}</span>`) : ''}
     </footer>
-    <details class="onboarding-prompts"${connectResult?.ok || nothingLeft ? ' open' : ''}>
+    <details class="onboarding-prompts hidden">
       <summary>Try a starter prompt</summary><div id="starterParticipants"></div>
-      <div class="onboarding-starter-grid hidden">${starterCardsHtml}</div>
+      <div class="onboarding-starter-grid">${starterCardsHtml}</div>
     </details>
   </div>`;
 }

@@ -8,10 +8,16 @@
 //   SLOW                  -> streams delta and waits 700 ms (or cancels on turn/interrupt)
 //   NEED_APPROVAL: <cmd>  -> sends item/commandExecution/requestApproval
 //   EDIT_FILE: <path>     -> sends item/fileChange/requestApproval + turn/diff/updated
+// While the file FAKE_SIGNED_OUT_FILE names `codex`, it behaves as Codex 0.177.4 does after its login
+// was revoked: `login status` still says it is logged in, `account/read` and every turn say it is not.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import readline from 'node:readline';
 
 const argv = process.argv.slice(2);
+const signedOut = () => {
+  try { return fs.readFileSync(process.env.FAKE_SIGNED_OUT_FILE, 'utf8').includes('codex'); } catch { return false; }
+};
 
 if (argv[0] === 'login' && argv[1] === 'status') {
   process.stdout.write(process.env.FAKE_CODEX_LOGIN === 'api-key' ? 'Logged in using an API key\n' : 'Logged in using ChatGPT\n');
@@ -67,6 +73,11 @@ if (argv[0] === 'app-server') {
     }
 
     if (msg.method === 'initialized') return;
+
+    if (msg.method === 'account/read') {
+      out({ id: msg.id, result: { account: signedOut() ? null : { type: 'chatgpt', email: null, planType: 'plus' }, requiresOpenaiAuth: true } });
+      return;
+    }
 
     if (msg.method === 'thread/start') {
       threadId = crypto.randomUUID();
@@ -127,6 +138,11 @@ if (argv[0] === 'app-server') {
       const effectiveInstructions = turnNum === 1 ? hasInstructions : false;
       out({ id: msg.id, result: { turn: { id: turnId, items: [], status: 'inProgress' } } });
       out({ method: 'turn/started', params: { threadId, turn: { id: turnId, items: [], status: 'inProgress' } } });
+      if (signedOut()) {
+        const message = 'Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.';
+        out({ method: 'turn/completed', params: { threadId, turn: { id: turnId, items: [], status: 'failed', error: { message, codexErrorInfo: 'unauthorized' } } } });
+        return;
+      }
 
       const turnState = { id: turnId, interrupted: false, timer: null, finish: null };
       activeTurn = turnState;

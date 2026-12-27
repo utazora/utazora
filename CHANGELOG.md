@@ -2,6 +2,15 @@
 
 All notable changes to Agent Hub are documented here.
 
+## [Unreleased]
+
+### Improved
+- **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.
+- **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.
+
+### Fixed
+- An agent that is not signed in says so once, with the command to sign in, instead of failing twice and adding a red card. It is not started again until it is signed in, and then answers the question that was waiting. Claude Code and Codex are checked without using a turn.
+
 ## [4.4.0] - 2026-12-22
 
 ### Added

@@ -156,15 +156,16 @@ export function parseCodexModelListResult(result) {
   return out;
 }
 
-export function discoverCodexAppServerModels(cmd, { env = process.env, timeoutMs = 10000 } = {}) {
+/** Ask `codex app-server` one question. Resolves with `{ result }` or `{ error }`, and never spends a turn. */
+export function askCodexAppServer(cmd, method, params, { env = process.env, timeoutMs = 10000 } = {}) {
   return new Promise((resolve) => {
-    if (!cmd?.file) return resolve({ ok: false, models: [], error: 'codex binary not found' });
+    if (!cmd?.file) return resolve({ error: 'codex binary not found' });
     let settled = false;
     let buf = '';
     let stderr = '';
     let child;
     const finish = (payload) => { if (!settled) { settled = true; clearTimeout(timer); if (child) killTree(child); resolve(payload); } };
-    const fail = (error) => finish({ ok: false, models: [], error });
+    const fail = (error) => finish({ error });
     const timer = setTimeout(() => fail(`codex app-server timed out after ${Math.round(timeoutMs / 1000)}s`), timeoutMs);
     timer.unref?.();
     try {
@@ -186,20 +187,24 @@ export function discoverCodexAppServerModels(cmd, { env = process.env, timeoutMs
           if (msg.id === 1) {
             if (msg.error) return fail(msg.error.message || 'initialize failed');
             send({ method: 'initialized' });
-            send({ id: 2, method: 'model/list', params: { includeHidden: false } });
+            send({ id: 2, method, params });
           } else if (msg.id === 2) {
-            if (msg.error) return fail(msg.error.message || 'model/list failed');
-            const models = parseCodexModelListResult(msg.result);
-            return finish({ ok: models.length > 0, models, error: models.length ? '' : 'Empty model list' });
+            return msg.error ? fail(msg.error.message || `${method} failed`) : finish({ result: msg.result });
           }
         } catch { /* ignore non-JSON */ }
       }
     });
     child.on('error', (err) => fail(err?.message || String(err)));
-    child.on('close', () => fail(redactSecrets(stripAnsi(stderr)).trim().slice(0, 200) || 'codex app-server exited before returning models'));
+    child.on('close', () => fail(redactSecrets(stripAnsi(stderr)).trim().slice(0, 200) || `codex app-server exited before answering ${method}`));
     try { send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'agent-hub', version: '1.5.0' }, capabilities: {} } }); }
     catch (err) { fail(err?.message || String(err)); }
   });
+}
+
+export async function discoverCodexAppServerModels(cmd, opts) {
+  const { result, error } = await askCodexAppServer(cmd, 'model/list', { includeHidden: false }, opts);
+  const models = error ? [] : parseCodexModelListResult(result);
+  return { ok: models.length > 0, models, error: error || (models.length ? '' : 'Empty model list') };
 }
 
 /** Discover live models from an installed CLI when supported, else return preset hints. */

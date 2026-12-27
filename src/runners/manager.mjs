@@ -27,6 +27,7 @@ import { KEY_NAME_RE, Keychain } from './keychain.mjs';
 import { ACP_PRESETS, BLOCKED_ENDPOINTS, CLI_PRESETS, MODEL_PRESETS, PRESETS_CHECKED, acpPresetById, blockedEndpoint, blockedKeyKind, cliPresetById, estimateTurnCost, resolveContextWindow } from './presets.mjs';
 import { PROVIDER_TERMS, TERMS_CHECKED, checkTerms, looksLikeClaudeOAuth } from './terms.mjs';
 import { CLI_TOOL_SPECS, detectPresetBinaries, discoverCliModels, readCliVersion, runCliUpdate } from './cli-tools.mjs';
+import { checkSignIn, signInHint, signInMessage } from './sign-in.mjs';
 import {
   WORKFLOW_PATTERNS,
   analyzeWorkflowHealth,
@@ -59,7 +60,10 @@ const EDIT_TOOL_RE = /^(Edit|Write|MultiEdit|NotebookEdit|file_change|apply_patc
 const SECRET_FILE_RE =
   /(?:^|[\\/])(?:\.env(?:\.[^\\/]*)?|id_rsa(?:\.pub)?|id_ed25519(?:\.pub)?|.*\.pem|.*\.key|.*\.p12|.*\.pfx|secret\.token|credentials\.json)$/i;
 const FATAL_AUTH_ERROR_RE =
-  /(?:\b(?:not logged in|please run \/login|authentication_error|invalid[_ ]api[_ ]key|oauth token has expired|401 unauthorized|login required)\b|\bunauthorized\s*\(401\))/i;
+  /(?:\b(?:not (?:logged|signed) in|please run \/login|authentication_error|invalid[_ ]api[_ ]key|401 unauthorized|login required|sign(?:ing)? in again|(?:access|refresh|authentication|oauth) token (?:is|was|has|has been|could not be) (?:expired|revoked|refreshed)|token_(?:expired|revoked))\b|\bunauthorized\s*\(401\))/i;
+/** Only an answer this short can be the error itself. In a longer one, "sign in again" is what the agent wrote about. */
+const ERROR_ONLY_CHARS = 400;
+const SIGN_IN_WATCH = { pollMs: 15_000, slowPollMs: 60_000, slowAfterMs: 10 * 60_000, stopAfterMs: 60 * 60_000 };
 const CLOSING_ACK_RE =
   /\b(?:posted|sent|replied|shared|published|logged|see above|above|in #[a-z0-9_-]+|done|updated the channel|left a note)\b/i;
 
@@ -321,6 +325,10 @@ export class RunnerManager {
     this.onAfterTurn = typeof options.onAfterTurn === 'function' ? options.onAfterTurn : null;
     this.resolveWorktreeCwd = typeof options.resolveWorktreeCwd === 'function' ? options.resolveWorktreeCwd : null;
     this.baseEnv = options.env || process.env;
+    this.checkSignIn = options.checkSignIn || checkSignIn;
+    this.signInPollMs = options.signInPollMs || SIGN_IN_WATCH.pollMs;
+    this.signInTimer = null;
+    this.signInAnswers = new Map();
     this.store = new RunnerStore(this.db);
     this.jobs = new JobSupervisor(this.store, {
       defaultCwd: this.config.rootDir,
@@ -382,7 +390,7 @@ export class RunnerManager {
       config, session: null, sessionKey: '', sessionsByChannel: new Map(), channelOverrides: new Map(), toldPorts: new Map(),
       queue: [], current: null, finalizing: false, precompacting: false, recentRuns: [], logs: [], inventory: null,
       worktreePath: '', worktreeCache: { value: null, at: 0, refreshing: false },
-      budgetPaused: false, budgetPausedReason: '', authPaused: false, authPausedReason: '',
+      budgetPaused: false, budgetPausedReason: '', authPaused: false, authPausedReason: '', signIn: null,
       lastError: '', lastErrorKind: '', lastErrorAt: null, lastFailedRunId: null,
     };
   }
@@ -421,10 +429,75 @@ export class RunnerManager {
     if (!st.authPaused) return false;
     st.authPaused = false;
     st.authPausedReason = '';
+    st.signIn = null;
     if (resetBreaker) this.runtime.autoWake?.resetCircuitBreaker?.(st.config.id);
     if (sync) this.#syncAgentRow(st.config, this.#agentPresence(st), st);
     if (broadcast) this.#broadcastAgents();
     return true;
+  }
+
+  // ---------------- Sign-in: hold an agent that has none, and let it go on by itself afterwards ----------------
+
+  /** Whether a CLI on this computer is signed in, for the first screen. A yes is kept for a minute, anything else for a few seconds. */
+  cliSignIn(cli) {
+    const key = cli.preset || cli.provider;
+    const known = this.signInAnswers.get(key);
+    if (known && Date.now() < known.until) return known.answer;
+    const entry = { until: Infinity, answer: this.checkSignIn(cli, resolveCommand(cli.command, { env: this.baseEnv }), { env: this.baseEnv }) };
+    entry.answer.then((answer) => { entry.until = Date.now() + (answer === 'signed_in' ? 60_000 : 5000); });
+    this.signInAnswers.set(key, entry);
+    return entry.answer;
+  }
+
+  /** An agent with its own API key does not use the CLI's sign-in, so there is nothing to ask. */
+  #askSignIn({ config: c }) {
+    if (c.apiKeyRef || c.apiKeyEnv) return Promise.resolve('unknown');
+    const env = c.env && Object.keys(c.env).length ? { ...this.baseEnv, ...c.env } : this.baseEnv;
+    return this.checkSignIn(c, resolveAgentCommand(c, PROVIDERS[c.provider].command, { env }), { env });
+  }
+
+  /** Holds the agent and keeps the newest question of a person, so it can still be answered after the sign-in. */
+  #pauseForSignIn(st, reason, trigger) {
+    const asked = [trigger, ...st.queue].filter((q) => q?.msg?.seq);
+    const { msg, hop } = asked.findLast((q) => this.#isHumanSender(q.msg)) || asked[0] || {};
+    st.authPaused = true;
+    st.authPausedReason = reason;
+    st.signIn = { at: Date.now(), watched: true, question: msg ? { msg, hop } : null };
+    this.#cancelQueue(st, { error: reason });
+    this.#syncAgentRow(st.config, 'offline', st);
+  }
+
+  /** Looks again until everyone who was signed out is back. Asking a CLI about its sign-in costs no usage. */
+  #watchSignIns() {
+    if (this.signInTimer || this.closed) return;
+    const watched = () => [...this.agents.values()].filter((st) => st.signIn?.watched);
+    const age = Date.now() - Math.max(0, ...watched().map((st) => st.signIn.at));
+    if (age > SIGN_IN_WATCH.stopAfterMs) return;
+    this.signInTimer = setTimeout(async () => {
+      this.signInTimer = null;
+      await Promise.all(watched().map((st) => this.#recheckSignIn(st)));
+      this.#watchSignIns();
+    }, age < SIGN_IN_WATCH.slowAfterMs ? this.signInPollMs : SIGN_IN_WATCH.slowPollMs);
+    this.signInTimer.unref?.();
+  }
+
+  async #recheckSignIn(st) {
+    const held = st.signIn;
+    if ((await this.#askSignIn(st)) !== 'signed_in' || this.closed || st.deleted || st.signIn !== held) return;
+    this.#clearAuthPause(st, { resetBreaker: true, broadcast: true });
+    const { question } = held;
+    if (!question || this.db.getMessage(question.msg.seq)?.deleted_at || this.#blockReasonFor(st, question.msg)) return;
+    this.#enqueue(st, question.msg, question.hop);
+  }
+
+  /** A person asks an agent that is not signed in. True when it may try again now; false when it answers as soon as it is signed in. */
+  askSignedOutAgent(id, msg) {
+    const st = this.agents.get(id);
+    if (!st?.signIn) return false;
+    if (!st.signIn.watched) return this.#clearAuthPause(st, { resetBreaker: true, broadcast: true });
+    Object.assign(st.signIn, { at: Date.now(), question: { msg, hop: 0 } });
+    this.#recheckSignIn(st).finally(() => this.#watchSignIns());
+    return false;
   }
 
   #applyBudgetCap(st, { clearPause = false } = {}) {
@@ -1750,7 +1823,7 @@ export class RunnerManager {
       const name = st.config.display_name || id;
       const errMeta = { paused_at: st.lastErrorAt || null, last_failed_run_id: st.lastFailedRunId || null };
       if (st.authPaused) {
-        out.push(makeEntry(id, name, 'auth', st.authPausedReason || 'Authentication error — sign in or rotate API key', errMeta));
+        out.push(makeEntry(id, name, 'auth', signInHint(st.config), errMeta));
       } else if (st.budgetPaused) {
         out.push(makeEntry(id, name, 'budget', st.budgetPausedReason || 'Budget cap reached', errMeta));
       } else if (!st.current && st.lastError && ['rate_limit', 'quota', 'process_crash'].includes(st.lastErrorKind)) {
@@ -1838,6 +1911,7 @@ export class RunnerManager {
       const c = st.config;
       if (directMentionList.includes(c.id) || (msg.to || []).includes(c.id)) {
         if (isManualWake) this.#clearAuthPause(st, { broadcast: true });
+        else if (fromHuman) this.askSignedOutAgent(c.id, msg);
         const reason = blockFor(st, false);
         if (!reason) targets.add(st);
         else if (reason === 'budget_paused') {
@@ -3039,7 +3113,8 @@ export class RunnerManager {
       const status = ctx.interrupted ? 'interrupted' : r.ok ? 'done' : 'error';
       const rawBody = ctx.text.trim() || (r.resultText || '').trim();
       const errStr = !r.ok ? String(r.error || 'unknown error').trim().slice(0, 800) : '';
-      const errInfo = !r.ok ? classifyTurnError(`${rawBody}\n${errStr}`) : null;
+      let errInfo = !r.ok ? classifyTurnError(`${rawBody}\n${errStr}`) : null;
+      if (errInfo?.kind === 'auth' && rawBody.length > ERROR_ONLY_CHARS) errInfo = classifyTurnError(errStr);
       const fatalAuth = !r.ok && !ctx.interrupted && errInfo?.kind === 'auth';
       const turnModel = r.model || ctx.usageLive?.model || ctx.turnModel || c.model || '';
 
@@ -3126,12 +3201,15 @@ export class RunnerManager {
       }
 
       if (fatalAuth) {
+        const reason = errStr.slice(0, 200);
+        this.#pauseForSignIn(st, reason, ctx);
         await this.#stopAllSessions(st).catch(() => {});
         this.store.clearSession(c.uid, ctx.channel);
-        st.authPaused = true;
-        st.authPausedReason = errStr.slice(0, 200);
-        this.#cancelQueue(st, { error: st.authPausedReason });
-        this.#syncAgentRow(c, 'offline', st);
+        const signedOut = (await this.#askSignIn(st)) === 'signed_out';
+        if (st.signIn) st.signIn.watched = signedOut;
+        this.#watchSignIns();
+        const partial = rawBody.length > ERROR_ONLY_CHARS || !isFatalAuthError(rawBody) ? redactSecrets(rawBody) : '';
+        body = [partial, signInMessage(c, { watched: signedOut })].filter(Boolean).join('\n\n');
       }
 
       const tokens = extractTokenCounts(r.usage);
@@ -3232,7 +3310,7 @@ export class RunnerManager {
               ...(thinkingClean ? { thinking_summary: thinkingClean.replace(/\s+/g, ' ').slice(0, 240), thinking: thinkingClean.slice(0, 4000) } : {}),
               ...(ctx.plan?.length ? { plan: ctx.plan } : {}),
               ...checkpoints, approvals: ctx.approvals.length, memory_used: ctx.memoryUsed || 0,
-              ...(ctx.taintGuarded ? { taint_guarded: true } : {}),
+              ...(ctx.taintGuarded && !fatalAuth ? { taint_guarded: true } : {}),
               ...(r.fallbackFrom || ctx.fallbackFrom ? { fallback_from: r.fallbackFrom || ctx.fallbackFrom, fallback_reason: r.fallbackReason || ctx.fallbackReason || '' } : {}),
               ...errorExtra,
               ...(finalDiff
@@ -4076,6 +4154,7 @@ export class RunnerManager {
     this.closed = true;
     clearInterval(this.heartbeat);
     clearInterval(this.autoUpdateTimer);
+    clearTimeout(this.signInTimer);
     for (const p of this.pendingApprovals.values()) clearTimeout(p.timer);
     this.pendingApprovals.clear();
     this.hopPauses.clear();
