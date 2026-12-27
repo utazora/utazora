@@ -10,6 +10,10 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 
 ### Added
 - **Carry on with what you started in Claude Code or Codex**: **Threads** has a section **Other apps** that lists your conversations on this computer and searches what was said. **Continue here** opens one as a room. The same AI reopens the original session with its full memory, and other AIs can read what was said. Only the owner sees the list, and only on the computer itself.
+- **Themes**: **Settings > Appearance** shows five as small rooms: Ink Night, Paper Day, Neon Rain, Indigo Sea and Manga Page. The app changes while you move over them. You can follow the system with one theme for the day and one for the night.
+- **Make your own theme**: Pick colours, or paste a theme as text or a theme file from VS Code. Colours that are hard to read are named, and one click fixes them. A theme holds only a name and colours.
+- **Easier to read**: Choose the text size, the font for code, roomy or compact spacing, and less movement. All of it is kept on the device.
+- **Your own shortcuts**: Click a shortcut in the list and press the new keys. You see at once what they clash with or why your browser keeps them. Tooltips, menus and the command palette show your keys.
 - **See what is left of your plan**: The AI you are writing to shows how much of its 5-hour and weekly limit is used. When a limit stops it, the room counts down and the work goes on by itself after the reset, never on paid extra usage. You can also choose who takes over.
 
 ### Improved

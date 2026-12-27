@@ -13,6 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/app-icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/app-icon-192.png" />
   <link rel="stylesheet" href="/assets/app.css" />
+  <script src="/assets/looks-boot.js"></script>
 </head>
 <body>
   <div id="appShell" class="app-shell">
@@ -137,7 +138,7 @@
             <span data-icon="settings"></span>
           </button>
           <button type="button" id="cmdPaletteBtn" class="ghost-icon-btn" title="Command palette (Ctrl+K)" aria-label="Open command palette">
-            <span class="kbd-mini" id="cmdPaletteKey">Ctrl+K</span>
+            <span class="kbd-mini" id="cmdPaletteKey" data-keys="mod+k">Ctrl+K</span>
           </button>
         </div>
       </div>
@@ -1130,11 +1131,11 @@
                 </div>
               </div>
               <div class="settings-row-item">
-                <strong>Color theme</strong>
-                <button type="button" id="themeToggleBtn" class="btn-secondary btn-xs" aria-label="Switch color theme">
-                  <span id="themeIcon" data-icon="sun"></span>
-                  <span id="themeLabelText">Switch theme</span>
-                </button>
+                <div>
+                  <strong>Theme</strong>
+                  <p id="themeNameText" class="mono-meta"></p>
+                </div>
+                <button type="button" id="openLooksBtn" class="btn-secondary btn-xs">Change</button>
               </div>
               <div class="settings-row-item">
                 <div>
@@ -1175,6 +1176,7 @@
             </section>
           </section>
 
+          <section id="settingsTabLooks" class="settings-pane hidden"></section>
           <section id="settingsTabDynamic" class="settings-pane hidden"></section>
         </div>
       </div>
@@ -1827,44 +1829,29 @@
           <span data-icon="close"></span>
         </button>
       </div>
-      <div class="shortcuts-grid">
-        <section class="shortcuts-group">
-          <h3>Navigation</h3>
-          <dl class="shortcuts-list">
-            <div><dt><kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>⌘</kbd>+<kbd>K</kbd></dt><dd>Command palette. Type <code>#123</code> to go to a message.</dd></div>
-            <div data-dev-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>1</kbd> .. <kbd>5</kbd></dt><dd>Rooms, Board, Scopes, Ledger, Radar</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>6</kbd></dt><dd>Routines</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></dt><dd>Git Diff</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>J</kbd> / <kbd>Ctrl</kbd>+<kbd>`</kbd></dt><dd>Terminal</dd></div>
-            <div data-dev-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>\</kbd></dt><dd>Split view</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd></dt><dd>Go to the next agent waiting on you</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></dt><dd>MCP Inspector</dd></div>
-            <div><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></dt><dd>Find in this room</dd></div>
-            <div><dt><kbd>/</kbd> / <kbd>c</kbd></dt><dd>Search / write a message</dd></div>
-            <div><dt><kbd>?</kbd> / <kbd>Esc</kbd></dt><dd>This list / close or cancel</dd></div>
-          </dl>
-        </section>
-        <section class="shortcuts-group">
-          <h3>Messages</h3>
-          <dl class="shortcuts-list">
-            <div><dt><kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd></dt><dd>Send / new line</dd></div>
-            <div><dt><kbd>Alt</kbd>+<kbd>V</kbd> / <kbd>Space</kbd></dt><dd>Dictate while held. <kbd>Esc</kbd> discards it.</dd></div>
-            <div data-owner-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd></dt><dd>Stop every running and queued agent</dd></div>
-            <div data-owner-only="1"><dt><code>/stop all</code>, <code>/ram</code></dt><dd>Stop every agent, open RAM Guard</dd></div>
-            <div><dt><kbd>↑</kbd> (empty box)</dt><dd>Edit your last message in this room</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><kbd>Tab</kbd> (empty box)</dt><dd>Switch between Plan (read-only) and Build</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> / <kbd>E</kbd> / <kbd>A</kbd></dt><dd>Next model / reasoning effort / permission mode</dd></div>
-            <div><dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>Save an edited message</dd></div>
-            <div><dt><code>@name</code></dt><dd>Suggests agents, and files in Full mode</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><code>/diff</code>, <code>/terminal</code>, <code>/compact</code>, <code>/rewind</code></dt><dd>Git Diff, terminal, compact the session, go back to a checkpoint</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><code>/handoff @agent [note]</code></dt><dd>Hand this thread to another agent</dd></div>
-            <div data-owner-only="1" data-dev-only="1"><dt><code>/secrets</code>, <code>/worktrees</code>, <code>/skills</code></dt><dd>Secrets, worktrees, skills</dd></div>
-            <div data-dev-only="1"><dt><code>/usage</code></dt><dd>Tokens and spend</dd></div>
-            <div data-owner-only="1"><dt><code>/compare</code>, <code>/memory [note]</code></dt><dd>Compare answers, save a note</dd></div>
-            <div><dt><code>/memory</code>, <code>/help</code></dt><dd>Open Memory, list every command</dd></div>
-          </dl>
-        </section>
+      <div class="keys-head">
+        <label class="thread-finder">
+          <span data-icon="search"></span>
+          <input type="search" maxlength="60" placeholder="Search by name or keys" aria-label="Search shortcuts" autofocus />
+        </label>
+        <button type="button" class="btn-secondary btn-sm" data-keys-reset-all="1" hidden>Reset All</button>
       </div>
+      <div class="keys-grid"></div>
+      <section class="shortcuts-group">
+        <h3>Type in the Message Box</h3>
+        <dl class="shortcuts-list">
+          <div><dt><code>@name</code></dt><dd>Suggests agents, and files in Full mode</dd></div>
+          <div data-dev-only="1"><dt><code>/usage</code></dt><dd>Tokens and spend</dd></div>
+          <div><dt><code>/memory</code>, <code>/help</code></dt><dd>Open Memory, list every command</dd></div>
+          <div data-owner-only="1"><dt><code>/stop all</code>, <code>/ram</code></dt><dd>Stop every agent, open RAM Guard</dd></div>
+          <div data-owner-only="1"><dt><code>/compare</code>, <code>/memory [note]</code></dt><dd>Compare answers, save a note</dd></div>
+          <div data-owner-only="1" data-dev-only="1"><dt><code>/diff</code>, <code>/terminal</code></dt><dd>Git Diff, terminal</dd></div>
+          <div data-owner-only="1" data-dev-only="1"><dt><code>/compact</code>, <code>/rewind</code></dt><dd>Compact the session, go back to a checkpoint</dd></div>
+          <div data-owner-only="1" data-dev-only="1"><dt><code>/handoff @agent [note]</code></dt><dd>Hand this thread to another agent</dd></div>
+          <div data-owner-only="1" data-dev-only="1"><dt><code>/secrets</code>, <code>/worktrees</code>, <code>/skills</code></dt><dd>Secrets, worktrees, skills</dd></div>
+        </dl>
+      </section>
+      <p class="keys-empty" hidden>Nothing found</p>
     </div>
   </dialog>
 

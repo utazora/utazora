@@ -1,5 +1,7 @@
 // Pure voice-first dictation helpers: Push-to-Talk key matching, pronunciation/vocab alias
 // rewriting, spoken @agent routing, newline-safe draft splicing, and preference persistence.
+import { matchesKeyCombo, parseKeyCombo } from './keys.js';
+
 export const VOICE_PREFS_KEY = 'ahub_voice_prefs_v1';
 export const VOICE_MODES = Object.freeze(['ptt', 'toggle']);
 export const VOICE_PTT_KEYS = Object.freeze(['Alt+V', 'Space', 'Ctrl+Shift+Space', 'Alt+Space']);
@@ -221,7 +223,8 @@ export function matchesPttKeyDown(event, pttKey = 'Alt+V', { isTypingInput = fal
   if (pttKey === 'Space') {
     return Boolean(!isTypingInput && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && (code === 'Space' || key === ' '));
   }
-  return false;
+  // Keys of your own, from the list of shortcuts.
+  return matchesKeyCombo(event, pttKey) && !(isTypingInput && parseKeyCombo(pttKey).isSingleKey);
 }
 
 export function matchesPttKeyUp(event, pttKey = 'Alt+V') {
@@ -232,5 +235,6 @@ export function matchesPttKeyUp(event, pttKey = 'Alt+V') {
   if (pttKey === 'Ctrl+Shift+Space') return code === 'Space' || key === ' ' || key === 'Control' || key === 'Shift';
   if (pttKey === 'Alt+Space') return code === 'Space' || key === ' ' || key === 'Alt';
   if (pttKey === 'Space') return code === 'Space' || key === ' ';
-  return false;
+  const own = parseKeyCombo(pttKey), up = key.toLowerCase();
+  return up === own.key || code === `Key${own.key.toUpperCase()}` || code === `Digit${own.key}` || Boolean({ control: own.ctrl, alt: own.alt, shift: own.shift, meta: own.meta }[up]);
 }

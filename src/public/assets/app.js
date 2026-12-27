@@ -72,7 +72,9 @@ import { createThreadLibrary } from './thread-library.js';
 import { bindGitChanges } from './git-changes.js';
 import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
-import { createKeyRegistry, formatKeyCombo } from './keys.js';
+import { createKeyRegistry } from './keys.js';
+import { createShortcuts, keysNow, shownKeys as formatKeyCombo } from './shortcuts.js';
+import { createLooks } from './looks.js';
 import {
   renderDetectedClients,
   renderKitchenBar,
@@ -704,21 +706,19 @@ const recentlyRevealedBlindIds = new Set();
 
 // ---------------- Theme Management ----------------
 
-function applyTheme(theme) {
-  const next = theme === 'light' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  lsSet('ahub_theme', next);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'light' ? '#fbf8f0' : '#0d0c10');
-  patchHtml('themeIcon', iconSvg(next === 'dark' ? 'sun' : 'moon'));
-  setText('themeLabelText', next === 'dark' ? 'Switch to Light' : 'Switch to Dark');
-  if (state.findInThread?.open) applyFindInThreadHighlights({ scroll: false });
-  if (state.speakingSeq != null) syncReadAloudUI();
-}
-
-function initTheme() {
-  const saved = localStorage.getItem('ahub_theme');
-  applyTheme(saved || (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
-}
+const looks = createLooks({
+  storage: window.localStorage,
+  rooms: () => workspaceChannels().map((c) => channelLabel(c)),
+  toast: showToast,
+  copy: copyToClipboard,
+  confirmFirst: armDestructiveButton,
+  openSettings: () => openSettingsDialog('looks'),
+  onPaint(theme) {
+    setText('themeNameText', theme.name);
+    if (state.findInThread?.open) applyFindInThreadHighlights({ scroll: false });
+    if (state.speakingSeq != null) syncReadAloudUI();
+  },
+});
 
 function setDesktopRosterVisible(visible, { persist = true } = {}) {
   const show = Boolean(visible);
@@ -2098,7 +2098,8 @@ async function jumpToMessageInChannel(seq, channel = null) {
   jumpToMessage(Number(seq));
 }
 
-const openShortcutsDialog = () => { if ($('shortcutsDialog') && !$('shortcutsDialog').open) $('shortcutsDialog').showModal(); };
+let shortcuts = null;
+const openShortcutsDialog = () => { if ($('shortcutsDialog') && !$('shortcutsDialog').open) { $('shortcutsDialog').showModal(); shortcuts?.open($('shortcutsDialog')); } };
 
 function applyVersionBadge(version) {
   const clean = String(version || '').replace(/^v/i, '').trim();
@@ -8646,13 +8647,16 @@ async function startVoiceMeter() {
   }
 }
 
+/** The usual key to talk is the shortcut for dictation, so it can be changed in the list of shortcuts. */
+const pttKeyName = (prefs) => (prefs.pttKey === 'Alt+V' ? formatKeyCombo('alt+v') : prefs.pttKey);
+const pttKeys = (prefs) => (prefs.pttKey === 'Alt+V' ? keysNow('alt+v') : [prefs.pttKey]);
 function syncVoiceDictationUI() {
   const btn = $('voiceDictateBtn');
   const pill = $('voiceLivePill');
   const supported = Boolean(getSpeechRecognitionCtor());
   const active = Boolean(state.voice.active || state.voice.wantActive || state.voice.stopping);
   const prefs = state.voice.prefs || loadVoicePrefs(window.localStorage);
-  const keyLabel = prefs.mode === 'ptt' ? `Hold ${prefs.pttKey}` : 'Alt+V';
+  const pttName = pttKeyName(prefs), keyLabel = prefs.mode === 'ptt' && pttName ? `Hold ${pttName}` : formatKeyCombo('alt+v') || 'Click';
   if (btn) {
     btn.setAttribute('aria-pressed', String(active));
     btn.classList.toggle('is-recording', active);
@@ -8662,7 +8666,7 @@ function syncVoiceDictationUI() {
       : state.voice.stopping
         ? 'Finishing dictation…'
         : active
-          ? (state.voice.pttHeld ? `Release ${prefs.pttKey} to finish${prefs.releaseToSend ? ' & send' : ''}` : 'Stop voice dictation (Esc to discard)')
+          ? (state.voice.pttHeld ? `Release ${pttName} to finish${prefs.releaseToSend ? ' & send' : ''}` : 'Stop voice dictation (Esc to discard)')
           : `${keyLabel} to dictate${prefs.releaseToSend ? ' (auto-send on)' : ''} · right-click for Voice Setup`;
   }
   const autoBtn = $('voiceAutoSendQuickBtn');
@@ -8685,7 +8689,7 @@ function syncVoiceDictationUI() {
   const statusHint = state.voice.stopping
     ? `Finishing dictation${state.voice.pendingAutoSend && prefs.releaseToSend ? ' & sending' : ''}…`
     : state.voice.pttHeld
-      ? `Listening (${prefs.pttKey} held — release to ${prefs.releaseToSend ? 'send' : 'insert'}, Esc to discard)…`
+      ? `Listening (${pttName} held — release to ${prefs.releaseToSend ? 'send' : 'insert'}, Esc to discard)…`
       : `Listening… speak now (Done to keep, Esc to discard)`;
   setText('voiceLiveText', previewInterim || statusHint);
 }
@@ -8959,7 +8963,10 @@ function openVoiceSettingsDialog() {
   if (!dlg) return;
   const prefs = state.voice.prefs || loadVoicePrefs(window.localStorage);
   if ($('voiceModeSelect')) $('voiceModeSelect').value = prefs.mode;
-  if ($('voicePttKeySelect')) $('voicePttKeySelect').value = prefs.pttKey;
+  if ($('voicePttKeySelect')) {
+    $('voicePttKeySelect').value = prefs.pttKey;
+    $('voicePttKeySelect').options[0].textContent = `${formatKeyCombo('alt+v') || 'No keys'} (Recommended)`;
+  }
   if ($('voiceReleaseToSendInput')) $('voiceReleaseToSendInput').checked = Boolean(prefs.releaseToSend);
   if ($('voiceAutoRouteInput')) $('voiceAutoRouteInput').checked = prefs.autoRouteAgents !== false;
   if ($('voiceAliasesInput')) $('voiceAliasesInput').value = formatAliasLines(prefs.aliases);
@@ -9045,7 +9052,7 @@ function bindVoiceDictationEvents() {
     state.voice.prefs = next;
     syncVoiceDictationUI();
     $('voiceSettingsDialog')?.close();
-    showToast(`Voice setup saved (${next.mode === 'ptt' ? `hold ${next.pttKey}` : 'tap to start and stop'})`, 'success', 2600);
+    showToast(`Voice setup saved (${next.mode === 'ptt' ? `hold ${pttKeyName(next)}` : 'tap to start and stop'})`, 'success', 2600);
   });
 
   // Global Push-to-Talk keydown / keyup listener (including Esc discard even while Alt/Ctrl/Shift is held)
@@ -9059,14 +9066,14 @@ function bindVoiceDictationEvents() {
     if (prefs.mode !== 'ptt' || state.view !== 'chat' || document.querySelector('dialog[open]')) return;
     const tag = String(document.activeElement?.tagName || '').toLowerCase();
     const isTypingInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(document.activeElement?.isContentEditable);
-    if (!matchesPttKeyDown(e, prefs.pttKey, { isTypingInput })) return;
+    if (!pttKeys(prefs).some((key) => matchesPttKeyDown(e, key, { isTypingInput }))) return;
     e.preventDefault();
     startVoiceDictation({ ptt: true });
   });
   window.addEventListener('keyup', (e) => {
     if (!state.voice.pttHeld) return;
     const prefs = state.voice.prefs || loadVoicePrefs(window.localStorage);
-    if (!matchesPttKeyUp(e, prefs.pttKey)) return;
+    if (!pttKeys(prefs).some((key) => matchesPttKeyUp(e, key))) return;
     stopVoiceDictation({ autoSend: true });
   });
   window.addEventListener('blur', () => {
@@ -9360,7 +9367,7 @@ function buildPaletteItems(query) {
     ...(!isTeammate ? [{ group: 'Tools', icon: 'activity', label: 'RAM Guard', meta: state.ram.data ? `${Math.round(state.ram.data.effective_pct || 0)}%` : '/ram', keywords: '/ram memory free hibernate watchdog crash', run: () => openRamDialog() }] : []),
     { group: 'Tools', icon: 'book', label: 'Memory', keywords: 'add note remember', run: () => openMemoryDialog(null, 'notes') },
     ...(!isTeammate ? [{ group: 'Tools', icon: 'book', label: 'About Me profile', keywords: 'memory user preferences', run: () => openMemoryDialog(null, 'user') }] : []),
-    { group: 'Tools', icon: 'zap', label: state.voice.active ? 'Stop voice dictation' : 'Start voice dictation', shortcut: state.voice.prefs?.mode === 'ptt' ? state.voice.prefs.pttKey : 'Alt+V', keywords: 'speech microphone push to talk ptt', run: () => { switchView('chat'); toggleVoiceDictation(); } },
+    { group: 'Tools', icon: 'zap', label: state.voice.active ? 'Stop voice dictation' : 'Start voice dictation', shortcut: state.voice.prefs?.mode === 'ptt' ? pttKeyName(state.voice.prefs) : formatKeyCombo('alt+v'), keywords: 'speech microphone push to talk ptt', run: () => { switchView('chat'); toggleVoiceDictation(); } },
     { group: 'Tools', icon: 'sliders', label: 'Voice settings', keywords: 'push to talk ptt vocabulary aliases auto send', run: () => openVoiceSettingsDialog() },
     { group: 'Tools', icon: 'search', label: state.mentionsOnly ? 'Show all messages' : 'Only messages that mention me', keywords: 'filter mentions @me', run: () => { state.mentionsOnly = !state.mentionsOnly; updateChatFilters(); switchView('chat'); loadMessages(); } },
     { group: 'Tools', icon: 'copy', label: 'Copy draft as a prompt link', keywords: 'share url', run: () => copyPromptLinkFromDraft() },
@@ -9380,8 +9387,9 @@ function buildPaletteItems(query) {
     ] : []),
     ...(!isSimple ? [{ group: 'Settings', icon: isSoundEnabled() ? 'volumeOff' : 'volume', label: isSoundEnabled() ? 'Turn audio cues off' : 'Turn audio cues on', shortcut: formatKeyCombo('mod+alt+m'), keywords: 'sound chime mute', run: () => toggleSoundCues() }] : []),
     { group: 'Settings', icon: 'sliders', label: isSimple ? 'Switch to Full mode' : 'Switch to Simple mode', keywords: 'developer everyday view', run: () => applyWorkspaceMode(isSimple ? 'full' : 'simple') },
-    { group: 'Settings', icon: isDark ? 'sun' : 'moon', label: isDark ? 'Switch to light theme' : 'Switch to dark theme', keywords: 'dark light color appearance', run: () => applyTheme(isDark ? 'light' : 'dark') },
-    { group: 'Settings', icon: 'zap', label: 'Keyboard shortcuts & slash commands', shortcut: '?', keywords: 'help keys', run: () => openShortcutsDialog() },
+    { group: 'Settings', icon: isDark ? 'sun' : 'moon', label: isDark ? 'Switch to light theme' : 'Switch to dark theme', keywords: 'dark light color appearance', run: () => looks.flip() },
+    ...looks.paletteItems().filter((it) => !isTeammate || it.preview),
+    { group: 'Settings', icon: 'zap', label: 'Keyboard shortcuts & slash commands', shortcut: formatKeyCombo('?'), keywords: 'help keys', run: () => openShortcutsDialog() },
     { group: 'Settings', icon: 'chat', label: 'Give feedback', meta: '/feedback', keywords: 'report bug suggest feature issue github problem', run: openFeedbackDialog },
     { group: 'Settings', icon: 'info', label: 'About Utazora', meta: state.serverVersion ? `v${state.serverVersion}` : '', keywords: 'version diagnostics updates license', run: () => openAboutDialog() },
   ];
@@ -9407,6 +9415,7 @@ function renderPalette({ scrollSelected = false } = {}) {
   }
   state.paletteItems = ordered;
   state.paletteIdx = Math.min(state.paletteIdx, Math.max(0, ordered.length - 1));
+  looks.tryOn(ordered[state.paletteIdx]?.preview || null);
   $('paletteList').innerHTML = ordered.length
     ? sections.map(({ group, entries }) => `<div class="palette-group" role="group" aria-label="${escHtml(group)}">
         <div class="palette-group-label">${escHtml(group)}</div>
@@ -9587,9 +9596,11 @@ function renderSettingsModal() {
   if (!nav || !genPane || !dynPane) return;
   const tab = state.settingsTab || 'general';
   nav.innerHTML = renderSettingsNav(tab);
-  const isGeneral = tab === 'general';
+  const isGeneral = tab === 'general', isLooks = tab === 'looks';
   genPane.classList.toggle('hidden', !isGeneral);
-  dynPane.classList.toggle('hidden', isGeneral);
+  dynPane.classList.toggle('hidden', isGeneral || isLooks);
+  looks.showPane($('settingsTabLooks'), isLooks);
+  if (isLooks) return;
   const data = state.settingsData || { settings: {}, effective: state.publicConfig, dbStats: {}, backups: [] };
   if (isGeneral) {
     // The default value shows only until somebody types, so an update from elsewhere does not overwrite that.
@@ -9729,6 +9740,7 @@ function bindSettingsDialog() {
   on('settingsDialog', 'close', () => {
     settingsDrafts.clear();
     delete $('settingsTabDynamic').dataset.tab;
+    looks.closePane();
     $('settingsGeneralForm').reset();
   });
   delegate('settingsNav', { '[data-settings-tab]': (b) => { state.settingsTab = b.dataset.settingsTab; renderSettingsModal(); } });
@@ -10082,14 +10094,14 @@ function bindEvents() {
   onClick('soundToggleBtn', toggleSoundCues);
   onClick('inspectorToggleBtn', toggleInspectorDialog);
   onClick('refreshInspectorBtn', loadMcpTraces);
-  onClick('themeToggleBtn', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+  onClick('openLooksBtn', () => openSettingsDialog('looks'));
   onClick('pinnedToggleBtn', () => { state.pinnedOnly = !state.pinnedOnly; updateChatFilters(); loadMessages(); });
   onClick('logoutBtn', async () => {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     state.es?.close();
     showAuthDialog();
   });
-  bindDialog('shortcutsDialog', 'closeShortcutsBtn');
+  bindDialog('shortcutsDialog', 'closeShortcutsBtn', { onClose: () => shortcuts?.close() });
   bindDialog('aboutDialog', 'closeAboutBtn');
   bindDialog('usageDialog', 'closeUsageBtn');
   bindDialog('inspectorDialog', 'closeInspectorBtn');
@@ -11423,7 +11435,7 @@ function bindEvents() {
 
   // Command Palette
   onClick('cmdPaletteBtn', openPalette);
-  setText('cmdPaletteKey', formatKeyCombo('mod+k'));
+  on('paletteDialog', 'close', () => looks.tryOn(null));
   on('paletteInput', 'input', () => { state.paletteIdx = 0; renderPalette(); });
   on('paletteInput', 'keydown', (e) => {
     const items = state.paletteItems || [];
@@ -11598,6 +11610,14 @@ function bindEvents() {
     },
   ], { target: window });
   keyRegistry.attach(window);
+  const forOwner = new Set(['settings', 'diff-drawer', 'stop-all', 'inspector']);
+  shortcuts = createShortcuts({
+    registry: keyRegistry, storage: window.localStorage, desktop: isDesktopShell(window), toast: showToast, onChange: syncVoiceDictationUI,
+    nameOf: ({ id, label }) => (id === 'view-findings' && state.uiMode === 'simple' ? 'Notes' : label),
+    attrsOf: ({ id, when }) => `${forOwner.has(id) || when === ownerFull ? 'data-owner-only="1" ' : ''}${id === 'inspector' || when === ownerFull || when === fullOnly ? 'data-dev-only="1"' : ''}`,
+    taken: (e) => { const { mode, pttKey } = state.voice.prefs || {}; return mode === 'ptt' && pttKey !== 'Alt+V' && matchesPttKeyDown(e, pttKey) ? `${pttKey} is your key to talk. Voice Setup can change it.` : ''; },
+  });
+  shortcuts.start();
 
   // Periodic presence, RAM Guard & live file-lease TTL refresh (every 30s)
   setInterval(() => {
@@ -11722,7 +11742,7 @@ function initToastEnhancer() {
 hydrateIcons();
 initToastEnhancer();
 initPopoutMode();
-initTheme();
+looks.start();
 initWorkspaceMode();
 syncSoundToggleBtn();
 syncClaimsViewToggle();
