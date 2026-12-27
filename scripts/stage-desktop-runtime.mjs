@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * Stages the minimal zero-dependency Utazora runtime and Node.js into `desktop/runtime/`
+ * together with the small program behind the real terminals (`node scripts/build-terminal.mjs` first),
  * so the Tauri desktop app can bundle and auto-start a private local room on
  * Windows, macOS, and Linux without requiring a separate server checkout.
  */
@@ -99,6 +100,14 @@ for (const rel of TOP_LEVEL_DIRS) {
     }
     throw err;
   }
+}
+
+// The Mac installer holds both kinds of Macs, so it needs both programs.
+const archs = process.platform === 'darwin' ? ['arm64', 'x64'] : [process.arch];
+for (const arch of archs) {
+  const rel = path.join('pty', 'bin', arch);
+  if (fs.existsSync(path.join(ROOT, rel))) copyTree(path.join(ROOT, rel), path.join(RUNTIME_DIR, rel));
+  else if (arch === process.arch || process.env.CI) throw new Error(`No terminal program for ${arch}. Run node scripts/build-terminal.mjs first.`);
 }
 
 const requiredStaged = [

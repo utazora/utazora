@@ -1,0 +1,29 @@
+[package]
+name = "agent-hub-pty"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["Utazora contributors"]
+description = "Runs one shell in a pseudo terminal and passes its bytes to the room over stdin and stdout"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_IO",
+  "Win32_System_JobObjects",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

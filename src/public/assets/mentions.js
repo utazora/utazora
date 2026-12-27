@@ -20,7 +20,7 @@ export const mentionPattern = () =>
 
 export const mentionText = (text) =>
   String(text || '')
-    .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+    .replace(/(`{3,})[\s\S]*?(?:\1|$)/g, ' ')
     .replace(/`[^`\n]+`/g, ' ')
     .replace(/(?:\[[^[\]\n]*\]\()?https?:\/\/[^\s<]+/gi, ' ')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1')

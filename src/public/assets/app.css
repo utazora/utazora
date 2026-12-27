@@ -8462,3 +8462,272 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
 .connect-app-chip.is-plain { min-height: 24px; padding: 2px 0; border-color: transparent; background: transparent; color: var(--text-secondary); }
 .connect-app-chip.is-plain:is(:hover, .active) { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 780px) { .connect-app-chip.is-plain { min-height: 40px; } }
+
+/* === Terminals === */
+:root {
+  --tty-0: var(--bg-elevated);
+  --tty-1: var(--red);
+  --tty-2: var(--green);
+  --tty-3: var(--amber);
+  --tty-4: var(--blue);
+  --tty-5: var(--iris);
+  --tty-6: #48bece;
+  --tty-7: var(--text-secondary);
+  --tty-8: var(--text-muted);
+  --tty-9: color-mix(in srgb, var(--red) 78%, var(--text-primary));
+  --tty-10: color-mix(in srgb, var(--green) 78%, var(--text-primary));
+  --tty-11: color-mix(in srgb, var(--amber) 78%, var(--text-primary));
+  --tty-12: color-mix(in srgb, var(--blue) 78%, var(--text-primary));
+  --tty-13: color-mix(in srgb, var(--iris) 78%, var(--text-primary));
+  --tty-14: color-mix(in srgb, var(--tty-6) 78%, var(--text-primary));
+  --tty-15: var(--text-primary);
+  --tty-selected: color-mix(in srgb, var(--text-primary) 24%, transparent);
+  --tty-found: color-mix(in srgb, var(--amber) 30%, transparent);
+  --tty-current: color-mix(in srgb, var(--amber) 62%, transparent);
+}
+[data-theme="light"] {
+  --tty-0: var(--text-primary);
+  --tty-6: #13707e;
+  --tty-7: color-mix(in srgb, var(--bg-canvas) 76%, var(--text-primary));
+  --tty-15: var(--bg-canvas);
+}
+/* The page sets these where the person dragged the edge, or where a phone keyboard covers the page. */
+.terminal-drawer { --tty-height: 340px; --tty-seen: 100dvh; --tty-seen-top: 0px; }
+.terminal-drawer:has(.tty) { height: var(--tty-height); min-height: 160px; max-height: 75vh; }
+.tty {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-inset);
+}
+.split-pane-body:has(.tty) { overflow: hidden; }
+.tty-grip {
+  position: absolute;
+  z-index: 3;
+  inset: -4px 0 auto;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.tty-grip:is(:hover, :active, :focus-visible) { background: linear-gradient(var(--border-strong), var(--border-strong)) center / 100% 2px no-repeat; }
+.split-pane .tty-grip { display: none; }
+.tty-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 0 8px;
+  background: var(--bg-rail);
+}
+.tty-bar .ghost-icon-btn { border-color: transparent; background: none; }
+.tty-bar .ghost-icon-btn:hover { background: var(--bg-surface-hover); }
+.tty-ask { margin-right: 4px; white-space: nowrap; }
+.tty-tabs {
+  display: flex;
+  align-self: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tty-tab {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  max-width: 240px;
+  padding-right: 4px;
+  color: var(--text-muted);
+}
+.tty-tab.is-on { background: var(--bg-inset); color: var(--text-primary); }
+.tty-tab:not(.is-on):hover { color: var(--text-secondary); }
+.tty-tab-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 12.5px var(--font-sans);
+  cursor: pointer;
+}
+.tty-tab-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tty-tab-name:focus-visible { outline-offset: -3px; }
+.tty-tab-room, .tty-tab-code { flex-shrink: 0; color: var(--text-muted); font-size: 11.5px; }
+.tty-tab-code.is-bad { color: var(--red); }
+.tty-tab-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+.tty-tab-close .icon { width: 12px; height: 12px; }
+.tty-tab-close:hover { background: var(--bg-surface-hover); }
+.tty-tab:is(.is-on, :hover, :focus-within) .tty-tab-close { opacity: 1; }
+.tty-tab-input {
+  width: 130px;
+  height: 26px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: 500 12.5px var(--font-sans);
+}
+.tty-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.tty-view { position: absolute; inset: 0; font: 13px var(--font-mono); }
+.tty-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  cursor: text;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tty-scroll.on-link { cursor: pointer; }
+.tty-space { position: relative; min-height: 100%; }
+.tty-canvas { position: sticky; top: 0; display: block; }
+/* Its colour is read in the same moment it is set, so nothing may delay it. */
+.tty-probe { position: absolute; visibility: hidden; transition: none !important; }
+.tty-input {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 2ch;
+  height: 1.4em;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text-primary);
+  font: 13px var(--font-mono);
+  resize: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.tty-input.is-composing { field-sizing: content; width: auto; background: var(--bg-surface); opacity: 1; }
+.tty-input.for-menu { width: 20px; height: 20px; pointer-events: auto; }
+.tty-ring {
+  position: absolute;
+  width: 132px;
+  height: 132px;
+  margin: -66px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.tty-ring.is-going { animation: tty-ring 900ms var(--ease); }
+@keyframes tty-ring {
+  from { opacity: .9; transform: scale(.06); }
+  to { opacity: 0; transform: none; }
+}
+.tty-newest { position: absolute; right: 18px; bottom: 12px; background: var(--bg-elevated); box-shadow: var(--shadow-sm); }
+.tty-over {
+  position: absolute;
+  right: 18px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+.tty-over:has(.hidden) { padding-right: 12px; }
+.tty:has(.tty-over:not(.hidden)) .tty-newest { bottom: 62px; }
+.tty-none { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg-inset); }
+.tty.is-empty :is(.tty-ask, [data-tty-search], .tty-keys) { display: none; }
+.tty-find {
+  position: absolute;
+  z-index: 2;
+  top: 44px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+}
+.tty-find .field-input { width: 190px; }
+.tty-find .ghost-icon-btn { border-color: transparent; }
+.tty-find-count { min-width: 66px; padding: 0 6px; color: var(--text-muted); font-size: 12px; text-align: right; white-space: nowrap; }
+.tty-keys { display: none; }
+.channel-context-menu button:has(> .tty-menu-detail) { display: flex; align-items: baseline; }
+.tty-menu-detail { overflow: hidden; margin-left: auto; padding-left: 18px; max-width: 240px; color: var(--text-muted); font: 11.5px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.tty-missing { margin: 0; padding: 8px 12px; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 12.5px; }
+#terminalToggleBtn { position: relative; }
+#terminalToggleBtn.has-running::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+@media (max-width: 780px) {
+  .terminal-drawer:has(.tty) {
+    inset: var(--tty-seen-top) 0 auto;
+    height: var(--tty-seen);
+    max-height: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 0;
+    background: var(--bg-rail);
+  }
+  .tty-grip, .tty-wide { display: none; }
+  .tty-bar { height: 48px; padding: 0 4px; }
+  .tty-bar .ghost-icon-btn { min-width: 40px; min-height: 40px; }
+  .tty-ask { min-height: 36px; }
+  .tty-tabs { flex: 1 1 0; }
+  .tty-bar > .flex-1 { display: none; }
+  .tty-tab-close { width: 32px; height: 36px; }
+  .tty-tab:not(.is-on) .tty-tab-close { display: none; }
+  .tty-find { top: 52px; right: 8px; left: 8px; }
+  .tty-find .field-input { flex: 1; width: auto; min-width: 0; font-size: 16px; }
+  .tty-find .ghost-icon-btn { min-width: 40px; min-height: 40px; }
+  .tty-input { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .tty-keys { display: flex; flex-shrink: 0; gap: 4px; padding: 5px 6px; background: var(--bg-rail); }
+  .tty-keys button {
+    flex: 1;
+    min-height: 40px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font: 500 13px var(--font-sans);
+    touch-action: manipulation;
+  }
+  .tty-keys button:active, .tty-keys button[aria-pressed="true"] { border-color: var(--border-strong); background: var(--bg-surface-hover); }
+  .tty-keys button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--text-secondary); }
+}
+@media (prefers-reduced-motion: reduce) { .tty-ring.is-going { animation: none; } }
