@@ -2942,14 +2942,14 @@ function syncMessageWakeBar(seq) {
 }
 
 function paintMessageWakeBar(listId, messages, seqNum) {
-  const row = seqNum ? $(listId)?.querySelector(`.msg-row[data-seq="${seqNum}"]`) : null;
+  const row = seqNum ? $(listId)?.querySelector(`:is(.msg-row, .thread-item)[data-seq="${seqNum}"]`) : null;
   const msg = row ? messages.find((m) => Number(m.seq) === seqNum) : null;
   if (!msg || msg.deleted_at) return;
 
   const rs = messageRenderState();
   const stripHtml = renderMessageWakeStrip(msg, rs);
 
-  const content = row.querySelector('.msg-content');
+  const content = row.querySelector('.msg-content') || (row.matches('.thread-item') ? row : null);
   if (content) {
     const existing = content.querySelector('.msg-wake-strip');
     // Runs report many times a second. Its buttons stay the same ones as long as nothing in it changed.
@@ -2965,7 +2965,8 @@ function paintMessageWakeBar(listId, messages, seqNum) {
 
 function syncVisibleMessageWakeBars() {
   if (state.view !== 'chat') return;
-  for (const m of [...(state.messages || []).slice(-25), ...(state.threadData?.replies || []).slice(-25)]) if (m?.seq && !m.deleted_at) syncMessageWakeBar(m.seq);
+  const thread = state.threadData ? [state.threadData.root, ...state.threadData.replies.slice(-25)] : [];
+  for (const m of [...(state.messages || []).slice(-25), ...thread]) if (m?.seq && !m.deleted_at) syncMessageWakeBar(m.seq);
 }
 
 let wakeNudgeTimer = null;
