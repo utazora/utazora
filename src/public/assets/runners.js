@@ -60,6 +60,7 @@ const rs = {
   editingId: null, dirty: new Set(), dirtyThinking: new Set(), frame: 0, ctx: null,
   recovery: [], openSteps: new Set(), openThinking: new Set(), openOutput: new Set(),
   eventVersion: 0, structuralVersion: 0, loadedStream: null, tick: 0, cards: new Map(), cardObserver: null,
+  followups: new Map(), // message → agent → what became of a message sent while that agent was working
 };
 let probeVersion = 0;
 let handleTimer = 0;
@@ -71,6 +72,15 @@ const notifyRunnerChange = () => rs.ctx?.onRunnerStateChanged?.();
 /** Teammates can watch runs. The hub lets only the owner answer, stop or retry them. */
 const isTeammate = () => document.documentElement.dataset.actorRole === 'teammate';
 const findAgent = (id) => rs.agents.find((a) => a.config.id === id) || null;
+/** Answered in a turn of its own, or started one: nothing more to say about it. */
+const noteStarted = (run) => {
+  if (run.trigger_seq && !rs.followups.get(run.trigger_seq)?.has(run.agent)) setFollowup({ agent: run.agent, run_id: run.run_id, trigger_seq: run.trigger_seq, followup: '', status: 'running' });
+};
+const setFollowup = (f) => {
+  if (!rs.followups.has(f.trigger_seq)) rs.followups.set(f.trigger_seq, new Map());
+  rs.followups.get(f.trigger_seq).set(f.agent, f);
+  if (rs.followups.size > 300) rs.followups.delete(rs.followups.keys().next().value);
+};
 const provider = (id) => rs.info?.providers.find((p) => p.id === id) || null;
 const defaultHuman = () => rs.ctx.state.publicConfig.defaultHuman;
 const knownAgents = () => rs.ctx.state.agents.map((a) => a.id);
@@ -128,7 +138,7 @@ export function runnerSnapshot() {
   return {
     enabled: rs.enabled, loaded: Boolean(rs.loadedStream), paused: rs.paused, info: rs.info, agents: rs.agents,
     live, liveRuns: live, failedRuns: [...rs.failedRuns.values()], approvals: [...rs.approvals.values()],
-    queues: Object.assign(Object.create(null), Object.fromEntries(rs.queues)), recovery: rs.recovery,
+    queues: Object.assign(Object.create(null), Object.fromEntries(rs.queues)), recovery: rs.recovery, followups: rs.followups,
   };
 }
 export async function retryFailedRun(runId, { model = '', effort = '', persistModel = true, confirm = false } = {}) {
@@ -272,6 +282,8 @@ export function initRunners(ctx) {
   const toggleSets = [['data-steps-run', 'stepsRun', rs.openSteps], ['data-thinking-run', 'thinkingRun', rs.openThinking], ['data-output-run', 'outputRun', rs.openOutput]];
   bindEvents([
     ['roomActivity', 'click', (e) => {
+      const stop = e.target.closest('[data-stop-agent]');
+      if (stop) return stopAgent(stop);
       const chip = e.target.closest('[data-view-run]');
       const card = chip && $('liveRuns').querySelector(`[data-run-id="${CSS.escape(chip.dataset.viewRun)}"]`);
       const target = card?.querySelector('.approval-card[data-approval-id]') || card;
@@ -326,6 +338,9 @@ async function loadRunners(source) {
   rs.agents = agents.agents || [];
   rs.paused = Boolean(agents.paused);
   rs.live = new Map((live.runs || []).map((r) => [r.run_id, r]));
+  rs.followups = new Map();
+  for (const f of [...(live.followups || [])].reverse()) setFollowup(f); // the newest run of a message counts
+  for (const run of rs.live.values()) noteStarted(run);
   rs.approvals = new Map((approvals.approvals || []).map((a) => [a.id, a]));
   pruneStaleFailedRuns();
   rs.loadedStream = source;
@@ -347,7 +362,8 @@ async function loadRecovery() {
     const dismissed = loadDismissed();
     // A run that a person stopped is 'interrupted' too. Only the hub writes these two reasons.
     const cutOff = (r) => r.status === 'interrupted' && /^hub (?:restarted|stopped)/.test(r.error || '');
-    rs.recovery = (runs || []).filter((r) => (r.status === 'not_started' || cutOff(r)) && !dismissed.has(r.id));
+    // What a cut-off run had read is asked again together with that run.
+    rs.recovery = (runs || []).filter((r) => !r.joined_run && (r.status === 'not_started' || cutOff(r)) && !dismissed.has(r.id));
   } catch { rs.recovery = []; }
   renderRecovery();
 }
@@ -473,6 +489,7 @@ export function attachRunnerSSE(es) {
       invalidateContexts(run.agent);
       clearFailedFor(run.agent, run.channel);
       rs.live.set(run.run_id, { ...run, approvals: run.approvals || [], activity: run.activity || [] });
+      noteStarted(run);
       renderLiveRuns();
       notifyRunnerChange();
     },
@@ -485,7 +502,8 @@ export function attachRunnerSSE(es) {
       scheduleFlush(rs.dirty, run_id);
     },
     run_activity: ({ run_id, activity }) => withLive(run_id, (r) => { r.activity = activity; }),
-    run_status: ({ run_id, status, approvalMode }) => withLive(run_id, (r) => { r.status = status; if (approvalMode) r.approvalMode = approvalMode; }),
+    run_status: ({ run_id, ...change }) => withLive(run_id, (r) => { Object.assign(r, change); }),
+    run_followup(f) { setFollowup(f); notifyRunnerChange(); },
     run_output: ({ run_id, chunk, truncated }) => withLive(run_id, (r) => {
       if (!chunk) return false;
       r.output_tail = [...(r.output_tail || []), chunk].slice(-120);
@@ -563,7 +581,9 @@ function visibleFailedRuns() {
 }
 function updateIndicator(el, html, key) {
   if (indicatorMarkup.get(el) === html) return;
-  const focused = el.contains(document.activeElement) ? document.activeElement.getAttribute(key) : null;
+  const active = el.contains(document.activeElement) ? document.activeElement : null;
+  if (active?.dataset.stopAgent) key = 'data-stop-agent';
+  const focused = active?.getAttribute(key);
   el.innerHTML = html;
   el.classList.toggle('hidden', !html);
   indicatorMarkup.set(el, html);
@@ -604,14 +624,19 @@ export function renderRoomIndicators() {
   const runs = current ? visibleRuns() : [];
   updateIndicator($('roomParticipants'), current && state.view === 'chat' ? renderRoomStage(state, managedAgentStates(), runs) : '', 'data-insert-mention');
   watchRunCards(runs);
+  const steps = [];
   const chips = runs.filter((r) => !rs.cards.get(r.run_id)?.inView).map((r) => {
     const approval = r.approvals?.some((a) => a.status === 'pending');
     const step = r.activity?.findLast((a) => a.status === 'running');
     const label = approval ? 'Needs approval' : step ? step.name : r.text ? 'Writing a reply' : r.status === 'queued' ? 'Queued' : 'Working';
-    const body = `${iconSvg(approval ? 'shield' : 'chat')}<strong>@${esc(r.agent)}</strong> <span>${esc(label)}</span><span class="run-elapsed" data-started="${esc(r.started_at)}"></span>`;
-    return btnHtml(`activity-chip ${agentHueClass(r.agent)}${approval ? ' needs-approval' : ''}`, `data-view-run="${esc(r.run_id)}" title="${approval ? 'View pending approval' : 'View live activity'}"`, body);
+    steps.push(label);
+    const body = `${iconSvg(approval ? 'shield' : 'chat')}<strong>@${esc(r.agent)}</strong> <span class="activity-step"></span><span class="run-elapsed" data-started="${esc(r.started_at)}"></span>`;
+    return btnHtml(`activity-chip ${agentHueClass(r.agent)}${approval ? ' needs-approval' : ''}`, `data-view-run="${esc(r.run_id)}" title="${approval ? 'View pending approval' : 'View live activity'}"`, body)
+      + (isTeammate() ? '' : btnHtml('activity-stop', `data-stop-agent="${esc(r.agent)}" aria-label="Stop @${esc(r.agent)}"`, `${iconSvg('stop')}<span>Stop</span>`));
   }).join('');
   updateIndicator($('roomActivity'), chips, 'data-view-run');
+  // The steps change many times a minute. The buttons stay the same ones, so a click on them always counts.
+  $('roomActivity').querySelectorAll('.activity-step').forEach((el, i) => { if (el.textContent !== steps[i]) el.textContent = steps[i]; });
 }
 
 function pruneStaleFailedRuns() {
@@ -949,13 +974,13 @@ async function onLiveClick(e) {
     const note = document.querySelector(`[data-deny-note="${CSS.escape(d.approve)}"]`)?.value.trim() || '';
     return decideBtn(el, d.approve, d.decision, d.decision === 'deny' ? note : '', { saveRule: d.saveRule === '1' });
   }
-  if (d.stopAgent) {
-    return runBtnAction(el, async () => {
-      await jsonApi(agentUrl(d.stopAgent, '/interrupt'), 'POST');
-      showToast(`Interrupting @${d.stopAgent}…`, 'info', 1800);
-    });
-  }
+  if (d.stopAgent) return stopAgent(el);
 }
+
+const stopAgent = (el) => runBtnAction(el, async () => {
+  await jsonApi(agentUrl(el.dataset.stopAgent, '/interrupt'), 'POST');
+  showToast(`Interrupting @${el.dataset.stopAgent}…`, 'info', 1800);
+});
 
 function updateAgentsBadge() {
   const working = rs.agents.filter((a) => a.state.status === 'running').length;

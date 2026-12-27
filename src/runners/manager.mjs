@@ -388,7 +388,7 @@ export class RunnerManager {
   #newState(config) {
     return {
       config, session: null, sessionKey: '', sessionsByChannel: new Map(), channelOverrides: new Map(), toldPorts: new Map(),
-      queue: [], current: null, finalizing: false, precompacting: false, recentRuns: [], logs: [], inventory: null,
+      queue: [], current: null, finalizing: false, ending: null, canSteer: null, precompacting: false, recentRuns: [], logs: [], inventory: null,
       worktreePath: '', worktreeCache: { value: null, at: 0, refreshing: false },
       budgetPaused: false, budgetPausedReason: '', authPaused: false, authPausedReason: '', signIn: null,
       lastError: '', lastErrorKind: '', lastErrorAt: null, lastFailedRunId: null,
@@ -423,6 +423,7 @@ export class RunnerManager {
   #broadcastAgents() {
     this.#broadcast('agents_updated', { agents: this.db.listAgents(this.runtime.getActiveWaiters()) });
     this.#broadcast('runners_updated', { agents: this.listAgents(), paused: this.paused });
+    for (const st of this.agents.values()) if (st.current) this.#tellHears(st);
   }
 
   #clearAuthPause(st, { sync = true, resetBreaker = false, broadcast = false } = {}) {
@@ -690,6 +691,8 @@ export class RunnerManager {
     for (const item of st.queue) {
       if (!filter || filter(item)) {
         this.store.updateRun(item.run.id, { status, ...(error ? { error } : {}), ended_at: ts });
+        this.#tellFollowup(item);
+        this.#endCarried(st, [item]);
         dropped++;
       } else {
         kept.push(item);
@@ -938,7 +941,7 @@ export class RunnerManager {
         this.store.saveAgentConfig(st.config);
       }
       let changed = false;
-      for (const q of st.queue) {
+      for (const q of [...st.queue, ...(st.current?.steers || []).map((s) => s.item)]) {
         if (q.msg.channel === from) { q.msg = { ...q.msg, channel: to }; changed = true; }
       }
       if (changed) this.#broadcastQueue(st);
@@ -956,9 +959,12 @@ export class RunnerManager {
     const stranded = [];
     this.store.deleteSessionChannel(name);
     for (const st of this.agents.values()) {
-      if (st.current?.channel === name) st.current.discardContext = true;
-      if (!st.current) this.#stopChannelSession(st, name);
-      else st.sessionsByChannel?.delete(name);
+      if (st.current?.channel === name) {
+        st.current.discardContext = true;
+        st.current.roomGone = true; // its session stops with the turn
+        this.#dropSteers(st.current, `#${name} was deleted`);
+        st.sessionsByChannel?.delete(name);
+      } else this.#stopChannelSession(st, name);
       if (st.config.channels.includes(name)) {
         const rest = st.config.channels.filter((c) => c !== name);
         if (!rest.length) stranded.push(st.config.id);
@@ -1035,7 +1041,7 @@ export class RunnerManager {
 
   interrupt(id) {
     const st = this.#requireAgent(id);
-    const dropped = this.#cancelQueue(st);
+    const dropped = this.#cancelQueue(st) + this.#dropSteers(st.current);
     if (!st.current) return { ok: true, interrupted: false, dropped };
     st.current.interrupted = true;
     const sent = this.#interruptActiveSession(st, st.current, st.current.session || st.session);
@@ -1098,6 +1104,7 @@ export class RunnerManager {
       totalDropped += dropped;
       let interrupted = false;
       if (st.current && (st.current.channel === cleanCh || st.current.msg?.channel === cleanCh)) {
+        this.#dropSteers(st.current, `Removed from #${cleanCh}`);
         st.current.interrupted = true;
         st.current.kickedFromChannel = cleanCh;
         const activeSession = st.current.session || st.sessionsByChannel?.get(cleanCh)?.session || st.session;
@@ -1298,6 +1305,7 @@ export class RunnerManager {
       id: q.id, run_id: q.run.id, agent_id: st.config.id, channel: q.msg.channel,
       trigger_seq: q.msg.seq ?? null, text: q.overrideText ?? q.msg.body ?? '',
       mode: q.mode || 'queue', overrides: q.overrides || null, position, created_at: q.created_at,
+      joins: Boolean(st.current && this.#hears(st, st.current) && this.#fits(st, st.current, { ...q, mode: 'steer' })), // "Send now" would work
     }));
   }
 
@@ -1330,6 +1338,7 @@ export class RunnerManager {
       if (clean.length > 20000) throw new RunnerHttpError(400, 'queued turn text exceeds 20000 characters');
       item.overrideText = clean;
       item.msg = { ...item.msg, body: clean };
+      this.#endCarried(st, [item]);
     }
     if (mode !== undefined) {
       const m = String(mode).trim().toLowerCase();
@@ -1337,12 +1346,14 @@ export class RunnerManager {
       item.mode = m;
       if (m === 'steer' && idx > 0) {
         st.queue.splice(idx, 1);
-        const firstNonSteer = st.queue.findIndex((q) => q.mode !== 'steer');
-        if (firstNonSteer === -1) st.queue.push(item);
-        else st.queue.splice(firstNonSteer, 0, item);
+        st.queue.unshift(item);
       }
     }
     if (overrides !== undefined) item.overrides = overrides && typeof overrides === 'object' ? { ...overrides } : null;
+    if (item.mode === 'steer') {
+      item.refusedBy = null;
+      this.#steerWaiting(st);
+    }
     const queue = this.#finishQueueEdit(st);
     return { ok: true, item: queue.find((q) => q.id === item.id) || null, queue };
   }
@@ -1368,6 +1379,8 @@ export class RunnerManager {
     const { st, idx } = this.#findQueueItem(agentId, itemId);
     const [removed] = st.queue.splice(idx, 1);
     this.store.updateRun(removed.run.id, { status: 'cancelled', error: 'removed from queue', ended_at: nowIso() });
+    this.#tellFollowup(removed);
+    this.#endCarried(st, [removed]);
     return { ok: true, removed: removed.id, queue: this.#finishQueueEdit(st) };
   }
 
@@ -1671,7 +1684,8 @@ export class RunnerManager {
     ctx.effectiveMode = 'ask';
     ctx.planMode = false;
     this.#setLive(ctx, { approvalMode: 'ask', planMode: false });
-    this.#broadcast('run_status', { run_id: ctx.run_id, status: this.live.get(ctx.run_id)?.status || 'running', approvalMode: 'ask' });
+    this.#broadcast('run_status', { run_id: ctx.run_id, status: this.live.get(ctx.run_id)?.status || 'running', approvalMode: 'ask', planMode: false });
+    this.#tellHears([...this.agents.values()].find((st) => st.current === ctx));
   }
 
   #afterApproval(st, approval) {
@@ -1998,20 +2012,222 @@ export class RunnerManager {
     }
     st.recentRuns.push(now);
     this.hopPauses.delete(`${msg.channel}:${st.config.id}`);
-    const run = this.store.createRun({ agent_id: st.config.id, instance_uid: st.config.uid, channel: msg.channel, trigger_seq: msg.seq, hop });
+    const followup = (st.current || st.ending) && msg.seq && this.#isHumanSender(msg) ? 'waiting' : '';
+    const run = this.store.createRun({ agent_id: st.config.id, instance_uid: st.config.uid, channel: msg.channel, trigger_seq: msg.seq, hop, followup });
     const rawOv = msg.meta?.overrides || msg.meta?.turn_overrides || null;
     const item = {
       id: `q_${crypto.randomUUID().slice(0, 10)}`, msg, hop, run,
-      mode: String(msg.meta?.delivery_mode || '').toLowerCase() === 'steer' ? 'steer' : 'queue',
+      mode: String(msg.meta?.delivery_mode || msg.delivery_mode || '').toLowerCase() === 'steer' ? 'steer' : 'queue',
       overrides: rawOv && typeof rawOv === 'object' ? { ...rawOv } : null,
       overrideText: null, created_at: nowIso(),
     };
     if (msg.meta?.priority === 'front' && st.queue.length) st.queue.unshift(item);
     else st.queue.push(item);
+    if (followup) this.#followup(item, { followup: st.ending && this.#hears(st, st.ending) && this.#fits(st, st.ending, item) ? 'late' : 'waiting' });
+    this.#steerWaiting(st);
     this.#broadcastQueue(st);
     this.#broadcast('runners_updated', { agents: this.listAgents() });
     setImmediate(() => this.#runNext(st));
     return { ok: true, queued: true, run_id: run.id };
+  }
+
+  // ---------------- A message for a turn that is running ----------------
+  //
+  // A person's message with delivery_mode 'steer' goes into the running turn when the agent's tool can take it (`steer` in
+  // its adapter) and the turn may do no more with it than before. Everything else waits in the queue. The message's own run
+  // row says what became of it in `followup`: waiting, handed (the tool has it), read (the run in `joined_run` answers it)
+  // or late (that turn ended first, so it gets its own).
+
+  #tellFollowup({ run }) {
+    if (!run.followup && !run.told) return;
+    run.told = Boolean(run.followup);
+    const row = this.store.getRun(run.id); // gone with its room
+    if (row) this.#broadcast('run_followup', followupView(row));
+  }
+
+  #followup(item, patch) {
+    this.store.updateRun(item.run.id, patch);
+    if (patch.followup !== undefined) item.run.followup = patch.followup;
+    this.#tellFollowup(item);
+  }
+
+  #turnSettings(st, msg, queuedOverrides) {
+    const c = st.config;
+    const chanOv = st.channelOverrides?.get(msg.channel) || null;
+    const msgOv = queuedOverrides || msg.meta?.overrides || msg.meta?.turn_overrides || null;
+    const overrides = chanOv || msgOv ? { ...(chanOv || {}), ...(msgOv || {}) } : null;
+    return {
+      overrides, ...this.#effectiveApprovalMode(c, msg, overrides),
+      turnModel: (typeof overrides?.model === 'string' && overrides.model.trim()) || c.model || '',
+      turnEffort: (typeof overrides?.effort === 'string' && overrides.effort.trim()) || c.effort || '',
+    };
+  }
+
+  #blindRound(msg) { return (msg?.seq ? this.db.getMessage?.(msg.seq)?.meta?.blind_round : null) || msg?.meta?.blind_round || null; }
+
+  /** Whether the message can be part of this turn without changing its thread, rights, folder, model or limits. */
+  #fits(st, ctx, { msg, mode, overrides }) {
+    const c = st.config;
+    if (mode !== 'steer' || !msg.seq || msg.channel !== ctx.channel || !this.#isHumanSender(msg)) return false;
+    if (['compare', 'manual_wake', '_handoff_context', '_attempted_models', '_agent_failover_used'].some((k) => msg.meta?.[k])) return false;
+    if (msg.reply_to ? msg.reply_to !== (ctx.msg.reply_to ?? ctx.msg.seq) : ctx.msg.reply_to) return false;
+    if (this.#blindRound(msg) || this.#blindRound(ctx.msg)) return false;
+
+    const s = this.#turnSettings(st, msg, overrides);
+    if (s.turnModel !== ctx.turnModel || s.turnEffort !== ctx.turnEffort || (s.overrides?.worktreeCwd || s.overrides?.cwd || '') !== ctx.askedCwd) return false;
+    if (s.untrustedTrigger && !ctx.untrustedTrigger) return false; // that turn may be allowed to act without asking
+    const asksAnyway = ctx.effectiveMode === 'ask' && s.approvalMode !== 'read-only';
+    if (s.planMode !== ctx.planMode || (s.approvalMode !== ctx.effectiveMode && !asksAnyway)) return false;
+    if (c.approvalMode === 'yolo' && c.yoloExpiresAt && Date.parse(c.yoloExpiresAt) <= Date.now()) return false;
+
+    const running = Number(ctx.usageLive?.costUsd || 0);
+    if (c.maxBudgetUsd > 0 && (this.db.getAgentTotalSpend?.(c.id).cost_usd || 0) + running >= c.maxBudgetUsd) return false;
+    return c.dailyBudgetUsd == null || this.store.agentDailySpend(c.id, todayUtcIso()).spent_usd + running < c.dailyBudgetUsd;
+  }
+
+  #canJoin(st, item) {
+    const ctx = st.current;
+    if (!ctx?.turnSent || ctx.session?.canSteer !== true || item.refusedBy === ctx) return false;
+    if (ctx.interrupted || ctx.cancelRequested || ctx.requestingCancel || ctx.discardContext) return false;
+    if (this.closed || this.paused || this.memoryPaused || st.deleted || this.db.getChannel(ctx.channel)?.archived) return false;
+    return this.#fits(st, ctx, item);
+  }
+
+  /** Hands the running turn every waiting message that may join it, in order. */
+  #steerWaiting(st) {
+    const joining = st.queue.filter((item) => this.#canJoin(st, item));
+    if (!joining.length) return;
+    const ctx = st.current;
+    st.queue = st.queue.filter((item) => !joining.includes(item));
+    for (const item of joining) {
+      const steer = { item, read: false, settled: false, dropped: '' };
+      ctx.steers.push(steer);
+      ctx.handing = ctx.handing.then(() => this.#hand(st, ctx, steer));
+    }
+    this.#broadcastQueue(st);
+  }
+
+  async #hand(st, ctx, steer) {
+    const { item } = steer;
+    let taken = false;
+    try {
+      const { images, textExcerpts, tempImageFiles } = await this.#collectTurnAttachments(st, item.msg, ctx.effectiveCwd);
+      if (steer.settled) {
+        for (const f of tempImageFiles) fs.promises.unlink(f).catch(() => {});
+        return;
+      }
+      ctx.tempImageFiles.push(...tempImageFiles);
+      const text = [
+        `New message for you, sent while you work. Take it into account from here on and answer it in the same reply:\n${fmt(item.msg, 20000)}`,
+        ...fileParts(item.msg, textExcerpts),
+      ].join('\n\n');
+      taken = this.#canJoin(st, item) && (await ctx.session.steer(item.run.id, text, { images }));
+    } catch (err) {
+      this.#pushLog(st, 'steer', redactSecrets(err.message));
+    }
+    if (steer.settled || steer.read) return;
+    if (taken) {
+      this.#followup(item, { followup: 'handed' });
+      return;
+    }
+    ctx.steers = ctx.steers.filter((s) => s !== steer);
+    item.refusedBy = ctx;
+    const at = st.queue.findIndex((q) => q.refusedBy !== ctx);
+    st.queue.splice(at < 0 ? st.queue.length : at, 0, item);
+    this.#broadcastQueue(st);
+    this.#tellHears(st);
+  }
+
+  #onSteered(st, id) {
+    const ctx = st.current;
+    const steer = ctx?.steers.find((s) => s.item.run.id === id && !s.read);
+    if (!steer) return;
+    steer.read = true;
+    this.#followup(steer.item, { followup: 'read', joined_run: ctx.run_id, status: 'running' });
+  }
+
+  /** Who the running turn can hear: '' nobody, 'owner', or 'all' people when a teammate or a program started it. */
+  #hears(st, ctx) {
+    const { session } = ctx;
+    if (session) st.canSteer = session.steer ? session.canSteer ?? st.canSteer ?? true : false;
+    const can = st.canSteer ?? ['claude', 'codex', 'openai-compat'].includes(st.config.provider);
+    return !can || this.#blindRound(ctx.msg) ? '' : ctx.untrustedTrigger ? 'all' : 'owner';
+  }
+
+  /** What the composer promises: who the turn hears now, for a plain message and for one sent in plan mode. */
+  #hearing(st, ctx) {
+    const who = this.closed || this.memoryPaused ? '' : this.#hears(st, ctx);
+    const fits = (plan) => this.#fits(st, ctx, {
+      mode: 'steer', overrides: { ...(plan ? { planMode: true, approvalMode: 'plan' } : {}), ...(ctx.askedCwd ? { worktreeCwd: ctx.askedCwd } : {}) },
+      msg: { seq: ctx.msg.seq, reply_to: ctx.msg.reply_to, channel: ctx.channel, sender: this.config.defaultHuman, meta: { actor: 'human' } },
+    });
+    return { hears: who && fits(false) ? who : '', hears_plan: who && fits(true) ? who : '' };
+  }
+
+  #tellHears(st) {
+    const ctx = st?.current;
+    const view = ctx && this.live.get(ctx.run_id);
+    if (!view) return;
+    const now = this.#hearing(st, ctx);
+    if (now.hears === view.hears && now.hears_plan === view.hears_plan) return;
+    Object.assign(view, now);
+    this.#broadcast('run_status', { run_id: view.run_id, status: view.status, ...now });
+  }
+
+  /** Stop: what the turn has not read by now is not wanted any more. */
+  #dropSteers(ctx, reason = 'stopped before it was read') {
+    const unread = (ctx?.steers || []).filter((s) => !s.read);
+    for (const s of unread) s.dropped = reason;
+    return unread.length;
+  }
+
+  /**
+   * The turn is over. What it did not read goes back to the front of the queue. Claude Code answers such a message in a
+   * turn of its own (`carried`): #runNext follows that turn, and sends the message again only if this ends it first.
+   */
+  #settleSteers(st, ctx, carried = []) {
+    const back = [];
+    const unread = ctx.steers.filter((s) => !s.read && !s.settled);
+    for (const steer of unread) {
+      const { item } = steer;
+      steer.settled = true;
+      if (this.closed) continue; // the next start of the hub reports it
+      if (carried.includes(item.run.id)) item.carriedBy = ctx.session;
+      if (steer.dropped || st.deleted) this.#followup(item, { status: 'cancelled', error: steer.dropped || 'agent deleted', ended_at: nowIso() });
+      else back.push(item);
+    }
+    if (ctx.roomGone) return Promise.resolve(ctx.session?.stop?.()).catch(() => {});
+    if (this.closed) return null;
+    const missed = this.#hears(st, ctx) ? st.queue.filter((item) => item.run.followup === 'waiting' && this.#fits(st, ctx, item)) : [];
+    for (const item of [...back, ...missed]) this.#followup(item, { followup: 'late' });
+    if (back.length) {
+      st.queue.unshift(...back);
+      this.#broadcastQueue(st);
+    }
+    return ctx.interrupted || ctx.cancelRequested || ctx.requestingCancel || this.paused || this.memoryPaused || st.deleted
+      ? this.#endCarried(st, unread.map((s) => s.item))
+      : null;
+  }
+
+  /** Ends the turns that Claude Code would start by itself on these messages. They are ordinary queued messages from here on. */
+  #endCarried(st, items) {
+    const sessions = new Set(items.map((q) => q.carriedBy).filter(Boolean));
+    for (const q of [...items, ...st.queue]) if (sessions.has(q.carriedBy)) q.carriedBy = null;
+    return Promise.all([...sessions].map((session) => {
+      session.interrupt?.();
+      const channel = [...st.sessionsByChannel].find(([, entry]) => entry.session === session)?.[0];
+      return channel ? this.#stopChannelSession(st, channel) : Promise.resolve(session.stop?.()).catch(() => {});
+    }));
+  }
+
+  /** The messages a turn read share its outcome. */
+  #finishSteers(ctx) {
+    const read = ctx.steers.filter((s) => s.read);
+    const host = read.length ? this.store.getRun(ctx.run_id) : null;
+    for (const { item } of host ? read : []) {
+      this.#followup(item, { status: host.status, reply_seq: host.reply_seq, error: host.error, error_kind: host.error_kind, ended_at: host.ended_at || nowIso() });
+    }
+    if (ctx.item.run.followup) this.#tellFollowup(ctx.item);
   }
 
   // ---------------- Running a turn ----------------
@@ -2047,7 +2263,7 @@ export class RunnerManager {
     return { approvalMode: requestedMode, planMode, taintGuarded: false, untrustedTrigger };
   }
 
-  async #ensureSession(st, { effectiveApprovalMode = st.config.approvalMode, channel = 'general', overrides = null, resolvedCwd = '' } = {}) {
+  async #ensureSession(st, { effectiveApprovalMode = st.config.approvalMode, channel = 'general', overrides = null, resolvedCwd = '', carriedBy = null } = {}) {
     const ch = String(channel || 'general');
     const effOv = overrides && typeof overrides === 'object' ? overrides : {};
     const effectiveModel = typeof effOv.model === 'string' && effOv.model.trim() ? effOv.model.trim() : st.config.model;
@@ -2073,7 +2289,7 @@ export class RunnerManager {
       const prev = existing.configSnapshot;
       const changedKeys = LIVE_OVERRIDE_KEYS.filter((k) => prev[k] !== nextSnap[k]);
       const crossesPrivilege = prev.approvalMode !== c.approvalMode && (['yolo', 'auto'].includes(prev.approvalMode) || ['yolo', 'auto'].includes(c.approvalMode));
-      if (existing.sessionKey === fullKey || (!crossesPrivilege && changedKeys.length && existing.session.supportsLiveOverride?.(changedKeys))) {
+      if (existing.sessionKey === fullKey || (!carriedBy && !crossesPrivilege && changedKeys.length && existing.session.supportsLiveOverride?.(changedKeys))) {
         existing.sessionKey = fullKey;
         existing.configSnapshot = nextSnap;
         existing.lastActivityAt = Date.now();
@@ -2082,6 +2298,7 @@ export class RunnerManager {
         return existing.session;
       }
     }
+    if (carriedBy && existing?.session === carriedBy) carriedBy.interrupt();
     if (existing?.session) await this.#stopChannelSession(st, ch);
 
     const saved = this.store.getSession(c.uid, ch);
@@ -2114,6 +2331,8 @@ export class RunnerManager {
       output: (o) => this.#onOutput(st, o),
       diff: (d) => this.#onDiff(st, d),
       permission: (p) => this.#onPermission(st, p, session),
+      steerable: () => { this.#tellHears(st); this.#steerWaiting(st); },
+      steered: ({ id }) => this.#onSteered(st, id),
       turn_end: (r) => this.#trackGit(this.#onTurnEnd(st, r)),
       log: ({ stream, text }) => this.#pushLog(st, stream, text),
       exit: () => {
@@ -2486,10 +2705,7 @@ export class RunnerManager {
       if (root && root.sender !== c.id && !this.db.isMessageHiddenForViewer(root, c.id)) parts.push(`This is a reply in the thread started by:\n${fmt(root, 1200)}`);
     }
     parts.push(`New message for you:\n${fmt(msg, 20000)}`);
-    if ((msg.files || []).length) parts.push(`Files referenced: ${msg.files.join(', ')}`);
-    if (textExcerpts.length) {
-      parts.push(`Attached file excerpts:\n${textExcerpts.map((ex) => `<attached_file path="${ex.path}"${ex.truncated ? ' truncated="true"' : ''}>\n${ex.content}\n</attached_file>`).join('\n\n')}`);
-    }
+    parts.push(...fileParts(msg, textExcerpts));
     return parts.join('\n\n');
   }
 
@@ -2505,13 +2721,17 @@ export class RunnerManager {
   }
 
   async #runNext(st) {
+    if (st.queue.some((q) => q.carriedBy) && (this.paused || this.memoryPaused || !st.queue[0].carriedBy)) await this.#endCarried(st, st.queue);
     if (this.closed || this.paused || this.memoryPaused || st.deleted || st.current || st.finalizing || st.precompacting || !st.queue.length) return;
-    if (this.memoryConcurrencyCap != null && this.#activeRunCount() >= this.memoryConcurrencyCap) return;
+    if (this.memoryConcurrencyCap != null && this.#activeRunCount() >= this.memoryConcurrencyCap && !st.queue[0].carriedBy) return;
     if (st.config.provider === 'codex' && this.#codexSerial() && [...this.agents.values()].some((o) => o !== st && o.config.provider === 'codex' && o.current)) return;
-    const { msg, hop, run, overrides: queuedOverrides } = st.queue.shift();
+    const item = st.queue.shift();
+    const { msg, hop, run, overrides: queuedOverrides } = item;
     this.#broadcastQueue(st);
     const skipRun = (error, extra = {}) => {
       this.store.updateRun(run.id, { status: 'not_started', error, ...extra, ended_at: nowIso() });
+      this.#tellFollowup(item);
+      this.#endCarried(st, [item]);
       this.#broadcastAgents();
       setImmediate(() => this.#runNext(st));
     };
@@ -2556,14 +2776,9 @@ export class RunnerManager {
     }
 
     const c = st.config;
-    const chanOv = st.channelOverrides?.get(msg.channel) || null;
-    const msgOv = queuedOverrides || msg.meta?.overrides || msg.meta?.turn_overrides || null;
-    const overrides = chanOv || msgOv ? { ...(chanOv || {}), ...(msgOv || {}) } : null;
-    const { approvalMode: effectiveMode, planMode, taintGuarded, untrustedTrigger } = this.#effectiveApprovalMode(c, msg, overrides);
-    const turnModel = (typeof overrides?.model === 'string' && overrides.model.trim()) || c.model || '';
-    const turnEffort = (typeof overrides?.effort === 'string' && overrides.effort.trim()) || c.effort || '';
+    const { overrides, approvalMode: effectiveMode, planMode, taintGuarded, untrustedTrigger, turnModel, turnEffort } = this.#turnSettings(st, msg, queuedOverrides);
     let autoCompactedAt = null;
-    if (this.#contextAllowed(st, msg.channel)) {
+    if (!item.carriedBy && this.#contextAllowed(st, msg.channel)) {
       const savedBefore = this.store.getSession(c.uid, msg.channel);
       if (savedBefore?.session_id && savedBefore.provider === c.provider) {
         const pre = this.precompacted.get(`${c.uid}:${msg.channel}`);
@@ -2605,6 +2820,7 @@ export class RunnerManager {
       overrides: { ...(overrides || {}), approvalMode: effectiveMode, planMode },
       resolvedWorktreeCwd: '', effectiveCwd: c.cwd || this.config.rootDir || '',
       checkpointBefore: '', checkpointAfter: '', tempImageFiles: [],
+      item, steers: [], handing: Promise.resolve(), askedCwd: overrides?.worktreeCwd || overrides?.cwd || '',
     };
     this.store.invalidateContext(c.uid, ctx.channel, ctx.contextRevision);
     st.current = ctx;
@@ -2614,9 +2830,10 @@ export class RunnerManager {
       reply_to: msg.reply_to ?? msg.seq, trigger_seq: msg.seq, text: '', thinking: '',
       activity: ctx.activity, timeline: ctx.timeline, plan: ctx.plan, usage_live: null,
       approvals: ctx.approvals, output_tail: [], status: 'running', started_at: nowIso(),
+      ...this.#hearing(st, ctx), own_folder: ctx.askedCwd !== (st.channelOverrides?.get(msg.channel)?.worktreeCwd || ''),
     };
     this.live.set(run.id, view);
-    this.store.updateRun(run.id, { status: 'running' });
+    this.#followup(item, { status: 'running', ...(run.followup === 'waiting' ? { followup: '' } : {}) });
     this.db.touchAgent(c.id, 'working');
     this.#broadcast('run_started', { run: view });
     this.#broadcastAgents();
@@ -2631,7 +2848,7 @@ export class RunnerManager {
       }
       if (resolvedCwd) { ctx.resolvedWorktreeCwd = resolvedCwd; ctx.effectiveCwd = resolvedCwd; }
 
-      const session = await this.#ensureSession(st, { effectiveApprovalMode: effectiveMode, channel: msg.channel, overrides: ctx.overrides, resolvedCwd });
+      const session = await this.#ensureSession(st, { effectiveApprovalMode: effectiveMode, channel: msg.channel, overrides: ctx.overrides, resolvedCwd, carriedBy: item.carriedBy });
       if (st.current !== ctx || this.closed || st.deleted) return;
       ctx.session = session;
       ctx.effectiveCwd = resolvedCwd || st.worktreePath || c.cwd || this.config.rootDir || '';
@@ -2671,6 +2888,19 @@ export class RunnerManager {
       if (ctx.interrupted) {
         return this.#onTurnEnd(st, { ok: false, resultText: '', costUsd: 0, usage: null, sessionId: null, error: 'Interrupted by the human.', denials: [] });
       }
+      if (item.carriedBy === session && session.adoptTurn(run.id)) {
+        // Others that Claude Code took along are read in this turn, or carried on again.
+        const others = st.queue.filter((q) => q.carriedBy === session);
+        st.queue = st.queue.filter((q) => !others.includes(q));
+        ctx.steers.push(...others.map((other) => ({ item: other, read: false, settled: false, dropped: '' })));
+        for (const q of [item, ...others]) q.carriedBy = null;
+        ctx.turnSent = true;
+        this.#broadcastQueue(st);
+        this.#tellHears(st);
+        this.#steerWaiting(st);
+        return;
+      }
+      for (const q of [item, ...st.queue]) q.carriedBy = null; // that process is gone
       const promptText = this.#composeTurn(st, msg, { planMode, textExcerpts });
       ctx.turnSent = true;
       session.sendTurn(promptText, {
@@ -2680,6 +2910,8 @@ export class RunnerManager {
           approvalMode: effectiveMode, planMode, ...(resolvedCwd ? { worktreeCwd: resolvedCwd, cwd: resolvedCwd } : {}),
         },
       });
+      this.#tellHears(st);
+      this.#steerWaiting(st);
     } catch (err) {
       this.#onTurnEnd(st, { ok: false, resultText: '', costUsd: 0, usage: null, sessionId: null, error: err.message, denials: [] });
     }
@@ -2850,6 +3082,7 @@ export class RunnerManager {
     ctx.usageLive = payload;
     this.#setLive(ctx, { usage_live: payload });
     this.#recordRunEvent(st, 'usage_live', payload);
+    if (st.config.maxBudgetUsd > 0 || st.config.dailyBudgetUsd != null) this.#tellHears(st);
   }
 
   #onOutput(st, o) {
@@ -3000,7 +3233,11 @@ export class RunnerManager {
 
   #closeOutRun(st, ctx, reason) {
     this.#expireRunApprovals(ctx, reason, { swallow: true });
-    try { this.store.updateRun(ctx.run_id, { status: 'interrupted', error: reason, ended_at: nowIso() }); } catch { /* db closing */ }
+    try {
+      this.store.updateRun(ctx.run_id, { status: 'interrupted', error: reason, ended_at: nowIso() });
+      this.#settleSteers(st, ctx);
+      this.#finishSteers(ctx);
+    } catch { /* db closing */ }
     this.live.delete(ctx.run_id);
     if (!this.closed) this.#broadcast('run_finished', { run_id: ctx.run_id, agent: st.config.id, status: 'interrupted', message_seq: null });
   }
@@ -3093,6 +3330,9 @@ export class RunnerManager {
     const c = st.config;
     st.current = null;
     st.finalizing = true;
+    st.ending = ctx;
+    const carriedEnd = this.#settleSteers(st, ctx, r.carried);
+    const asked = withJoined(ctx.msg, ctx.steers.filter((s) => s.read).map((s) => s.item.msg));
     try {
       for (const f of ctx.tempImageFiles || []) fs.promises.unlink(f).catch(() => {});
       if (this.closed || st.deleted || ctx.kickedFromChannel) {
@@ -3136,9 +3376,9 @@ export class RunnerManager {
           failRecord(`${turnModel || 'default'} failed (${errInfo.kind}); auto-retrying with fallback model '${nextModel}'`);
           this.#broadcast('run_finished', { run_id: ctx.run_id, agent: c.id, status: 'error', error: errStr, error_kind: errInfo.kind, fallback_retrying: nextModel, message_seq: null });
           this.#enqueue(st, {
-            ...ctx.msg,
+            ...asked,
             meta: {
-              ...(ctx.msg.meta || {}), priority: 'front', overrides: { ...(ctx.overrides || {}), model: nextModel },
+              ...(asked.meta || {}), priority: 'front', overrides: { ...(ctx.overrides || {}), model: nextModel },
               _attempted_models: [...attempted, nextModel],
               _fallback_from: ctx.fallbackFrom || turnModel || c.model || 'default',
               _fallback_reason: `${turnModel || 'default'} failed (${errInfo.kind}): ${errStr.slice(0, 120)}`,
@@ -3159,7 +3399,7 @@ export class RunnerManager {
           Object.assign(st, { lastError: errStr, lastErrorKind: errInfo.kind, lastErrorAt: nowIso(), lastFailedRunId: ctx.run_id });
           failRecord(`@${c.id} failed (${errInfo.kind}); auto-failing over to @${nextAgent}`);
           try {
-            const fo = this.#tryQuotaFailover(st, ctx.msg, ctx.hop);
+            const fo = this.#tryQuotaFailover(st, asked, ctx.hop);
             if (fo) {
               if (!st.budgetPaused && !st.authPaused && c.enabled) this.db.touchAgent(c.id, 'online');
               this.#broadcast('run_finished', {
@@ -3202,7 +3442,7 @@ export class RunnerManager {
 
       if (fatalAuth) {
         const reason = errStr.slice(0, 200);
-        this.#pauseForSignIn(st, reason, ctx);
+        this.#pauseForSignIn(st, reason, { msg: asked, hop: ctx.hop });
         await this.#stopAllSessions(st).catch(() => {});
         this.store.clearSession(c.uid, ctx.channel);
         const signedOut = (await this.#askSignIn(st)) === 'signed_out';
@@ -3366,6 +3606,9 @@ export class RunnerManager {
     } finally {
       const chanEntry = st.sessionsByChannel?.get(ctx.channel);
       if (chanEntry) chanEntry.lastActivityAt = Date.now();
+      if (!this.closeDone) this.#finishSteers(ctx);
+      await carriedEnd;
+      st.ending = null;
       st.finalizing = false;
       if (!st.budgetPaused && !st.authPaused && !this.closed && !st.deleted) setImmediate(() => this.#runNext(st));
       if (c.provider === 'codex' && !this.closed) this.#kickCodex(st);
@@ -3481,7 +3724,7 @@ export class RunnerManager {
         'POST /api/runner/pause': async () => ok(this.pause({ interruptRunning: Boolean((await readJsonBody(req)).interrupt) })),
         'POST /api/runner/stop-all': async () => ok(this.stopAll({ pause: Boolean((await readOpt()).pause) })),
         'POST /api/runner/resume': () => ok(this.resume()),
-        'GET /api/runner/live': () => ok({ runs: this.liveRuns() }),
+        'GET /api/runner/live': () => ok({ runs: this.liveRuns(), followups: this.store.listFollowups().map(followupView) }),
         'GET /api/runner/context': () => ok(this.channelContext(sp.get('channel'), {
           workspaceId: sp.get('workspace_id'), boundAgent,
           canManage: !boundAgent && (actor === 'human' || (actor !== 'teammate' && this.config.runners?.apiAdmin)),
@@ -3708,11 +3951,13 @@ export class RunnerManager {
     if (run.status === 'interrupted' && !confirm) {
       throw new RunnerHttpError(409, 'this run was interrupted mid-way and may have done work; inspect it, then retry with confirm: true');
     }
+    if (run.joined_run) throw new RunnerHttpError(409, 'another run read this message; retry that one');
     if (!['not_started', 'interrupted', 'error'].includes(run.status)) throw new RunnerHttpError(409, `run is '${run.status}', not retryable`);
     const st = this.#findAgentForRun(run);
     if (!st) throw new RunnerHttpError(409, 'the agent that owned this run no longer exists');
-    const msg = run.trigger_seq ? this.db.getMessage(run.trigger_seq) : null;
-    if (!msg) throw new RunnerHttpError(409, 'the triggering message is gone');
+    const trigger = run.trigger_seq ? this.db.getMessage(run.trigger_seq) : null;
+    if (!trigger) throw new RunnerHttpError(409, 'the triggering message is gone');
+    const msg = withJoined(trigger, this.store.joinedSeqs(run.id).map((seq) => this.db.getMessage(seq)).filter((m) => m && !m.deleted_at));
 
     const cleanModel = String(model || '').trim();
     const cleanEffort = String(effort || '').trim();
@@ -4174,6 +4419,31 @@ export class RunnerManager {
 function pickLeastBusy(pool) {
   return pool.slice().sort((a, b) => (a.current ? 1 : 0) - (b.current ? 1 : 0) || a.queue.length - b.queue.length)[0];
 }
+
+function fileParts(msg, textExcerpts) {
+  const parts = [];
+  if ((msg.files || []).length) parts.push(`Files referenced: ${msg.files.join(', ')}`);
+  if (textExcerpts.length) {
+    parts.push(`Attached file excerpts:\n${textExcerpts.map((ex) => `<attached_file path="${ex.path}"${ex.truncated ? ' truncated="true"' : ''}>\n${ex.content}\n</attached_file>`).join('\n\n')}`);
+  }
+  return parts;
+}
+
+/** A request together with the messages that its turn read later on, to ask it again in one go. */
+function withJoined(msg, joined) {
+  if (!joined.length) return msg;
+  const attachments = [msg, ...joined].flatMap((m) => (Array.isArray(m.meta?.attachments) ? m.meta.attachments : []));
+  return {
+    ...msg, body: [msg.body, ...joined.map((m) => m.body)].filter(Boolean).join('\n\n'),
+    files: [...new Set([msg, ...joined].flatMap((m) => m.files || []))],
+    meta: { ...(msg.meta || {}), ...(attachments.length ? { attachments } : {}) },
+  };
+}
+
+const followupView = (run) => ({
+  run_id: run.id, agent: run.agent_id, channel: run.channel, trigger_seq: run.trigger_seq,
+  followup: run.followup, status: run.status, joined_run: run.joined_run, reply_seq: run.reply_seq,
+});
 
 function fmt(m, max) {
   const body = String(m.body || '').replace(/\s+$/g, '');

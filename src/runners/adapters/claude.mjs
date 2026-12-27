@@ -8,6 +8,22 @@ import { summarizeToolInput } from './summaries.mjs';
 
 const PERMISSION_MODE = { ask: 'default', 'auto-edits': 'acceptEdits', auto_safe: 'default', auto: 'auto', plan: 'plan', 'read-only': 'dontAsk', yolo: 'bypassPermissions' };
 
+// A message written to stdin during a turn is read in that turn, after the tool calls that are running.
+// If the turn ends first, Claude Code answers it in a turn of its own, which nobody has to ask for.
+// https://code.claude.com/docs/en/agent-sdk/typescript#sdkusermessage (priority) and #user_message_uuids:
+// every result lists the messages its turn read since SDK 0.3.265, taken here as Claude Code 2.1.265.
+const STEER_SINCE = [2, 1, 265];
+const STEER_START_MS = 60_000; // A UserPromptSubmit hook can drop a waiting message without a word.
+
+function atLeast(version, wanted) {
+  const have = /(\d+)\.(\d+)\.(\d+)/.exec(version)?.slice(1).map(Number);
+  if (!have) return false;
+  const i = wanted.findIndex((n, at) => have[at] !== n);
+  return i < 0 || have[i] > wanted[i];
+}
+
+const readUuids = (ev) => (Array.isArray(ev.user_message_uuids) ? ev.user_message_uuids : [ev.user_message_uuid]).filter(Boolean);
+
 export const claudePermissionMode = (approvalMode) => PERMISSION_MODE[approvalMode] || 'default';
 
 export function claudeModelArg(config) {
@@ -71,7 +87,17 @@ export class ClaudeSession extends StdioSession {
     this.currentTextBlockKey = null;
     this.reportedContext = opts.resumeContext || null;
     this.contextMode = opts.config.context || 'default';
+    this.cliVersion = '';
+    this.steers = new Map(); // uuid -> { id, read, cancelled }
+    this.held = null; // what Claude Code says about a turn it started by itself, until adoptTurn()
+    this.adopted = ''; // the message that opened such a turn
+    this.adoptTimer = null;
+    this.steerStartMs = opts.steerStartMs || STEER_START_MS;
+    this.stopReason = '';
   }
+
+  /** null: Claude Code has not said its version yet. */
+  get canSteer() { return this.cliVersion ? atLeast(this.cliVersion, STEER_SINCE) : null; }
 
   start() {
     if (this.alive) return;
@@ -84,7 +110,8 @@ export class ClaudeSession extends StdioSession {
       onExit: (code, signal, errMsg) =>
         this.handleExit(code, signal, errMsg, {
           label: 'claude',
-          buildTurnEnd: (exitErr) => ({ ok: false, resultText: '', costUsd: 0, usage: null, sessionId: this.sessionId, error: exitErr.message, denials: [] }),
+          onCleanup: () => { clearTimeout(this.adoptTimer); this.steers.clear(); this.held = null; this.adopted = ''; },
+          buildTurnEnd: (exitErr) => ({ ok: false, resultText: '', costUsd: 0, usage: null, sessionId: this.sessionId, error: this.stopReason || exitErr.message, denials: [] }),
         }),
     });
   }
@@ -119,11 +146,57 @@ export class ClaudeSession extends StdioSession {
     }
     this.busy = true;
     this.#resetTurn(false);
-    const content = (Array.isArray(turnOpts?.images) ? turnOpts.images : [])
+    this.#writeUser(text, turnOpts?.images);
+  }
+
+  #writeUser(text, images, extra = {}) {
+    const content = (Array.isArray(images) ? images : [])
       .filter((img) => img?.base64 && img?.mime)
       .map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mime, data: img.base64 } }));
     content.push({ type: 'text', text });
-    this.writeJson({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: this.sessionId || undefined });
+    this.writeJson({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: this.sessionId || undefined, ...extra });
+  }
+
+  /** Give the running turn one more message. True: Claude Code has it. It has read it at `steered`. */
+  async steer(id, text, { images } = {}) {
+    if (!this.busy || !this.alive || !this.canSteer) return false;
+    const uuid = crypto.randomUUID();
+    this.steers.set(uuid, { id, read: false, cancelled: false });
+    this.#writeUser(text, images, { uuid, priority: 'next' });
+    return true;
+  }
+
+  /** Follow the turn that Claude Code starts by itself on a message named in `carried`. */
+  adoptTurn(id) {
+    const uuid = [...this.steers].find(([, s]) => s.id === id)?.[0];
+    if (!uuid || !this.alive || !this.held) return false;
+    this.steers.delete(uuid);
+    this.adopted = uuid;
+    this.busy = true;
+    this.#resetTurn(false);
+    this.#awaitAdopted();
+    queueMicrotask(() => {
+      const held = this.held || [];
+      this.held = null;
+      for (const ev of held) this.#onEvent(ev);
+    });
+    return true;
+  }
+
+  #awaitAdopted() {
+    clearTimeout(this.adoptTimer);
+    this.adoptTimer = setTimeout(() => {
+      this.stopReason = 'Claude Code did not start on this message. A hook in its settings may have stopped it.';
+      this.stop();
+    }, this.steerStartMs);
+    this.adoptTimer.unref?.();
+  }
+
+  #noteRead(ev) {
+    for (const uuid of readUuids(ev)) {
+      const s = this.steers.get(uuid);
+      if (s && !s.read) { s.read = true; this.emit('steered', { id: s.id }); }
+    }
   }
 
   respondPermission(requestId, decision) {
@@ -150,7 +223,9 @@ export class ClaudeSession extends StdioSession {
   interrupt() {
     if (!this.alive) return false;
     this.denyAllPending({ behavior: 'deny', message: 'Interrupted by the human.', interrupt: true });
-    this.#sendControl({ subtype: 'interrupt' });
+    // Without cancel_queued, waiting messages would still run after the stop. The answer lists them under
+    // `cancelled`: https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse
+    this.#sendControl({ subtype: 'interrupt', ...(this.steers.size ? { cancel_queued: true } : {}) });
     return true;
   }
 
@@ -175,11 +250,14 @@ export class ClaudeSession extends StdioSession {
   }
 
   #onEvent(ev) {
+    if (this.held) { this.held.push(ev); return; }
     // Child and nested helper streams share the parent's transport. Keep
     // permission requests and tool results, but never treat their messages
     // as parent output, session metadata or billing/context samples.
     const child = ev.parent_tool_use_id || ev.event?.parent_tool_use_id || ev.message?.parent_tool_use_id;
     if (child && ['stream_event', 'assistant', 'result', 'system'].includes(ev.type)) return;
+    if (this.adopted && ev.type !== 'control_response') clearTimeout(this.adoptTimer);
+    if (this.steers.size) this.#noteRead(ev);
     switch (ev.type) {
       case 'system':
         if (ev.subtype === 'compact_boundary' && this.busy && (!ev.session_id || ev.session_id === this.sessionId)) {
@@ -188,6 +266,7 @@ export class ClaudeSession extends StdioSession {
         } else if (ev.subtype === 'init') {
           this.sessionId = ev.session_id || this.sessionId;
           if (ev.model) this.activeModel = ev.model;
+          this.cliVersion = ev.claude_code_version || this.cliVersion || 'unknown';
           this.emit('session', {
             sessionId: this.sessionId, model: ev.model || '', tools: ev.tools || [], reportedContext: this.reportedContext,
             inventory: {
@@ -197,6 +276,7 @@ export class ClaudeSession extends StdioSession {
               memory: ev.memory_paths || null, at: new Date().toISOString(),
             },
           });
+          if (this.busy) this.emit('steerable'); // canSteer is known from here on
         }
         return;
 
@@ -285,6 +365,11 @@ export class ClaudeSession extends StdioSession {
       }
 
       case 'result': {
+        if (this.adopted && !readUuids(ev).includes(this.adopted)) return this.#awaitAdopted(); // the end of another turn
+        this.adopted = '';
+        const carried = [...this.steers.values()].filter((s) => !s.read && !s.cancelled).map((s) => s.id);
+        for (const [uuid, s] of this.steers) if (s.read || s.cancelled) this.steers.delete(uuid);
+        this.held = carried.length ? [] : null;
         this.busy = false;
         this.sessionId = ev.session_id || this.sessionId;
         const model = this.activeModel || this.config.model || '';
@@ -306,12 +391,13 @@ export class ClaudeSession extends StdioSession {
           costUsd: reportedCost > 0 ? reportedCost : estimateTurnCost(model, ev.usage, pricingOpts),
           usage: ev.usage || null, lastStepUsage,
           ...window,
-          model, sessionId: this.sessionId, error, denials: ev.permission_denials || [],
+          model, sessionId: this.sessionId, error, denials: ev.permission_denials || [], carried,
         });
         return;
       }
 
       case 'control_response':
+        for (const uuid of ev.response?.response?.cancelled || []) if (this.steers.has(uuid)) this.steers.get(uuid).cancelled = true;
         if (ev.response?.subtype === 'error' || ev.response?.error) {
           this.emit('log', { stream: 'warning', text: `Claude control error: ${String(ev.response.error || JSON.stringify(ev.response)).slice(0, 400)}` });
         }

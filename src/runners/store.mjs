@@ -8,7 +8,7 @@ const MAX_APPROVAL_BYTES = 2 * 1024 * 1024;
 const RUN_COLS = [
   "id, agent_id, instance_uid, channel, trigger_seq, reply_seq, status, hop, session_id, model, ",
   "error_kind, cost_usd, input_tokens, output_tokens, cached_tokens, context_used, context_window, ",
-  "checkpoint_before, checkpoint_after, error, started_at, ended_at, ",
+  "checkpoint_before, checkpoint_after, error, started_at, ended_at, followup, joined_run, ",
   "CASE WHEN diff_json != '' THEN 1 ELSE 0 END AS has_diff, ",
   "CASE WHEN output_json != '' THEN 1 ELSE 0 END AS has_output, ",
   "CASE WHEN timeline_json != '' THEN 1 ELSE 0 END AS has_timeline",
@@ -18,7 +18,7 @@ const JOB_COLS =
 const RUN_PATCH_COLS = [
   'reply_seq', 'status', 'session_id', 'cost_usd', 'error', 'ended_at', 'diff_json', 'output_json',
   'input_tokens', 'output_tokens', 'cached_tokens', 'context_used', 'context_window', 'timeline_json',
-  'checkpoint_before', 'checkpoint_after', 'model', 'error_kind', 'cwd',
+  'checkpoint_before', 'checkpoint_after', 'model', 'error_kind', 'cwd', 'followup', 'joined_run',
 ];
 const JOB_PATCH_COLS = [
   'name', 'command', 'args_json', 'cwd', 'restart_policy', 'interval_sec', 'auto_start', 'status',
@@ -30,6 +30,8 @@ const USAGE_AGG =
 const EXTRA_COLUMNS = [
   ['runner_sessions', ['reported_context_json', 'context_reading_json', 'context_revision'], "TEXT NOT NULL DEFAULT ''"],
   ['runner_runs', ['instance_uid', 'diff_json', 'output_json', 'timeline_json', 'checkpoint_before', 'checkpoint_after', 'model', 'error_kind', 'cwd'], "TEXT NOT NULL DEFAULT ''"],
+  // A message that came while its agent was busy: what became of it (waiting, handed, read, late), and the run that took it in.
+  ['runner_runs', ['followup', 'joined_run'], "TEXT NOT NULL DEFAULT ''"],
   ['runner_runs', ['input_tokens', 'output_tokens', 'cached_tokens', 'context_used', 'context_window'], 'INTEGER NOT NULL DEFAULT 0'],
   ['runner_approvals', ['instance_uid', 'expires_at'], "TEXT NOT NULL DEFAULT ''"],
   ['runner_approvals', ['protected'], 'INTEGER NOT NULL DEFAULT 0'],
@@ -167,6 +169,7 @@ export class RunnerStore {
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_agent_memory_owner ON agent_memory(owner_uid, id);
       CREATE INDEX IF NOT EXISTS idx_runner_runs_uid ON runner_runs(instance_uid, started_at);
+      CREATE INDEX IF NOT EXISTS idx_runner_runs_joined ON runner_runs(joined_run) WHERE joined_run != '';
     `);
     try {
       this.db.exec(`
@@ -308,10 +311,10 @@ export class RunnerStore {
 
   // ---------------- Runs & telemetry ----------------
 
-  createRun({ agent_id, instance_uid = '', channel, trigger_seq, hop }) {
+  createRun({ agent_id, instance_uid = '', channel, trigger_seq, hop, followup = '' }) {
     const id = `run_${crypto.randomUUID().slice(0, 12)}`;
     this.#insert('runner_runs', {
-      id, agent_id, instance_uid, channel, trigger_seq: trigger_seq ?? null, status: 'queued', hop: hop || 0, started_at: nowIso(),
+      id, agent_id, instance_uid, channel, trigger_seq: trigger_seq ?? null, status: 'queued', hop: hop || 0, started_at: nowIso(), followup,
     });
     return this.getRun(id);
   }
@@ -322,6 +325,12 @@ export class RunnerStore {
   }
 
   getRun(id) { return this.#get(`SELECT ${RUN_COLS} FROM runner_runs WHERE id = ?`, id) || null; }
+  listFollowups(limit = 60) { return this.#all(`SELECT ${RUN_COLS} FROM runner_runs WHERE followup != '' ORDER BY rowid DESC LIMIT ?`, limit); }
+  /** The messages that a run read after it had started, oldest first. */
+  joinedSeqs(runId) {
+    return this.#all("SELECT trigger_seq FROM runner_runs WHERE joined_run = ? AND followup = 'read' ORDER BY rowid", runId).map((r) => r.trigger_seq).filter(Boolean);
+  }
+
   // Prefer a live attempt over previous retries. Two live rows signal ambiguous fan-out.
   taskRunsForMessage(seq) {
     return this.#all(`SELECT id, agent_id, channel, status, error_kind, started_at, ended_at FROM runner_runs

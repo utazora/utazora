@@ -5,10 +5,12 @@ All notable changes to Agent Hub are documented here.
 ## [Unreleased]
 
 ### Improved
+- **An AI that is working hears you**: A message to Claude Code, Codex or an OpenAI-compatible model that is in the middle of a job now reaches it during that job. The line above the message box says for each AI whether it hears the message now or reads it when it finishes, and one button lets it finish first. Under the message you see whether it was read, still waits or came too late and got its own answer. Older versions and other tools wait for the end, as before. **Stop** is next to the activity line when the AI's card is out of view.
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.
 - **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.
 
 ### Fixed
+- Deleting a room while an AI works in it also ends that AI's session.
 - An agent that is not signed in says so once, with the command to sign in, instead of failing twice and adding a red card. It is not started again until it is signed in, and then answers the question that was waiting. Claude Code and Codex are checked without using a turn.
 
 ## [4.4.0] - 2026-12-22

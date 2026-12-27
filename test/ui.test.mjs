@@ -1,7 +1,7 @@
 // Browser-module logic run under Node: the "Will notify" preview and the recent-folders picker.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blindDraftPlan, renderNotifyBar, resolveRecipients } from '../src/public/assets/recipients.js';
+import { blindDraftPlan, renderHearSwitch, renderNotifyBar, resolveRecipients } from '../src/public/assets/recipients.js';
 import { ONBOARDING_STARTERS, starterDraft, starterParticipants } from '../src/public/assets/starters.js';
 import { renderMarkdown } from '../src/public/assets/markdown.js';
 import { CLI_TOOL_SPECS } from '../src/runners/cli-tools.mjs';
@@ -2315,7 +2315,7 @@ test('Batch 5 hardening: markdown URL protection & streaming fences, recipients 
     deliveryMode: 'queue',
     liveRuns: [{ agent: 'Astra', status: 'running' }],
   });
-  assert.match(busyQueue.recipients[0].note, /queue/i);
+  assert.deepEqual([busyQueue.recipients[0].hears, busyQueue.recipients[0].canHear], ['after', 'after']);
 
   // 4. Command Board excludes removed external agents
   const board = buildBoardModel({
@@ -5082,6 +5082,57 @@ test('v4.0.0 findThreadMatches matches body/subject/sender case-insensitively an
   assert.doesNotMatch(html, /\son[a-z]+=/i);
 });
 
+test('The composer says when each AI that is working reads the message, and offers the other way only where there is one', () => {
+  const run = (agent, more = {}) => ({ agent, channel: 'general', status: 'running', hears: 'owner', hears_plan: '', trigger_seq: 7, reply_to: 7, own_folder: false, ...more });
+  const ctx = {
+    agents: [agent('human'), managedAgent('claude', 'coder'), managedAgent('gemini', 'coder'), managedAgent('codex', 'coder')],
+    managed: Object.fromEntries(['claude', 'gemini', 'codex'].map((id) => [id, { config: { id, role: 'coder', enabled: true, channels: [] }, state: { status: 'online' } }])),
+    defaultHuman: 'human', sender: 'human', channel: 'general', liveRuns: [run('claude'), run('gemini', { hears: '' })],
+  };
+  const hears = (text, more) => Object.fromEntries(resolveRecipients(text, { ...ctx, ...more }).recipients.map((r) => [r.id, r.hears]));
+  assert.deepEqual(hears('@claude @gemini @codex look'), { claude: 'now', gemini: 'after', codex: '' });
+  assert.deepEqual(hears('@claude look', { deliveryMode: 'queue' }), { claude: 'after' });
+  for (const [why, more] of Object.entries({
+    'a turn in another room': { liveRuns: [run('claude', { channel: 'ops' })] },
+    'a turn in a thread': { liveRuns: [run('claude', { reply_to: 3 })] },
+    'a reply in another thread': { draft: { root: 5 } },
+    'plan mode': { draft: { planMode: true } },
+    'the room has its own folder': { draft: { ownFolder: true } },
+    'a sealed comparison': { draft: { blind: true } },
+    'a teammate in the owner\'s turn': { sender: 'riley', teammate: true },
+  })) assert.deepEqual(hears('@claude look', more), { claude: 'after' }, why);
+  assert.deepEqual(hears('@claude look', { draft: { root: 7 } }), { claude: 'now' }, 'a reply in the thread the turn answers');
+  assert.deepEqual(hears('@claude look', { sender: 'riley', teammate: true, liveRuns: [run('claude', { hears: 'all' })] }), { claude: 'now' });
+  assert.deepEqual(hears('@claude look', { liveRuns: [run('claude', { status: 'awaiting_approval' })] }), { claude: 'approval' });
+
+  const both = resolveRecipients('@claude @gemini look', ctx);
+  const bar = renderNotifyBar(both);
+  assert.match(bar, /@claude<\/span>.*?hears this now.*?@gemini<\/span>.*?reads this when it finishes/);
+  assert.match(renderHearSwitch(both), /data-toggle-later/);
+  assert.notEqual(renderHearSwitch(both), renderHearSwitch(both, true));
+  assert.equal(renderHearSwitch(resolveRecipients('@gemini @codex look', ctx)), '', 'no switch without a choice');
+});
+
+test('A message to an AI that was working shows what became of it, with buttons only while it waits', () => {
+  const msg = { seq: 9, channel: 'general', sender: 'human', body: '@claude also the footer', delivery_mode: 'steer', reactions: {}, created_at: '2026-12-27T08:00:00Z', meta: {} };
+  const strip = (f, more = {}, m = msg) => renderMessageWakeStrip(m, {
+    publicConfig: { defaultHuman: 'human' }, liveRuns: [{ agent: 'claude', channel: 'general', status: 'running', hears: 'owner', trigger_seq: 7, reply_to: 7 }],
+    deliveryBySeq: new Map([[9, { delivered: [{ agent: 'claude', status: 'queued' }], undelivered: [], warnings: [] }]]),
+    followups: new Map([[9, new Map([['claude', { agent: 'claude', run_id: 'run_9', trigger_seq: 9, status: 'queued', ...f }]])]]), ...more,
+  });
+  const kind = (html) => [/data-followup="(\w+)"/.exec(html)?.[1], html.includes('data-followup-now'), html.includes('data-followup-remove')];
+  assert.deepEqual(kind(strip({ followup: 'waiting' })), ['waiting', false, true], 'it did not fit, so sending it now would not work either');
+  assert.deepEqual(kind(strip({ followup: 'waiting' }, {}, { ...msg, delivery_mode: 'queue' })), ['waiting', true, true]);
+  assert.deepEqual(kind(strip({ followup: 'waiting' }, { publicConfig: { defaultHuman: 'human', currentActor: { role: 'teammate' } } })), ['waiting', false, false]);
+  assert.deepEqual(kind(strip({ followup: 'handed' })), ['handed', false, false]);
+  assert.deepEqual(kind(strip({ followup: 'read', status: 'running' })), ['read', false, false]);
+  assert.deepEqual(kind(strip({ followup: 'late', status: 'done' })), ['late', false, false]);
+  for (const status of ['cancelled', 'not_started']) assert.deepEqual(kind(strip({ followup: 'handed', status })), ['unread', false, false]);
+  assert.equal(strip({ followup: '', status: 'running' }), '', 'an ordinary turn needs no line, and it is not queued any more');
+  assert.doesNotMatch(strip({ followup: 'read' }), /Queued|\sstyle=/);
+  assert.doesNotMatch(strip({ followup: 'read', agent: '<x>' }), /<x>/);
+});
+
 test('v4.0.0 combineQueuedPrompts and renderPromptQueueStrip render Send all (N) button safely when >= 2 prompts are queued', () => {
   assert.deepEqual(combineQueuedPrompts([]), { count: 0, combinedText: '', ids: [] });
   assert.deepEqual(combineQueuedPrompts(null), { count: 0, combinedText: '', ids: [] });
@@ -5102,7 +5153,8 @@ test('v4.0.0 combineQueuedPrompts and renderPromptQueueStrip render Send all (N)
     claude: [{ id: 'q1', mode: 'queue', text: 'Only one prompt' }],
   });
   assert.match(singleHtml, /Prompt Queue \(1\)/);
-  assert.doesNotMatch(singleHtml, /data-send-all-queue-agent/);
+  assert.doesNotMatch(singleHtml, /data-send-all-queue-agent|data-queue-now/);
+  assert.match(renderPromptQueueStrip({ claude: [{ id: 'q1', mode: 'queue', joins: true, text: 'Only one prompt' }] }), /data-queue-now="claude"/);
   assert.doesNotMatch(singleHtml, /\sstyle=/i);
 
   // >= 2 queued prompts -> renders crisp Send all (count) button with XSS escaping & strict CSP

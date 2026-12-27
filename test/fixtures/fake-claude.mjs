@@ -6,6 +6,11 @@
 //   SLOW                   -> streams slowly so the test can interrupt
 //   MENTION: <agent>       -> replies "Handing over to @<agent>"
 //   anything else          -> "Echo (<model>/<mode>): <last line>"
+// With FAKE_CLAUDE_VERSION set it also takes messages during a turn, as Claude Code does since 2.1.265: it reads them
+// after a tool call, names them in user_message_uuids, and answers what is left in a turn of its own.
+//   STEPS: <n>             -> n tool calls of 150 ms, then "Done. Heard: <what came in between>"
+//   HOOK_DROP              -> in a message during a turn: dropped without a word, as a UserPromptSubmit hook can do
+//   CRASH_NOW              -> in a message during a turn: the process ends before anyone reads it
 // While the file FAKE_SIGNED_OUT_FILE names `claude`, `auth status` and every turn say it is signed out.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -33,6 +38,11 @@ let initSent = false;
 let pending = null; // { requestId, resolve }
 let interrupted = false;
 let n = 0;
+const version = process.env.FAKE_CLAUDE_VERSION || '';
+let running = false;
+const waiting = []; // { text, uuid } that came during a turn
+let answered = []; // uuids that this turn answers
+let echo = false; // the next reply frame names them
 
 const out = (obj) => process.stdout.write(`${JSON.stringify(obj)}\n`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,13 +50,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function init() {
   if (initSent) return;
   initSent = true;
-  out({ type: 'system', subtype: 'init', cwd: process.cwd(), session_id: sessionId, model, permissionMode: mode, tools: ['Bash', 'Read'] });
+  out({ type: 'system', subtype: 'init', cwd: process.cwd(), session_id: sessionId, model, permissionMode: mode, tools: ['Bash', 'Read'], ...(version ? { claude_code_version: version, capabilities: ['interrupt_receipt_v1', 'interrupt_cancel_queued_v1'] } : {}) });
+}
+
+const named = () => (answered.length ? { user_message_uuid: answered.at(-1), user_message_uuids: answered } : {});
+
+/** Between two tool calls: read what came in. */
+function pickUp() {
+  const got = waiting.splice(0).filter((m) => !/HOOK_DROP/.test(m.text));
+  answered.push(...got.map((m) => m.uuid).filter(Boolean));
+  if (got.length) echo = true;
+  return got.map((m) => m.text.split(/\r?\n/).filter(Boolean).at(-1).replace(/@/g, ''));
 }
 
 async function streamText(text, delayMs = 0) {
   n += 1;
   const id = `msg_fake_${n}`;
-  out({ type: 'stream_event', event: { type: 'message_start', message: { id, role: 'assistant', content: [] } }, session_id: sessionId });
+  out({ type: 'stream_event', event: { type: 'message_start', message: { id, role: 'assistant', content: [] } }, session_id: sessionId, ...(echo ? named() : {}) });
+  echo = false;
   out({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, session_id: sessionId });
   for (const w of text.split(/(?<= )/)) {
     if (interrupted) return false;
@@ -59,17 +80,33 @@ async function streamText(text, delayMs = 0) {
 }
 
 function result(text, isError = false) {
-  out({ type: 'result', subtype: isError ? 'error_during_execution' : 'success', is_error: isError, result: text, session_id: sessionId, total_cost_usd: 0.0012, usage: { input_tokens: 12, output_tokens: 7 }, permission_denials: [] });
+  out({ type: 'result', subtype: isError ? 'error_during_execution' : 'success', is_error: isError, result: text, session_id: sessionId, total_cost_usd: 0.0012, usage: { input_tokens: 12, output_tokens: 7 }, permission_denials: [], ...named() });
 }
 
 async function handleTurn(fullText) {
-  if (process.env.FAKE_CLAUDE_PROMPTS_FILE) fs.appendFileSync(process.env.FAKE_CLAUDE_PROMPTS_FILE, `${JSON.stringify({ text: fullText })}\n`);
+  if (process.env.FAKE_CLAUDE_PROMPTS_FILE && !version) fs.appendFileSync(process.env.FAKE_CLAUDE_PROMPTS_FILE, `${JSON.stringify({ text: fullText })}\n`);
   // Act only on the new message (and its thread root), not on directives quoted in room context.
   const idx = fullText.search(/This is a reply in the thread started by:|New message for you:/);
   const text = idx >= 0 ? fullText.slice(idx) : fullText;
   init();
   interrupted = false;
   if (signedOut()) return result('Not logged in · Please run /login', true);
+  const steps = Number(/STEPS:\s*(\d+)/.exec(text)?.[1] || 0);
+  if (steps) {
+    const heard = [];
+    for (let i = 0; i < steps; i++) {
+      n += 1;
+      const toolId = `toolu_step_${n}`;
+      out({ type: 'assistant', message: { id: `msg_fake_${n}`, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command: `step ${i + 1}` } }] }, session_id: sessionId });
+      for (let ms = 0; ms < 150 && !interrupted; ms += 15) await sleep(15);
+      if (interrupted) return result('Request interrupted by user', true);
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'ok', is_error: false }] }, session_id: sessionId });
+      heard.push(...pickUp());
+      if (echo) await streamText('Noted. ');
+    }
+    await streamText(`Done. Heard: ${heard.join(' | ') || 'nothing'}`);
+    return result('ok');
+  }
   const lastLine = text.split(/\r?\n/).filter(Boolean).slice(-1)[0] || '';
   const editFile = /EDIT_FILE:\s*(\S+)/i.exec(text);
   if (editFile) {
@@ -130,7 +167,8 @@ async function handleTurn(fullText) {
     if (decision.behavior === 'allow') {
       out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: `ran: ${input.command}`, is_error: false }] }, session_id: sessionId });
       const always = Array.isArray(decision.updatedPermissions) ? ' (always)' : '';
-      await streamText(`Approved${always} and ran \`${input.command}\`.`);
+      const heard = pickUp();
+      await streamText(`Approved${always} and ran \`${input.command}\`.${heard.length ? ` Heard: ${heard.join(' | ')}` : ''}`);
       return result('ok');
     }
     out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: decision.message || 'denied', is_error: true }] }, session_id: sessionId });
@@ -161,6 +199,19 @@ async function handleTurn(fullText) {
 }
 
 let chain = Promise.resolve();
+
+/** Answers what is waiting, all of it in one turn, until nothing is left. */
+async function answerWaiting() {
+  if (running) return;
+  running = true;
+  while (waiting.length) {
+    const batch = waiting.splice(0);
+    answered = batch.map((m) => m.uuid).filter(Boolean);
+    echo = true;
+    await handleTurn(batch.map((m) => m.text).join('\n\n'));
+  }
+  running = false;
+}
 const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   let msg;
@@ -177,13 +228,20 @@ rl.on('line', (line) => {
   }
   if (msg.type === 'control_request' && msg.request?.subtype === 'interrupt') {
     interrupted = true;
-    out({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id } });
+    const cancelled = version && msg.request.cancel_queued ? waiting.splice(0).map((m) => m.uuid) : null;
+    out({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, ...(cancelled ? { response: { still_queued: [], cancelled } } : {}) } });
     return;
   }
   if (msg.type === 'user') {
     const content = msg.message?.content;
     const text = typeof content === 'string' ? content : (content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
-    chain = chain.then(() => handleTurn(text));
+    if (!version) chain = chain.then(() => handleTurn(text));
+    else {
+      if (process.env.FAKE_CLAUDE_PROMPTS_FILE) fs.appendFileSync(process.env.FAKE_CLAUDE_PROMPTS_FILE, `${JSON.stringify({ text, during: running })}\n`);
+      if (running && /CRASH_NOW/.test(text)) process.exit(3);
+      waiting.push({ text, uuid: msg.uuid });
+      chain = Promise.all([chain, answerWaiting()]);
+    }
   }
 });
 rl.on('close', () => chain.then(() => process.exit(0)));

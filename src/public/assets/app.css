@@ -746,7 +746,7 @@ svg.icon {
 .tag-kind-handoff, .tag-kind-decision, .tag-kind-status, .tag-kind-bus-import, .tag-kind-pinned,
 .tag-kind-alert, .code-block-wrap pre code, .presence-pill, .modal-dialog, .palette-input,
 .agent-card, .connect-detail-card, .connect-special-note, .connect-byo-cta, .tag-kind-proposal,
-.tag-delivery-queue, .proposal-card, .ack-receipt-bar, .mission-action-list, .onboarding-modal {
+.proposal-card, .ack-receipt-bar, .mission-action-list, .onboarding-modal {
   background: transparent;
   border: none;
 }
@@ -3653,11 +3653,6 @@ svg.icon {
   background: var(--amber);
 }
 .col-dot-done { background: var(--text-secondary); }
-.tag-delivery-queue {
-  color: var(--text-muted);
-  padding: 0 2px;
-  font-size: 11px;
-}
 .proposal-card {
   margin-top: 10px;
   padding: 9px 0 2px;
@@ -7434,3 +7429,41 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes run-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes voice-pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+/* === Messages to an AI that is working === */
+.notify-later, .activity-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font: 600 12px/1.4 var(--font-sans);
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.notify-later:hover { color: var(--text-primary); background: var(--bg-subtle); }
+.activity-stop { margin-right: 6px; border-color: transparent; }
+.activity-stop .icon { width: 11px; height: 11px; }
+.activity-stop:hover:not(:disabled) { color: var(--red); }
+.msg-wake-chip.msg-followup {
+  padding: 2px 0;
+  gap: 6px 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.msg-followup::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--agent-hue);
+  border-radius: 50%;
+}
+.msg-followup.is-read::before { background: var(--agent-hue); }
+.msg-followup strong { color: var(--agent-hue); }
+@media (max-width: 780px) {
+  .notify-later, .activity-stop { min-height: 32px; }
+}

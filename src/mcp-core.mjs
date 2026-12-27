@@ -278,7 +278,7 @@ export const MCP_TOOLS = [
       kind: enumProp(['chat', 'handoff', 'status', 'alert', 'decision', 'proposal'], 'Message category (default: chat).'),
       files: arrProp('Optional relevant file paths (source files, tests, docs, specs).'),
       ack_required: boolProp('Require formal acknowledgement from mentioned/target recipients (default: false).'),
-      delivery_mode: enumProp(['steer', 'queue'], 'Delivery hint: steer (immediate, default) or queue (after current turn).'),
+      delivery_mode: enumProp(['steer', 'queue'], 'When an AI that is working reads a person\'s message: steer (default) = in its running turn if its tool allows it, queue = after that turn. Messages from agents always wait for the turn to end.'),
       blind_compare: boolProp('Start a sealed anti-anchoring Blind Compare round when 2+ target agents are specified (default: false).'),
       blind_round_id: strProp('Optional blind compare round id to submit a reply into.'),
       wake: boolProp('Whether to wake mentioned agents via optional bridge/webhooks (default: true).'),
