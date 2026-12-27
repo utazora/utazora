@@ -19,6 +19,13 @@
     "targets": "all",
     "icon": ["icons/icon.ico", "icons/icon.png", "icons/icon.icns"],
     "resources": ["runtime/**/*"],
-    "shortDescription": "A private window for your Utazora rooms"
+    "shortDescription": "A private window for your Utazora rooms",
+    "windows": {
+      "nsis": { "installerHooks": "windows/hooks.nsh" },
+      "wix": { "upgradeCode": "ceacb8b6-0213-552d-b334-35e1f785328c" }
+    },
+    "linux": {
+      "deb": { "provides": ["agent-hub"], "conflicts": ["agent-hub"], "replaces": ["agent-hub"] }
+    }
   }
 }

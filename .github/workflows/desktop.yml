@@ -13,9 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, bundles: 'nsis,msi', target: '', artifact: 'Agent-Hub-Windows-X64' }
-          - { os: macos-latest, bundles: 'app,dmg', target: '--target universal-apple-darwin', artifact: 'Agent-Hub-macOS-Universal' }
-          - { os: ubuntu-22.04, bundles: 'deb,appimage', target: '', artifact: 'Agent-Hub-Linux-X64' }
+          - { os: windows-latest, bundles: 'nsis,msi', target: '', artifact: 'Utazora-Windows-X64' }
+          - { os: macos-latest, bundles: 'app,dmg', target: '--target universal-apple-darwin', artifact: 'Utazora-macOS-Universal' }
+          - { os: ubuntu-22.04, bundles: 'deb,appimage', target: '', artifact: 'Utazora-Linux-X64' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -89,7 +89,7 @@ jobs:
                 } else if (full.includes(path.sep + 'release' + path.sep + 'bundle' + path.sep) && exts.has(path.extname(ent.name))) {
                   // Match the public filenames on GitHub and exclude bundling tools such as linuxdeploy.
                   const name = ent.name.replace(/ +/g, '.');
-                  if (!name.startsWith('Agent.Hub_')) continue;
+                  if (!name.startsWith('Utazora_')) continue;
                   fs.copyFileSync(full, path.join(outDir, name), fs.constants.COPYFILE_EXCL);
                   const hash = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
                   lines.push(hash + '  ' + name);
@@ -124,7 +124,14 @@ jobs:
           mkdir -p release-files
           find dist-artifacts -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' \) -exec cp -v {} release-files/ \;
           find dist-artifacts -type f -name 'SHA256SUMS.txt' -exec cat {} + | sort -u > release-files/SHA256SUMS.txt
-          (cd release-files && sha256sum --check SHA256SUMS.txt)
+          # Installed copies of Agent Hub (4.4.0 and older) update by the old file name, so ship it as well.
+          cd release-files
+          for file in Utazora_*-setup.exe Utazora_*.dmg Utazora_*.AppImage; do
+            cp "$file" "Agent.Hub_${file#Utazora_}"
+            sha256sum "Agent.Hub_${file#Utazora_}" >> SHA256SUMS.txt
+          done
+          sha256sum --check SHA256SUMS.txt
+          cd ..
           ls -lh release-files
           cat release-files/SHA256SUMS.txt
       - name: Publish GitHub Release

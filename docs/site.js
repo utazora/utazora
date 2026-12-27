@@ -24,7 +24,7 @@
   function setTheme(dark) {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     theme.setAttribute('aria-pressed', dark);
-    $('meta[name="theme-color"]').content = dark ? '#101112' : '#f4f4ef';
+    $('meta[name="theme-color"]').content = dark ? '#0d0c10' : '#fbf8f0';
   }
 
   try { setTheme(localStorage.getItem('agent-hub-theme') !== 'light'); } catch { setTheme(true); }
@@ -36,7 +36,7 @@
   // Share the public count between the homepage and comparison guide.
   async function showStarCount() {
     const key = 'agent-hub-stars';
-    const label = $('#stars span');
+    const label = $('#stars > span');
     const valid = count => Number.isSafeInteger(count) && count >= 0;
     label.textContent = 'Star';
     $('#stars').hidden = false;

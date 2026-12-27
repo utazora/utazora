@@ -164,9 +164,11 @@ async function checkDownloads() {
     return;
   }
   const version = tag.slice(1);
+  // Installers were called Agent.Hub up to 4.4.0.
+  const product = version === '4.4.0' ? 'Agent.Hub' : 'Utazora';
   const links = [...home.matchAll(/href="([^"]+\/releases\/download\/[^"]+)"/g)].map(m => m[1]);
   const files = ['x64-setup.exe', 'x64_en-US.msi', 'universal.dmg', 'amd64.deb', 'amd64.AppImage']
-    .map(suffix => `Agent.Hub_${version}_${suffix}`).concat('SHA256SUMS.txt');
+    .map(suffix => `${product}_${version}_${suffix}`).concat('SHA256SUMS.txt');
   const expected = files.map(file => `${releases}/download/${tag}/${file}`);
   if (links.length !== expected.length || expected.some(url => !links.includes(url))) {
     errors.push(`docs/index.html: expected all five ${tag} installers and their checksums exactly once`);
@@ -183,7 +185,7 @@ async function checkDownloads() {
       errors.push(`${file}: expected release link for ${tag}`);
     }
   }
-  for (const file of ['docs/replay-demo.js', 'README.md', 'README.zh-CN.md']) {
+  for (const file of ['docs/index.html', 'README.md', 'README.zh-CN.md']) {
     const images = read(file).split(/[\s`'"]+/).filter(word => word.includes(`/${repo}:`));
     if (!images.length || images.some(image => image !== `ghcr.io/${repo}:${version}`)) {
       errors.push(`${file}: expected the Docker image for ${version}`);

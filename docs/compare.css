@@ -7,15 +7,9 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
   gap: 16px;
 }
 .guide-heading, .topic { justify-content: space-between; }
-.guide-heading { padding: clamp(40px, 5vw, 66px) 0 40px; }
-.guide-heading h1 {
-  font-size: clamp(40px, 5.3vw, 76px);
-  font-weight: 560;
-  letter-spacing: -.074em;
-  line-height: 1.05;
-  margin: 14px 0 16px;
-  text-wrap: balance;
-}
+.guide-heading { padding: 34px 0 40px; }
+.guide-heading .painting { position: relative; right: 0; translate: none; height: auto; width: 252px; flex: none; }
+.guide-heading h1 { --size: .82px; margin: 20px 0 26px; }
 .guide-heading p:last-child { font-size: clamp(16px, 1.5vw, 19px); color: var(--body); }
 .stamp, .column-titles, .index-head {
   font: 12px/1.5 var(--mono);
@@ -24,7 +18,6 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
   color: var(--quiet);
 }
 .stamp span { color: var(--accent); margin: 0 5px; }
-.routing { width: 26%; flex: none; }
 .chooser { border-block: 1px solid var(--line); padding: 17px 0; flex-wrap: wrap; font-weight: 560; }
 .chooser select {
   appearance: auto;
@@ -66,7 +59,7 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
 .takeaway { margin: 25px 0; align-items: baseline; line-height: 1.6; max-width: 850px; }
 .takeaway span { color: var(--accent); }
 .try-links { flex-wrap: wrap; gap: 16px 32px; font-size: 15px; }
-.try-links .btn, .try-links .btn:hover { background: var(--fill); color: #181714; border: none; }
+.try-links .btn, .try-links .btn:hover { background: var(--fill); color: var(--on-fill); border: none; }
 .try-links .btn:hover { background: var(--fill-hover); }
 #directory p { margin: 14px 0 34px; }
 .index-head, #index-links a { grid-template-columns: 1fr 2fr 96px; }
@@ -81,7 +74,9 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
 .notes summary::after { content: '+'; color: var(--accent); }
 .notes details[open] summary::after { content: '−'; }
 @media (max-width: 840px) {
-  .routing, .column-titles { display: none; }
+  .column-titles { display: none; }
+  .guide-heading .painting { width: 172px; }
+  .guide-heading h1 { --size: .62px; }
   .guide-heading { padding-bottom: 26px; }
   .chooser { display: grid; gap: 9px; grid-template-columns: 1fr auto; }
   .chooser label { grid-column: 1/-1; }
@@ -99,6 +94,9 @@ nav [aria-current], #guide p a, #guide .jump:hover, .topic a:hover, #index-links
 }
 @media (max-width: 570px) {
   .match { display: flex; flex-direction: column; gap: 16px; }
+  .guide-heading { align-items: end; }
+  .guide-heading .painting { position: absolute; right: 20px; top: 98px; width: 112px; }
+  .guide-heading h1 { --size: .48px; margin-top: 64px; }
   .try-links { gap: 14px; }
   .try-links .btn { width: 100%; }
   #guide article { scroll-margin-top: 154px; }

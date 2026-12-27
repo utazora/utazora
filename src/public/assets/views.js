@@ -1,5 +1,5 @@
 import { contextReading } from './context-usage.js';
-import { iconSvg } from './icons.js';
+import { emblemFor, iconSvg } from './icons.js';
 import { MAX_SCREENSHOTS, screenshotUrl } from './chat-images.js';
 import { escHtml, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
@@ -369,23 +369,10 @@ export function renderTidyChannelsBody(channels = [], workspaceId = 'default') {
     <p class="modal-desc tight tidy-footnote">Nothing is deleted. Archived rooms stay searchable.</p>`;
 }
 
-const EMBLEMS = new Map(Object.entries({
-  claude: 'sun', codex: 'terminal', antigravity: 'prism', gemini: 'prism', deepseek: 'wave',
-  qwen: 'cloud', 'qwen-cn': 'cloud', moonshot: 'moon', kimi: 'moon', 'kimi-cn': 'moon',
-  zhipu: 'prism', glm: 'prism', 'glm-cn': 'prism', minimax: 'sparkles', 'minimax-cn': 'sparkles',
-  doubao: 'cloud', 'doubao-intl': 'cloud', stepfun: 'wave', siliconflow: 'grid', 'siliconflow-cn': 'grid',
-  xai: 'zap', grok: 'zap', 'meta-llama': 'sparkles', mistral: 'zap', vibe: 'zap',
-  cohere: 'prism', openrouter: 'grid', groq: 'zap', together: 'users', fireworks: 'sparkles',
-  lmstudio: 'bot', ollama: 'bot', llamacpp: 'bot', openai: 'terminal',
-}));
-
 export function avatar(agent, config, status, human) {
   const provider = config?.provider || agent.metadata?.provider;
   const emblem = agent.id === human || agent.metadata?.teammate ? 'person'
-    : EMBLEMS.get(provider === 'openai-compat' ? config?.preset : provider) ||
-      EMBLEMS.get(String(agent.client || '').toLowerCase().split(/[- ]/)[0]) ||
-      EMBLEMS.get(String(agent.id || '').toLowerCase().split(/[-_ \d]/)[0]) ||
-      (agent.client ? 'plug' : '');
+    : emblemFor(agent, provider === 'openai-compat' ? config?.preset : provider);
   return `<span class="agent-badge avatar-ring state-${escHtml(status)}" aria-hidden="true">${emblem ? iconSvg(emblem) : escHtml(agent.id.slice(0, 2))}</span>`;
 }
 

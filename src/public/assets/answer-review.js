@@ -50,7 +50,7 @@ export function openAnswerReview({ thread, winner, sender, current, notify, room
   function render() {
     list.innerHTML = answers.map((a, i) => reviewCard(a, i, pick, agents)).join('');
     status.textContent = pick < 0
-      ? 'Names and run details are hidden here. Replies may identify their authors. Choose one to reveal the names.'
+      ? 'The names stay hidden until you choose.'
       : 'Your choice is private. Posting the instruction below may start an agent run.';
     actions.replaceChildren();
     if (pick < 0) return;

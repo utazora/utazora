@@ -3835,6 +3835,8 @@ svg.icon {
   stroke-dasharray: 3 3;
   opacity: 0.72;
 }
+.radar-node-emblem { color: var(--agent-hue, var(--text-primary)); pointer-events: none; }
+.radar-node.node-offline .radar-node-emblem { color: var(--text-muted); }
 .radar-node-glyph {
   fill: var(--agent-hue, var(--text-primary));
   font-weight: 700;
