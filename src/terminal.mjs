@@ -107,7 +107,7 @@ async function detectPackageManager(cwd) {
 }
 
 /** Inspect workspace project manifests asynchronously and return 3-6 safe quick presets. */
-export async function detectPresets(cwd) {
+export async function detectPresets(cwd, { servers = false } = {}) {
   const dir = cwd && String(cwd).trim() ? path.resolve(String(cwd).trim()) : process.cwd();
   if (!(await fs.stat(dir).catch(() => null))?.isDirectory()) return [];
 
@@ -134,6 +134,8 @@ export async function detectPresets(cwd) {
       const pkg = JSON.parse(pkgRaw);
       const scripts = pkg && typeof pkg.scripts === 'object' && pkg.scripts ? pkg.scripts : {};
       const pm = await detectPackageManager(dir);
+      if (servers && scripts.dev) add('dev', 'Dev server', runScriptCmd(pm, 'dev'), 'serve');
+      if (servers && scripts.start) add('start', 'Start', runScriptCmd(pm, 'start'), 'serve');
       if (scripts.test) add('test', 'Tests', runScriptCmd(pm, 'test'), 'test');
       if (scripts.lint) add('lint', 'Lint', runScriptCmd(pm, 'lint'), 'lint');
       else if (scripts.check) add('check', 'Check', runScriptCmd(pm, 'check'), 'lint');

@@ -13,9 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, bundles: 'nsis,msi', target: '', artifact: 'Utazora-Windows-X64' }
-          - { os: macos-latest, bundles: 'app,dmg', target: '--target universal-apple-darwin', artifact: 'Utazora-macOS-Universal' }
-          - { os: ubuntu-22.04, bundles: 'deb,appimage', target: '', artifact: 'Utazora-Linux-X64' }
+          - { os: windows-latest, bundles: 'nsis,msi', target: '', terminal: '', artifact: 'Utazora-Windows-X64' }
+          - { os: macos-latest, bundles: 'app,dmg', target: '--target universal-apple-darwin', terminal: 'aarch64-apple-darwin x86_64-apple-darwin', artifact: 'Utazora-macOS-Universal' }
+          - { os: ubuntu-22.04, bundles: 'deb,appimage', target: '', terminal: '', artifact: 'Utazora-Linux-X64' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -37,28 +37,32 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             desktop/target
-          key: ${{ runner.os }}-cargo-release-desktop-${{ hashFiles('desktop/Cargo.lock') }}
+            pty/target
+          key: ${{ runner.os }}-cargo-release-desktop-${{ hashFiles('desktop/Cargo.lock', 'pty/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-release-desktop-
       - name: Clear stale installer bundles from restored cache
         shell: bash
         run: rm -rf desktop/target/release/bundle desktop/target/*/release/bundle desktop/dist-checksums
       - run: node scripts/prepare-desktop.mjs
+      - run: node scripts/build-terminal.mjs ${{ matrix.terminal }}
       - run: node scripts/stage-desktop-runtime.mjs
       - run: npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} ${{ matrix.target }}
         working-directory: desktop
       - if: runner.os != 'Windows'
-        name: Start the Node.js inside the finished packages
+        name: Start the Node.js and a terminal inside the finished packages
         shell: bash
         run: |
           shopt -s globstar
           check="require('node:sqlite'); console.log(process.version, process.arch)"
+          terminal() { sleep 3 | "$1" 80 24 / /bin/sh -c 'echo "a terminal opened"; sleep 1' | grep -a 'a terminal opened'; }
           if [ "$RUNNER_OS" = Linux ]; then
             mkdir packaged && cd packaged
             dpkg-deb -x ../desktop/target/release/bundle/deb/*.deb deb
             ../desktop/target/release/bundle/appimage/*.AppImage --appimage-extract > /dev/null
             for node in deb/**/runtime/node/x64/bin/node squashfs-root/**/runtime/node/x64/bin/node; do
               "$node" -e "$check"
+              terminal "${node%/node/x64/bin/node}/pty/bin/x64/agent-hub-pty"
             done
           else
             apps=(desktop/target/universal-apple-darwin/release/bundle/macos/*.app)
@@ -66,6 +70,8 @@ jobs:
             codesign --verify --strict "$nodes/arm64/bin/node" "$nodes/x64/bin/node"
             test -x "$nodes/x64/bin/node"
             "$nodes/arm64/bin/node" -e "$check"
+            test -x "$nodes/../pty/bin/x64/agent-hub-pty"
+            terminal "$nodes/../pty/bin/arm64/agent-hub-pty"
           fi
       - name: Stage Utazora installers and generate SHA-256 checksums
         shell: bash

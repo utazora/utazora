@@ -23,6 +23,14 @@ Run the zero-dependency test suite
 npm test
 ```
 
+Real terminals need a small Rust program from [`pty/`](./pty/src/main.rs). The installers contain it. In a checkout, build it once:
+
+```bash
+node scripts/build-terminal.mjs
+```
+
+Without it the terminal runs one command at a time, and the tests that open a real terminal are skipped.
+
 ## Browser checks
 
 Full CI runs also open a temporary room in Chromium and WebKit. The tests cover same-name mentions, blind comparisons, scrolling above the keyboard, routine drafts and project switches while a response is delayed. To run them locally from the repository root, install Playwright in the test directory.

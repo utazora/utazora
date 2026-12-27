@@ -10,6 +10,7 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 
 ### Added
 - **Carry on with what you started in Claude Code or Codex**: **Threads** has a section **Other apps** that lists your conversations on this computer and searches what was said. **Continue here** opens one as a room. The same AI reopens the original session with its full memory, and other AIs can read what was said. Only the owner sees the list, and only on the computer itself.
+- **Real terminals**: Open a terminal next to the chat in the room's folder and type into it. Dev servers keep running, sign-in prompts, `vim` and `git rebase -i` work, and you can open several and name them. Close the page or pick up your phone and they are still there with their output. **Ask about this output** puts the last output in your message. Only you can use them, and only on this computer until you turn on **Terminals on Other Devices** in **Settings › Connections**. In a git checkout they need `node scripts/build-terminal.mjs` once.
 - **See what is left of your plan**: The AI you are writing to shows how much of its 5-hour and weekly limit is used. When a limit stops it, the room counts down and the work goes on by itself after the reset, never on paid extra usage. You can also choose who takes over.
 
 ### Improved

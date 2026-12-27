@@ -107,7 +107,7 @@ function formatCiPill(pr) {
     : `<span class="diff-ci-pill ${stateCls}">${escHtml(text)}</span>`;
 }
 
-function safeHttpUrl(raw) {
+export function safeHttpUrl(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
   try { const p = new URL(s); return p.protocol === 'http:' || p.protocol === 'https:' ? p.href : ''; } catch { return ''; }

@@ -580,6 +580,17 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
     pushCount > 0 ? btn('btn-secondary btn-xs', 'Turn Off', `data-webpush-action="unsubscribe"${pushBusy ? ' disabled' : ''}`) : '',
   ].filter(Boolean).join('');
 
+  // Only the computer itself may change this, and only where there are real terminals.
+  const terminals = opts?.terminals;
+  const terminalsHtml = !terminals?.ready || !terminals.local ? '' : `<div class="remote-access-block">
+      <div class="remote-block-head">
+        <h4 class="remote-block-title">Terminals on Other Devices</h4>
+        <span class="tag-pill ${terminals.remote ? 'st-active' : ''} remote-origin-pill">${terminals.remote ? 'On' : 'Off'}</span>
+      </div>
+      <p class="remote-hint-text">Lets you use the terminals here from your phone. Whoever gets into your room as the owner can then run anything on this computer.</p>
+      <div class="remote-action-row">${btn('btn-secondary btn-xs', terminals.remote ? 'Turn Off' : 'Turn On', `data-terminals-remote="${terminals.remote ? 'off' : 'on'}"`)}</div>
+    </div>`;
+
   return `<section class="settings-card remote-access-card" aria-label="Remote Access">
     ${cardHead('<h3>Remote Access</h3>', 'Open your rooms on your phone, get alerts while you are away, or connect ChatGPT.')}
     <div class="remote-access-block">
@@ -589,6 +600,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
       <div class="remote-action-row">${tunnelBtn}${tsBtn}${pairBtn}</div>
       ${pairBoxHtml}${phoneQrHtml}
     </div>
+    ${terminalsHtml}
     <div class="remote-access-block">
       <div class="remote-block-head">
         <h4 class="remote-block-title">Push Alerts</h4>
@@ -623,7 +635,7 @@ export function renderRemoteAccessSection(remoteAccess = null, opts = {}) {
 
 export function renderConnectionsSettingsTab({
   effective = {}, activeWorkspace = null, invites = [], createdInvite = null, creatingInvite = false,
-  inviteError = '', isOwner = true, nowMs = Date.now(), remoteAccess = null, togglingChatGPT = false,
+  inviteError = '', isOwner = true, nowMs = Date.now(), remoteAccess = null, terminals = null, togglingChatGPT = false,
   remoteTunnelBusy = false, remotePairBusy = false, remotePairCode = null, webPushBusy = false, webPushStatusMsg = '',
 } = {}) {
   const origins = Array.isArray(remoteAccess?.allowedOrigins) ? remoteAccess.allowedOrigins : Array.isArray(effective.allowedOrigins) ? effective.allowedOrigins : [];
@@ -646,7 +658,7 @@ export function renderConnectionsSettingsTab({
     </section>
     ${renderTeammateInvitesSection({ invites, createdInvite, creating: creatingInvite, error: inviteError, isOwner, baseUrl: effective.baseUrl || '', reachableUrl: reachableHubUrl({ ...remoteAccess, allowedOrigins: origins }), nowMs })}
     ${renderRemoteAccessSection(remoteAccess, {
-      isOwner, busy: togglingChatGPT, fallbackBaseUrl: effective.baseUrl || '', fallbackOrigins: origins,
+      isOwner, terminals, busy: togglingChatGPT, fallbackBaseUrl: effective.baseUrl || '', fallbackOrigins: origins,
       tunnelBusy: remoteTunnelBusy, pairBusy: remotePairBusy, pairCode: remotePairCode,
       pushBusy: webPushBusy, pushStatusMsg: webPushStatusMsg,
     })}`;

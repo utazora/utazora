@@ -65,7 +65,7 @@ import { buildBoardModel, renderBoardView } from './board.js';
 import { bindChannelMenu, createActionMenu } from './channel-menu.js';
 import { openFeedback } from './feedback.js';
 import { prReviewMessage } from './pr-review.js';
-import { filesInScope, renderDiffDrawer, renderProjectScriptsBar } from './diff-drawer.js';
+import { filesInScope, renderDiffDrawer, renderProjectScriptsBar, safeHttpUrl } from './diff-drawer.js';
 import { bindSwarmGraphEvents, renderSwarmGraph } from './graph.js';
 import { hydrateIcons, iconSvg } from './icons.js';
 import { createThreadLibrary } from './thread-library.js';
@@ -121,6 +121,7 @@ import {
   renderAnsiChunks,
   renderTerminalDrawer,
 } from './terminal-drawer.js';
+import { askAbout, createTerminalPanel, missingTerminal } from './terminal-panel.js';
 import {
   CONNECT_APPS,
   EVERYDAY_STARTERS,
@@ -4300,7 +4301,7 @@ async function handleProjectScriptClick(e) {
   if (scriptBtn) {
     const cmd = !isTeammateSession() ? String(scriptBtn.dataset.runProjectScript || '').trim() : '';
     if (cmd) {
-      if (!state.terminalOpen && state.splitMode !== 'terminal') await openTerminalDrawer();
+      if (!state.terminalOpen && state.splitMode !== 'terminal') await openTerminalDrawer({ start: false });
       await runTerminalCommand(cmd, String(scriptBtn.dataset.projectScriptName || '').trim() || cmd.slice(0, 40));
       const previewUrl = String(scriptBtn.dataset.projectScriptPreview || '').trim();
       if (scriptBtn.dataset.projectScriptAutoPreview === '1' && previewUrl) { await openBrowserDrawer(); await openBrowserUrl(previewUrl); }
@@ -4696,7 +4697,51 @@ function bindDiffContainerEvents(container) {
 
 const activeTerminalAgent = () => resolveActiveChef($('msgInput')?.value || '', { selectedChefId: state.selectedChefId, managedAgents: runnerSnapshot().agents })?.config?.id || '';
 
+/** The real terminals. Where they cannot run, the drawer below runs one command at a time. */
+const terminals = createTerminalPanel({
+  api, label: channelLabel,
+  where: () => ({ channel: composerChannel(), workspace: state.workspaceId }),
+  scripts: () => {
+    const own = (state.projectConfig?.scripts || []).filter((s) => String(s?.command || '').trim())
+      .map((s) => ({ name: String(s.name || s.command), command: s.command, previewUrl: safeHttpUrl(s.previewUrl), autoPreview: Boolean(s.autoOpenPreview) }));
+    const found = state.terminalPresets.filter((p) => p.category !== 'git' && !own.some((s) => s.command === p.command));
+    return [...own, ...found.map((p) => ({ name: p.label, command: p.command }))];
+  },
+  ask: (output) => {
+    const box = $('msgInput');
+    const { body, from, to } = askAbout({ ...output, agent: activeTerminalAgent() });
+    const draft = box.value.trim();
+    box.value = draft ? `${draft}\n\n${body.slice(body.indexOf('Output of'))}` : body;
+    if (window.innerWidth <= 780) closeTerminalDrawer();
+    syncComposerRows(box, 2, 8);
+    persistCurrentDraft();
+    updateNotifyBar();
+    box.focus();
+    if (!draft) box.setSelectionRange(from, to);
+    box.scrollTop = 0;
+  },
+  hide: () => state.splitMode === 'terminal' ? setSplitMode('off') : closeTerminalDrawer(),
+  changed: () => {
+    const running = terminals.running();
+    $('terminalToggleBtn').classList.toggle('has-running', running > 0);
+    $('terminalToggleBtn').title = `Terminal (${formatKeyCombo('mod+j')})${running ? `, ${running} running` : ''}`;
+    if (state.terminalOpen || state.splitMode === 'terminal') renderTerminalDrawerUI();
+  },
+  preview: async (url) => { await openBrowserDrawer(); await openBrowserUrl(url); },
+});
+
 function renderTerminalDrawerUI() {
+  const active = state.terminalOpen || state.splitMode === 'terminal';
+  $('terminalToggleBtn')?.classList.toggle('active-toggle', active);
+  $('terminalToggleBtn')?.setAttribute('aria-pressed', String(active));
+  if (terminals.ready) {
+    const inDrawer = state.terminalOpen && state.uiMode !== 'simple' && state.view === 'chat' && state.splitMode !== 'terminal';
+    $('terminalDrawer').classList.toggle('hidden', !inDrawer);
+    if (inDrawer) terminals.show($('terminalDrawer'));
+    else if (state.splitMode === 'terminal') terminals.show($('splitPaneBody'));
+    else terminals.hide();
+    return;
+  }
   const chWt = state.channelWorktrees[composerChannel()];
   const html = renderTerminalDrawer({
     cwd: chWt?.worktree_path || currentWorkspace()?.cwd || state.publicConfig.rootDir || '',
@@ -4709,7 +4754,8 @@ function renderTerminalDrawerUI() {
     const prevCmd = container.querySelector('#termCmdInput')?.value || '';
     const hadFocus = document.activeElement?.id === 'termCmdInput';
     container.innerHTML = html;
-    if (scriptsSlotHtml) container.querySelector('.term-drawer-head')?.insertAdjacentHTML('afterend', scriptsSlotHtml);
+    const missing = missingTerminal(terminals.reason);
+    if (scriptsSlotHtml || missing) container.querySelector('.term-drawer-head')?.insertAdjacentHTML('afterend', `${missing ? `<p class="tty-missing">${missing}</p>` : ''}${scriptsSlotHtml}`);
     const inp = container.querySelector('#termCmdInput');
     if (inp && prevCmd) inp.value = prevCmd;
     if (inp && hadFocus) inp.focus();
@@ -4724,15 +4770,13 @@ function renderTerminalDrawerUI() {
     else if (drawer.innerHTML) drawer.innerHTML = '';
   }
   if (state.splitMode === 'terminal' && $('splitPaneBody')) paintTerminalInto($('splitPaneBody'));
-  const active = state.terminalOpen || state.splitMode === 'terminal';
-  $('terminalToggleBtn')?.classList.toggle('active-toggle', active);
-  $('terminalToggleBtn')?.setAttribute('aria-pressed', String(active));
 }
 
 async function loadTerminalData() {
   if (state.uiMode === 'simple') return;
+  const { ready } = await terminals.load();
   const [presetsRes, runsRes] = await Promise.all([
-    api(`/api/terminal/presets?${activeGitQueryParams()}`).catch(() => null),
+    api(`/api/terminal/presets?${activeGitQueryParams(ready ? { servers: 1 } : {})}`).catch(() => null),
     api(`/api/terminal/runs?workspace=${wsEnc()}`).catch(() => null),
     !isTeammateSession() ? loadProjectConfig().catch(() => null) : Promise.resolve(null),
   ]);
@@ -4748,13 +4792,14 @@ async function loadTerminalData() {
   renderTerminalDrawerUI();
 }
 
-async function openTerminalDrawer() {
+async function openTerminalDrawer({ start = true } = {}) {
   if (state.uiMode === 'simple') return;
   if (state.view !== 'chat') switchView('chat');
   rememberOpener('terminal');
   state.terminalOpen = true;
   renderTerminalDrawerUI();
   await loadTerminalData();
+  if (terminals.ready && start) await terminals.start();
   $('terminalDrawer')?.querySelector('#termCmdInput')?.focus();
 }
 
@@ -4769,6 +4814,7 @@ const toggleTerminalDrawer = () => {
 async function runTerminalCommand(command, label = '') {
   const cmd = String(command || '').trim();
   if (!cmd) return;
+  if (terminals.ready) return terminals.run({ name: label || cmd.slice(0, 40), command: cmd });
   state.terminalHistory = pushTerminalHistory(window.localStorage, cmd);
   state.terminalHistIdx = -1;
   await withToast(async () => {
@@ -5443,7 +5489,10 @@ async function setSplitMode(mode, { persist = true } = {}) {
   renderWorkspaceGitBar();
   if (next === 'room') await loadSplitRoomMessages();
   else if (next === 'diff') await refreshDiffDrawer({ loadAux: true });
-  else if (next === 'terminal') await loadTerminalData();
+  else if (next === 'terminal') {
+    await loadTerminalData();
+    if (terminals.ready && persist) await terminals.start();
+  }
 }
 
 function toggleSplitView() {
@@ -7202,6 +7251,7 @@ function connectSSE() {
     loadUsageData().catch(() => {});
     refreshInboxSoon();
   });
+  es.addEventListener('terminals_changed', () => terminals.load());
   es.addEventListener('term_start', (ev) => {
     const run = safeJson(ev);
     if (!run?.id) return;
@@ -9622,7 +9672,7 @@ function renderSettingsModal() {
       effective: data.effective || state.publicConfig, activeWorkspace: currentWorkspace(),
       invites: state.settingsInvites || [], createdInvite: state.createdInvite || null,
       creatingInvite: Boolean(state.creatingInvite), inviteError: state.inviteError || '',
-      isOwner: !isTeammateSession(), remoteAccess: state.remoteAccess || null,
+      isOwner: !isTeammateSession(), remoteAccess: state.remoteAccess || null, terminals,
       togglingChatGPT: Boolean(state.remoteOriginsBusy),
       remoteTunnelBusy: Boolean(state.remoteTunnelBusy),
       remotePairBusy: Boolean(state.remotePairBusy),
@@ -9899,6 +9949,11 @@ function bindSettingsDialog() {
     '[data-export-audit-jsonl]': () => exportAuditLogJsonl(),
     '[data-toggle-chatgpt-origins]': () => toggleChatGPTOrigins(),
     '[data-remote-origin]': (b) => changeTailscaleOrigin(b.dataset),
+    '[data-terminals-remote]': (b) => withBtnBusy(b, null, () => withToast(async () => {
+      await api('/api/terminals/remote', { method: 'PUT', body: JSON.stringify({ on: b.dataset.terminalsRemote === 'on' }) });
+      await terminals.load();
+      renderSettingsModal();
+    })),
     '[data-remote-tunnel]': (b) => handleRemoteTunnel(b.dataset.remoteTunnel),
     '[data-remote-pair-qr]': () => handleGeneratePairQr(),
     '[data-dismiss-pair-qr]': () => { state.remotePairCode = null; renderSettingsModal(); },
@@ -11661,6 +11716,7 @@ async function bootstrap(attempt = 1) {
     loadNeedsYou();
     loadUsageData();
     loadMcpTraces();
+    if (!isTeammateSession()) terminals.load();
     loadWorkspaceRepos().then(() => loadGitStatus()).catch(() => {});
     loadWorkspaceSkills().catch(() => {});
     loadReachability().catch(() => {});

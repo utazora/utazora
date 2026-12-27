@@ -140,7 +140,7 @@ At Shōkoku-ji, a temple in Kyoto, a dragon painted in 1605 covers the ceiling. 
 | Web room and event stream | [Server](./src/server.mjs) · [SQLite storage and search](./src/db.mjs) |
 | App connections | [Setup](./src/setup-clients.mjs) · [Auto-wake](./src/auto-wake.mjs) · [Runners](./src/runners/) |
 | Agent protocols | [MCP stdio](./mcp-stdio.mjs) · [MCP tools](./src/mcp-core.mjs) · [A2A](./src/a2a.mjs) |
-| Code review | [Git](./src/git.mjs) · [Worktrees](./src/worktrees.mjs) · [Terminal](./src/terminal.mjs) |
+| Code review | [Git](./src/git.mjs) · [Worktrees](./src/worktrees.mjs) · [Terminals](./src/pty-terminals.mjs) |
 | Background work | [Automations](./src/automations.mjs) · [Bridge](./src/bridge.mjs) |
 
 </details>

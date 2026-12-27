@@ -66,6 +66,8 @@ import { canCheckSignIn } from './runners/sign-in.mjs';
 import { isInsideDir } from './runners/workspace.mjs';
 import { isOwnerEvent, roomOfEvent, teammateView } from './teammate-view.mjs';
 import { createTerminalManager, detectPresets } from './terminal.mjs';
+import { createPtyTerminals } from './pty-terminals.mjs';
+import { refuseWebSocket } from './ws.mjs';
 import {
   createWorktree, detectWorktreeKey, getWorktreeDiff, listWorktrees, mergeWorktree, normalizeWorktreeKey,
   pruneCleanWorktrees, removeWorktree,
@@ -3516,7 +3518,7 @@ function createOwnedHubServer(options, config, roomLock) {
     const { req, sp, pathname, method } = c;
     if (method === 'GET' && pathname === '/api/terminal/presets') {
       const target = await resolveQueryTarget(sp, false);
-      return { ok: true, cwd: target.cwd, presets: await detectPresets(target.cwd) };
+      return { ok: true, cwd: target.cwd, presets: await detectPresets(target.cwd, { servers: sp.has('servers') }) };
     }
     if (method === 'GET' && pathname === '/api/terminal/runs') {
       return { ok: true, runs: terminalManager.list(sp.get('workspace') || sp.get('workspace_id') || '') };
@@ -6051,13 +6053,21 @@ function createOwnedHubServer(options, config, roomLock) {
     }],
   ];
 
+  const ptyTerminals = createPtyTerminals({
+    ...options.ptyTerminals, dataDir: config.dataDir, baseEnv: options.runnerEnv || process.env, resolveFolder: resolveTargetCwd,
+    isOwnerPage: (req) => authenticateRequest(req)?.actor === 'human', isLocal: isDirectLoopbackRequest,
+    remote: { read: () => readHubMetaJson('terminals_remote') === true, write: (on) => writeHubMetaJson('terminals_remote', on) },
+    onChange: () => broadcastEvent('terminals_changed', {}, null, true),
+  });
+
   const prefixDispatchers = [
+    ['/api/terminals', (c) => ptyTerminals.handleHttp(c, readJsonObject)],
     ['/api/git/', handleGitRoutes],
     ['/api/terminal/', handleTerminalRoutes],
     ['/api/browser/', handleBrowserRoutes],
   ];
 
-  const server = http.createServer(async (req, res) => {
+  const server = http.createServer({ shouldUpgradeCallback: ptyTerminals.wantsUpgrade }, async (req, res) => {
     try {
       if (!isValidHost(req)) return sendJson(res, 403, { error: 'Forbidden host header' });
       if (!isValidOrigin(req)) return sendJson(res, 403, { error: 'Cross-origin request rejected' });
@@ -6144,6 +6154,14 @@ function createOwnedHubServer(options, config, roomLock) {
     }
   });
 
+  // Without the callback above, Node.js would hand every upgrade over here, also those that want a plain answer.
+  if (typeof server.shouldUpgradeCallback === 'function') {
+    server.on('upgrade', (req, socket, head) => {
+      if (!isValidHost(req)) return refuseWebSocket(socket, 403, 'Forbidden host header');
+      ptyTerminals.handleUpgrade(req, socket, head);
+    });
+  }
+
   hubApiRef = {
     server, db, config, bridge, token, runtime, terminalManager,
     browserCdp, computerUse, automationEngine, telegramBridge, autoWake,
@@ -6194,6 +6212,7 @@ function createOwnedHubServer(options, config, roomLock) {
       telegramBridge?.stop();
       await automationEngine?.shutdown().catch(() => {});
       await terminalManager?.shutdown().catch(() => {});
+      await ptyTerminals.shutdown();
       await browserCdp?.close().catch(() => {});
       computerUse?.close();
       await runner?.close();
