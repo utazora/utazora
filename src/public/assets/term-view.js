@@ -3,6 +3,7 @@
 import { BOLD, DIM, HIDDEN, INVERSE, ITALIC, LINK_SHIFT, RGB, STRIKE, UNDERLINE } from './term-core.js';
 import { cleanPaste, controlCharacter, encodeKey, encodeMouse, linesRun, typedBetween, wrapPaste } from './term-input.js';
 import { charWidth } from './term-width.js';
+import { t } from './i18n.js';
 
 const PAD = 8;
 const LOAD = 200;
@@ -91,7 +92,7 @@ export class TerminalView {
     this.input = make('textarea', 'tty-input', host);
     Object.assign(this.input, { rows: 1, spellcheck: false, autocapitalize: 'off', autocomplete: 'off', wrap: 'off' });
     this.input.setAttribute('autocorrect', 'off');
-    this.input.setAttribute('aria-label', 'Terminal');
+    this.input.setAttribute('aria-label', t('Terminal'));
     this.probe = make('span', 'tty-probe', host);
     this.pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     this.draw = this.canvas.getContext('2d', { alpha: false });
@@ -897,7 +898,7 @@ export class TerminalView {
     if (link?.uri === this.over?.uri && link?.id === this.over?.id && link?.from === this.over?.from) return;
     this.over = link;
     this.scroller.classList.toggle('on-link', Boolean(link));
-    this.scroller.title = link ? `${link.uri}\n${isMac ? 'Cmd' : 'Ctrl'}+click to open` : '';
+    this.scroller.title = link ? `${link.uri}\n${t('{key}+click to open', { key: isMac ? 'Cmd' : 'Ctrl' })}` : '';
     if (event || link === null) this.paint();
   }
 

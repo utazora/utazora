@@ -70,6 +70,8 @@ export function everyText() {
 }
 
 const parts = (text) => [...String(text).matchAll(/\{\w+\}|<\/?[a-z][^>]*>/g)].map((m) => m[0]).sort().join(' ');
+/** A straight quote or a stray < that English does not have would end a tooltip or start a tag. */
+const breaksHtml = (value, key) => ['"', '<'].some((sign) => String(value).replace(/<[^>]+>/g, '').includes(sign) && !key.replace(/<[^>]+>/g, '').includes(sign));
 /** What is wrong with one dictionary: texts it lacks, texts the app no longer has, and values or tags that got lost. */
 export function checkWords(code, words, texts) {
   const known = new Set(texts);
@@ -80,8 +82,8 @@ export function checkWords(code, words, texts) {
     if (key.includes('|') && typeof value === 'object') {
       const [, many] = key.split('|');
       if (needed.some((form) => typeof value[form] !== 'string')) broken.push(`${key}: needs ${needed.join(', ')}`);
-      else if (parts(value.other) !== parts(many)) broken.push(key);
-    } else if (typeof value !== 'string' || !value.trim() || parts(value) !== parts(key)) broken.push(key);
+      else if (parts(value.other) !== parts(many) || Object.values(value).some((form) => breaksHtml(form, key))) broken.push(key);
+    } else if (typeof value !== 'string' || !value.trim() || parts(value) !== parts(key) || breaksHtml(value, key)) broken.push(key);
   }
   return { missing: texts.filter((text) => !(text in words)), old: Object.keys(words).filter((key) => !known.has(key)), broken };
 }

@@ -7,36 +7,37 @@ import { escHtml } from './markdown.js';
 import { redactSecrets } from './redact.js';
 import { keysNow } from './shortcuts.js';
 import { TerminalView } from './term-view.js';
+import { t, tn } from './i18n.js';
 
 const HEIGHT_KEY = 'ahub_terminal_height_v1';
 const LEAST_HEIGHT = 160;
 const KEYS = [
   ['Escape', 'Esc'], ['Tab', 'Tab'], ['ctrl', 'Ctrl'],
-  ['ArrowLeft', '←', 'Left'], ['ArrowUp', '↑', 'Up'], ['ArrowDown', '↓', 'Down'], ['ArrowRight', '→', 'Right'],
+  ['ArrowLeft', '←', t('Left')], ['ArrowUp', '↑', t('Up')], ['ArrowDown', '↓', t('Down')], ['ArrowRight', '→', t('Right')],
 ];
 
 /** Why there is no real terminal here, in one line. */
 export const missingTerminal = (reason) => ({
-  helper: 'For a real terminal, install Rust and run <code>node scripts/build-terminal.mjs</code> in the app’s folder.',
-  node: 'A real terminal needs Node.js 22.21, 24.9 or newer.',
-  remote: 'Real terminals are off on this device. Switch them on under Settings, Connections, on the computer that runs Utazora.',
+  helper: t('For a real terminal, install Rust and run <code>node scripts/build-terminal.mjs</code> in the app’s folder.'),
+  node: t('A real terminal needs Node.js 22.21, 24.9 or newer.'),
+  remote: t('Real terminals are off on this device. Switch them on under Settings, Connections, on the computer that runs Utazora.'),
 })[reason] || '';
 
 const endedText = ({ command, exit_code: code, error }) => {
   if (error) return error;
-  const what = command ? 'Finished' : 'The shell ended';
-  return code ? `${what} with code ${code}` : what;
+  if (command) return code ? t('Finished with code {code}', { code }) : t('Finished');
+  return code ? t('The shell ended with code {code}', { code }) : t('The shell ended');
 };
 
 export function renderTabs(terminals, active, { channel = '', label = (name) => name } = {}) {
   return terminals.map((term) => {
     const on = term.id === active;
     const other = term.channel !== channel ? `<span class="tty-tab-room">${escHtml(label(term.channel))}</span>` : '';
-    const state = term.running ? '' : `<span class="tty-tab-code${term.exit_code || term.error ? ' is-bad' : ''}">${term.error ? 'failed' : term.exit_code ? `code ${Number(term.exit_code)}` : 'ended'}</span>`;
+    const state = term.running ? '' : `<span class="tty-tab-code${term.exit_code || term.error ? ' is-bad' : ''}">${term.error ? t('failed') : term.exit_code ? t('code {code}', { code: Number(term.exit_code) }) : t('ended')}</span>`;
     return `<div class="tty-tab${on ? ' is-on' : ''}${term.running ? '' : ' is-over'}" data-tty-row="${escHtml(term.id)}">` +
-      `<button type="button" role="tab" class="tty-tab-name" id="ttyTab-${escHtml(term.id)}" data-tty-tab="${escHtml(term.id)}" aria-selected="${on}" tabindex="${on ? 0 : -1}" title="${escHtml(term.command || term.shell)}\n${escHtml(term.folder)}\nDouble-click to rename">` +
+      `<button type="button" role="tab" class="tty-tab-name" id="ttyTab-${escHtml(term.id)}" data-tty-tab="${escHtml(term.id)}" aria-selected="${on}" tabindex="${on ? 0 : -1}" title="${escHtml(term.command || term.shell)}\n${escHtml(term.folder)}\n${t('Double-click to rename')}">` +
       `<span>${escHtml(term.name)}</span>${other}${state}</button>` +
-      `<button type="button" class="tty-tab-close" data-tty-close="${escHtml(term.id)}" tabindex="${on ? 0 : -1}" title="Close. What runs in it ends." aria-label="Close ${escHtml(term.name)}">${iconSvg('close')}</button></div>`;
+      `<button type="button" class="tty-tab-close" data-tty-close="${escHtml(term.id)}" tabindex="${on ? 0 : -1}" title="${t('Close. What runs in it ends.')}" aria-label="${t('Close {name}', { name: escHtml(term.name) })}">${iconSvg('close')}</button></div>`;
   }).join('');
 }
 
@@ -67,33 +68,33 @@ export function createTerminalPanel(room) {
   const root = document.createElement('div');
   root.className = 'tty';
   root.innerHTML = `
-    <div class="tty-grip" role="separator" aria-orientation="horizontal" aria-label="Height of the terminal" tabindex="0"></div>
+    <div class="tty-grip" role="separator" aria-orientation="horizontal" aria-label="${t('Height of the terminal')}" tabindex="0"></div>
     <div class="tty-bar">
-      <div class="tty-tabs" role="tablist" aria-label="Terminals"></div>
-      <button type="button" class="ghost-icon-btn" data-tty-new title="New terminal" aria-label="New terminal">${iconSvg('plus')}</button>
-      <button type="button" class="ghost-icon-btn hidden" data-tty-menu aria-haspopup="menu" title="Run a script or open another shell" aria-label="Run a script or open another shell">${iconSvg('play')}</button>
+      <div class="tty-tabs" role="tablist" aria-label="${t('Terminals')}"></div>
+      <button type="button" class="ghost-icon-btn" data-tty-new title="${t('New terminal')}" aria-label="${t('New terminal')}">${iconSvg('plus')}</button>
+      <button type="button" class="ghost-icon-btn hidden" data-tty-menu aria-haspopup="menu" title="${t('Run a script or open another shell')}" aria-label="${t('Run a script or open another shell')}">${iconSvg('play')}</button>
       <span class="flex-1"></span>
-      <button type="button" class="btn-secondary btn-xs tty-ask" data-tty-ask title="Put the last output in your message">${iconSvg('chat')}<span>Ask<span class="tty-wide"> about this output</span></span></button>
-      <button type="button" class="ghost-icon-btn" data-tty-search title="Find in this terminal (${/mac/i.test(navigator.platform) ? 'Cmd+F' : 'Ctrl+Shift+F'})" aria-label="Find in this terminal">${iconSvg('search')}</button>
-      <button type="button" class="ghost-icon-btn" data-tty-hide title="Hide. Terminals keep running." aria-label="Hide the terminals">${iconSvg('chevronDown')}</button>
+      <button type="button" class="btn-secondary btn-xs tty-ask" data-tty-ask title="${t('Put the last output in your message')}">${iconSvg('chat')}<span>${t('Ask<span class="tty-wide"> about this output</span>')}</span></button>
+      <button type="button" class="ghost-icon-btn" data-tty-search title="${t('Find in this terminal')} (${/mac/i.test(navigator.platform) ? 'Cmd+F' : 'Ctrl+Shift+F'})" aria-label="${t('Find in this terminal')}">${iconSvg('search')}</button>
+      <button type="button" class="ghost-icon-btn" data-tty-hide title="${t('Hide. Terminals keep running.')}" aria-label="${t('Hide the terminals')}">${iconSvg('chevronDown')}</button>
     </div>
     <form class="tty-find hidden" role="search">
-      <input type="text" class="field-input compact" aria-label="Find in this terminal" placeholder="Find" autocomplete="off" spellcheck="false" />
+      <input type="text" class="field-input compact" aria-label="${t('Find in this terminal')}" placeholder="${t('Find')}" autocomplete="off" spellcheck="false" />
       <span class="tty-find-count" role="status"></span>
-      <button type="button" class="ghost-icon-btn" data-tty-step="-1" title="Previous (Shift+Enter)" aria-label="Previous">${iconSvg('chevronUp')}</button>
-      <button type="button" class="ghost-icon-btn" data-tty-step="1" title="Next (Enter)" aria-label="Next">${iconSvg('chevronDown')}</button>
-      <button type="button" class="ghost-icon-btn" data-tty-find-close title="Close (Esc)" aria-label="Close search">${iconSvg('close')}</button>
+      <button type="button" class="ghost-icon-btn" data-tty-step="-1" title="${t('Previous')} (Shift+Enter)" aria-label="${t('Previous')}">${iconSvg('chevronUp')}</button>
+      <button type="button" class="ghost-icon-btn" data-tty-step="1" title="${t('Next')} (Enter)" aria-label="${t('Next')}">${iconSvg('chevronDown')}</button>
+      <button type="button" class="ghost-icon-btn" data-tty-find-close title="${t('Close (Esc)')}" aria-label="${t('Close search')}">${iconSvg('close')}</button>
     </form>
     <div class="tty-stage">
-      <div class="tty-view" role="tabpanel" aria-label="Terminal"></div>
+      <div class="tty-view" role="tabpanel" aria-label="${t('Terminal')}"></div>
       <span class="tty-ring" aria-hidden="true"></span>
-      <button type="button" class="ghost-icon-btn tty-newest hidden" data-tty-newest title="Newest output" aria-label="Newest output">${iconSvg('arrowDown')}</button>
+      <button type="button" class="ghost-icon-btn tty-newest hidden" data-tty-newest title="${t('Newest output')}" aria-label="${t('Newest output')}">${iconSvg('arrowDown')}</button>
       <div class="tty-over hidden" role="status"><span></span><button type="button" class="btn-secondary btn-xs" data-tty-restart></button></div>
-      <div class="tty-none hidden"><button type="button" class="btn-primary" data-tty-new>New terminal</button></div>
+      <div class="tty-none hidden"><button type="button" class="btn-primary" data-tty-new>${t('New terminal')}</button></div>
     </div>
-    <div class="tty-keys" role="toolbar" aria-label="Keys">${KEYS.map(([key, text, name = text]) =>
+    <div class="tty-keys" role="toolbar" aria-label="${t('Keys')}">${KEYS.map(([key, text, name = text]) =>
     `<button type="button" data-tty-key="${key}" aria-label="${name}"${key === 'ctrl' ? ' aria-pressed="false"' : ''}>${text}</button>`).join('')}
-      <button type="button" data-tty-clip>Paste</button></div>`;
+      <button type="button" data-tty-clip>${t('Paste')}</button></div>`;
   const $ = (selector) => root.querySelector(selector);
   const host = $('.tty-view');
   const field = $('.tty-find input');
@@ -116,7 +117,7 @@ export function createTerminalPanel(room) {
   const call = (path, method = 'GET', body = undefined) => room.api(`/api/terminals${path}`, { method, ...(body && { body: JSON.stringify(body) }) });
   const current = () => panel.terminals.find((term) => term.id === active);
   const shown = () => root.isConnected;
-  const failed = (err) => showToast(err.message || 'That did not work', 'error');
+  const failed = (err) => showToast(err.message || t('That did not work'), 'error');
   const say = (message) => {
     if (socket?.readyState === 1) socket.send(JSON.stringify(message));
   };
@@ -135,12 +136,12 @@ export function createTerminalPanel(room) {
     copy: (text) => copy(text),
     selection: () => {
       const some = Boolean(view.selection);
-      $('.tty-wide').textContent = some ? ' about the selection' : ' about this output';
+      $('[data-tty-ask] > span').innerHTML = some ? t('Ask<span class="tty-wide"> about the selection</span>') : t('Ask<span class="tty-wide"> about this output</span>');
       paintClip(some);
     },
     scrolled: (up) => $('.tty-newest').classList.toggle('hidden', !up || Boolean(view.view?.alt)),
     ctrl: (on) => $('[data-tty-key="ctrl"]').setAttribute('aria-pressed', String(on)),
-    confirmPaste: async (text, lines) => window.confirm(`Paste ${lines + 1} lines? Each one runs as soon as it is pasted.\n\n${text.split('\r').slice(0, 6).join('\n').slice(0, 400)}`),
+    confirmPaste: async (text, lines) => window.confirm(`${tn(lines + 1, 'Paste {n} line? It runs as soon as it is pasted.', 'Paste {n} lines? Each one runs as soon as it is pasted.')}\n\n${text.split('\r').slice(0, 6).join('\n').slice(0, 400)}`),
     restyled: () => sayColours(),
     shortcut: (event) => {
       const mac = detectMac();
@@ -155,7 +156,7 @@ export function createTerminalPanel(room) {
   });
 
   async function copy(text) {
-    if (navigator.clipboard) return copyToClipboard(text, 'Copied');
+    if (navigator.clipboard) return copyToClipboard(text, t('Copied'));
     // Without https there is only the old way, from a field that holds the text.
     const { input } = view;
     input.value = text;
@@ -163,13 +164,13 @@ export function createTerminalPanel(room) {
     input.select();
     const done = document.execCommand('copy');
     input.value = '';
-    showToast(done ? 'Copied' : 'This browser did not allow copying', done ? 'success' : 'error', 2200);
+    showToast(done ? t('Copied') : t('This browser did not allow copying'), done ? 'success' : 'error', 2200);
     return done;
   }
 
   const paintClip = (some) => {
     const button = $('[data-tty-clip]');
-    button.textContent = some ? 'Copy' : 'Paste';
+    button.textContent = some ? t('Copy') : t('Paste');
     button.classList.toggle('hidden', !some && !navigator.clipboard?.readText);
   };
 
@@ -333,7 +334,7 @@ export function createTerminalPanel(room) {
     if (!had) await create({ name, command });
     else {
       select(had.id, { focus: !touch.matches });
-      if (had.running && !window.confirm(`${name} is still running. Stop it and start again?`)) return;
+      if (had.running && !window.confirm(t('{name} is still running. Stop it and start again?', { name }))) return;
       await restart(true);
     }
     if (previewUrl && autoPreview) room.preview(previewUrl);
@@ -367,10 +368,10 @@ export function createTerminalPanel(room) {
     const bar = $('.tty-over');
     bar.classList.toggle('hidden', !over && !lost);
     bar.lastElementChild.classList.toggle('hidden', lost);
-    if (lost) bar.firstElementChild.textContent = 'Connecting again…';
+    if (lost) bar.firstElementChild.textContent = t('Connecting again…');
     if (!over || lost) return;
     bar.firstElementChild.textContent = endedText(term);
-    bar.lastElementChild.textContent = term.command ? 'Run again' : 'Start again';
+    bar.lastElementChild.textContent = term.command ? t('Run again') : t('Start again');
   }
 
   function openMenu(anchor) {
@@ -385,7 +386,7 @@ export function createTerminalPanel(room) {
       if (button?.dataset.ttyScript) run(scripts[button.dataset.ttyScript]);
       else if (button) create({ shell: button.dataset.ttyShell });
     };
-    menu.open(anchor, 'Run a script or open another shell');
+    menu.open(anchor, t('Run a script or open another shell'));
   }
 
   function rename(id) {
@@ -393,7 +394,7 @@ export function createTerminalPanel(room) {
     const term = panel.terminals.find((item) => item.id === id);
     if (!row || !term) return;
     const input = Object.assign(document.createElement('input'), { className: 'tty-tab-input', value: term.name, maxLength: 60 });
-    input.setAttribute('aria-label', 'Name of this terminal');
+    input.setAttribute('aria-label', t('Name of this terminal'));
     let over = false;
     const finish = async (save) => {
       if (over) return;
@@ -425,7 +426,7 @@ export function createTerminalPanel(room) {
     if (!term) return;
     try {
       const text = view.selection ? redactSecrets(view.selected) : (await call(`/${term.id}/output${view.view?.alt ? '?screen' : ''}`)).text;
-      if (!text.trim()) return showToast('This terminal has no output yet', 'info');
+      if (!text.trim()) return showToast(t('This terminal has no output yet'), 'info');
       ring();
       room.ask({ text, name: term.name, command: term.command, exitCode: term.running ? null : term.exit_code });
     } catch (err) {
@@ -484,7 +485,7 @@ export function createTerminalPanel(room) {
   }
   const paintCount = () => {
     const { places, place } = view;
-    $('.tty-find-count').textContent = !field.value ? '' : places.length ? `${place + 1} of ${places.length}` : 'Not found';
+    $('.tty-find-count').textContent = !field.value ? '' : places.length ? t('{n} of {total}', { n: place + 1, total: places.length }) : t('Not found');
   };
   function step(by) {
     const { places, place } = view;
@@ -513,7 +514,7 @@ export function createTerminalPanel(room) {
     } else if ((el = hit('step'))) step(Number(el.dataset.ttyStep));
     else if (hit('clip')) {
       if (view.selection) copy(view.selected).then(() => view.select(null));
-      else navigator.clipboard.readText().then((text) => view.paste(text), () => showToast('This browser did not allow pasting', 'error'));
+      else navigator.clipboard.readText().then((text) => view.paste(text), () => showToast(t('This browser did not allow pasting'), 'error'));
     } else if ((el = hit('key'))) {
       if (el.dataset.ttyKey === 'ctrl') view.setCtrl(!view.ctrl);
       else view.press(el.dataset.ttyKey);

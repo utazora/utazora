@@ -53,6 +53,7 @@ test('Every dictionary fits the app: nothing broken, and no value or tag lost', 
   assert.ok(texts.length > 300);
   for (const [code] of LANGUAGES.slice(1)) assert.deepEqual(checkWords(code, readWords(code), texts).broken, [], code);
   assert.deepEqual(checkWords('de', { 'Read {n}': 'Lies' }, ['Read {n}']).broken, ['Read {n}']);
+  assert.deepEqual(checkWords('de', { Save: 'Als "neu" sichern', '"{n}" saved': '"{n}" gesichert' }, ['Save', '"{n}" saved']).broken, ['Save'], 'a quote would end a tooltip');
   assert.match(checkWords('ru', { 'a|b': { one: 'x', other: 'y' } }, ['a|b']).broken[0], /few/);
 });
 

@@ -1,6 +1,7 @@
 // Integrated Worktree Terminal Drawer: strict-CSP ANSI-to-CSS renderer & command history.
 import { iconSvg } from './icons.js';
 import { escHtml } from './markdown.js';
+import { t } from './i18n.js';
 
 const TERM_HISTORY_KEY = 'ahub_term_history_v1';
 const MAX_HISTORY = 50;
@@ -37,7 +38,7 @@ const sanitizeAnsiClass = (raw) => String(raw || '').split(/\s+/).filter((c) => 
 
 export function renderAnsiChunks(chunks = []) {
   if (!Array.isArray(chunks) || !chunks.length) {
-    return '<span class="mono-meta term-drawer-empty">Nothing has run yet. Pick a command above or type one below.</span>';
+    return `<span class="mono-meta term-drawer-empty">${t('Nothing has run yet. Pick a command above or type one below.')}</span>`;
   }
   return chunks.slice(-300).map((chunk) => {
     const segs = Array.isArray(chunk.segments) && chunk.segments.length ? chunk.segments : parseAnsiLocal(chunk.text || '');
@@ -85,34 +86,34 @@ export function renderTerminalDrawer({ cwd = '', branch = '', presets = [], runs
   const isRunning = activeRun?.status === 'running';
   const chunks = chunksForRun(activeRun);
   const stopped = activeRun?.status === 'killed' || activeRun?.status === 'stopped';
-  const exitLabel = stopped ? 'stopped' : activeRun?.status === 'timed_out' ? 'timed out' : `exit ${activeRun?.exitCode ?? 0}`;
-  const exitBadge = isRunning ? '<span class="tag-pill st-working">running</span>' : activeRun
+  const exitLabel = stopped ? t('stopped') : activeRun?.status === 'timed_out' ? t('timed out') : t('exit {code}', { code: activeRun?.exitCode ?? 0 });
+  const exitBadge = isRunning ? `<span class="tag-pill st-working">${t('running')}</span>` : activeRun
     ? `<span class="tag-pill ${Number(activeRun.exitCode) === 0 && !stopped && activeRun.status !== 'timed_out' ? 'st-active' : 'sev-high'}">${exitLabel}</span>` : '';
   const presetsHtml = (presets || []).slice(0, 6).map((p) => {
     const label = escHtml(p.label || p.id);
     return `<button type="button" class="term-preset-chip" data-term-preset="${escHtml(p.command)}" data-term-label="${label}" title="${escHtml(p.command)}">${label}</button>`;
   }).join('');
   const runsSelectHtml = runs?.length > 1
-    ? `<select class="field-select compact term-run-select" data-term-select-run="1" aria-label="Recent terminal runs">${runs.slice(0, 15).map((r) =>
-      `<option value="${escHtml(r.id)}"${r.id === activeRun?.id ? ' selected' : ''}>${escHtml(`${r.label || r.command || r.id} (${r.status === 'running' ? 'running' : `exit ${r.exitCode ?? 0}`})`)}</option>`).join('')}</select>` : '';
+    ? `<select class="field-select compact term-run-select" data-term-select-run="1" aria-label="${t('Recent terminal runs')}">${runs.slice(0, 15).map((r) =>
+      `<option value="${escHtml(r.id)}"${r.id === activeRun?.id ? ' selected' : ''}>${escHtml(`${r.label || r.command || r.id} (${r.status === 'running' ? t('running') : t('exit {code}', { code: r.exitCode ?? 0 })})`)}</option>`).join('')}</select>` : '';
 
   return `<div class="term-drawer-inner">
     <div class="term-drawer-head">
-      <div class="term-drawer-title">${iconSvg('terminal')}<strong>Terminal</strong>${branch ? `<span class="tag-pill mono-meta">${escHtml(branch)}</span>` : ''}${cwd ? `<span class="mono-meta term-cwd" title="${escHtml(cwd)}">${escHtml(cwd)}</span>` : ''}${exitBadge}</div>
+      <div class="term-drawer-title">${iconSvg('terminal')}<strong>${t('Terminal')}</strong>${branch ? `<span class="tag-pill mono-meta">${escHtml(branch)}</span>` : ''}${cwd ? `<span class="mono-meta term-cwd" title="${escHtml(cwd)}">${escHtml(cwd)}</span>` : ''}${exitBadge}</div>
       <div class="term-drawer-actions">
         ${runsSelectHtml}
-        ${activeRun ? `<button type="button" class="btn-secondary btn-xs" data-term-send-agent="1" title="Insert recent terminal output into composer">${iconSvg('send')}<span>${escHtml(activeAgent ? `Send to @${activeAgent}` : 'Send to chat')}</span></button>` : ''}
-        ${isRunning ? `<button type="button" class="btn-danger btn-xs" data-term-stop="${escHtml(activeRun.id)}">${iconSvg('stop')}<span>Stop</span></button>` : ''}
-        ${activeRun ? '<button type="button" class="btn-secondary btn-xs" data-term-clear="1">Clear</button>' : ''}
-        <button type="button" class="ghost-icon-btn" data-term-close="1" title="Close terminal (Ctrl+J)" aria-label="Close terminal drawer">${iconSvg('close')}</button>
+        ${activeRun ? `<button type="button" class="btn-secondary btn-xs" data-term-send-agent="1" title="${t('Insert recent terminal output into composer')}">${iconSvg('send')}<span>${activeAgent ? t('Send to @{agent}', { agent: escHtml(activeAgent) }) : t('Send to chat')}</span></button>` : ''}
+        ${isRunning ? `<button type="button" class="btn-danger btn-xs" data-term-stop="${escHtml(activeRun.id)}">${iconSvg('stop')}<span>${t('Stop')}</span></button>` : ''}
+        ${activeRun ? `<button type="button" class="btn-secondary btn-xs" data-term-clear="1">${t('Clear')}</button>` : ''}
+        <button type="button" class="ghost-icon-btn" data-term-close="1" title="${t('Close terminal (Ctrl+J)')}" aria-label="${t('Close terminal drawer')}">${iconSvg('close')}</button>
       </div>
     </div>
-    ${presetsHtml ? `<div class="term-preset-row" role="group" aria-label="Common commands">${presetsHtml}</div>` : ''}
-    <pre class="term-drawer-output" id="termDrawerOutput" data-term-output="1" role="log" aria-live="polite">${activeRun && !chunks.length ? `<span class="mono-meta term-drawer-empty">${activeRun.cleared ? 'Cleared.' : isRunning ? 'No output yet.' : 'No output.'}</span>` : renderAnsiChunks(chunks)}</pre>
+    ${presetsHtml ? `<div class="term-preset-row" role="group" aria-label="${t('Common commands')}">${presetsHtml}</div>` : ''}
+    <pre class="term-drawer-output" id="termDrawerOutput" data-term-output="1" role="log" aria-live="polite">${activeRun && !chunks.length ? `<span class="mono-meta term-drawer-empty">${activeRun.cleared ? t('Cleared.') : isRunning ? t('No output yet.') : t('No output.')}</span>` : renderAnsiChunks(chunks)}</pre>
     <form class="term-drawer-form" data-term-form="1" autocomplete="off">
       <span class="term-prompt-sigil mono-meta" aria-hidden="true">$</span>
-      <input id="termCmdInput" type="text" class="field-input compact mono-input flex-1" name="command" placeholder="Type a command (↑/↓ for earlier ones)" aria-label="Terminal command" />
-      <button type="submit" class="btn-primary btn-xs">Run</button>
+      <input id="termCmdInput" type="text" class="field-input compact mono-input flex-1" name="command" placeholder="${t('Type a command (↑/↓ for earlier ones)')}" aria-label="${t('Terminal command')}" />
+      <button type="submit" class="btn-primary btn-xs">${t('Run')}</button>
     </form>
   </div>`;
 }

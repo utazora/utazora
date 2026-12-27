@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanPaste, controlCharacter, encodeKey, encodeMouse, linesRun, typedBetween, wrapPaste } from '../src/public/assets/term-input.js';
 import { extractMentions } from '../src/config.mjs';
+import { useWords } from '../src/public/assets/i18n.js';
 import { askAbout, missingTerminal, renderTabs } from '../src/public/assets/terminal-panel.js';
 
 const press = (key, held = '', options = {}) => encodeKey({
@@ -103,4 +104,16 @@ test('without a real terminal the page says what is missing', () => {
   assert.match(missingTerminal('node'), /22\.21/);
   assert.match(missingTerminal('remote'), /Settings/);
   assert.equal(missingTerminal(''), '');
+});
+
+test('in another language the tabs follow it, and what goes to an agent does not', (t) => {
+  t.after(() => useWords('en', {}));
+  const ended = { id: 'aaaaaaaaaaaa', name: 'Build <b>', channel: 'general', running: false, exit_code: 2 };
+  const asked = { text: 'boom', name: 'Build', command: 'npm test', exitCode: 2 };
+  const english = askAbout(asked);
+  useWords('de', { 'code {code}': 'Code {code}', 'Close {name}': '{name} schließen' });
+  const html = renderTabs([ended], ended.id, { channel: 'general' });
+  assert.match(html, />Code 2</);
+  assert.match(html, /aria-label="Build &lt;b&gt; schließen"/);
+  assert.deepEqual(askAbout(asked), english);
 });
