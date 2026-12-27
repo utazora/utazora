@@ -1,4 +1,5 @@
 // The parts of the file viewer that only turn text into other text: names with lines, tables, differences, what goes into a message.
+import { language, t, tn } from './i18n.js';
 
 /** "src/app.js:12", "app.js:L12-L20", "app.js#L12" or "app.js:12:5" as { path, from, to }. Without a line, both are 0. */
 export function parseFileSpec(spec) {
@@ -11,11 +12,13 @@ export function parseFileSpec(spec) {
 /** The other way round, as the AIs and the chat write it. */
 export const fileRef = ({ file, line = 0, endLine = 0 }) => `${file}${line ? `:L${line}${endLine > line ? `-L${endLine}` : ''}` : ''}`;
 
-export const linesLabel = (from, to) => (to > from ? `Lines ${from.toLocaleString('en')}–${to.toLocaleString('en')}` : `Line ${from.toLocaleString('en')}`);
+export const linesLabel = (from, to) => (to > from
+  ? t('Lines {from}–{to}', { from: from.toLocaleString(language), to: to.toLocaleString(language) })
+  : t('Line {n}', { n: from.toLocaleString(language) }));
 
 export function fileSize(bytes) {
   const n = Number(bytes) || 0;
-  if (n < 1024) return `${n} ${n === 1 ? 'byte' : 'bytes'}`;
+  if (n < 1024) return tn(n, '{n} byte', '{n} bytes');
   const [value, unit] = n < 1024 ** 2 ? [n / 1024, 'KB'] : n < 1024 ** 3 ? [n / 1024 ** 2, 'MB'] : [n / 1024 ** 3, 'GB'];
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${unit}`;
 }

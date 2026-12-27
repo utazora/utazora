@@ -1,11 +1,12 @@
 // Appearance: which theme the room wears, how its text is set, and themes of your own. Kept per device.
 import { escHtml } from './escape.js';
 import { iconSvg } from './icons.js';
+import { t, tn } from './i18n.js';
 import { AI_COLORS, THEMES, THEME_COLORS, completeTheme, fixTheme, readTheme, schemeOf, themeFromVars, themeProblems, themeText, themeVars } from './themes.js';
 
 const STORE = 'ahub_looks_v1', PAINT = 'ahub_paint_v1', MAX_OWN = 12;
-export const TEXT_SIZES = [['small', 'Small', 0.92], ['normal', 'Normal', 1], ['large', 'Large', 1.12], ['larger', 'Larger', 1.25]];
-const SPACES = [['roomy', 'Roomy'], ['compact', 'Compact']];
+export const TEXT_SIZES = [['small', t('Small'), 0.92], ['normal', t('Normal'), 1], ['large', t('Large'), 1.12], ['larger', t('Larger'), 1.25]];
+const SPACES = [['roomy', t('Roomy')], ['compact', t('Compact')]];
 const CODE_FONTS = [
   'JetBrains Mono', 'Cascadia Code', 'Cascadia Mono', 'Fira Code', 'Fira Mono', 'Consolas', 'SF Mono', 'Menlo', 'Monaco', 'Geist Mono', 'Berkeley Mono', 'Commit Mono',
   'IBM Plex Mono', 'Source Code Pro', 'Hack', 'Iosevka', 'Iosevka Term', 'Maple Mono', 'Monaspace Neon', 'Monaspace Argon', 'MonoLisa', 'Operator Mono', 'Dank Mono',
@@ -47,7 +48,7 @@ function isInstalled(font) {
 }
 
 const setVars = (node, vars) => { for (const [name, value] of Object.entries(vars)) node.style.setProperty(name, value); };
-const segments = (kind, options, now) => `<div class="segmented-toggle" role="group" aria-label="${kind === 'size' ? 'Text size' : 'Spacing'}">${options.map(([id, label]) => `<button type="button" class="segmented-btn${id === now ? ' active' : ''}" data-look-set="${kind}" data-value="${id}" aria-pressed="${id === now}">${label}</button>`).join('')}</div>`;
+const segments = (kind, options, now) => `<div class="segmented-toggle" role="group" aria-label="${kind === 'size' ? t('Text size') : t('Spacing')}">${options.map(([id, label]) => `<button type="button" class="segmented-btn${id === now ? ' active' : ''}" data-look-set="${kind}" data-value="${id}" aria-pressed="${id === now}">${label}</button>`).join('')}</div>`;
 
 /** A small room, drawn with the same variables as the big one. */
 const miniRoom = (rooms) => `<span class="mini-room">
@@ -55,12 +56,12 @@ const miniRoom = (rooms) => `<span class="mini-room">
   <span class="mini-main">
     <span class="mini-top">#${escHtml(rooms[0])}</span>
     <span class="mini-feed">
-      <span class="mini-msg hue-system"><span class="mini-badge">${iconSvg('person')}</span><span><b>You</b><span>Who can fix the button?</span></span></span>
-      <span class="mini-msg hue-0"><span class="mini-badge">${iconSvg('ai-claude')}</span><span><b>Claude <em>@claude</em></b><span>I can. It was one line:</span>
+      <span class="mini-msg hue-system"><span class="mini-badge">${iconSvg('person')}</span><span><b>${t('You')}</b><span>${t('Who can fix the button?')}</span></span></span>
+      <span class="mini-msg hue-0"><span class="mini-badge">${iconSvg('ai-claude')}</span><span><b>Claude <em>@claude</em></b><span>${t('I can. It was one line:')}</span>
         <span class="mini-code"><i class="hl-k">const</i> wait = <i class="hl-n">0</i>; <i class="hl-c">// was 4000</i></span></span></span>
-      <span class="mini-msg hue-2"><span class="mini-badge">${iconSvg('ai-codex')}</span><span><b>Codex <em>@codex</em></b><span>Tested. <i class="mini-good">12 passed</i></span></span></span>
+      <span class="mini-msg hue-2"><span class="mini-badge">${iconSvg('ai-codex')}</span><span><b>Codex <em>@codex</em></b><span>${t('Tested. {result}', { result: `<i class="mini-good">${t('{n} passed', { n: 12 })}</i>` })}</span></span></span>
     </span>
-    <span class="mini-write"><span class="mini-field">Message or @mention</span><span class="mini-send">Send</span></span>
+    <span class="mini-write"><span class="mini-field">${t('Message or @mention')}</span><span class="mini-send">${t('Send')}</span></span>
   </span>
 </span>`;
 
@@ -86,7 +87,7 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
       storage.setItem(STORE, JSON.stringify(kept));
       storage.setItem(PAINT, JSON.stringify(paintRecord(prefs)));
       storage.setItem('ahub_theme', current().scheme); // for an older version of the app
-    } catch { toast('This browser does not keep settings, so the theme is back to normal next time.', 'info'); }
+    } catch { toast(t('This browser does not keep settings, so the theme is back to normal next time.'), 'info'); }
     paint();
   }
   /** Shows a theme without keeping it; nothing puts the kept one back. */
@@ -104,16 +105,16 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
 
   function tilesHtml() {
     const names = roomNames();
-    return `${all().map((t) => `<button type="button" class="look-tile" data-look-id="${t.id}" aria-pressed="${isOn(t)}" tabindex="${current().id === t.id ? 0 : -1}">
-        <span class="mini" data-theme="${t.scheme}" data-look="${t.colors ? 'own' : t.id}" aria-hidden="true">${miniRoom(names)}</span>
-        <span class="look-name"><span class="look-sun" aria-hidden="true"></span>${escHtml(t.name)}${prefs.follow && isOn(t) ? `<small>${t.scheme === 'light' ? 'By day' : 'By night'}</small>` : ''}</span>
+    return `${all().map((look) => `<button type="button" class="look-tile" data-look-id="${look.id}" aria-pressed="${isOn(look)}" tabindex="${current().id === look.id ? 0 : -1}">
+        <span class="mini" data-theme="${look.scheme}" data-look="${look.colors ? 'own' : look.id}" aria-hidden="true">${miniRoom(names)}</span>
+        <span class="look-name"><span class="look-sun" aria-hidden="true"></span>${escHtml(look.name)}${prefs.follow && isOn(look) ? `<small>${look.scheme === 'light' ? t('By day') : t('By night')}</small>` : ''}</span>
       </button>`).join('')}
-      <button type="button" class="look-tile look-new" data-look-new="1"${prefs.own.length >= MAX_OWN ? ' disabled' : ''}><span class="look-new-box">${iconSvg('plus')}</span><span class="look-name">Make your own</span></button>`;
+      <button type="button" class="look-tile look-new" data-look-new="1"${prefs.own.length >= MAX_OWN ? ' disabled' : ''}><span class="look-new-box">${iconSvg('plus')}</span><span class="look-name">${t('Make your own')}</span></button>`;
   }
   function footHtml() {
-    const t = current();
-    return `<strong>${escHtml(t.name)}</strong><button type="button" class="btn-secondary btn-xs" data-look-copy="1">Copy as Text</button>${t.colors
-      ? '<button type="button" class="btn-secondary btn-xs" data-look-edit="1">Edit</button><button type="button" class="btn-ghost-danger btn-xs" data-look-delete="1">Delete</button>' : ''}`;
+    const { name, colors } = current();
+    return `<strong>${escHtml(name)}</strong><button type="button" class="btn-secondary btn-xs" data-look-copy="1">${t('Copy as Text')}</button>${colors
+      ? `<button type="button" class="btn-secondary btn-xs" data-look-edit="1">${t('Edit')}</button><button type="button" class="btn-ghost-danger btn-xs" data-look-delete="1">${t('Delete')}</button>` : ''}`;
   }
   function drawTiles() {
     if (!pane || draft) return;
@@ -126,13 +127,13 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
   }
   function drawReading() {
     const asked = Boolean(media('(prefers-reduced-motion: reduce)')?.matches), fonts = CODE_FONTS.filter(isInstalled);
-    pane.querySelector('.look-reading').innerHTML = `<h3>Reading</h3>
-      <div class="settings-row-item"><strong>Text size</strong>${segments('size', TEXT_SIZES, prefs.size)}</div>
-      <div class="settings-row-item"><div class="look-font"><strong>Code font</strong><code class="look-sample">if (a !== b) { return 0O1lI; }</code></div>
-        <select class="field-select compact" data-look-font aria-label="Code font"><option value="">Standard</option>${fonts.map((f) => `<option${f === prefs.mono ? ' selected' : ''}>${escHtml(f)}</option>`).join('')}</select></div>
-      <div class="settings-row-item"><strong>Spacing</strong>${segments('space', SPACES, prefs.space)}</div>
-      <div class="settings-row-item"><div><strong>Less movement</strong>${asked ? '<p class="mono-meta">On, because your system asks for it.</p>' : ''}</div>
-        <label class="settings-switch"><input type="checkbox" data-look-calm${prefs.calm || asked ? ' checked' : ''}${asked ? ' disabled' : ''} aria-label="Less movement" /><span>${prefs.calm || asked ? 'On' : 'Off'}</span></label></div>`;
+    pane.querySelector('.look-reading').innerHTML = `<h3>${t('Reading')}</h3>
+      <div class="settings-row-item"><strong>${t('Text size')}</strong>${segments('size', TEXT_SIZES, prefs.size)}</div>
+      <div class="settings-row-item"><div class="look-font"><strong>${t('Code font')}</strong><code class="look-sample">if (a !== b) { return 0O1lI; }</code></div>
+        <select class="field-select compact" data-look-font aria-label="${t('Code font')}"><option value="">${t('Standard')}</option>${fonts.map((f) => `<option${f === prefs.mono ? ' selected' : ''}>${escHtml(f)}</option>`).join('')}</select></div>
+      <div class="settings-row-item"><strong>${t('Spacing')}</strong>${segments('space', SPACES, prefs.space)}</div>
+      <div class="settings-row-item"><div><strong>${t('Less movement')}</strong>${asked ? `<p class="mono-meta">${t('On, because your system asks for it.')}</p>` : ''}</div>
+        <label class="settings-switch"><input type="checkbox" data-look-calm${prefs.calm || asked ? ' checked' : ''}${asked ? ' disabled' : ''} aria-label="${t('Less movement')}" /><span>${prefs.calm || asked ? t('On') : t('Off')}</span></label></div>`;
   }
 
   // ---------------- Your own theme ----------------
@@ -140,12 +141,12 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
   const editorHtml = () => `<form class="look-editor" autocomplete="off">
       <div class="look-try"><span class="mini" aria-hidden="true">${miniRoom(roomNames())}</span><div class="look-verdict" role="status"></div></div>
       <div class="look-colors">
-        <label class="field-label"><span>Name</span><input class="field-input" name="name" type="text" maxlength="40" /></label>
+        <label class="field-label"><span>${t('Name')}</span><input class="field-input" name="name" type="text" maxlength="40" /></label>
         <div class="look-swatches">${THEME_COLORS.map(([key, label]) => `<label><input type="color" data-look-color="${key}" /><span>${label}</span></label>`).join('')}</div>
-        <div class="look-ais" role="group" aria-label="Colours of the AIs">${AI_COLORS.map((name, i) => `<label title="${name}"><input type="color" data-look-color="ai${i}" aria-label="${name}" /></label>`).join('')}<span>AIs</span></div>
+        <div class="look-ais" role="group" aria-label="${t('Colours of the AIs')}">${AI_COLORS.map((name, i) => `<label title="${name}"><input type="color" data-look-color="ai${i}" aria-label="${name}" /></label>`).join('')}<span>${t('AIs')}</span></div>
       </div>
-      <label class="field-label look-text"><span>As text. Paste a theme here, or a theme file from VS Code.</span><textarea class="field-textarea" name="text" rows="6" spellcheck="false" autocapitalize="off"></textarea></label>
-      <div class="look-editor-foot"><button type="button" class="btn-secondary btn-sm" data-look-cancel="1">Cancel</button><button type="submit" class="btn-primary btn-sm">Save Theme</button></div>
+      <label class="field-label look-text"><span>${t('As text. Paste a theme here, or a theme file from VS Code.')}</span><textarea class="field-textarea" name="text" rows="6" spellcheck="false" autocapitalize="off"></textarea></label>
+      <div class="look-editor-foot"><button type="button" class="btn-secondary btn-sm" data-look-cancel="1">${t('Cancel')}</button><button type="submit" class="btn-primary btn-sm">${t('Save Theme')}</button></div>
     </form>`;
 
   /** Shows the draft everywhere. The field you are typing in is left alone. */
@@ -169,8 +170,8 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
     for (const label of pane.querySelectorAll('.look-colors label:has([data-look-color])')) label.classList.toggle('is-hard', problems.some((p) => p.key === label.firstElementChild.dataset.lookColor));
     box.classList.toggle('is-bad', Boolean(draft.error || problems.length));
     box.innerHTML = draft.error ? `<p>${escHtml(draft.error)}</p>`
-      : problems.length ? `<div><p>${lost ? 'This cannot be read, so it cannot be saved yet.' : problems.length === 1 ? 'One colour is hard to read.' : `${problems.length} colours are hard to read.`}</p><ul>${problems.slice(0, 4).map((p) => `<li>${p.label} on ${p.on}: ${(Math.floor(p.ratio * 10) / 10).toFixed(1)}, needs ${p.least}</li>`).join('')}${problems.length > 4 ? `<li>and ${problems.length - 4} more</li>` : ''}</ul></div><button type="button" class="btn-secondary btn-sm" data-look-fix="1">Fix Contrast</button>`
-        : '<p>Everything can be read.</p>';
+      : problems.length ? `<div><p>${lost ? t('This cannot be read, so it cannot be saved yet.') : tn(problems.length, 'One colour is hard to read.', '{n} colours are hard to read.')}</p><ul>${problems.slice(0, 4).map((p) => `<li>${t('{color} on {ground}: {ratio}, needs {least}', { color: p.label, ground: p.on, ratio: (Math.floor(p.ratio * 10) / 10).toFixed(1), least: p.least })}</li>`).join('')}${problems.length > 4 ? `<li>${t('and {n} more', { n: problems.length - 4 })}</li>` : ''}</ul></div><button type="button" class="btn-secondary btn-sm" data-look-fix="1">${t('Fix Contrast')}</button>`
+        : `<p>${t('Everything can be read.')}</p>`;
     return !draft.blocked;
   }
   function startDraft(theme, id = null) {
@@ -197,7 +198,7 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
     const other = scheme === 'light' ? { dark: prefs.dark === id ? 'night' : prefs.dark } : { light: prefs.light === id ? 'day' : prefs.light };
     save({ own, ...other, [scheme]: id, ...(prefs.follow ? {} : { now: scheme }) });
     endDraft();
-    toast(`${theme.name} is saved on this device`, 'success');
+    toast(t('{name} is saved on this device', { name: theme.name }), 'success');
   }
   /** Any theme as one of your own. A built-in one is read from a small room that wears it. */
   function asTheme(t) {
@@ -239,9 +240,9 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
         for (const b of set.parentElement.children) { b.classList.toggle('active', b === set); b.setAttribute('aria-pressed', String(b === set)); }
       } else if (hit('[data-look-new]')) {
         const from = asTheme(current());
-        startDraft({ ...from, name: `My ${from.name}`.slice(0, 40) });
+        startDraft({ ...from, name: t('My {name}', { name: from.name }).slice(0, 40) });
       } else if (hit('[data-look-edit]')) startDraft(asTheme(current()), current().id);
-      else if (hit('[data-look-copy]')) copy(themeText(asTheme(current())), `${current().name} copied as text`);
+      else if (hit('[data-look-copy]')) copy(themeText(asTheme(current())), t('{name} copied as text', { name: current().name }));
       else if (hit('[data-look-delete]')) {
         if (!confirmFirst(hit('[data-look-delete]'))) return;
         const { id, scheme } = current();
@@ -269,7 +270,7 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
       const { target } = e;
       if (target.matches('[data-look-follow]')) { save({ follow: target.checked, now: side() }); drawTiles(); }
       else if (target.matches('[data-look-font]')) save({ mono: target.value });
-      else if (target.matches('[data-look-calm]')) { save({ calm: target.checked }); target.nextElementSibling.textContent = target.checked ? 'On' : 'Off'; }
+      else if (target.matches('[data-look-calm]')) { save({ calm: target.checked }); target.nextElementSibling.textContent = target.checked ? t('On') : t('Off'); }
       // What was pasted from VS Code or by hand is shown in our own words once you leave the field.
       else if (target.name === 'text' && draft && !draft.error) target.value = themeText(draft.theme);
     });
@@ -286,8 +287,8 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
       if (!pane) {
         pane = node;
         pane.innerHTML = `<section class="settings-card look-themes">
-            <div class="look-head"><h3>Theme</h3><label class="look-follow"><input type="checkbox" data-look-follow /><span>Follow the system</span></label></div>
-            <div class="look-grid" role="group" aria-label="Theme"></div><div class="look-foot"></div></section>
+            <div class="look-head"><h3>${t('Theme')}</h3><label class="look-follow"><input type="checkbox" data-look-follow /><span>${t('Follow the system')}</span></label></div>
+            <div class="look-grid" role="group" aria-label="${t('Theme')}"></div><div class="look-foot"></div></section>
           <section class="settings-card look-edit"></section>
           <section class="settings-card look-reading"></section>`;
         bind();
@@ -299,9 +300,10 @@ export function createLooks({ storage = globalThis.localStorage, rooms = () => [
     closePane() { if (!pane) return; if (draft) endDraft(); delete pane.dataset.shown; tryOn(null); },
     /** Dark and light keep the theme you last picked for each. */
     flip: () => save({ follow: false, now: side() === 'light' ? 'dark' : 'light' }),
+    // app.js sorts by the name of the group, so that one stays as it is.
     paletteItems: () => [
-      { group: 'Settings', icon: 'sliders', label: 'Appearance', keywords: 'theme colors colours font text size spacing motion dark light', run: openSettings },
-      ...all().map((t) => ({ group: 'Settings', icon: t.scheme === 'light' ? 'sun' : 'moon', label: `Theme: ${t.name}`, meta: current().id === t.id ? 'In use' : '', keywords: `appearance colour color look ${t.scheme}`, searchOnly: true, preview: t, run: () => choose(t.id) })),
+      { group: 'Settings', icon: 'sliders', label: t('Appearance'), keywords: 'theme colors colours font text size spacing motion dark light', run: openSettings },
+      ...all().map((look) => ({ group: 'Settings', icon: look.scheme === 'light' ? 'sun' : 'moon', label: t('Theme: {name}', { name: look.name }), meta: current().id === look.id ? t('In use') : '', keywords: `appearance colour color look ${look.scheme}`, searchOnly: true, preview: look, run: () => choose(look.id) })),
     ],
     start() {
       paint();

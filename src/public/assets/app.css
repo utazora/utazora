@@ -8867,3 +8867,10 @@ a.outside-from:hover { color: var(--text-primary); }
 
 /* Settings > General > Language */
 #languageSelect { width: auto; max-width: 190px; }
+
+/* === Longer words in other languages === */
+/* The line in an empty room is drawn in English letters, so another language gets it as text. */
+html:not([lang="en"]) .mission-title { width: auto; max-width: 92%; height: auto; overflow: visible; color: var(--text-primary); font-size: 25px; font-weight: 700; line-height: 1.25; text-align: center; text-indent: 0; white-space: normal; background: none; -webkit-mask: none; mask: none; }
+.mini-field { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-send, .modal-head .btn-xs { flex-shrink: 0; white-space: nowrap; }
+.diff-commit-row > input { flex-basis: 100px; }

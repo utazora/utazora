@@ -1,12 +1,13 @@
 // Themes as data: the ones that come with the app, the text form of your own, and the contrast every one of them has to keep.
 // The colours of the built-in themes are in app.css. Nothing here touches the page.
+import { t } from './i18n.js';
 
 export const THEMES = Object.freeze([
-  { id: 'night', name: 'Ink Night', scheme: 'dark', bar: '#0d0c10' },
-  { id: 'day', name: 'Paper Day', scheme: 'light', bar: '#fbf8f0' },
-  { id: 'neon', name: 'Neon Rain', scheme: 'dark', bar: '#05090d' },
-  { id: 'indigo', name: 'Indigo Sea', scheme: 'dark', bar: '#14264b' },
-  { id: 'manga', name: 'Manga Page', scheme: 'light', bar: '#ffffff' },
+  { id: 'night', name: t('Ink Night'), scheme: 'dark', bar: '#0d0c10' },
+  { id: 'day', name: t('Paper Day'), scheme: 'light', bar: '#fbf8f0' },
+  { id: 'neon', name: t('Neon Rain'), scheme: 'dark', bar: '#05090d' },
+  { id: 'indigo', name: t('Indigo Sea'), scheme: 'dark', bar: '#14264b' },
+  { id: 'manga', name: t('Manga Page'), scheme: 'light', bar: '#ffffff' },
 ].map(Object.freeze));
 
 // ---------------- Colour ----------------
@@ -22,8 +23,8 @@ export function readColor(text) {
 }
 /** What you see when `top` lies on `under`. */
 export function over(top, under) {
-  const [t, u] = [readColor(top), readColor(under)];
-  return toHex([0, 1, 2].map((i) => t[i] * t[3] + u[i] * (1 - t[3])));
+  const [a, b] = [readColor(top), readColor(under)];
+  return toHex([0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])));
 }
 const mix = (a, b, part) => { const [x, y] = [readColor(a), readColor(b)]; return toHex([0, 1, 2].map((i) => x[i] + (y[i] - x[i]) * part)); };
 const clear = (color, alpha) => `rgba(${readColor(color).slice(0, 3).map(Math.round).join(', ')}, ${alpha})`;
@@ -92,12 +93,12 @@ function readable(color, grounds, least) {
 
 /** What a theme can hold: a word for the text form, a name for people, and what follows from the rest when it is left out. */
 export const THEME_COLORS = Object.freeze([
-  ['background', 'Background'], ['sidebar', 'Sidebar'], ['card', 'Cards'],
-  ['text', 'Text'], ['quiet', 'Quiet text'], ['line', 'Lines'], ['sun', 'Sun'],
-  ['good', 'Good'], ['warn', 'Waiting'], ['bad', 'Problem'], ['info', 'Info'], ['note', 'Notes'],
+  ['background', t('Background')], ['sidebar', t('Sidebar')], ['card', t('Cards')],
+  ['text', t('Text')], ['quiet', t('Quiet text')], ['line', t('Lines')], ['sun', t('Sun')],
+  ['good', t('Good')], ['warn', t('Waiting')], ['bad', t('Problem')], ['info', t('Info')], ['note', t('Notes')],
 ]);
 const KEYS = THEME_COLORS.map(([key]) => key);
-const AI_NAMES = ['Claude', 'Gemini', 'Codex', 'Amber', 'Grok', 'Pink', 'Cursor', 'Lime'];
+const AI_NAMES = ['Claude', 'Gemini', 'Codex', t('Amber'), 'Grok', t('Pink'), 'Cursor', t('Lime')];
 export const AI_COLORS = Object.freeze(AI_NAMES);
 const BASE = {
   dark: { sun: '#ff3b2f', good: '#38c793', warn: '#eab448', bad: '#ff8e89', info: '#5cb0ff', note: '#b8a0ff', ai: ['#f08a5a', '#7fb2ff', '#46c996', '#eab448', '#b8a0ff', '#e879a8', '#48bece', '#98c45a'] },
@@ -115,7 +116,7 @@ export function completeTheme({ name, colors = {}, ai = [] }) {
     quiet: mix(text, background, 0.28), line: mix(background, text, dark ? 0.22 : 0.26),
     ...Object.fromEntries(['sun', 'good', 'warn', 'bad', 'info', 'note'].map((key) => [key, base[key]])),
   };
-  return { name: cleanName(name) || 'My theme', colors: Object.fromEntries(KEYS.map((key) => [key, sixDigits(colors[key] || made[key])])), ai: base.ai.map((c, i) => sixDigits(ai[i] || c)) };
+  return { name: cleanName(name) || t('My theme'), colors: Object.fromEntries(KEYS.map((key) => [key, sixDigits(colors[key] || made[key])])), ai: base.ai.map((c, i) => sixDigits(ai[i] || c)) };
 }
 
 /** The variables of app.css for one of your own themes. */
@@ -153,7 +154,7 @@ export function themeVars(theme) {
 
 const OWN_PAIRS = contrastPairs();
 const TOLD = { '--text-primary': 'text', '--text-secondary': 'quiet', '--text-muted': 'quiet', '--accent': 'sun', '--accent-text': 'sun', '--border-control': 'line', '--green': 'good', '--amber': 'warn', '--red': 'bad', '--blue': 'info', '--iris': 'note', '--hl-word': 'note', '--hl-string': 'good', '--hl-number': 'warn', '--hl-name': 'info', '--hl-note': 'quiet', '--hue-system': 'quiet' };
-const GROUND_NAMES = { '--bg-canvas': 'the background', '--bg-rail': 'the sidebar', '--bg-subtle': 'the background', '--bg-surface': 'cards', '--bg-surface-hover': 'the row under the mouse', '--bg-inset': 'text fields', '--bg-elevated': 'windows', '--code-bg': 'code' };
+const GROUND_NAMES = { '--bg-canvas': t('the background'), '--bg-rail': t('the sidebar'), '--bg-subtle': t('the background'), '--bg-surface': t('cards'), '--bg-surface-hover': t('the row under the mouse'), '--bg-inset': t('text fields'), '--bg-elevated': t('windows'), '--code-bg': t('code') };
 
 /** One line for each of your colours that is hard to read: { key, label, on, ratio, least }. */
 export function themeProblems(theme) {
@@ -218,11 +219,11 @@ function fromEditorTheme(text) {
 /** Reads a pasted theme. It can hold a name and colours, nothing else: { theme } or { error }. */
 export function readTheme(input) {
   const text = String(input ?? '').trim();
-  if (!text) return { error: 'Paste a theme first.' };
-  if (text.length > MAX_TEXT) return { error: 'That is too long for a theme.' };
+  if (!text) return { error: t('Paste a theme first.') };
+  if (text.length > MAX_TEXT) return { error: t('That is too long for a theme.') };
   if (text[0] === '{') {
     const theme = fromEditorTheme(text);
-    return theme ? { theme } : { error: 'This file has no editor colours in it.' };
+    return theme ? { theme } : { error: t('This file has no editor colours in it.') };
   }
   const colors = {};
   let name = '', ai = [];
@@ -230,20 +231,20 @@ export function readTheme(input) {
   for (const [i, raw] of text.split(/\r?\n/).entries()) {
     const line = raw.trim();
     if (!line) continue;
-    const at = line.indexOf(':'), key = line.slice(0, Math.max(at, 0)).trim().toLowerCase(), value = line.slice(at + 1).trim(), where = `Line ${i + 1}`;
-    if (at < 1) return { error: `${where} should look like "text: #f4efe6".` };
-    if (key !== 'name' && key !== 'ai' && !KEYS.includes(key)) return { error: `${where}: "${key.slice(0, 24)}" is not part of a theme.` };
-    if (seen.has(key)) return { error: `${where}: "${key}" is there twice.` };
+    const at = line.indexOf(':'), key = line.slice(0, Math.max(at, 0)).trim().toLowerCase(), value = line.slice(at + 1).trim(), n = i + 1;
+    if (at < 1) return { error: t('Line {n} should look like "text: #f4efe6".', { n }) };
+    if (key !== 'name' && key !== 'ai' && !KEYS.includes(key)) return { error: t('Line {n}: "{key}" is not part of a theme.', { n, key: key.slice(0, 24) }) };
+    if (seen.has(key)) return { error: t('Line {n}: "{key}" is there twice.', { n, key }) };
     seen.add(key);
     if (key === 'name') { name = cleanName(value); continue; }
     const list = key === 'ai' ? value.split(/[\s,]+/) : [value];
     const wrong = list.find((c) => !HEX.test(c));
-    if (wrong !== undefined) return { error: `${where}: "${wrong.slice(0, 24)}" is not a colour like #1a2b3c.` };
+    if (wrong !== undefined) return { error: t('Line {n}: "{value}" is not a colour like #1a2b3c.', { n, value: wrong.slice(0, 24) }) };
     if (key !== 'ai') colors[key] = value;
-    else if (list.length > AI_NAMES.length) return { error: `${where} has more than ${AI_NAMES.length} colours.` };
+    else if (list.length > AI_NAMES.length) return { error: t('Line {n} has more than {most} colours.', { n, most: AI_NAMES.length }) };
     else ai = list;
   }
-  if (!colors.background || !colors.text) return { error: `A theme needs at least "${colors.background ? 'text' : 'background'}: #…".` };
+  if (!colors.background || !colors.text) return { error: t('A theme needs at least "{key}: #…".', { key: colors.background ? 'text' : 'background' }) };
   return { theme: completeTheme({ name, colors, ai }) };
 }
 

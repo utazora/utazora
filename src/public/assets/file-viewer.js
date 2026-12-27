@@ -5,6 +5,7 @@ import {
   askedAbout, besideFile, changedLines, compareCells, fileRef, fileSize, guessSeparator, linesLabel, parseFileSpec, parseTable, patchText, plainMarkdown,
 } from './file-tools.js';
 import { highlightLines, languageLabel, languageOfFile } from './highlight.js';
+import { language, t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { renderMarkdown } from './markdown.js';
 import { replyHandlers } from './reply-actions.js';
@@ -14,7 +15,7 @@ const BLOCK = 100, LEAD = 150, MAX_COLOURED = 60_000, MAX_ROW = 2000, MAX_ROW_OP
 const ROOT_NAMED = 5, MAX_FINDS = 20_000;
 const isSmall = () => window.innerWidth <= 1120;
 const isTouch = () => window.matchMedia('(hover: none)').matches;
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
+const num = (n) => n.toLocaleString(language);
 const folderOf = (path) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path) => path.split(/[\\/]/).at(-1);
 const make = (tag, cls, html = '') => { const el = document.createElement(tag); el.className = cls; el.innerHTML = html; return el; };
@@ -42,7 +43,7 @@ function createTextPane(host, { onPick }) {
   function rowHtml(index, html) {
     const line = first + index, long = lines[index].length - MAX_ROW;
     const shown = open.has(line) ? escHtml(lines[index].slice(0, MAX_ROW_OPEN)) : html;
-    const rest = long > 0 && !open.has(line) ? `<button type="button" class="fv-more-text" data-fv-long="${line}">${count(long, 'more character')}</button>` : '';
+    const rest = long > 0 && !open.has(line) ? `<button type="button" class="fv-more-text" data-fv-long="${line}">${tn(long, '{n} more character', '{n} more characters', { n: num(long) })}</button>` : '';
     const cls = `fv-line${picked && line >= picked.from && line <= picked.to ? ' is-picked' : ''}${changed.has(line) ? ' is-changed' : ''}${asked.some((a) => line >= a.from && line <= a.to) ? ' is-asked' : ''}`;
     return `<div class="${cls}" data-line="${line}"><span class="fv-no" data-n="${line}"></span><span class="fv-text">${shown}</span>${rest}</div>`;
   }
@@ -256,8 +257,9 @@ function createTextPane(host, { onPick }) {
 
 const TOOLS = {
   read: [], // filled by kind: Read or Table, Source
-  find: ['search', 'Find in this file (Ctrl+F)'], wrap: ['wrap', 'Wrap long lines'], edit: ['edit', 'Edit'], editor: ['externalLink', 'Open in your editor'],
+  find: ['search', t('Find in this file (Ctrl+F)')], wrap: ['wrap', t('Wrap long lines')], edit: ['edit', t('Edit')], editor: ['externalLink', t('Open in your editor')],
 };
+const NICER = { Read: t('Read'), Table: t('Table'), Picture: t('Picture') };
 
 /**
  * @param root      #fileMode in the right panel
@@ -268,17 +270,17 @@ const TOOLS = {
  */
 export function createFileViewer({ root, panel, shell, scope, isOwner, sameComputer, openEditor, ask, named, room, jump, onToggle, onSaved = () => {} }) {
   root.innerHTML = `<div class="panel-head fv-head">
-      <button type="button" class="ghost-icon-btn" data-fv="browse" title="All files" aria-label="All files">${iconSvg('folder')}</button>
+      <button type="button" class="ghost-icon-btn" data-fv="browse" title="${t('All files')}" aria-label="${t('All files')}">${iconSvg('folder')}</button>
       <div class="fv-title"><h2 class="panel-title" tabindex="-1"></h2><p class="panel-sub"></p></div>
-      <button type="button" class="ghost-icon-btn" data-fv="close" title="Close" aria-label="Close files">${iconSvg('close')}</button>
+      <button type="button" class="ghost-icon-btn" data-fv="close" title="${t('Close')}" aria-label="${t('Close files')}">${iconSvg('close')}</button>
     </div>
     <div class="fv-bar"></div>
     <form class="fv-find" role="search" hidden>
-      <input type="search" class="field-input compact" aria-label="Find in this file" placeholder="Find text, or :120 for a line" autocomplete="off" spellcheck="false" />
+      <input type="search" class="field-input compact" aria-label="${t('Find in this file')}" placeholder="${t('Find text, or :120 for a line')}" autocomplete="off" spellcheck="false" />
       <span class="fv-found" role="status"></span>
-      <button type="button" class="ghost-icon-btn" data-fv="find-up" title="Previous (Shift+Enter)" aria-label="Previous match">${iconSvg('chevronUp')}</button>
-      <button type="submit" class="ghost-icon-btn" title="Next (Enter)" aria-label="Next match">${iconSvg('chevronDown')}</button>
-      <button type="button" class="ghost-icon-btn" data-fv="find-close" title="Close" aria-label="Close find">${iconSvg('close')}</button>
+      <button type="button" class="ghost-icon-btn" data-fv="find-up" title="${t('Previous (Shift+Enter)')}" aria-label="${t('Previous match')}">${iconSvg('chevronUp')}</button>
+      <button type="submit" class="ghost-icon-btn" title="${t('Next (Enter)')}" aria-label="${t('Next match')}">${iconSvg('chevronDown')}</button>
+      <button type="button" class="ghost-icon-btn" data-fv="find-close" title="${t('Close')}" aria-label="${t('Close find')}">${iconSvg('close')}</button>
     </form>
     <div class="fv-note" role="status" hidden></div>
     <div class="fv-body" tabindex="0" role="region"></div>
@@ -297,7 +299,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
   const isMarkdown = () => /\.(?:md|markdown|mdx)$/i.test(file.name);
   const isTable = () => /\.(?:csv|tsv|tab)$/i.test(file.name);
   const isSvg = () => /\.svg$/i.test(file.name);
-  /** The other way to look at a text: [name, tool label]. */
+  /** The other way to look at a text: a key of NICER. */
   const nicer = () => (file?.kind !== 'text' || !file.text ? null : isMarkdown() && !file.part && file.text.length <= MAX_READ ? 'Read' : isTable() && (!file.part || file.part.first === 1) ? 'Table' : isSvg() && !file.part ? 'Picture' : null);
   const isWrapped = () => (wrap === null ? window.innerWidth <= 780 : wrap === '1');
   const draftKey = () => `utz_file_draft:${where.workspace_id || ''}:${where.worktree || ''}:${file.path}`;
@@ -362,12 +364,12 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     pane.clear();
     root.dataset.view = 'browse';
     q('[data-fv="browse"]').hidden = true;
-    title.textContent = 'Files';
+    title.textContent = t('Files');
     sub.textContent = project;
     findForm.hidden = note.hidden = foot.hidden = true;
-    bar.innerHTML = `<label class="fv-search">${iconSvg('search')}<input type="search" class="field-input compact" placeholder="Find a file" aria-label="Find a file" autocomplete="off" spellcheck="false" /></label>`;
+    bar.innerHTML = `<label class="fv-search">${iconSvg('search')}<input type="search" class="field-input compact" placeholder="${t('Find a file')}" aria-label="${t('Find a file')}" autocomplete="off" spellcheck="false" /></label>`;
     body.className = 'fv-body is-list';
-    body.setAttribute('aria-label', 'Files');
+    body.setAttribute('aria-label', t('Files'));
     body.tabIndex = -1;
     if (focus && !isTouch()) bar.querySelector('input').focus({ preventScroll: true });
     return list(path);
@@ -382,7 +384,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
   const fileRow = (hit, words = []) => `<button type="button" class="fv-row" data-fv-file="${escHtml(hit.path)}">${iconSvg('file')}<span class="fv-row-name">${mark(hit.name, words)}</span>${hit.folder ? `<span class="fv-row-folder">${mark(hit.folder, words)}</span>` : ''}</button>`;
   const crumbs = (path) => {
     const parts = path ? path.split('/') : [];
-    return [`<button type="button" class="fv-crumb" data-fv-folder="">${escHtml(project || 'Project')}</button>`,
+    return [`<button type="button" class="fv-crumb" data-fv-folder="">${escHtml(project || t('Project'))}</button>`,
       ...parts.map((part, i) => (i === parts.length - 1 ? `<span aria-current="page">${escHtml(part)}</span>` : `<button type="button" class="fv-crumb" data-fv-folder="${escHtml(parts.slice(0, i + 1).join('/'))}">${escHtml(part)}</button>`))].join('<span class="fv-slash">/</span>');
   };
 
@@ -398,11 +400,11 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
       const recent = !path ? [...new Set(named().map((spec) => parseFileSpec(spec).path))].slice(0, ROOT_NAMED) : [];
       body.classList.remove('is-results');
       const prefix = data.path ? `${data.path}/` : '';
-      body.innerHTML = `${recent.length ? `<h3 class="fv-group">Named in this room</h3>${recent.map((p) => fileRow({ path: p, name: nameOf(p), folder: folderOf(p) })).join('')}<h3 class="fv-group">All files</h3>` : ''}
-        ${data.path ? `<nav class="fv-crumbs" aria-label="Folder">${crumbs(data.path)}</nav>` : ''}
+      body.innerHTML = `${recent.length ? `<h3 class="fv-group">${t('Named in this room')}</h3>${recent.map((p) => fileRow({ path: p, name: nameOf(p), folder: folderOf(p) })).join('')}<h3 class="fv-group">${t('All files')}</h3>` : ''}
+        ${data.path ? `<nav class="fv-crumbs" aria-label="${t('Folder')}">${crumbs(data.path)}</nav>` : ''}
         ${data.folders.map((f) => `<button type="button" class="fv-row is-folder" data-fv-folder="${escHtml(prefix + f.name)}">${iconSvg('folder')}<span class="fv-row-name">${escHtml(f.name)}</span></button>`).join('')}
-        ${data.files.map((f) => (f.closed ? `<div class="fv-row is-closed" title="Keys and .env files stay closed">${iconSvg('lock')}<span class="fv-row-name">${escHtml(f.name)}</span></div>` : fileRow({ path: prefix + f.name, name: f.name }))).join('')}
-        ${data.folders.length + data.files.length ? '' : '<p class="fv-empty">This folder is empty.</p>'}${data.more ? `<p class="fv-empty">And ${count(data.more, 'more file')}. Type a name to find one.</p>` : ''}`;
+        ${data.files.map((f) => (f.closed ? `<div class="fv-row is-closed" title="${t('Keys and .env files stay closed')}">${iconSvg('lock')}<span class="fv-row-name">${escHtml(f.name)}</span></div>` : fileRow({ path: prefix + f.name, name: f.name }))).join('')}
+        ${data.folders.length + data.files.length ? '' : `<p class="fv-empty">${t('This folder is empty.')}</p>`}${data.more ? `<p class="fv-empty">${tn(data.more, 'And {n} more file. Type a name to find one.', 'And {n} more files. Type a name to find one.', { n: num(data.more) })}</p>` : ''}`;
       body.scrollTop = 0;
     } catch (err) { if (mine === ticket) problem(err.message); }
   }
@@ -413,8 +415,9 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     try {
       const data = await api(url('search', { q: words }));
       if (mine !== ticket) return;
-      results(data.files, { words: words.toLowerCase().split(/\s+/), lines: { from, to }, empty: 'No file has that name.' });
-      if (data.total > data.files.length) body.insertAdjacentHTML('beforeend', `<p class="fv-empty">${count(data.total - data.files.length, 'more file')}. Type more of the name.</p>`);
+      results(data.files, { words: words.toLowerCase().split(/\s+/), lines: { from, to }, empty: t('No file has that name.') });
+      const more = data.total - data.files.length;
+      if (more > 0) body.insertAdjacentHTML('beforeend', `<p class="fv-empty">${tn(more, '{n} more file. Type more of the name.', '{n} more files. Type more of the name.', { n: num(more) })}</p>`);
     } catch (err) { if (mine === ticket) problem(err.message); }
   }
   let resultLines = { from: 0, to: 0 };
@@ -465,7 +468,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
       if (err.data?.sure) return load(guesses[0].path, { from, to });
       if (guesses.length) {
         await browse('', { focus: false });
-        return results(guesses, { lines: { from, to }, head: `“${path}” could be` });
+        return results(guesses, { lines: { from, to }, head: t('“{path}” could be', { path }) });
       }
       file = null;
       title.textContent = nameOf(path);
@@ -479,21 +482,22 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     body.className = 'fv-body is-message';
     foot.hidden = true;
     if (view === 'file') bar.replaceChildren();
-    body.innerHTML = `<p>${escHtml(text)}</p>${path ? `<button type="button" class="btn-secondary btn-sm" data-fv-editor="${escHtml(path)}">Open in your editor</button>` : ''}`;
+    body.innerHTML = `<p>${escHtml(text)}</p>${path ? `<button type="button" class="btn-secondary btn-sm" data-fv-editor="${escHtml(path)}">${t('Open in your editor')}</button>` : ''}`;
   }
 
   const tool = (id, pressed = null) => `<button type="button" class="ghost-icon-btn${pressed ? ' active-toggle' : ''}" data-fv="${id}" title="${TOOLS[id][1]}" aria-label="${TOOLS[id][1]}"${pressed === null ? '' : ` aria-pressed="${pressed}"`}>${iconSvg(TOOLS[id][0])}</button>`;
 
   function drawBar() {
     if (editing) {
-      bar.innerHTML = `<span class="fv-meta">Editing</span><button type="button" class="btn-secondary btn-xs" data-fv="cancel">Cancel</button><button type="button" class="btn-primary btn-xs" data-fv="save" title="Save (Ctrl+S)">Save</button>`;
+      bar.innerHTML = `<span class="fv-meta">${t('Editing')}</span><button type="button" class="btn-secondary btn-xs" data-fv="cancel">${t('Cancel')}</button><button type="button" class="btn-primary btn-xs" data-fv="save" title="${t('Save (Ctrl+S)')}">${t('Save')}</button>`;
       return;
     }
     const { kind, part, size } = file, nice = nicer(), inSource = kind === 'text' && mode === 'source';
-    const lines = part ? `${linesLabel(part.first, part.last)} of ${part.lines.toLocaleString('en')}` : kind === 'text' && file.text ? count(pane.lineCount() || splitRows(file.text).length, 'line') : '';
+    const total = part || kind !== 'text' || !file.text ? 0 : pane.lineCount() || splitRows(file.text).length;
+    const lines = part ? t('{lines} of {total}', { lines: linesLabel(part.first, part.last), total: num(part.lines) }) : total ? tn(total, '{n} line', '{n} lines', { n: num(total) }) : '';
     const meta = [kind === 'text' && languageOfFile(file.name) ? languageLabel(languageOfFile(file.name)) : '', lines, kind === 'binary' ? '' : fileSize(size)].filter(Boolean).join(' · ');
-    bar.innerHTML = `<span class="fv-meta">${escHtml(meta)}${file.redacted ? `<span class="fv-hidden" title="Text that looks like a key is hidden">${iconSvg('lock')}Keys hidden</span>` : ''}</span>
-      ${nice ? `<span class="fv-switch" role="group" aria-label="View"><button type="button" data-fv="nice" aria-pressed="${mode === 'nice'}">${nice}</button><button type="button" data-fv="source" aria-pressed="${mode === 'source'}">Source</button></span>` : ''}
+    bar.innerHTML = `<span class="fv-meta">${escHtml(meta)}${file.redacted ? `<span class="fv-hidden" title="${t('Text that looks like a key is hidden')}">${iconSvg('lock')}${t('Keys hidden')}</span>` : ''}</span>
+      ${nice ? `<span class="fv-switch" role="group" aria-label="${t('View')}"><button type="button" data-fv="nice" aria-pressed="${mode === 'nice'}">${NICER[nice]}</button><button type="button" data-fv="source" aria-pressed="${mode === 'source'}">${t('Source')}</button></span>` : ''}
       ${inSource && file.text ? tool('find') + tool('wrap', isWrapped()) : ''}${file.editable ? tool('edit') : ''}${sameComputer() ? tool('editor') : ''}`;
   }
 
@@ -503,8 +507,8 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     foot.hidden = false;
     foot.classList.toggle('has-lines', Boolean(lines));
     const html = lines
-      ? `<strong>${linesLabel(lines.from, lines.to)}</strong><button type="button" class="ghost-icon-btn" data-fv="copy" title="Copy" aria-label="Copy these lines">${iconSvg('copy')}</button><button type="button" class="btn-primary btn-sm" data-fv="ask">Ask about ${lines.to > lines.from ? 'these lines' : 'this line'}</button>`
-      : `<span>${mode === 'source' && file.kind === 'text' && file.text ? (isTouch() ? 'Tap lines to pick them' : 'Click a line number to pick lines') : ''}</span><button type="button" class="btn-secondary btn-sm" data-fv="ask">Ask about this file</button>`;
+      ? `<strong>${linesLabel(lines.from, lines.to)}</strong><button type="button" class="ghost-icon-btn" data-fv="copy" title="${t('Copy')}" aria-label="${t('Copy these lines')}">${iconSvg('copy')}</button><button type="button" class="btn-primary btn-sm" data-fv="ask">${lines.to > lines.from ? t('Ask about these lines') : t('Ask about this line')}</button>`
+      : `<span>${mode === 'source' && file.kind === 'text' && file.text ? (isTouch() ? t('Tap lines to pick them') : t('Click a line number to pick lines')) : ''}</span><button type="button" class="btn-secondary btn-sm" data-fv="ask">${t('Ask about this file')}</button>`;
     if (foot.dataset.html !== html) { foot.dataset.html = html; foot.innerHTML = html; }
   }
 
@@ -520,13 +524,13 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     body.tabIndex = 0;
     if (file.kind === 'image') drawPicture();
     else if (file.kind === 'pdf') drawPdf();
-    else if (file.kind === 'binary') body.innerHTML = `<div class="fv-plain">${iconSvg('file')}<strong>${escHtml(file.label)}, ${fileSize(file.size)}</strong><span>This kind of file cannot be shown here.</span></div>`;
-    else if (!file.text) body.innerHTML = '<p class="fv-empty">This file is empty.</p>';
+    else if (file.kind === 'binary') body.innerHTML = `<div class="fv-plain">${iconSvg('file')}<strong>${escHtml(file.label)}, ${fileSize(file.size)}</strong><span>${t('This kind of file cannot be shown here.')}</span></div>`;
+    else if (!file.text) body.innerHTML = `<p class="fv-empty">${t('This file is empty.')}</p>`;
     else if (mode === 'nice') ({ Read: drawMarkdown, Table: drawTable, Picture: drawPicture })[nicer()]();
     else {
-      if (file.part?.first > 1) body.append(make('div', 'fv-part', '<button type="button" class="btn-secondary btn-xs" data-fv="earlier">Show earlier lines</button>'));
+      if (file.part?.first > 1) body.append(make('div', 'fv-part', `<button type="button" class="btn-secondary btn-xs" data-fv="earlier">${t('Show earlier lines')}</button>`));
       pane.show({ lines: splitRows(file.text), first: file.part?.first || 1, lang: languageOfFile(file.name), changed: changed || undefined });
-      if (file.part && file.part.last < file.part.lines) body.append(make('div', 'fv-part', '<button type="button" class="btn-secondary btn-xs" data-fv="later">Show later lines</button>'));
+      if (file.part && file.part.last < file.part.lines) body.append(make('div', 'fv-part', `<button type="button" class="btn-secondary btn-xs" data-fv="later">${t('Show later lines')}</button>`));
       syncAsked();
     }
     body.scrollTop = 0;
@@ -540,9 +544,9 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     img.addEventListener('load', () => {
       if (!img.isConnected || !img.naturalWidth) return;
       if (!isSvg()) bar.querySelector('.fv-meta')?.prepend(`${img.naturalWidth} × ${img.naturalHeight} · `);
-      if (img.naturalWidth > body.clientWidth) { img.classList.add('can-grow'); img.title = 'Click for full size'; }
+      if (img.naturalWidth > body.clientWidth) { img.classList.add('can-grow'); img.title = t('Click for full size'); }
     });
-    img.addEventListener('error', () => { if (img.isConnected) img.replaceWith(make('p', 'fv-empty', 'This picture could not be read.')); });
+    img.addEventListener('error', () => { if (img.isConnected) img.replaceWith(make('p', 'fv-empty', t('This picture could not be read.'))); });
     img.addEventListener('click', () => img.classList.contains('can-grow') && img.classList.toggle('is-full'));
     img.src = rawUrl();
     body.append(img);
@@ -555,7 +559,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
       frame.title = file.name;
       frame.src = `${rawUrl()}#navpanes=0&view=FitH`;
       body.append(frame);
-    } else body.innerHTML = `<div class="fv-plain">${iconSvg('file')}<strong>PDF</strong><span>${fileSize(file.size)}</span><a class="btn-secondary btn-sm" href="${escHtml(rawUrl())}" target="_blank" rel="noopener">Open the PDF</a></div>`;
+    } else body.innerHTML = `<div class="fv-plain">${iconSvg('file')}<strong>PDF</strong><span>${fileSize(file.size)}</span><a class="btn-secondary btn-sm" href="${escHtml(rawUrl())}" target="_blank" rel="noopener">${t('Open the PDF')}</a></div>`;
   }
 
   function drawMarkdown() {
@@ -565,7 +569,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
       // In a text both readings are common: seen from this file, or from the top of the project. The first one that is there wins.
       chip.dataset.openFile = fileRef({ file: chip.closest('code, .code-block-head') ? path : at || path, line: from, endLine: to });
       chip.dataset.orElse = fileRef({ file: path, line: from, endLine: to });
-      chip.title = `Open ${chip.dataset.openFile}`;
+      chip.title = t('Open {file}', { file: chip.dataset.openFile });
       if (chip.classList.contains('is-picture') && at && /\.(?:png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(at)) {
         const img = make('img', 'fv-inline-picture');
         img.alt = chip.textContent;
@@ -593,7 +597,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
       shown = Math.min(order.length, shown + TABLE_STEP);
       if (shown < order.length) return;
       watch.disconnect();
-      end.innerHTML = file.part ? `<span class="fv-empty">The first ${count(rows.length, 'row')}. The others are in Source.</span>` : '';
+      end.innerHTML = file.part ? `<span class="fv-empty">${tn(rows.length, 'The first {n} row. The others are in Source.', 'The first {n} rows. The others are in Source.', { n: num(rows.length) })}</span>` : '';
     };
     const watch = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) more(); }, { root: body, rootMargin: '600px' });
     table.addEventListener('click', (e) => {
@@ -621,9 +625,9 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     const mine = ticket, { path, version, part } = file;
     const data = await api(url('read', { path, known: version, line: part ? pane.topLine() : '' })).catch((err) => ({ gone: err.status === 404 }));
     if (mine !== ticket || !file || file.version !== version) return;
-    if (data.gone) return say('This file was deleted or moved.');
+    if (data.gone) return say(t('This file was deleted or moved.'));
     if (data.unchanged || !data.version || data.version === version) return;
-    if (editing) return say('This file was just changed by somebody else. When you save, you see both.');
+    if (editing) return say(t('This file was just changed by somebody else. When you save, you see both.'));
     original ??= file;
     const before = original, top = body.scrollTop, picks = pane.picked();
     file = data;
@@ -640,8 +644,10 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     const state = room();
     pane.setAsked(askedAbout(state.messages, file.path, state.me).map(({ message, from, to }) => ({
       from, to, rings: calledAgents(message, state).map((c) => {
-        const text = escHtml(`${c.name} ${{ answered: 'answered', working: 'is working', waiting: 'has not answered yet' }[c.status]}`), cls = `call-ring is-${c.status} ${agentHueClass(c.id)}`;
-        return c.seq ? `<button type="button" class="${cls}" data-jump-seq="${Number(c.seq)}" data-jump-ch="${escHtml(message.channel)}" title="${text}. Show the answer" aria-label="${text}. Show the answer"></button>` : `<span class="${cls}" role="img" title="${text}" aria-label="${text}"></span>`;
+        const name = escHtml(c.name), cls = `call-ring is-${c.status} ${agentHueClass(c.id)}`;
+        const text = c.status === 'answered' ? t('{name} answered', { name }) : c.status === 'working' ? t('{name} is working', { name }) : t('{name} has not answered yet', { name });
+        const label = c.seq ? `${text}. ${t('Show the answer')}` : text;
+        return c.seq ? `<button type="button" class="${cls}" data-jump-seq="${Number(c.seq)}" data-jump-ch="${escHtml(message.channel)}" title="${label}" aria-label="${label}"></button>` : `<span class="${cls}" role="img" title="${label}" aria-label="${label}"></span>`;
       }).join(''),
     })));
   }
@@ -649,6 +655,8 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
   /* --- Find in the file --- */
 
   const found = findForm.querySelector('.fv-found');
+  let foundIn = ''; // how many there are, as shown
+  const showFound = (n) => { found.textContent = t('{n} of {total}', { n: num(n), total: foundIn }); };
   function openFind() {
     if (view !== 'file' || file?.kind !== 'text' || editing || !file.text) return;
     if (mode !== 'source') { mode = 'source'; draw(); }
@@ -670,26 +678,31 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     farFinds = null;
     if (!text || /^:\d*$/.test(text)) { pane.find(''); found.textContent = ''; return; }
     const n = pane.find(text);
-    if (!file.part) { found.textContent = n ? `${pane.stepFind(1, pane.topLine())} of ${n.toLocaleString('en')}${n === MAX_FINDS ? '+' : ''}` : 'Not found'; return; }
+    if (!file.part) {
+      foundIn = `${num(n)}${n === MAX_FINDS ? '+' : ''}`;
+      if (n) showFound(pane.stepFind(1, pane.topLine())); else found.textContent = t('Not found');
+      return;
+    }
     // Only a part of a long file is here, so the server looks through the rest.
     const { path } = file;
-    found.textContent = 'Looking…';
+    found.textContent = t('Looking…');
     const data = await api(url('find', { path, q: text })).catch(() => null);
     if (file?.path !== path || findInput.value !== text) return;
     farFinds = data?.lines || [];
     farAt = -1;
     const near = farFinds.findIndex((line) => line >= pane.topLine());
-    found.textContent = farFinds.length ? count(data.total, 'line') : 'Not found';
+    foundIn = farFinds.length ? tn(data.total, '{n} line', '{n} lines', { n: num(data.total) }) : '';
+    found.textContent = foundIn || t('Not found');
     if (farFinds.length) stepFind(1, Math.max(0, near));
   }
   async function stepFind(step, to = null) {
     const line = /^:(\d+)$/.exec(findInput.value);
     if (line) { farFinds = null; return showLine(Number(line[1])); }
-    if (!farFinds) { const n = pane.stepFind(step); if (n) found.textContent = found.textContent.replace(/^[\d,]+/, n.toLocaleString('en')); return; }
+    if (!farFinds) { const n = pane.stepFind(step); if (n) showFound(n); return; }
     if (!farFinds.length) return;
     farAt = to ?? (farAt + step + farFinds.length) % farFinds.length;
-    const target = farFinds[farAt], label = found.textContent.replace(/^.* of /, '');
-    found.textContent = `${(farAt + 1).toLocaleString('en')} of ${label}`;
+    const target = farFinds[farAt];
+    showFound(farAt + 1);
     const keep = [farFinds, farAt, findInput.value];
     await showLine(target);
     if (findInput.value !== keep[2]) return;
@@ -723,7 +736,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     const box = make('textarea', 'fv-editor');
     box.spellcheck = false;
     box.wrap = isWrapped() ? 'soft' : 'off';
-    box.setAttribute('aria-label', `Text of ${file.name}`);
+    box.setAttribute('aria-label', t('Text of {file}', { file: file.name }));
     box.value = draft ? draft.text : file.text;
     body.replaceChildren(box);
     drawBar();
@@ -732,7 +745,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     box.focus({ preventScroll: true });
     box.setSelectionRange(at, at);
     box.scrollTop = top;
-    if (draft) say('This is your text from before. It is not saved yet.');
+    if (draft) say(t('This is your text from before. It is not saved yet.'));
   }
   const typed = () => body.querySelector('.fv-editor')?.value;
   const isDirty = () => editing && typed() !== undefined && typed() !== editing.base.replace(/\r\n?/g, '\n');
@@ -771,7 +784,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
       file = fresh;
       draw();
       body.scrollTop = top;
-      showToast(`Saved ${file.name}`, 'success', 2200);
+      showToast(t('Saved {file}', { file: file.name }), 'success', 2200);
       onSaved();
     } catch (err) { say(err.message); } finally { if (button?.isConnected) button.disabled = false; }
   }
@@ -779,15 +792,15 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
   /** Somebody else changed the file meanwhile. Shows what saving would do to their version; nothing is written before you say so. */
   async function showConflict(text) {
     const theirs = await api(url('read', { path: file.path }));
-    if (!theirs.editable) return say('This file was changed since you opened it, and can no longer be edited here.');
+    if (!theirs.editable) return say(t('This file was changed since you opened it, and can no longer be edited here.'));
     editing.mine = text;
     editing.theirs = theirs;
     store(draftKey(), JSON.stringify({ text, version: editing.version, base: editing.base }));
-    say(`${file.name} was changed since you opened it. Nothing was saved. This is what your text would change in it now.`,
-      '<span class="fv-choices"><button type="button" class="btn-secondary btn-xs" data-fv="back">Back to my text</button><button type="button" class="btn-secondary btn-xs" data-fv="theirs">Take the new version</button><button type="button" class="btn-primary btn-xs" data-fv="mine">Save my text</button></span>');
+    say(t('{file} was changed since you opened it. Nothing was saved. This is what your text would change in it now.', { file: file.name }),
+      `<span class="fv-choices"><button type="button" class="btn-secondary btn-xs" data-fv="back">${t('Back to my text')}</button><button type="button" class="btn-secondary btn-xs" data-fv="theirs">${t('Take the new version')}</button><button type="button" class="btn-primary btn-xs" data-fv="mine">${t('Save my text')}</button></span>`);
     body.className = 'fv-body is-conflict';
     body.innerHTML = renderUnifiedDiffLines(patchText(file.path, splitRows(theirs.text), splitRows(text)) || ' ', 2000);
-    bar.innerHTML = '<span class="fv-meta">Two versions</span>';
+    bar.innerHTML = `<span class="fv-meta">${t('Two versions')}</span>`;
   }
 
   /* --- What the buttons do --- */
@@ -811,7 +824,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     editor: () => { const line = mode === 'source' ? pane.picked()?.from || 0 : 0; openEditor(`${file.abs}${line ? `:${line}` : ''}`); },
     earlier: async () => { const line = file.part.first; await showLine(Math.max(1, line - 2500), { pick: false }); pane.goTo(line - 1, { where: 'end' }); },
     later: async () => { const line = file.part.last; await showLine(line + 900, { pick: false }); pane.goTo(line + 1, { where: 'start' }); },
-    copy: () => { const { from, to } = pane.picked(); copyToClipboard(pane.text(from, to), `Copied ${linesLabel(from, to).toLowerCase()}`); },
+    copy: () => { const { from, to } = pane.picked(); copyToClipboard(pane.text(from, to), to > from ? t('Copied lines {from}–{to}', { from: num(from), to: num(to) }) : t('Copied line {n}', { n: num(from) })); },
     ask: () => {
       const lines = mode === 'source' && file.kind === 'text' ? pane.picked() : null;
       const what = { file: file.path, ...(lines ? { line: lines.from, endLine: lines.to, code: pane.text(lines.from, lines.to), lang: languageOfFile(file.name) } : {}) };
@@ -835,7 +848,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     if ((el = hit('[data-fv-folder]'))) return browse(el.dataset.fvFolder);
     if ((el = hit('[data-fv-editor]'))) return openEditor(el.dataset.fvEditor);
     if ((el = hit('[data-jump-seq]'))) { if (isSmall()) close({ keepFocus: true }); return jump(Number(el.dataset.jumpSeq), el.dataset.jumpCh); }
-    if ((el = hit('[data-copy-code]'))) return copyToClipboard(el.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', 'Code block copied');
+    if ((el = hit('[data-copy-code]'))) return copyToClipboard(el.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', t('Code block copied'));
     if ((el = hit('[data-open-file]'))) {
       const { openFile, orElse } = el.dataset;
       if (orElse && orElse !== openFile && !(await api(url('read', { path: parseFileSpec(openFile).path })).catch(() => null))) return open(orElse, { inPlace: true });

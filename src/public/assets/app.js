@@ -2638,7 +2638,7 @@ function keepTyping(root, redraw) {
   if (comment && !comment.isConnected) {
     const lines = sameLines(), line = lines[commentAt] || lines[0];
     // The line can be gone, for example after its file was staged. What was typed then waits at the top.
-    (line || (comment.elements.comment.value && root.querySelector('.diff-drawer-top')))?.after(comment);
+    (line || (comment.elements.comment.value ? root.querySelector('.diff-drawer-top') : null))?.after(comment);
   }
   if (!was.length && !active) return;
   const now = parts();

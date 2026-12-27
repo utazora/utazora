@@ -5,6 +5,7 @@ import { escHtml } from './escape.js';
 import { iconSvg } from './icons.js';
 import { highlight, languageId, languageLabel, languageOfFile } from './highlight.js';
 import { diagramSvg } from './diagrams.js';
+import { t } from './i18n.js';
 
 export { escHtml };
 
@@ -44,7 +45,7 @@ function shortPath(text) {
 
 function fileChip({ path, line }, label, cls = 'md-file') {
   const spec = escHtml(line ? `${path}:${line}` : path);
-  return `<button type="button" class="${cls}" data-open-file="${spec}" title="Open ${spec}">${iconSvg('file')}<span>${escHtml(label)}</span></button>`;
+  return `<button type="button" class="${cls}" data-open-file="${spec}" title="${t('Open {file}', { file: spec })}">${iconSvg('file')}<span>${escHtml(label)}</span></button>`;
 }
 
 const anchor = (href, html) => `<a href="${escHtml(href)}" target="_blank" rel="noopener noreferrer">${html}</a>`;
@@ -296,10 +297,10 @@ export function imageHtml(url, alt) {
   try { const at = new URL(url); host = at.host; own = at.hostname === globalThis.location?.hostname; } catch { return escHtml(alt || url); }
   const name = alt ? `<span class="md-image-alt">${escHtml(alt)}</span>` : '';
   if (!shownImages.has(url)) {
-    return `<button type="button" class="md-image-btn" data-show-image="${escHtml(url)}" data-image-alt="${escHtml(alt)}">${iconSvg('image')}<span>Show image from ${escHtml(host)}</span>${name}</button>`;
+    return `<button type="button" class="md-image-btn" data-show-image="${escHtml(url)}" data-image-alt="${escHtml(alt)}">${iconSvg('image')}<span>${t('Show image from {host}', { host: escHtml(host) })}</span>${name}</button>`;
   }
   // Another program on this computer must not get the cookie of this room along with the request.
-  return `<span class="md-image"><iframe class="md-image-frame" sandbox="${own ? '' : 'allow-same-origin'}" src="/api/remote-image?url=${escHtml(encodeURIComponent(url))}" title="${escHtml(alt || `Image from ${host}`)}"></iframe>` +
+  return `<span class="md-image"><iframe class="md-image-frame" sandbox="${own ? '' : 'allow-same-origin'}" src="/api/remote-image?url=${escHtml(encodeURIComponent(url))}" title="${escHtml(alt || t('Image from {host}', { host }))}"></iframe>` +
     `<span class="md-image-note">${name}${anchor(url, escHtml(host))}</span></span>`;
 }
 
@@ -323,7 +324,7 @@ function inlineHtml(nodes, ctx, inLink = false) {
       } else out += inlineHtml(n.inner, ctx, true);
     } else if (n.type === 'image') {
       const { href, file } = n.target;
-      out += inLink ? escHtml(n.alt || 'Image') : href && /^http/i.test(href) ? imageHtml(href, n.alt) : file ? fileChip(file, shortPath(n.alt || file.path), 'md-file is-picture') : escHtml(n.alt || 'Image');
+      out += inLink ? escHtml(n.alt || t('Image')) : href && /^http/i.test(href) ? imageHtml(href, n.alt) : file ? fileChip(file, shortPath(n.alt || file.path), 'md-file is-picture') : escHtml(n.alt || t('Image'));
     } else out += escHtml(n.raw);
   }
   return out;
@@ -365,10 +366,10 @@ export function renderCodeBlock(rawInfo, code, { writing = false } = {}) {
   const key = blockKey(info, code), open = opened.has(key);
   const svg = !writing && languageId(lang) === 'mermaid' ? diagramSvg(code) : null;
   const head = (label, extra = '') => `<div class="code-block-head"><span>${escHtml(label)}</span>${file ? fileChip(file, shortPath(file.line ? `${file.path}:${file.line}` : file.path)) : ''}` +
-    `${extra}<button type="button" class="msg-act-btn" data-copy-code="true">Copy</button></div>`;
+    `${extra}<button type="button" class="msg-act-btn" data-copy-code="true">${t('Copy')}</button></div>`;
   const wrap = (cls, html) => `<div class="code-block-wrap${cls}" data-block="${key}" data-info="${escHtml(info)}">${html}</div>`;
   if (svg) {
-    return wrap(' is-diagram', head('Diagram', `<button type="button" class="msg-act-btn" data-diagram-source aria-pressed="${open}">${open ? 'Show diagram' : 'Show source'}</button>`) +
+    return wrap(' is-diagram', head(t('Diagram'), `<button type="button" class="msg-act-btn" data-diagram-source aria-pressed="${open}">${open ? t('Show diagram') : t('Show source')}</button>`) +
       `${open ? '' : `<div class="diagram-view">${svg}</div>`}<pre${open ? '' : ' hidden'}><code>${escHtml(code)}</code></pre>`);
   }
   const lines = code.split('\n');
@@ -376,7 +377,7 @@ export function renderCodeBlock(rawInfo, code, { writing = false } = {}) {
   const body = open ? highlight(code, lang)
     : `${highlight(lines.slice(0, FOLD_TO).join('\n'), lang)}<span class="code-rest" hidden>\n${escHtml(lines.slice(FOLD_TO).join('\n'))}</span>`;
   return wrap(open ? '' : ' is-folded', `${head(languageLabel(lang))}<pre><code>${body}</code></pre>` +
-    `<button type="button" class="code-more" data-code-more aria-expanded="${open}">${open ? 'Show fewer lines' : `Show all ${lines.length} lines`}</button>`);
+    `<button type="button" class="code-more" data-code-more aria-expanded="${open}">${open ? t('Show fewer lines') : t('Show all {n} lines', { n: lines.length })}</button>`);
 }
 
 /* === Blocks: paragraphs, lists, tables, quotes === */
@@ -384,7 +385,7 @@ export function renderCodeBlock(rawInfo, code, { writing = false } = {}) {
 const RULE = /^(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 const HEADING = /^(#{1,6})[ \t]+(\S.*)$/;
 const ITEM = /^(?:([-*+•])|(\d{1,9})([.)]))(?:([ \t]+)(.*))?$/;
-const NOTES = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' };
+const NOTES = { note: t('Note'), tip: t('Tip'), important: t('Important'), warning: t('Warning'), caution: t('Caution') };
 const LONG_CELL = 36;
 
 const indentOf = (line) => { let n = 0; while (line[n] === ' ') n++; return n; };
@@ -492,7 +493,7 @@ function listHtml(lines, at, ctx, depth) {
     let own = body.findIndex((l, n) => n > 0 && (!l.trim() || startsBlock(l.trim())));
     if (own < 0) own = body.length;
     const done = task[1] !== ' ', rest = body.slice(own);
-    return `<li class="md-task${done ? ' is-done' : ''}"><span class="md-check" role="img" aria-label="${done ? 'Done' : 'To do'}">${done ? '✓' : ''}</span>` +
+    return `<li class="md-task${done ? ' is-done' : ''}"><span class="md-check" role="img" aria-label="${done ? t('Done') : t('To do')}">${done ? '✓' : ''}</span>` +
       `<div class="md-task-main"><span class="md-task-text">${inline(body.slice(0, own).join('\n'), ctx)}</span>${rest.length ? blocksHtml(rest, ctx, depth + 1, !loose) : ''}</div></li>`;
   }).join('');
   const cls = [tasks ? 'md-task-list' : '', loose ? 'md-loose' : ''].filter(Boolean).join(' ');
