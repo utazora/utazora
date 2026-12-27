@@ -4100,7 +4100,7 @@ async function decideProposal(seq, decision, note = '', cardEl = null) {
       if (state.threadSeq && (state.threadSeq === numSeq || state.threadData?.replies?.some((r) => r.seq === numSeq))) openThread(state.threadSeq, { refresh: true });
     }
     playCue('done');
-    showToast(`Proposal #${numSeq} ${String(decision).replace(/_/g, ' ')}`, 'success', 2600);
+    if (!cardEl) showToast({ approved: 'Approved', changes_requested: 'Changes requested', rejected: 'Rejected' }[decision] || 'Saved', 'success', 2600);
     loadNeedsYou();
   } catch (err) {
     showToast(err.message, 'error');

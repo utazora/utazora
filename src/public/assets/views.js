@@ -1123,7 +1123,10 @@ export function renderMessageWakeStrip(m, state) {
   const chips = [];
   const ownApp = [];
   // Once an AI has answered, why it was slow to start no longer matters.
-  const answered = calledAgents(m, state).filter((c) => c.status === 'answered').map((c) => c.id.toLowerCase());
+  const called = calledAgents(m, state);
+  const answered = called.filter((c) => c.status === 'answered').map((c) => c.id.toLowerCase());
+  const ringed = new Set(called.map((c) => c.id.toLowerCase()));
+  const handedOver = new Set();
   const shownAgents = new Set(answered);
 
   for (const entry of entries) {
@@ -1164,7 +1167,11 @@ export function renderMessageWakeStrip(m, state) {
     }
     const receipts = new Map();
     for (const entry of delivery.delivered.filter((d) => d?.agent && !shownAgents.has(String(d.agent).toLowerCase()))) {
-      const label = ['external_inbox', 'human_inbox', 'external_online'].includes(entry.via) ? 'Saved to inbox' : ['waiter', 'push', 'bus'].includes(entry.via) ? 'Delivered to' : 'Queued';
+      const arrived = ['waiter', 'push', 'bus'].includes(entry.via), id = String(entry.agent).toLowerCase();
+      if (arrived) handedOver.add(id);
+      // Its ring already says that this AI was called.
+      if (arrived && ringed.has(id)) continue;
+      const label = ['external_inbox', 'human_inbox', 'external_online'].includes(entry.via) ? 'Saved to inbox' : arrived ? 'Delivered to' : 'Queued';
       if (!receipts.has(label)) receipts.set(label, []);
       receipts.get(label).push(entry);
     }
@@ -1180,12 +1187,15 @@ export function renderMessageWakeStrip(m, state) {
     }
   }
 
+  // An AI that has the message gets time to answer before you are asked to call it again.
+  const fresh = (state?._nowMs ?? Date.now()) - Date.parse(m.created_at) < 90_000;
   for (const agentId of owner ? nudgeTargets : []) {
+    if (fresh && handedOver.has(String(agentId).toLowerCase())) continue;
     const ea = escHtml(agentId);
     const nudgeBtn = btn(
       'btn-secondary btn-xs msg-wake-now-btn',
-      `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${escHtml(ch)}" title="Wake @${ea} to reply to this message"`,
-      `${iconSvg('zap')}<span>Wake @${ea} now</span>`,
+      `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${escHtml(ch)}" title="Start @${ea} so it answers this message"`,
+      `<span>Call @${ea} again</span>`,
     );
     chips.push(wakeChip('is-nudge', '', '', ` data-wake-phase="nudge" data-wake-chip-agent="${ea}"`, nudgeBtn));
   }
@@ -1267,7 +1277,7 @@ export function renderMessageHtml(
     screenshotHtml = count > 1 ? `<div class="screenshot-gallery">${btns}</div>` : btns;
   }
 
-  const proposalHtml = !isBlindSealedReply && m.kind === 'proposal' && !m.deleted_at ? renderProposalCard(m, !isTeammateView(state)) : '';
+  const proposalHtml = !isBlindSealedReply && m.kind === 'proposal' && !m.deleted_at ? renderProposalCard(m, !isTeammateView(state), state.publicConfig?.defaultHuman || 'human') : '';
   const visualHtml = !isBlindSealedReply && !m.deleted_at && (m.meta?.has_visual || m.meta?.visual_html) ? renderVisualReplyCard(m) : '';
   const ackHtml = m.ack_required && !m.deleted_at ? renderAckReceiptBar(m, currentActor) : '';
   const reactionsHtml = Object.entries(m.reactions || {})
@@ -1279,7 +1289,7 @@ export function renderMessageHtml(
     .join('');
 
   const replyCount = (m.reply_count || 0) - (Number(imported?.replies) || 0);
-  const threadPill = !inThread && (card || compareAgents.length >= 2 || replyCount > 0)
+  const threadPill = !inThread && ((card && m.kind !== 'proposal') || compareAgents.length >= 2 || replyCount > 0)
     ? `<button type="button" class="thread-pill" data-open-thread="${m.seq}">${
         blindRound
           ? blindRound.status === 'sealed' ? 'Open thread' : `Compare replies (${Math.max(m.reply_count || 0, blindSubmitted)}/${blindRound.targets.length})`
@@ -1447,45 +1457,30 @@ export function renderMessageMenu(m, state = {}, { inThread = false } = {}) {
   return [work, keep, remove].filter(Boolean).join(MENU_SEP);
 }
 
-const PROPOSAL_STATUS_LABELS = {
-  pending: 'Pending approval',
-  approved: 'Approved',
-  changes_requested: 'Changes requested',
-  rejected: 'Rejected',
-};
+const DECIDED = { approved: 'Approved', changes_requested: 'Changes requested', rejected: 'Rejected' };
+/** A paper is approved with a red seal, pressed on once. */
+const SEAL = '<svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="m7.2 12.4 3.2 3.2 6.4-6.8"/></svg>';
 
-function renderProposalCard(m, owner) {
+function renderProposalCard(m, owner, human, nowMs = Date.now()) {
   const raw = String(m.proposal_status || m.meta?.proposal?.status || 'pending').toLowerCase();
-  const status = PROPOSAL_STATUS_LABELS[raw] ? raw : 'pending';
   const kind = String(m.meta?.proposal?.kind || '').trim();
-  const decidedBy = String(m.proposal_decided_by || m.meta?.proposal?.decided_by || '').trim();
-  const decisionNote = String(m.proposal_decision_note || m.meta?.proposal?.decision_note || '').trim();
-  const decidedAt = m.proposal_decided_at || m.meta?.proposal?.decided_at || '';
   const seq = Number(m.seq);
+  const card = (cls, html) => `<div class="proposal-card ${cls}" data-proposal-seq="${seq}" role="group" aria-label="Your decision">${html}</div>`;
+  const button = (cls, decision, label) => `<button type="button" class="${cls} btn-xs" data-decide-seq="${seq}" data-decision="${decision}">${label}</button>`;
+  const kindHtml = kind ? `<span class="proposal-kind">${escHtml(kind)}</span>` : '';
 
-  const bodyHtml = status === 'pending' && !owner
-    ? '<p class="approval-hint">Only the owner can decide this.</p>'
-    : status === 'pending'
-    ? `<div class="proposal-decide-row">
-        <input type="text" class="field-input compact proposal-note-input" data-decide-note-seq="${seq}" placeholder="Optional decision note or requested changes…" maxlength="500" aria-label="Decision note for proposal #${seq}" />
-        <div class="proposal-actions">
-          <button type="button" class="btn-primary btn-xs proposal-btn-approve" data-decide-seq="${seq}" data-decision="approved">Approve</button>
-          <button type="button" class="btn-secondary btn-xs proposal-btn-changes" data-decide-seq="${seq}" data-decision="changes_requested">Request changes</button>
-          <button type="button" class="btn-ghost-danger btn-xs proposal-btn-reject" data-decide-seq="${seq}" data-decision="rejected">Reject</button>
-        </div>
-      </div>`
-    : `<div class="proposal-decision-meta">
-        ${decidedBy ? `<span class="mono-meta">Decided by @${escHtml(decidedBy)}${decidedAt ? ` · ${escHtml(formatRelativeTime(decidedAt))}` : ''}</span>` : ''}
-        ${decisionNote ? `<div class="proposal-decision-note">${escHtml(decisionNote)}</div>` : ''}
-      </div>`;
-
-  return `<div class="proposal-card proposal-status-${escHtml(status)}" data-proposal-seq="${seq}" role="region" aria-label="Proposal approval gate">
-    <div class="proposal-card-head">
-      <span class="proposal-title">Proposal${kind ? ` · ${escHtml(kind)}` : ''}</span>
-      <span class="proposal-status-label proposal-status-${escHtml(status)}"><span class="status-dot" aria-hidden="true"></span>${escHtml(PROPOSAL_STATUS_LABELS[status])}</span>
-    </div>
-    ${bodyHtml}
-  </div>`;
+  if (!DECIDED[raw]) {
+    return card('is-pending', owner
+      ? `${kindHtml}${button('btn-primary', 'approved', 'Approve')}${button('btn-secondary', 'changes_requested', 'Request changes')}${button('btn-ghost-danger', 'rejected', 'Reject')}
+        <input type="text" class="field-input compact proposal-note-input" data-decide-note-seq="${seq}" placeholder="Add a note" maxlength="500" aria-label="A note with your decision" />`
+      : `${kindHtml}<span>Only the owner can decide this.</span>`);
+  }
+  const by = String(m.proposal_decided_by || m.meta?.proposal?.decided_by || '').trim();
+  const note = String(m.proposal_decision_note || m.meta?.proposal?.decision_note || '').trim();
+  const at = m.proposal_decided_at || m.meta?.proposal?.decided_at || '';
+  const justNow = Math.abs(nowMs - Date.parse(at)) < 4000;
+  return card(`is-${raw}${justNow ? ' is-fresh' : ''}`,
+    `${raw === 'approved' ? SEAL : ''}${kindHtml}<strong>${DECIDED[raw]}</strong>${by ? `<span class="proposal-by">by ${owner && by === human ? 'you' : `@${escHtml(by)}`}${at ? ` · ${escHtml(formatRelativeTime(at))}` : ''}</span>` : ''}${note ? `<p class="proposal-note">${escHtml(note)}</p>` : ''}`);
 }
 
 // A reply or an explicit MCP acknowledgement can be recorded without a reaction.

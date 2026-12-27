@@ -5637,7 +5637,7 @@ test('A message offers to wake an AI only once the hub has said who is working',
     agents: [managedAgent('builder', 'claude')], managed: { builder: inst('builder', 'claude') }, channels: [{ name: 'general' }], channel: 'general',
     publicConfig: { defaultHuman: 'human', runnersEnabled: true }, messages: [msg], _nowMs: Date.parse('2026-12-22T10:01:00Z'),
   };
-  assert.match(visibleText(renderMessageWakeStrip(msg, state)), /Wake @builder now/);
+  assert.match(visibleText(renderMessageWakeStrip(msg, state)), /Call @builder again/);
   assert.equal(renderMessageWakeStrip(msg, { ...state, runsUnknown: true }), '');
 });
 
@@ -5750,4 +5750,32 @@ test('The room asks for a GitHub star once: after 30 answers over two days, and 
   assert.equal(starAsk(storage, { close: true, now: 2 * day }), false);
   assert.equal(starAsk(storage, { answered: true, now: 9 * day }), false);
   assert.equal(starAsk(null, { answered: true }), false, 'no storage, no ask');
+});
+
+test('A message an AI already has shows only its ring, and offers to call again after a while', () => {
+  const now = Date.now();
+  const msg = { seq: 5, channel: 'general', sender: 'human', kind: 'chat', body: '@codex hello', mentions: ['codex'], to: [], created_at: new Date(now).toISOString() };
+  const state = {
+    channel: 'general', agents: [{ id: 'human', role: 'human' }, { id: 'codex', display_name: 'Codex', status: 'online' }], publicConfig: { defaultHuman: 'human' }, messages: [msg],
+    managed: { codex: { id: 'codex' } }, deliveryBySeq: new Map([[5, { delivered: [{ agent: 'codex', via: 'waiter' }], undelivered: [], warnings: [] }]]),
+  };
+  const fresh = renderMessageHtml(msg, { ...state, _nowMs: now + 5_000 });
+  assert.match(fresh, /call-ring is-waiting/);
+  assert.doesNotMatch(fresh, /Delivered to|data-wake-phase="nudge"/);
+  assert.match(renderMessageHtml(msg, { ...state, _nowMs: now + 120_000 }), /data-wake-phase="nudge"[\s\S]*Call @codex again/);
+});
+
+test('A proposal shows three choices and a note, then a seal and who decided', () => {
+  const m = { seq: 9, channel: 'general', sender: 'claude', kind: 'proposal', body: 'Open the pull request?', proposal_status: 'pending', created_at: new Date().toISOString() };
+  const state = { channel: 'general', agents: [], publicConfig: { defaultHuman: 'human' }, messages: [m] };
+  const open = renderMessageHtml(m, state);
+  assert.deepEqual([...open.matchAll(/data-decision="([a-z_]+)"/g)].map((x) => x[1]), ['approved', 'changes_requested', 'rejected']);
+  assert.match(open, /data-decide-note-seq="9"/);
+  assert.doesNotMatch(open, /class="seal"/);
+  const done = renderMessageHtml({ ...m, proposal_status: 'approved', proposal_decided_by: 'human', proposal_decision_note: 'Go <b>on</b>', proposal_decided_at: '2026-12-22T10:00:00Z' }, state);
+  assert.match(done, /class="seal"[\s\S]*Approved[\s\S]*by you[\s\S]*Go &lt;b&gt;on&lt;\/b&gt;/);
+  assert.doesNotMatch(done, /data-decision=|is-fresh/, 'an old decision does not play the seal again');
+  const no = renderMessageHtml({ ...m, proposal_status: 'rejected', proposal_decided_by: 'mia' }, state);
+  assert.match(no, /Rejected[\s\S]*by @mia/);
+  assert.doesNotMatch(no, /class="seal"/);
 });

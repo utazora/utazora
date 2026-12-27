@@ -20,8 +20,10 @@ npx github:ichikuruma22-star/agent-hub start --open
 
 <p align="center">
   <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/desktop-light.png" />
-    <img src="docs/screenshots/desktop-dark.png" alt="A room where Claude adds a dark theme, Codex tests it and Gemini updates the guide" width="100%" />
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="docs/screenshots/desktop-light.png" />
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/desktop-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/loop-light.webp" />
+    <img src="docs/loop-dark.webp" alt="You ask Claude and Codex why people leave the order page. Claude answers, Codex finds the real cause, Claude fixes it and you approve the pull request" width="100%" />
   </picture></a>
 </p>
 

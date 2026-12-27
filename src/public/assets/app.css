@@ -335,7 +335,7 @@ svg.icon {
   border-radius: var(--radius-sm);
 }
 .board-toolbar, .compare-toolbar, .minted-token-head, .settings-tool-head, .connect-detail-head,
-.proposal-card-head, .radar-swimlane-head, .playbook-card-head, .playbook-card-foot,
+.radar-swimlane-head, .playbook-card-head, .playbook-card-foot,
 .connect-preview-head, .term-drawer-head, .routine-top, .routine-footer, .review-heading,
 .connect-hooks-head, .connect-chatgpt-head, .browser-send-actions, .browser-annotate-toolbar,
 .browser-console-head, .visual-reply-head {
@@ -404,7 +404,7 @@ svg.icon {
 .entry-badges, .entry-actions, .approval-actions, .composer-options .composer-controls, .notify-bar,
 .recovery-banner li, .ch-dlg-actions, .key-row, .kitchen-run-top, .board-toolbar-actions,
 .board-tile-actions, .board-pins-list, .handoff-card-bar, .board-job-actions, .settings-tool-head > div:first-child,
-.roster-empty-actions, .kitchen-excluded-bar, .provider-strip, .proposal-decide-row, .proposal-actions,
+.roster-empty-actions, .kitchen-excluded-bar, .provider-strip,
 .radar-popover-stats, .radar-popover-actions, .radar-locks-list, .diff-chips-bar, .about-badges,
 .about-links, .connect-action-btns, .diff-branch-row, .diff-scope-row, .diff-checkpoint-row,
 .diff-commit-row, .diff-pr-actions, .term-drawer-actions, .msg-wake-strip, .failed-run-actions,
@@ -489,7 +489,7 @@ svg.icon {
 .ws-starter-section, .sidebar-footer, .entry-list, .toast-region, .live-runs, .approval-fieldset,
 .memory-section, .acp-preset-box, .acp-preset-chips, .memory-form, .board-col, .board-col-body,
 .scoped-tokens-section, .board-job-form, .board-jobs-list, .settings-tool-card, .roster-empty-cta,
-.connect-detail-card, .proposal-card, .radar-popover-body, .kanban-col,
+.connect-detail-card, .radar-popover-body, .kanban-col,
 .kanban-col-body, .playbook-card, .spend-section, .playbook-section, .diff-drawer-top,
 .diff-drawer-footer, .connect-hooks-box, .compare-deck, .relay-gate-stack,
 .diff-gh-list, .invite-link-box, .invite-list, .connect-chatgpt-box, .remote-access-block,
@@ -529,7 +529,7 @@ svg.icon {
 .roster-list, .thread-composer, .modal-card, .run-activity, .managed-row-main,
 .acp-preset-group, .memory-group ul, .kitchen-specs, .kitchen-item-main, .board-tile-id,
 .kitchen-diff-head, .shortcuts-list, .settings-card-shell, .board-card, .agent-config-form,
-.proposal-decision-meta, .radar-shell, .radar-canvas-card, .radar-popover, .radar-popover-title-group,
+.radar-shell, .radar-canvas-card, .radar-popover, .radar-popover-title-group,
 .radar-popover-leases, .radar-mobile-card, .radar-mobile-ident, .inspector-card-shell, .inspector-body,
 .spend-breakdown, .playbook-sections, .connect-preview-box, .split-pane, .split-pane-body,
 .diff-mode-body, .diff-drawer-shell, .diff-drawer-body, .diff-file-pane, .diff-viewer-pane,
@@ -584,7 +584,7 @@ svg.icon {
 }
 .conn-indicator, .file-chip, .presence-pill, .memory-filters label, .preset-tile,
 .acp-preset-chip, .kitchen-label, .board-pin-chip, .segmented-btn, .composer-ack-toggle,
-.connect-cat-pill, .proposal-status-label,
+.connect-cat-pill,
 .swimlane-row-left, .diff-chip, .spend-summary-pill, .connect-app-right, .connect-connected-pill,
 .diff-branch-chip, .connect-hooks-pill,
 .roster-offline-title, .kitchen-mcp-pill, .roster-offline-bar-btns, .blind-target-chips,
@@ -642,7 +642,7 @@ svg.icon {
 .palette-item-meta, .palette-kbd, .palette-footer kbd, .diff-file-pill, .kitchen-diff-code,
 .kitchen-term-code, .scoped-token-prefix, .board-job-cmd, .job-logs-pre,
 .channel-muted-tag, .unread-divider, .shortcuts-list kbd, .connect-cat-count,
-.proposal-status-label, .radar-lock-text,
+.radar-lock-text,
 .radar-popover-avatar, .radar-popover-handle, .radar-popover-stat, .scope-path-chip,
 .diff-chips-head, .about-badge, .connect-step-num, .ws-git-dirty, .kitchen-ctx-pill,
 .turn-tool-target, .diff-ci-pill, .term-preset-chip,
@@ -747,7 +747,7 @@ svg.icon {
 .tag-kind-handoff, .tag-kind-decision, .tag-kind-status, .tag-kind-bus-import, .tag-kind-pinned,
 .tag-kind-alert, .presence-pill, .modal-dialog, .palette-input,
 .agent-card, .connect-detail-card, .connect-special-note, .connect-byo-cta, .tag-kind-proposal,
-.tag-delivery-queue, .proposal-card, .ack-receipt-bar, .onboarding-modal {
+.tag-delivery-queue, .ack-receipt-bar, .onboarding-modal {
   background: transparent;
   border: none;
 }
@@ -862,7 +862,7 @@ svg.icon {
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-.playbook-launch-btn, .msg-wake-now-btn {
+.playbook-launch-btn {
   border-color: var(--accent-border);
   color: var(--accent-text);
 }
@@ -981,7 +981,7 @@ svg.icon {
   color: var(--text-primary);
   min-width: 0;
 }
-.board-card-title, .proposal-title, .radar-popover-lease-target, .wt-branch-pill code, .kitchen-simple-change,
+.board-card-title, .radar-popover-lease-target, .wt-branch-pill code, .kitchen-simple-change,
 .room-policy-label {
   font-size: 12px;
   font-weight: 600;
@@ -1183,7 +1183,7 @@ svg.icon {
   min-width: 0;
   overflow-x: auto;
 }
-.card-address, .kitchen-tool-list li, .proposal-decision-note, .invite-display-name,
+.card-address, .kitchen-tool-list li, .invite-display-name,
 .onboarding-starter-preview {
   color: var(--text-secondary);
   overflow-wrap: anywhere;
@@ -1523,7 +1523,7 @@ svg.icon {
 }
 .kitchen-detect-list::-webkit-scrollbar { display: none; }
 .topbar-right > *, .p-dot, .palette-item-right, #changesHeading, .thread-library-foot button,
-.scoped-token-meta, .board-job-actions, .proposal-actions, .radar-mobile-status, .col-dot,
+.scoped-token-meta, .board-job-actions, .radar-mobile-status, .col-dot,
 .connect-app-right, .reach-dot, .mcp-status-dot, .invite-row-actions, .remote-cmd-label,
 .visual-reply-actions, .find-thread-count {
   flex-shrink: 0;
@@ -2622,7 +2622,7 @@ svg.icon {
 .connect-app-dot { background: var(--text-secondary); }
 .key-row .field-input { flex: 1; min-width: 120px; }
 .key-row .compact { flex: 0 0 120px; }
-.test-result, .proposal-decision-note, .radar-empty-copy, .invite-display-name { font-size: 12.5px; }
+.test-result, .radar-empty-copy, .invite-display-name { font-size: 12.5px; }
 .test-result.ok { color: var(--green, var(--text-primary)); }
 .test-result.bad, .term-stream-stderr { color: var(--red); }
 .managed-row .terms-flag { color: var(--red); font-size: 11.5px; }
@@ -3612,7 +3612,7 @@ svg.icon {
   border-top: 1px solid var(--border);
 }
 #threadHandoffBtn, .find-thread-actions { flex-shrink: 0; margin-left: auto; }
-.proposal-title, .radar-popover-lease-target, .trace-method,
+.radar-popover-lease-target, .trace-method,
 .about-update-link:hover, .connect-advanced-details > summary:hover,
 .turn-thinking > summary:hover, .turn-tools > summary:hover,
 .run-output-disclosure > summary:hover,
@@ -3621,40 +3621,20 @@ svg.icon {
   color: var(--text-primary);
 }
 .kitchen-ctx-pill svg.icon { width: 12px; height: 12px; }
-.proposal-status-label.proposal-status-pending .status-dot {
-  background: var(--amber);
-}
 .col-dot-done { background: var(--text-secondary); }
 .tag-delivery-queue {
   color: var(--text-muted);
   padding: 0 2px;
   font-size: 11px;
 }
-.proposal-card {
-  margin-top: 10px;
-  padding: 9px 0 2px;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-}
-.proposal-status-label { font-weight: 500; color: var(--text-muted); }
-.proposal-status-label.proposal-status-approved, .ack-item-done { color: var(--green); }
-.proposal-status-label.proposal-status-approved .status-dot { background: var(--green); }
-.proposal-status-label.proposal-status-changes_requested { color: var(--amber); }
-.proposal-status-label.proposal-status-changes_requested .status-dot { background: var(--amber); }
-.proposal-status-label.proposal-status-rejected,
+.ack-item-done { color: var(--green); }
 .diff-chip-remove:hover, .spend-limit-status.is-over, #windowSetupHint.is-error, .ansi-red,
 .ansi-fg-red, .ansi-bright-red, .ansi-fg-bright-red, .review-note.is-error {
   color: var(--red);
 }
-.proposal-status-label.proposal-status-rejected .status-dot, .col-dot-blocked, .reach-dot-failed {
+.col-dot-blocked, .reach-dot-failed {
   background: var(--red);
 }
-.proposal-note-input {
-  flex: 1 1 200px;
-  min-width: 0;
-  background: var(--bg-inset);
-}
-.proposal-decision-meta { gap: 3px; }
 .ack-receipt-bar { margin-top: 6px; padding: 0; }
 .ack-action-btn, .scope-path-chip { padding: 1px 6px; }
 .radar-shell {
@@ -4957,12 +4937,7 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
   background: transparent;
 }
 .msg-wake-text, .lease-ttl-pill { line-height: 1.35; }
-.msg-wake-now-btn:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--text-primary);
-}
-.msg-wake-now-btn .icon, .tag-blind-sealed .icon, .tag-blind-revealed .icon,
+.tag-blind-sealed .icon, .tag-blind-revealed .icon,
 .blind-target-chip .icon, .notify-blind-pill .icon, .lease-renew-btn .icon {
   width: 12px;
   height: 12px;
@@ -7771,3 +7746,21 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
   .code-block-head .msg-act-btn, .code-more { min-height: 36px; }
   .md-image-btn { min-height: 40px; }
 }
+
+/* === Your decision === */
+.proposal-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
+.proposal-card.is-pending { padding-top: 10px; border-top: 1px solid var(--border); }
+.proposal-card strong { color: var(--text-primary); font-weight: 600; }
+.proposal-kind { color: var(--text-muted); }
+.proposal-note-input { flex: 1 1 180px; min-width: 0; background: var(--bg-inset); }
+.proposal-note { flex-basis: 100%; margin: 0; color: var(--text-primary); }
+.seal { width: 24px; height: 24px; flex: none; transform: rotate(-9deg); fill: var(--accent); }
+.seal path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.is-fresh .seal { animation: seal-press 420ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes seal-press {
+  0% { opacity: 0; transform: rotate(4deg) scale(2.1); }
+  55% { opacity: 1; transform: rotate(-9deg) scale(0.9); }
+  100% { transform: rotate(-9deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .is-fresh .seal { animation: none; } }
+@media (max-width: 600px) { .proposal-card.is-pending .btn-xs { min-height: 40px; } }
