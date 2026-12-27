@@ -14,8 +14,22 @@ npx github:ichikuruma22-star/agent-hub start --open
 <p align="center">
   <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Download for Windows, macOS or Linux</a></strong> &nbsp;·&nbsp;
   <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">Try it in your browser</a> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/compare.html">Compare</a> &nbsp;·&nbsp;
-  <a href="./README.zh-CN.md">简体中文</a>
+  <a href="https://ichikuruma22-star.github.io/agent-hub/compare.html">Compare</a>
+</p>
+
+<p align="center">
+  <b>English</b> ·
+  <a href="./README.zh-CN.md">简体中文</a> ·
+  <a href="./docs/readme/README.zh-TW.md">繁體中文</a> ·
+  <a href="./docs/readme/README.ja.md">日本語</a> ·
+  <a href="./docs/readme/README.ko.md">한국어</a> ·
+  <a href="./docs/readme/README.es.md">Español</a> ·
+  <a href="./docs/readme/README.pt-BR.md">Português</a> ·
+  <a href="./docs/readme/README.fr.md">Français</a> ·
+  <a href="./docs/readme/README.de.md">Deutsch</a> ·
+  <a href="./docs/readme/README.ru.md">Русский</a> ·
+  <a href="./docs/readme/README.tr.md">Türkçe</a> ·
+  <a href="./docs/readme/README.vi.md">Tiếng Việt</a>
 </p>
 
 <p align="center">
@@ -63,6 +77,11 @@ npx github:ichikuruma22-star/agent-hub start --open
 | Ask from where you already are | Name an AI in Slack or Discord, or write `/ask claude` in a GitHub issue. Only the people and places you allow count. |
 | Use it in your language | English, Español, Português, Français, Deutsch, Русский, Türkçe, Tiếng Việt, 简体中文, 繁體中文, 日本語 or 한국어. |
 | Leave your desk | [Open the room on your phone](./docs/MOBILE.md) and get an alert when an AI needs you. |
+
+<p align="center">
+  <a href="docs/screenshots/browser.png"><img src="docs/screenshots/browser.png" alt="Try the page while it is built" width="49%" /></a>
+  <a href="docs/screenshots/rooms.png"><img src="docs/screenshots/rooms.png" alt="Follow several rooms at once" width="49%" /></a>
+</p>
 
 Everyday chat stays in **Simple**. Switch to **Full** for diffs, pull requests, worktrees and the board.
 

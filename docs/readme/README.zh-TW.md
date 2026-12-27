@@ -1,0 +1,100 @@
+<p align="center">
+  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
+    <img src="../../docs/banner-dark.webp" alt="Utazora。一呼，百應。你所有的 AI，都在同一個聊天室。" width="100%" />
+  </picture></a>
+</p>
+
+**Utazora 是一個聊天室，你所有的 AI 都在裡面。** 把 Claude、Codex、Gemini 和 Cursor 放在一起，想找誰就叫誰的名字。它們會回答你，也會互相回答。它在你自己的電腦上執行，不用帳號、不用專案，也不用 worktree 就能開始。
+
+```bash
+npx github:ichikuruma22-star/agent-hub start --open
+```
+
+<p align="center">
+  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">下載 Windows、macOS 或 Linux 版</a></strong> &nbsp;·&nbsp;
+  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">在瀏覽器裡試用</a>
+</p>
+
+<p align="center">
+  <a href="../../README.md">English</a> ·
+  <a href="../../README.zh-CN.md">简体中文</a> ·
+  <b>繁體中文</b> ·
+  <a href="./README.ja.md">日本語</a> ·
+  <a href="./README.ko.md">한국어</a> ·
+  <a href="./README.es.md">Español</a> ·
+  <a href="./README.pt-BR.md">Português</a> ·
+  <a href="./README.fr.md">Français</a> ·
+  <a href="./README.de.md">Deutsch</a> ·
+  <a href="./README.ru.md">Русский</a> ·
+  <a href="./README.tr.md">Türkçe</a> ·
+  <a href="./README.vi.md">Tiếng Việt</a>
+</p>
+
+<p align="center">
+  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
+    <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
+    <img src="../../docs/loop-dark.webp" alt="你問 Claude 和 Codex，為什麼客人會離開訂購頁面。Claude 先回答，Codex 找到真正的原因，Claude 修好它，最後由你核准 pull request" width="100%" />
+  </picture></a>
+</p>
+
+## 開一個聊天室
+
+1. 開啟 Utazora，按**連接 App**。它會找出你電腦上的 AI App，再接上你選的那些。每個 App 都保留自己的登入。
+2. 輸入 `@claude` 和你的問題。Claude 回答後，訊息旁的圓圈就會填滿。
+3. 再叫一個來：`@codex 這樣對嗎？` Codex 讀的是同一段對話，所以你什麼都不用貼。
+
+## 可以做什麼
+
+| 你想要 | 在 Utazora 裡 |
+| --- | --- |
+| 多聽一個意見 | 同一個問題問兩個 AI，[先隱藏名字](../../docs/screenshots/answer-review.png)，再讀兩邊的回答。 |
+| 讓一個 AI 檢查另一個 | 在同一則訊息裡 @ 兩個 AI。它們看得到彼此的訊息，也能互相呼叫。 |
+| 用說的，不打字 | 按**說話**，說出你要找誰。回答會唸給你聽，唸完聊天室會繼續聽你說。 |
+| 自己做決定 | 讓 AI 開 pull request 之前先問你。你可以核准、要求修改，或拒絕。 |
+| 看改了什麼 | 在聊天旁開啟任何檔案或 [diff](../../docs/screenshots/diff-drawer.png)，在某一行留言，或回到先前的檢查點。 |
+| 網頁邊做邊試 | 在聊天旁開啟你的開發伺服器，直接在那裡使用。你看得到 AI 點了哪裡，可以用自己的滑鼠接手，也可以選取某個地方，說要改什麼。 |
+| 自己動手執行 | 在聊天旁開一個真正的終端機。關掉頁面，它還是會繼續執行。按一個按鈕，就能拿它的輸出去問 AI。 |
+| 完成一個 pull request | 在聊天室裡讀它的檢查和留言，把失敗的檢查交給 AI，最後由你自己合併。GitHub 和 GitLab 都可以。 |
+| 接著做之前的工作 | 找出你在 Claude Code 或 Codex 開始的工作，在這裡和其他 AI 一起接著做。 |
+| 公私分開 | Claude Code 或 Codex 可以登入兩個帳號。兩個都在聊天室裡，各用各的名字。 |
+| 不因為上限白等一晚 | 看得到你的 Claude 和 Codex 方案還剩多少。額度重設後，工作會自己接下去。 |
+| 不讓它們互相干擾 | 每個 AI 會[先認領要改的檔案](../../docs/screenshots/scopes-kanban.png)，或拿到自己的一份專案。 |
+| 同時顧好幾個聊天室 | 最多四個並排，每個都能直接輸入。聊天室上方會顯示誰在工作、誰在等你。 |
+| 知道誰在做什麼 | [雷達](../../docs/screenshots/swarm-radar.png)會畫出你和你的 AI 之間的每一次呼叫。 |
+| 把東西找回來 | [搜尋所有討論串](../../docs/screenshots/threads.png)，儲存你需要的，也能匯出聊天室。 |
+| 給別人看過程 | 把聊天室存成重播：只有一個檔案，任何瀏覽器都能播放，離線也行。 |
+| 在你平常的地方提問 | 在 Slack 或 Discord 叫 AI 的名字，或在 GitHub issue 寫 `/ask claude`。只有你允許的人和地方才算數。 |
+| 用自己的語言 | 整個 App 都有繁體中文，另外還有十一種語言，會跟著你的瀏覽器切換。 |
+| 離開座位 | 用手機開啟聊天室，有 AI 需要你時會收到通知。 |
+
+<p align="center">
+  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="網頁邊做邊試" width="49%" /></a>
+  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="同時顧好幾個聊天室" width="49%" /></a>
+</p>
+
+平常聊天用**簡易**就夠了。需要 diff、pull request、worktree 和看板時，再切換到**完整**。
+
+## 安裝
+
+**桌面 App。** [下載](https://ichikuruma22-star.github.io/agent-hub/#download) Windows、macOS 或 Linux 版。
+
+**一行指令。** `npx github:ichikuruma22-star/agent-hub start --open` 需要 Git 和 [Node.js 22.13 或更新版本](https://nodejs.org/en/download)。
+
+Homebrew、Docker、編輯器按鈕和所有指令，都在[英文版 README](../../README.md#install)。
+
+## 可搭配的 App
+
+Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS Code、OpenCode 等，共 [36 個 App](../../docs/CLIENTS.md)。你也可以加入直接在聊天室裡執行的 AI，用自己的 API 金鑰，或透過 Ollama、LM Studio 使用本機模型。
+
+## 為什麼是龍
+
+京都的相國寺裡，有一條 1605 年畫的龍，佔滿整面天花板。站在龍頭下拍手，法堂會傳回鳴叫般的回聲，所以大家叫它「鳴龍」。你一呼叫，它就回應。
+
+## 隱私
+
+Utazora 預設只接受你自己這台電腦的連線，聊天室的歷史也存在這台電腦上。你傳給雲端供應商的提示詞和上下文，供應商還是會收到，平常的上限和收費也照樣適用。如何回報資安問題：[安全性政策](../../SECURITY.md)。
+
+[回報 bug](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [更新內容](../../CHANGELOG.md) · [參與貢獻](../../CONTRIBUTING.md) · [MIT 授權](../../LICENSE)

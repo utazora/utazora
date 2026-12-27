@@ -833,6 +833,17 @@ export function createBrowserCdpManager({
     return { ok: true, ...pageState(), node_count: nodes.length, nodes, text: String(evaluated.text || '').slice(0, 6000), ...errorCounts(), recent_errors: getRecentErrors(10) };
   }
 
+  /** Chromium changes the size of the page for a moment to take a part of it, or all of it. Whoever watches should not see that. */
+  async function photograph(params) {
+    const resizes = Boolean(params.clip || params.captureBeyondViewport);
+    if (resizes) live.event('room.posing', { on: true });
+    try {
+      return await sendCdp('Page.captureScreenshot', params);
+    } finally {
+      if (resizes) live.event('room.posing', { on: false });
+    }
+  }
+
   async function inspectAt({ x, y } = {}) {
     requireRunning();
     const [nx, ny] = assertViewportCoords(x, y, `Coordinates (${x}, ${y}) must be finite numbers within viewport ${viewport.width}x${viewport.height}`);
@@ -846,7 +857,7 @@ export function createBrowserCdpManager({
       const cy = Math.max(0, Math.floor(Number(element.rect.y) - pad));
       const cw = Math.max(1, Math.min(viewport.width, Math.ceil(Number(element.rect.x) + Number(element.rect.width) + pad)) - cx);
       const ch = Math.max(1, Math.min(viewport.height, Math.ceil(Number(element.rect.y) + Number(element.rect.height) + pad)) - cy);
-      const shot = await sendCdp('Page.captureScreenshot', { format: 'png', clip: { x: cx, y: cy, width: cw, height: ch, scale: 1 } });
+      const shot = await photograph({ format: 'png', clip: { x: cx, y: cy, width: cw, height: ch, scale: 1 } });
       if (typeof shot?.data === 'string' && shot.data) {
         cropBase64 = shot.data;
         cropDataUrl = `data:image/png;base64,${cropBase64}`;
@@ -923,7 +934,7 @@ export function createBrowserCdpManager({
       if (![cx, cy, cw, ch].every(Number.isFinite) || cw <= 0 || ch <= 0) throw statusError(400, 'Invalid screenshot clip dimensions');
       params.clip = { x: cx, y: cy, width: cw, height: ch, scale };
     }
-    const res = await sendCdp('Page.captureScreenshot', params);
+    const res = await photograph(params);
     const base64 = typeof res?.data === 'string' ? res.data : '';
     if (!base64) throw statusError(502, 'Browser returned empty screenshot data');
     touchIdleTimer();

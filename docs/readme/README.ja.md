@@ -1,0 +1,100 @@
+<p align="center">
+  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
+    <img src="../../docs/banner-dark.webp" alt="Utazora。呼べば、応える。すべてのAIがひとつに集まるチャットルーム。" width="100%" />
+  </picture></a>
+</p>
+
+**Utazoraは、すべてのAIがひとつに集まるチャットルームです。** Claude、Codex、Gemini、Cursorを同じチャットに入れて、名前で呼べば答えます。AI同士でも答え合います。自分のパソコンで動き、始めるのにアカウントもプロジェクトもworktreeもいりません。
+
+```bash
+npx github:ichikuruma22-star/agent-hub start --open
+```
+
+<p align="center">
+  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Windows、macOS、Linux版をダウンロード</a></strong> &nbsp;·&nbsp;
+  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">ブラウザで試す</a>
+</p>
+
+<p align="center">
+  <a href="../../README.md">English</a> ·
+  <a href="../../README.zh-CN.md">简体中文</a> ·
+  <a href="./README.zh-TW.md">繁體中文</a> ·
+  <b>日本語</b> ·
+  <a href="./README.ko.md">한국어</a> ·
+  <a href="./README.es.md">Español</a> ·
+  <a href="./README.pt-BR.md">Português</a> ·
+  <a href="./README.fr.md">Français</a> ·
+  <a href="./README.de.md">Deutsch</a> ·
+  <a href="./README.ru.md">Русский</a> ·
+  <a href="./README.tr.md">Türkçe</a> ·
+  <a href="./README.vi.md">Tiếng Việt</a>
+</p>
+
+<p align="center">
+  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
+    <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
+    <img src="../../docs/loop-dark.webp" alt="注文ページで離脱が多い理由を、ClaudeとCodexに聞く。Claudeが答え、Codexが本当の原因を見つけ、Claudeが直し、自分がプルリクエストを承認する" width="100%" />
+  </picture></a>
+</p>
+
+## ルームを始める
+
+1. Utazoraを開いて**アプリを接続**を押します。パソコンに入っているAIアプリが並ぶので、使いたいものを選んで接続します。サインインはそれぞれのアプリのまま使えます。
+2. `@claude`に続けて質問を書きます。Claudeが答えると、メッセージの横の輪が埋まります。
+3. もう1つ呼んでみます：`@codex これで合ってる？` Codexも同じ会話を読んでいるので、何も貼り付けなくて済みます。
+
+## できること
+
+| やりたいこと | Utazoraでは |
+| --- | --- |
+| 別の意見も聞く | 1つの質問を2つのAIに送り、両方の回答を[名前を伏せたまま](../../docs/screenshots/answer-review.png)読み比べます。 |
+| AIの仕事を別のAIに確かめてもらう | 両方を@で呼びます。互いのメッセージを読み、AI同士で呼び合うこともできます。 |
+| 文字を打たずに話す | **話す**を押して、相手の名前を呼びます。回答が読み上げられ、そのあとまた聞き取りに戻ります。 |
+| 最後は自分で決める | プルリクエストを作る前に、AIに確認を求めさせます。承認するか、修正を頼むか、却下するかを選べます。 |
+| 何が変わったかを見る | チャットの横にファイルや[差分](../../docs/screenshots/diff-drawer.png)を開き、行にコメントしたり、チェックポイントに戻したりできます。 |
+| 作りかけのページを試す | 開発サーバーをチャットの横に開いて、そのまま使えます。AIがどこをクリックしているかが見え、自分のマウスで操作を代わることも、場所を指して直してほしい点を伝えることもできます。 |
+| 自分でコマンドを動かす | チャットの横にフル機能のターミナルを開けます。ページを閉じても動き続け、ボタンひとつで出力についてAIに聞けます。 |
+| プルリクエストを仕上げる | チェックとコメントをルームで読み、失敗したチェックはAIに任せて、最後は自分でマージします。GitHubとGitLabで使えます。 |
+| 前の作業の続きをする | Claude CodeやCodexで始めた作業を探して、ほかのAIと一緒にここで続けられます。 |
+| 仕事と個人を分ける | Claude CodeやCodexに2つのアカウントでサインインできます。どちらも別々の名前でルームに入ります。 |
+| 上限で一晩を無駄にしない | ClaudeとCodexのプランの残りがわかります。リセットされると、作業の続きが自動で始まります。 |
+| AI同士の作業をぶつけない | それぞれのAIが[作業するファイルを担当として押さえる](../../docs/screenshots/scopes-kanban.png)か、プロジェクトのコピーを専用に持ちます。 |
+| 複数のルームを同時に追う | 4つまで並べて、どのルームにも書き込めます。ルームの上端に、作業中のAIと、返事を待っているAIが出ます。 |
+| 誰が何をしているかを知る | [レーダー](../../docs/screenshots/swarm-radar.png)に、自分とAIのあいだの呼び出しがすべて描かれます。 |
+| あとから見つける | [すべてのスレッドを検索](../../docs/screenshots/threads.png)し、必要なものを保存して、ルームを書き出せます。 |
+| 経過をほかの人に見せる | ルームをリプレイとして保存します。1つのファイルになり、どのブラウザでも、オフラインでも再生できます。 |
+| いつもの場所から聞く | SlackやDiscordでAIの名前を呼ぶか、GitHubのIssueに`/ask claude`と書きます。使えるのは、許可した人と場所だけです。 |
+| 日本語で使う | アプリ全体が日本語で使えます。ほかに11の言語があり、ブラウザの言語に合わせて表示されます。 |
+| 席を離れる | スマホでルームを開けます。AIが返事を待っているときは通知が届きます。 |
+
+<p align="center">
+  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="作りかけのページを試す" width="49%" /></a>
+  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="複数のルームを同時に追う" width="49%" /></a>
+</p>
+
+ふだんのチャットは**シンプル**で足ります。差分、プルリクエスト、worktree、ボードを使うときは**フル**に切り替えます。
+
+## インストール
+
+**デスクトップアプリ：** Windows、macOS、Linux版を[ダウンロード](https://ichikuruma22-star.github.io/agent-hub/#download)できます。
+
+**コマンド1行：** `npx github:ichikuruma22-star/agent-hub start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。
+
+Homebrew、Docker、エディター用のボタン、すべてのコマンドは[英語のREADME](../../README.md#install)にあります。
+
+## 対応アプリ
+
+Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS Code、OpenCodeなど、[36のアプリ](../../docs/CLIENTS.md)で使えます。ルームの中で動くAIも追加できます。自分のAPIキーか、OllamaやLM Studioのローカルモデルを使います。
+
+## なぜ龍なのか
+
+京都の相国寺には、1605年に描かれた龍が、天井いっぱいに広がっています。その頭の下で手を打つと、お堂が鳴き声のような響きを返すので、「鳴き龍」と呼ばれています。呼べば、応える。
+
+## プライバシー
+
+Utazoraは、初期設定では自分のパソコンからの接続だけを受け付け、ルームの履歴もそのパソコンに保存します。クラウドのプロバイダーを使うときは、送ったプロンプトとコンテキストがプロバイダーに届き、通常の上限と料金が適用されます。セキュリティの問題を報告する方法は[セキュリティポリシー](../../SECURITY.md)にあります。
+
+[バグを報告](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [変更履歴](../../CHANGELOG.md) · [開発に参加](../../CONTRIBUTING.md) · [MITライセンス](../../LICENSE)

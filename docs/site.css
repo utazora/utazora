@@ -88,6 +88,7 @@ a, button, summary { transition: color .16s, background-color .16s, border-color
 .line-bring { --w: 1203.5; --h: 103; --art: url(assets/line-bring.svg); }
 .line-two { --w: 952; --h: 82.2; --art: url(assets/line-two.svg); }
 .line-decide { --w: 1192.5; --h: 102.5; --art: url(assets/line-decide.svg); }
+.line-point { --w: 992.5; --h: 102.5; --art: url(assets/line-point.svg); }
 .line-talk { --w: 975; --h: 100.8; --art: url(assets/line-talk.svg); }
 .line-clap { --w: 861; --h: 101.2; --art: url(assets/line-clap.svg); }
 .line-open { --w: 692.8; --h: 101.2; --art: url(assets/line-open.svg); }

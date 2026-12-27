@@ -17,10 +17,10 @@ const SAID = {
   es: { hey: 'oye|hola|hey', call: 'ok|okay|vale|pregunta a|pregúntale a|dile a', and: 'y|e|o', all: 'a todos', maybeAll: 'todos', more: 'sigue|continúa|continua|más|el resto|adelante', done: 'basta|gracias', yes: 'sí|si|ok|okay|vale|hazlo|adelante|puedes', no: 'no|cancela|cancelar|para', decide: 'aprueba|aprobar|aprobado|apruébalo|acepta|aceptar|permite|permitir|fusiona|fusionar|rechaza|rechazar|rechazado', filler: 'lo|los|eso' },
   pt: { hey: 'ei|oi|olá|hey', call: 'ok|okay|pergunta ao|pergunte ao|pergunta à|pergunte à|diz ao|diga ao', and: 'e|ou', all: 'pessoal|a todos', maybeAll: 'todos', more: 'continua|continue|mais|o resto|segue', done: 'chega|obrigado|obrigada', yes: 'sim|ok|okay|claro|pode', no: 'não|cancela|cancelar|para', decide: 'aprova|aprovar|aprovado|aceita|aceitar|permite|permitir|mescla|mesclar|rejeita|rejeitar|rejeitado', filler: 'faz|isso' },
   ru: { hey: 'эй|привет', call: 'ок|окей|спроси у|спроси|скажи', and: 'и|или', all: 'всем', maybeAll: 'все', more: 'дальше|продолжай|продолжи|ещё|еще', done: 'хватит|спасибо', yes: 'да|ок|окей|хорошо|можно', no: 'нет|отмена|стоп', decide: 'одобряю|одобрить|одобрено|разрешаю|разрешить|принять|принимаю|объединить|отклонить|отклоняю|запретить', filler: 'сделай|это' },
-  tr: { hey: 'hey|merhaba|selam', call: 'tamam|ok', and: 've|veya', all: 'herkes|hepiniz', maybeAll: 'hepsi', more: 'devam|devam et|gerisi|gerisini oku', done: 'yeter|teşekkürler', yes: 'evet|tamam|ok|olur', no: 'hayır|iptal|dur', decide: 'onayla|onaylıyorum|onaylandı|kabul|kabul et|izin ver|birleştir|reddet|reddedildi', filler: 'yap|bunu' },
+  tr: { hey: 'hey|merhaba|selam', call: 'tamam|ok', and: 've|veya', all: 'herkes|hepiniz', maybeAll: 'hepsi', more: 'devam|devam et|gerisi|gerisini oku', done: 'yeter|teşekkürler', yes: 'evet|tamam|ok|olur', no: 'hayır|iptal|dur', decide: 'onayla|onaylıyorum|onaylandı|kabul|kabul et|izin ver|birleştir|merge et|reddet|reddedildi', filler: 'yap|bunu' },
   vi: { hey: 'này|ê|chào', call: 'ok|hỏi|bảo', and: 'và|hoặc', all: 'mọi người', maybeAll: 'tất cả', more: 'tiếp|tiếp tục|đọc tiếp|nữa', done: 'đủ rồi|cảm ơn', yes: 'có|vâng|ừ|ok|được|làm đi', no: 'không|hủy|dừng', decide: 'đồng ý|duyệt|chấp nhận|cho phép|hợp nhất|từ chối' },
   zh: { hey: '嘿|喂|你好', call: '请问|請問|请|請|问|問|ok', and: '和|跟|与|與|还有|還有', all: '大家|所有人|各位', more: '继续|繼續|接着说|接著說|往下读|往下讀|还有呢|還有呢', done: '够了|夠了|谢谢|謝謝', yes: '是|是的|对|對|好|好的|好吧|可以|行|ok', no: '不|不是|不行|不要|不用|不用了|取消|停', decide: '批准|同意|允许|允許|接受|合并|合併|拒绝|拒絕', filler: '吧' },
-  ja: { hey: 'ねえ|ねぇ|おい|やあ|こんにちは', call: 'ok', and: 'と|や', all: 'みんな|皆さん|みなさん|全員', more: '続けて|つづけて|続き|続きを読んで|もっと', done: 'もういい|結構です|ありがとう', yes: 'はい|うん|いい|いいよ|いいです|オッケー|ok|お願い|お願いします', no: 'いいえ|いや|だめ|キャンセル|ストップ', decide: '承認|許可|マージ|却下|拒否', filler: 'する|します|して' },
+  ja: { hey: 'ねえ|ねぇ|おい|やあ|こんにちは', call: 'ok', and: 'と|や', all: 'みんな|皆さん|みなさん|全員', more: '続けて|つづけて|続き|続きを読んで|もっと', done: 'もういい|結構です|ありがとう', yes: 'はい|うん|いい|いいよ|いいです|オッケー|ok|お願い|お願いします', no: 'いいえ|いや|だめ|やめて|止めて|とめて|いらない|キャンセル|ストップ', decide: '承認|許可|マージ|却下|拒否', filler: 'する|します|して' },
   ko: { hey: '야|저기|안녕|헤이', call: 'ok', and: '와|과|랑|이랑|하고|그리고', all: '여러분|모두들', maybeAll: '모두', more: '계속|계속해|계속해줘|더|이어서', done: '됐어|고마워', yes: '네|예|응|좋아|좋아요|그래|오케이|ok', no: '아니|아니요|안돼|안 돼|취소|그만', decide: '승인|허용|수락|병합|거절|거부', filler: '해|해줘' },
 };
 const NO_SPACES = /^(?:zh|ja|ko)$/;
@@ -772,7 +772,7 @@ export function bindTalk(host) {
   // ---- what you see
 
   function stateText(s) {
-    if (s.phase === 'listening') return t('Listening');
+    if (s.phase === 'listening') return t('Listening to you');
     if (s.phase === 'sending') return t('Sending');
     if (s.phase === 'speaking') return s.speaker ? t('{name} is speaking', { name: host.name(s.speaker) }) : t('One moment');
     if (s.phase === 'blocked') return (BLOCKED_TEXT[s.why === 'service-not-allowed' ? 'not-allowed' : s.why] || (() => t('Your browser stopped listening.')))();

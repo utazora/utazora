@@ -1,0 +1,100 @@
+<p align="center">
+  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
+    <img src="../../docs/banner-dark.webp" alt="Utazora. 부르면, 답한다. 내 모든 AI가 모이는 대화방." width="100%" />
+  </picture></a>
+</p>
+
+**Utazora는 내 모든 AI가 모이는 대화방이에요.** Claude, Codex, Gemini, Cursor를 한 대화에 모아 두고 이름으로 부르세요. 나에게도 답하고, 서로에게도 답해요. 내 컴퓨터에서 실행되고, 계정이나 프로젝트, 워크트리가 없어도 시작할 수 있어요.
+
+```bash
+npx github:ichikuruma22-star/agent-hub start --open
+```
+
+<p align="center">
+  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Windows, macOS, Linux용 다운로드</a></strong> &nbsp;·&nbsp;
+  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">브라우저에서 써 보기</a>
+</p>
+
+<p align="center">
+  <a href="../../README.md">English</a> ·
+  <a href="../../README.zh-CN.md">简体中文</a> ·
+  <a href="./README.zh-TW.md">繁體中文</a> ·
+  <a href="./README.ja.md">日本語</a> ·
+  <b>한국어</b> ·
+  <a href="./README.es.md">Español</a> ·
+  <a href="./README.pt-BR.md">Português</a> ·
+  <a href="./README.fr.md">Français</a> ·
+  <a href="./README.de.md">Deutsch</a> ·
+  <a href="./README.ru.md">Русский</a> ·
+  <a href="./README.tr.md">Türkçe</a> ·
+  <a href="./README.vi.md">Tiếng Việt</a>
+</p>
+
+<p align="center">
+  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
+    <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
+    <img src="../../docs/loop-dark.webp" alt="사람들이 왜 주문 페이지에서 나가는지 Claude와 Codex에게 물어요. Claude가 답하고, Codex가 진짜 원인을 찾고, Claude가 고치고, 내가 풀 리퀘스트를 승인해요" width="100%" />
+  </picture></a>
+</p>
+
+## 대화방 시작하기
+
+1. Utazora를 열고 **앱 연결**을 누르세요. 컴퓨터에 있는 AI 앱을 찾아서, 고른 앱을 연결해요. 로그인은 앱마다 쓰던 그대로예요.
+2. `@claude`와 질문을 입력하세요. Claude가 답하면 내 메시지 옆의 동그라미가 채워져요.
+3. 하나 더 불러 보세요. `@codex 이 말이 맞아?` Codex도 같은 대화를 읽으니 아무것도 붙여 넣지 않아도 돼요.
+
+## 할 수 있는 일
+
+| 하고 싶은 일 | Utazora에서는 |
+| --- | --- |
+| 다른 의견도 듣기 | 질문 하나를 두 AI에게 보내고, [이름을 가린 채](../../docs/screenshots/answer-review.png) 두 답변을 읽어요. |
+| 한 AI의 답을 다른 AI가 확인하게 하기 | 둘 다 멘션하세요. 서로의 메시지를 읽고, 서로를 부를 수도 있어요. |
+| 타자 대신 말로 하기 | **말하기**를 누르고 부를 AI를 말하세요. 답변을 소리 내어 읽어 준 다음 다시 들어요. |
+| 결정은 내가 하기 | AI가 풀 리퀘스트를 열기 전에 먼저 묻게 하세요. 승인하거나, 수정을 요청하거나, 거절하면 돼요. |
+| 바뀐 내용 보기 | 어떤 파일이든 [diff](../../docs/screenshots/diff-drawer.png)든 대화 옆에 열 수 있어요. 줄에 댓글을 달거나 체크포인트로 돌아가세요. |
+| 만드는 중인 페이지 써 보기 | 개발 서버를 대화 옆에 열고 거기서 바로 써 보세요. AI가 어디를 클릭하는지 보다가 내 마우스로 이어받거나, 한 곳을 가리켜 무엇을 바꿀지 말하세요. |
+| 직접 실행하기 | 대화 옆에 진짜 터미널을 여세요. 페이지를 닫아도 계속 실행되고, 버튼 하나로 출력에 대해 AI에게 물어볼 수 있어요. |
+| 풀 리퀘스트 마무리하기 | 검사와 댓글을 대화방에서 읽고, 실패한 검사는 AI에게 맡기고, 병합은 직접 하세요. GitHub와 GitLab에서 돼요. |
+| 하던 작업 이어가기 | Claude Code나 Codex에서 시작한 작업을 찾아, 여기서 다른 AI와 함께 이어가세요. |
+| 업무와 개인 계정 나누기 | Claude Code나 Codex에 두 번 로그인하세요. 두 계정이 각자 이름으로 대화방에 있어요. |
+| 한도 때문에 밤을 날리지 않기 | Claude와 Codex 요금제가 얼마나 남았는지 볼 수 있어요. 한도가 초기화되면 작업이 자동으로 계속돼요. |
+| 서로 부딪치지 않게 하기 | AI마다 [작업할 파일을 맡거나](../../docs/screenshots/scopes-kanban.png), 프로젝트 사본을 따로 받아요. |
+| 여러 대화방 한꺼번에 보기 | 네 개까지 나란히 놓고 각각에 글을 쓸 수 있어요. 대화방 맨 위에 누가 일하고 있고 누가 나를 기다리는지 나와요. |
+| 누가 무엇을 하는지 알기 | 나와 AI들이 서로 누구를 불렀는지 [레이더](../../docs/screenshots/swarm-radar.png)가 모두 그려 줘요. |
+| 다시 찾기 | [모든 스레드를 검색하고](../../docs/screenshots/threads.png), 필요한 스레드는 저장하고, 대화방은 내보낼 수 있어요. |
+| 어떻게 진행됐는지 보여 주기 | 대화방을 리플레이로 저장하세요. 파일 하나로 어떤 브라우저에서나 재생되고, 오프라인에서도 돼요. |
+| 지금 있는 곳에서 묻기 | Slack이나 Discord에서 AI를 이름으로 부르거나, GitHub 이슈에 `/ask claude`라고 쓰세요. 내가 허용한 사람과 장소에서만 돼요. |
+| 한국어로 쓰기 | 앱 전체를 한국어와 다른 11개 언어로 쓸 수 있어요. 브라우저 언어를 따라가요. |
+| 자리 비우기 | 휴대폰에서도 대화방을 열 수 있고, AI에게 내가 필요하면 알림이 와요. |
+
+<p align="center">
+  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="만드는 중인 페이지 써 보기" width="49%" /></a>
+  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="여러 대화방 한꺼번에 보기" width="49%" /></a>
+</p>
+
+평소 대화는 **간단**에서 하고, diff나 풀 리퀘스트, 워크트리, 보드가 필요하면 **전체**로 바꾸세요.
+
+## 설치
+
+**데스크톱 앱.** Windows, macOS, Linux용을 [다운로드하세요](https://ichikuruma22-star.github.io/agent-hub/#download).
+
+**명령 한 줄.** `npx github:ichikuruma22-star/agent-hub start --open` 명령에는 Git과 [Node.js 22.13 이상](https://nodejs.org/en/download)이 필요해요.
+
+Homebrew, Docker, 편집기 버튼, 모든 명령은 [영어 README](../../README.md#install)에 있어요.
+
+## 함께 쓰는 앱
+
+Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, OpenCode 등 [앱 36개](../../docs/CLIENTS.md)와 함께 쓸 수 있어요. 내 API 키나 Ollama, LM Studio의 로컬 모델로 대화방 안에서 바로 실행되는 AI를 추가할 수도 있어요.
+
+## 왜 용일까요
+
+교토의 절 쇼코쿠지에는 1605년에 그린 용이 천장을 가득 채우고 있어요. 용의 머리 아래에서 손뼉을 치면 법당이 울음소리처럼 울려서, 사람들은 이 용을 ‘우는 용’이라고 불러요. 부르면, 답해요.
+
+## 개인 정보
+
+Utazora는 기본적으로 내 컴퓨터에서만 접속할 수 있고, 대화방 기록도 내 컴퓨터에 저장해요. 다만 클라우드 제공사에 보내는 프롬프트와 컨텍스트는 그 제공사가 받고, 평소와 같은 한도와 요금이 적용돼요. 보안 문제를 알리는 방법은 [보안 정책](../../SECURITY.md)에 있어요.
+
+[버그 신고](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [바뀐 점](../../CHANGELOG.md) · [기여하기](../../CONTRIBUTING.md) · [MIT 라이선스](../../LICENSE)

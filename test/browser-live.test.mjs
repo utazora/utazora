@@ -126,6 +126,17 @@ const still = async (view) => {
   return seen;
 };
 const read = (r, what) => r.hub.browserCdp.evaluate(what);
+/** The picture in small, drawn by the page itself: its width, then the colours. */
+const small = async (r, jpeg) => {
+  await read(r, `window.drawn = ''; var image = new Image();
+    image.onload = () => {
+      const pen = Object.assign(document.createElement('canvas'), { width: 64, height: 40 }).getContext('2d');
+      pen.drawImage(image, 0, 0, 64, 40);
+      window.drawn = [image.width, ...pen.getImageData(0, 0, 64, 40).data].join();
+    };
+    image.src = 'data:image/jpeg;base64,${jpeg.toString('base64')}'; 0`);
+  return (await until(() => read(r, 'window.drawn'), 'the small picture')).split(',').map(Number);
+};
 
 test('the live page is only for the owner, and for other devices only after the owner allowed it here', { skip: canUpgrade() ? false : skip }, async (t) => {
   const r = await room(t);
@@ -187,6 +198,31 @@ test('the picture follows the page, costs nothing while it stands still, and sto
   await until(() => view.frames.length > before + 3, 'the film to go on');
   await r.call('POST', '/api/browser/close');
   await until(() => view.last('page')?.running === false, 'the end of the page');
+});
+
+test('a photo of one part, or of the whole page, never shows in the live picture', { skip }, async (t) => {
+  const r = await room(t);
+  const view = await watch(r);
+  await r.call('POST', '/api/browser/open', { url: r.shop.url });
+  await until(() => view.last('page')?.title === 'Shop', 'the page');
+  let seen = await still(view);
+  const [width, ...real] = await small(r, view.frames.at(-1));
+  assert.ok(width >= 2558, `a page that stands still is as sharp as the panel asked for, not ${width}`);
+  for (const y of [60, 120, 180, 240]) {
+    const { body } = await r.call('POST', '/api/browser/inspect', { x: 60, y });
+    assert.ok(body.cropDataUrl, 'the part itself is there');
+    await wait(120);
+  }
+  assert.ok((await r.hub.browserCdp.screenshot({ fullPage: true })).bytes);
+  const before = seen;
+  seen = await still(view);
+  for (const frame of view.frames.slice(before)) {
+    const [, ...now] = await small(r, frame);
+    const off = now.reduce((sum, value, i) => sum + Math.abs(value - real[i]), 0) / now.length;
+    assert.ok(off < 2, `the owner saw the page as it was, all the time (${off.toFixed(1)} off)`);
+  }
+  await read(r, "document.getElementById('out').textContent = 'changed'");
+  await until(() => view.frames.length > seen, 'the film to go on');
 });
 
 test('mouse, wheel, keys, text and lists work in the live page', { skip }, async (t) => {

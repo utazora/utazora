@@ -3535,11 +3535,6 @@ export function renderBrowserInspectorPane(browserState = {}, opts = {}) {
       </div>
       <button type="button" class="btn-secondary btn-xs" data-browser-copy-selector="${escHtml(selector)}" title="${t('Copy CSS selector')}">${iconSvg('copy')}<span>${t('Copy')}</span></button>
     </div>
-    ${stylePills ? `<div class="browser-style-pills" aria-label="${t('Computed styles')}">${stylePills}</div>` : ''}
-    ${cropUrl || clippedHtml ? `<div class="browser-inspect-preview-row">
-      ${cropUrl ? `<img class="browser-crop-thumb" src="${escHtml(cropUrl)}" alt="${t('Cropped element preview')}" />` : ''}
-      ${clippedHtml ? `<pre class="browser-html-preview"><code>${escHtml(clippedHtml)}</code></pre>` : ''}
-    </div>` : ''}
     ${browserSendFooter({
       note, targetAgent, opts,
       placeholder: t('What should change? (optional)'),
@@ -3547,6 +3542,11 @@ export function renderBrowserInspectorPane(browserState = {}, opts = {}) {
       btnLabel: sending ? t('Sending…') : t('Send Element'),
       disabled: sending,
     })}
+    ${stylePills ? `<div class="browser-style-pills" aria-label="${t('Computed styles')}">${stylePills}</div>` : ''}
+    ${cropUrl || clippedHtml ? `<div class="browser-inspect-preview-row">
+      ${cropUrl ? `<img class="browser-crop-thumb" src="${escHtml(cropUrl)}" alt="${t('Cropped element preview')}" />` : ''}
+      ${clippedHtml ? `<pre class="browser-html-preview"><code>${escHtml(clippedHtml)}</code></pre>` : ''}
+    </div>` : ''}
   </div>`;
 }
 

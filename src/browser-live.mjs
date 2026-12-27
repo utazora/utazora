@@ -96,6 +96,12 @@ const SELECTED = `/* ahub:selected */ (() => {${SECRET_FIELD_HELPER}${FOCUSED}
   return String((el?.ownerDocument || document).getSelection() || '');
 })()`;
 
+/** How wide a JPEG is. Its size stands in the first of the frame headers (C0 to C3). */
+const widthOf = (jpeg) => {
+  for (let i = 2; i + 9 < jpeg.length; i += 2 + jpeg.readUInt16BE(i + 2)) if (jpeg[i + 1] >= 0xc0 && jpeg[i + 1] <= 0xc3) return jpeg.readUInt16BE(i + 7);
+  return 0;
+};
+
 // Dev servers
 
 const listens = (port, host) => new Promise((resolve) => {
@@ -157,6 +163,10 @@ export function createBrowserLive({
   let answerTimer = null;
   let checkTimer = null;
   let checked = 0;
+  let sharpened = 0; // How often a sharper one was asked for.
+  let posing = 0; // A part of the page is being photographed, so the picture shows the wrong size.
+  let posed = false;
+  let poseTimer = null;
   let infoTimer = null;
   let loading = false;
   let dialog = null;
@@ -188,6 +198,7 @@ export function createBrowserLive({
       // With this many open, Chromium may have left out the last change of a page that now stands still. One look tells.
       if (owed.length > 1 && checked !== count) {
         checked = count;
+        clearTimeout(checkTimer);
         checkTimer = setTimeout(() => film({ again: true }), CHECK_MS);
       }
       while (owed[0]?.number <= settled) quietly(browser.send('Page.screencastFrameAck', { sessionId: owed.shift().sessionId }));
@@ -201,6 +212,7 @@ export function createBrowserLive({
   };
   const receivePicture = ({ data: next, sessionId, metadata = {} }) => {
     clearTimeout(checkTimer);
+    if (posed) return void quietly(browser.send('Page.screencastFrameAck', { sessionId }));
     const { scrollOffsetX: x = 0, scrollOffsetY: y = 0 } = metadata;
     const scrolled = x !== scroll[0] || y !== scroll[1];
     // The same picture again, for example after a screenshot. Nobody needs it.
@@ -212,6 +224,12 @@ export function createBrowserLive({
     data = next;
     picture = Buffer.from(next, 'base64');
     for (const viewer of viewers) show(viewer);
+    // Chromium often begins with a smaller picture. If nothing moves after it, the page would stay blurred.
+    if (widthOf(picture) >= casting - 2) sharpened = 0;
+    else if (sharpened < 3) {
+      sharpened += 1;
+      checkTimer = setTimeout(() => film({ again: true }), CHECK_MS);
+    }
     return undefined;
   };
   /** Pictures are made only while somebody looks, and no larger than they are shown. */
@@ -226,6 +244,14 @@ export function createBrowserLive({
     casting = width;
     owed = [];
     if (!width) [picture, data] = [null, ''];
+  };
+
+  /** The pictures of a photo come late, some after it is done. Then a fresh start shows the page as it is. */
+  const pose = (on) => {
+    clearTimeout(poseTimer);
+    posing = Math.max(0, posing + (on ? 1 : -1));
+    if (on) posed = true;
+    if (!posing) poseTimer = setTimeout(() => { posed = false; film({ again: true }); }, CHECK_MS);
   };
 
   // What the panel says about the page
@@ -347,7 +373,10 @@ export function createBrowserLive({
         loading = method === 'Page.frameStartedLoading';
         return infoSoon();
       case 'Page.frameNavigated':
-        if (!p.frame?.parentId) tell({ type: 'moved' });
+        if (!p.frame?.parentId) {
+          sharpened = 0;
+          tell({ type: 'moved' });
+        }
         return infoSoon();
       case 'Page.navigatedWithinDocument':
       case 'Runtime.exceptionThrown':
@@ -368,6 +397,8 @@ export function createBrowserLive({
         return tell({ type: 'dialog' });
       case 'Page.fileChooserOpened':
         return tell({ type: 'refused', why: 'files', url: '' });
+      case 'room.posing':
+        return pose(p.on);
       case 'room.refused':
         return tell({ type: 'refused', why: p.why, url: p.url });
       case 'room.resized':
@@ -576,7 +607,7 @@ export function createBrowserLive({
     shutdown() {
       closed = true;
       for (const viewer of [...viewers]) viewer.socket.close(1001, 'closing');
-      for (const timer of [answerTimer, checkTimer, infoTimer, quietTimer, dialogTimer]) clearTimeout(timer);
+      for (const timer of [answerTimer, checkTimer, poseTimer, infoTimer, quietTimer, dialogTimer]) clearTimeout(timer);
       release();
     },
   };
