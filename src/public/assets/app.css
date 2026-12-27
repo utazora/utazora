@@ -1605,7 +1605,7 @@ svg.icon {
 /* --- Scopes (Claims) & Shared Ledger Views --- */
 .feed-pane, .pane { flex: 1; padding: 16px 22px 24px; }
 /* Otherwise the browser shifts a chat that follows the newest post, which looks like the reader scrolling back. */
-.feed-pane.is-following, .split-pane-body.is-following { overflow-anchor: none; }
+.feed-pane.is-following { overflow-anchor: none; }
 .load-older-wrap {
   display: flex;
   justify-content: center;
@@ -4452,7 +4452,7 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
 }
 .chat-stage-grid.is-split { grid-template-columns: minmax(0, 1fr) minmax(320px, 46%); }
 .split-pane { min-height: 0; border-left: 1px solid var(--border); }
-.split-room-feed, .diff-drawer-top { padding: 10px 14px; }
+.diff-drawer-top { padding: 10px 14px; }
 .app-shell.right-is-wide .compare-grid {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px;
@@ -8926,6 +8926,7 @@ html:not([lang="en"]) .mission-title { width: auto; max-width: 92%; height: auto
 @media (min-width: 781px) and (max-width: 1500px) {
   .right-is-wide .msg-row { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding-inline: 6px; }
   .right-is-wide .msg-rail { display: none; }
+  .right-is-wide #sideRoomsBtn { display: none; } /* there is no room for a second one */
   .right-is-wide .mobile-seq-meta { display: inline; }
   .right-is-wide .run-card { margin-left: 0; }
 }
@@ -9035,3 +9036,128 @@ footer.talk-keys { padding: 16px 18px max(22px, env(safe-area-inset-bottom)); }
 .account-apps input { margin: 0; }
 #accountRemove { margin-left: -12px; }
 .account-check input { flex-shrink: 0; margin: 3px 0 0; }
+
+/* Rooms side by side. The wrappers do nothing until a second room is open. */
+.room-stage, .main-room, .side-rooms { display: contents; }
+.room-stage:not(.has-rooms) :is(.room-head, .side-room, .room-grip) { display: none; }
+.has-rooms.room-stage {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  gap: 1px;
+  background: var(--border);
+}
+.has-rooms[data-layout="cols"] { grid-template-rows: minmax(0, 1fr); grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.has-rooms:is([data-layout="left"], [data-layout="grid"]) { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+.has-rooms[data-layout="left"] > .main-room { grid-row: span 2; }
+.has-rooms[data-layout="rows"] { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); }
+.has-rooms > .main-room, .side-room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-canvas);
+}
+.has-rooms :is(#roomParticipants, .room-painting) { display: none; }
+.has-rooms #jumpBottomBtn { bottom: 68px; }
+.room-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.room-ring { cursor: default !important; }
+.room-ring::before { transition: background 240ms var(--ease), border-color 240ms var(--ease); }
+.room-ring.hue-system::before { border-color: var(--border-strong); }
+.room-ring.is-waiting::before { border-color: var(--amber); background: var(--amber); }
+.room-pick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 55%;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: 600 13px var(--font-sans);
+  cursor: pointer;
+}
+.room-pick:hover { background: var(--bg-surface-hover); }
+.room-pick .icon { flex: none; width: 13px; height: 13px; color: var(--text-muted); }
+.room-name, .room-status { line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-status { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text-muted); }
+.room-status.is-waits { color: var(--amber); font-weight: 600; }
+.room-status.is-failed { color: var(--red); }
+.room-status.is-answered { color: var(--text-primary); }
+.room-close { flex: none; width: 28px; height: 28px; border-color: transparent; background: none; }
+
+.side-feed { flex: 1; min-height: 0; padding: 10px 14px 16px; overflow-y: auto; outline: none; }
+.side-feed.is-following { overflow-anchor: none; }
+.has-rooms #viewChat { padding: 10px 14px 16px; }
+.has-rooms .msg-row { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding-inline: 6px; }
+.has-rooms .msg-rail { display: none; }
+.has-rooms .mobile-seq-meta { display: inline; }
+.has-rooms .run-card { margin-left: 0; }
+.has-rooms .run-main { container-type: inline-size; }
+@container (max-width: 420px) { .has-rooms .run-main > .msg-head > .mono-meta:not(.run-elapsed) { display: none; } }
+.has-rooms .approval-actions:has(> .mono-meta) { justify-content: flex-end; }
+.has-rooms .approval-actions > .mono-meta { display: none; }
+
+.side-form { position: relative; flex: none; padding: 8px 10px 10px 14px; border-top: 1px solid var(--border); }
+.side-form .jump-bottom-pill { bottom: calc(100% + 10px); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.side-form .jump-bottom-pill.hidden { display: none; }
+.side-line { position: relative; display: flex; align-items: flex-end; gap: 6px; }
+.side-line .composer-box, .has-rooms #msgInput { field-sizing: content; height: auto; min-height: 38px; max-height: 132px; padding: 8px 10px; resize: none; }
+:is(.side-line .composer-box, .has-rooms #msgInput)::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-line .mention-popup, .has-rooms #mentionPopup { inset-inline-start: 0; width: min(430px, 100%); max-height: min(322px, 40dvh - 56px); }
+.side-send, .has-rooms .composer-editor-shell > button {
+  flex: none;
+  align-self: flex-end;
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--text-muted);
+  box-shadow: none;
+}
+/* The open room keeps its tools, but its line starts and ends where the others do. Red is the line somebody writes in. */
+.has-rooms #composerWrap { padding: 8px 10px 10px 14px; border-color: var(--border); background: none; }
+.has-rooms #composerContext { margin-bottom: 0; }
+.has-rooms #composerContext > * { margin-bottom: 6px; }
+.has-rooms .composer-editor-shell { container-type: inline-size; gap: 0; }
+@container (max-width: 340px) { .has-rooms .composer-editor-shell > :is(.voice-btn:not(.is-recording), .composer-opt-btn) { display: none; } }
+.has-rooms #msgInput { order: -1; margin-right: 6px; }
+.has-rooms #msgInput:placeholder-shown { padding-inline-end: 44px; }
+.has-rooms .talk-way { order: -1; margin: 0; }
+.has-rooms .talk-btn { inset-inline-end: 10px; bottom: 4px; justify-content: center; width: 30px; padding: 0; border-color: transparent; background: none; }
+.has-rooms .talk-btn > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.has-rooms #sendBtn > span:first-child { display: none; }
+.side-line > button:hover, .has-rooms .composer-editor-shell > button:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+:is(.side-line, .has-rooms .composer-editor-shell):has(textarea:focus):not(:has(textarea:placeholder-shown)) > :is(.side-send, #sendBtn) {
+  background: var(--accent-btn);
+  color: var(--accent-btn-fg);
+}
+
+.room-grip { position: absolute; z-index: 5; top: 0; bottom: 0; right: -5px; width: 9px; cursor: col-resize; touch-action: none; }
+.room-grip::after { content: ""; position: absolute; inset: 0 3px; background: var(--text-muted); opacity: 0; transition: opacity 120ms var(--ease); }
+.room-grip:is(:hover, :focus-visible, :active)::after { opacity: 0.6; }
+[data-layout="rows"] .room-grip { display: none; }
+
+.channel-context-menu .room-item { display: flex; align-items: center; gap: 8px; }
+.room-item .icon { flex: none; width: 14px; height: 14px; }
+.room-item[aria-checked="false"] .icon { visibility: hidden; }
+.room-item:disabled { color: var(--text-muted) !important; cursor: default; }
+.channel-context-menu:has(.room-item) { max-height: min(420px, 70dvh); overflow-y: auto; }
+.channel-row.is-beside .channel-btn { color: var(--text-primary); background: var(--bg-subtle); }
+.is-room-target .feed-pane, .is-room-target .side-feed { box-shadow: inset 0 0 0 1px var(--border-strong); background: var(--bg-subtle); }
+@media (max-width: 780px) { #sideRoomsBtn { display: none; } }
+@media (prefers-reduced-motion: reduce) { .room-ring::before, .room-grip::after { transition: none; } }

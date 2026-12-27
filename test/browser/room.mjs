@@ -1254,7 +1254,7 @@ async function browserBesideChat({ page, post, db, url }) {
 
   // The page hides the split pane, so asking for what is in it closes the page
   const split = page.locator('#splitPane');
-  for (const [tab, keys] of [['room', 'Control+\\'], ['diff', 'Control+Shift+D'], ['terminal', 'Control+J']]) {
+  for (const [tab, keys] of [['diff', 'Control+Shift+D'], ['terminal', 'Control+J']]) {
     if (!(await split.isVisible())) await page.keyboard.press('Control+\\');
     await page.locator(`[data-split-tab="${tab}"]`).click();
     await openBrowser();
@@ -1314,7 +1314,7 @@ async function topBar({ page, post, db, url }) {
   await page.keyboard.press('/');
   await page.keyboard.type('checkout');
   await count(1);
-  const below = await page.evaluate(() => [...document.querySelectorAll('.topbar ~ *')].find(el => el.offsetHeight).getBoundingClientRect().top - document.getElementById('searchShell').getBoundingClientRect().bottom);
+  const below = await page.evaluate(() => [...document.querySelectorAll('.topbar ~ *, #mainRoom > *')].find(el => el.offsetHeight).getBoundingClientRect().top - document.getElementById('searchShell').getBoundingClientRect().bottom);
   assert.ok(below >= 0, `the opened search covers ${-below}px of the room`);
   await page.locator('#mobileSearchToggle').click();
   await count(2);
@@ -1441,21 +1441,210 @@ async function needsYou({ page, post, db, url, broadcast }) {
   await count(1);
 }
 
-/** The second room of the split view works like the first one, and Escape closes one thing at a time. */
-async function splitView({ page, post, db, url }) {
-  db.ensureChannel('review');
+const besideRooms = (page) => page.evaluate(() => [...document.querySelectorAll('.side-room')].filter((el) => el.offsetWidth).map((el) => el.dataset.sideRoom));
+const mainRoom = (page) => page.locator('#mainRoomHead .room-name').textContent();
+const column = (page, room) => page.locator(`[data-side-room="${room}"]`);
+const beside = async (page, room, item = 'Open beside this room') => {
+  await page.locator(`[data-ch-menu="${room}"]`).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+};
+
+/** Several rooms on screen: open, choose, write in each, close, and find them again after a reload. */
+async function sideRooms({ page, post, db, url, broadcast }) {
+  for (const room of ['general', 'website', 'words', 'launch', 'ideas']) db.postMessage({ sender: 'human', channel: room, body: `First line of ${room}` });
+  for (const id of ['claude', 'codex']) db.upsertAgent({ id, display_name: id === 'claude' ? 'Claude' : 'Codex', status: 'online' });
+  const say = async (channel, body, sender = 'claude') => (await (await post('/api/messages', { sender, channel, wake: false, body })).json()).message.seq;
+  await post('/api/onboarding/dismiss', {});
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url);
+  await page.locator('#connIndicator.conn-live').waitFor();
+  assert.equal(await page.locator('#mainRoomHead').isVisible(), false, 'one room looks as before');
+
+  // From the menu of a room, and several at once from the button.
+  await beside(page, 'website');
+  assert.deepEqual(await besideRooms(page), ['website']);
+  assert.ok(await column(page, 'website').locator('textarea').evaluate((el) => el === document.activeElement));
+  await page.locator('#sideRoomsBtn').click();
+  for (const room of ['words', 'launch']) await page.getByRole('menuitemcheckbox', { name: `#${room}` }).click();
+  assert.equal(await page.getByRole('menuitemcheckbox', { name: '#ideas' }).isDisabled(), true, 'four rooms at most');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await besideRooms(page), ['website', 'words', 'launch']);
+  assert.equal(await page.locator('#roomStage').getAttribute('data-layout'), 'grid');
+  for (const room of ['website', 'words', 'launch']) await column(page, room).getByText(`First line of ${room}`).waitFor();
+
+  // A message changes its own room only, and nothing is loaded for it.
+  const words = column(page, 'words'), box = words.locator('textarea');
+  await box.fill('Not sent yet');
+  await page.evaluate(() => {
+    window.changed = [];
+    for (const feed of document.querySelectorAll('#viewChat, .side-feed')) {
+      new MutationObserver(() => window.changed.push(feed.closest('[data-side-room]')?.dataset.sideRoom || 'open')).observe(feed, { childList: true, subtree: true, characterData: true });
+    }
+  });
+  let loads = 0;
+  page.on('request', (r) => { if (r.url().includes('/api/messages?')) loads++; });
+  await say('words', 'The text is ready');
+  await words.getByText('The text is ready').waitFor();
+  broadcast('run_started', { run: { run_id: 'w1', agent: 'claude', channel: 'words', status: 'running', started_at: new Date().toISOString(), activity: [] } });
+  for (const delta of ['One ', 'more ', 'look']) broadcast('run_delta', { run_id: 'w1', delta });
+  await words.locator('.run-card').getByText('One more look').waitFor();
+  broadcast('run_finished', { run_id: 'w1', agent: 'claude', channel: 'words', status: 'done' });
+  await words.locator('.run-card').waitFor({ state: 'detached' });
+  await page.waitForTimeout(400);
+  assert.deepEqual([...new Set(await page.evaluate(() => window.changed))], ['words']);
+  assert.equal(loads, 0);
+  assert.equal(await box.inputValue(), 'Not sent yet');
+  assert.equal(await page.locator('[data-ch="words"] .channel-unread').count(), 0, 'a message on screen is not unread');
+  await say('ideas', 'Nobody sees this');
+  await page.locator('[data-ch="ideas"] .channel-unread').waitFor();
+
+  // The head says who answered until somebody looks. The ring stays filled until the next question.
+  const launch = column(page, 'launch'), ring = launch.locator('.room-ring');
+  await say('launch', 'The plan is in the file', 'codex');
+  await launch.getByText('Codex answered').waitFor();
+  assert.match(await ring.getAttribute('class'), /is-answered/);
+  await launch.locator('.side-feed').click({ position: { x: 5, y: 5 } });
+  assert.equal(await launch.locator('.room-status').textContent(), '');
+  assert.match(await ring.getAttribute('class'), /is-answered/);
+
+  // Write in a column: suggestions, the line that says who hears it, Enter.
+  const site = column(page, 'website'), line = site.locator('textarea');
+  await line.click();
+  await line.pressSequentially('Thanks @cla');
+  await site.locator('[data-pick-mention="claude"]').waitFor();
+  assert.equal(await page.locator('#mentionPopup').isVisible(), false);
+  await line.press('Enter');
+  assert.equal(await line.inputValue(), 'Thanks @claude ');
+  await site.locator('.notify-bar').getByText('claude').first().waitFor();
+  await line.press('Enter');
+  await site.locator('.message-list').getByText('Thanks').waitFor();
+  assert.equal(await line.inputValue(), '');
+  assert.equal(db.readMessages({ channel: 'website', limit: 5 }).at(-1).body, 'Thanks @claude');
+
+  // A reply goes to the message, in the column it was started in.
+  const question = await say('website', 'Which photo goes first?');
+  await site.getByText('Which photo goes first?').waitFor();
+  await site.locator(`[data-seq="${question}"]`).hover({ position: { x: 4, y: 4 } });
+  await site.locator(`[data-reply-seq="${question}"]`).click();
+  await line.fill('The bread');
+  await line.press('Enter');
+  await site.locator('.message-list').getByText('The bread').waitFor();
+  assert.equal(db.readMessages({ channel: 'website', limit: 5 }).at(-1).reply_to, question);
+  assert.equal(await site.locator('.reply-banner').isVisible(), false);
+
+  // The same rooms, the same draft and the same open room after a reload.
+  await page.locator('#mainRoomHead [data-room-pick]').click();
+  await page.getByRole('menuitemradio', { name: '#ideas' }).click();
+  await page.waitForFunction(() => document.querySelector('#mainRoomHead .room-name').textContent === '#ideas');
+  await page.reload();
+  await page.locator('#connIndicator.conn-live').waitFor();
+  await words.getByText('The text is ready').waitFor();
+  assert.equal(await mainRoom(page), '#ideas');
+  assert.deepEqual(await besideRooms(page), ['website', 'words', 'launch']);
+  assert.equal(await box.inputValue(), 'Not sent yet');
+
+  // A link to a room wins over the remembered one. Another project session has its own rooms.
+  await page.goto(`${url}/?channel=launch`);
+  await column(page, 'ideas').waitFor();
+  assert.equal(await mainRoom(page), '#launch');
+  assert.deepEqual(await besideRooms(page), ['website', 'words', 'ideas']);
+  const { workspace } = await (await post('/api/workspaces', { name: 'Shop' })).json();
+  for (const name of ['orders', 'stock']) await post('/api/channels', { name, workspace_id: workspace.id });
+  const session = async (id) => { await page.evaluate((ws) => localStorage.setItem('ahub_workspace_v1', ws), id); await page.goto(url); await page.locator('#connIndicator.conn-live').waitFor(); };
+  await session(workspace.id);
+  assert.deepEqual(await besideRooms(page), []);
+  await beside(page, db.listChannels().find((c) => c.workspace_id === workspace.id && c.name.endsWith('orders')).name);
+  assert.equal((await besideRooms(page)).length, 1);
+  await session('default');
+  await words.getByText('The text is ready').waitFor();
+  assert.deepEqual(await besideRooms(page), ['website', 'words', 'ideas']);
+  await launch.waitFor({ state: 'detached' });
+  await page.locator('[data-ch="ideas"]').click(); // stands beside, so it only gets the cursor
+  await column(page, 'ideas').locator('[data-room-pick]').click();
+  await page.getByRole('menuitemradio', { name: '#launch' }).click();
+  await page.waitForFunction(() => document.querySelector('#mainRoomHead .room-name').textContent === '#ideas');
+  assert.deepEqual(await besideRooms(page), ['website', 'words', 'launch']);
+
+  // Another room in this place. Two rooms on screen swap, with what is typed in them.
+  await site.locator('[data-room-pick]').click();
+  await page.getByRole('menuitemradio', { name: '#general' }).click();
+  assert.deepEqual(await besideRooms(page), ['general', 'words', 'launch']);
+  await words.locator('[data-room-pick]').click();
+  await page.getByRole('menuitemradio', { name: '#ideas' }).click();
+  await page.waitForFunction(() => document.querySelector('#mainRoomHead .room-name').textContent === '#words');
+  assert.deepEqual(await besideRooms(page), ['general', 'ideas', 'launch']);
+  assert.equal(await page.locator('#msgInput').inputValue(), 'Not sent yet');
+  // A room that is on screen already gets the cursor instead of a second place.
+  await page.locator('[data-ch="launch"]').click();
+  assert.equal(await mainRoom(page), '#words');
+  assert.ok(await launch.locator('textarea').evaluate((el) => el === document.activeElement));
+
+  // A renamed room stays, a deleted and an archived one leave.
+  await page.request.patch(`${url}/api/channels/launch`, { data: { name: 'opening' } });
+  await column(page, 'opening').getByText('#opening').waitFor();
+  assert.deepEqual(await besideRooms(page), ['general', 'ideas', 'opening']);
+  await column(page, 'opening').getByText('The plan is in the file').waitFor();
+  assert.ok((await page.request.delete(`${url}/api/channels/opening`)).ok());
+  await column(page, 'opening').waitFor({ state: 'detached' });
+  await page.request.patch(`${url}/api/channels/ideas`, { data: { archived: true } });
+  await column(page, 'ideas').waitFor({ state: 'detached' });
+  assert.deepEqual(await besideRooms(page), ['general']);
+
+  // On a phone there is one room. With more space the others are back.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await settleLayout(page);
+  assert.deepEqual(await besideRooms(page), []);
+  assert.equal(await page.locator('#sideRoomsBtn').isVisible(), false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await column(page, 'general').waitFor();
+
+  // A room dragged from the list opens too. The width of the first room is kept.
+  await page.locator('[data-ch="website"]').dragTo(page.locator('#viewChat'));
+  assert.deepEqual(await besideRooms(page), ['general', 'website']);
+  const width = async () => { await settleLayout(page); return page.locator('#mainRoom').evaluate((el) => Math.round(el.getBoundingClientRect().width)); };
+  const even = await width();
+  await page.locator('#roomGrip').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  const wide = await width();
+  assert.ok(wide > even + 40);
+  await page.reload();
+  await column(page, 'website').waitFor();
+  assert.ok(Math.abs(await width() - wide) <= 2);
+  await column(page, 'website').locator('[data-room-close]').click();
+
+  // Closing the first room hands its place to the next one.
+  await page.locator('#mainRoomHead [data-room-close]').click();
+  await page.waitForFunction(() => !document.querySelector('.has-rooms'));
+  assert.equal(await page.locator('#topTitle').textContent(), '#general');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ahub_side_rooms_v1')).default.rooms), []);
+}
+
+/** A column in Full mode does with its messages and its runs what the open room does. */
+async function sideRoomWork({ page, post, db, url, broadcast }) {
+  db.upsertAgent({ id: 'claude', display_name: 'Claude', status: 'online' });
+  for (const room of ['general', 'review', 'launch']) db.ensureChannel(room);
+  for (let n = 1; n <= 60; n++) db.postMessage({ sender: 'claude', channel: 'launch', body: `Step ${n}` });
   const send = async (body) => (await (await post('/api/messages', { sender: 'human', channel: 'review', wake: false, body })).json()).message.seq;
   await post('/api/onboarding/dismiss', {});
+  // Somebody left the second room of the old split view switched on.
+  await page.addInitScript(() => { if (!localStorage.getItem('seen')) { localStorage.setItem('seen', '1'); localStorage.setItem('ahub_split_mode_v1', 'room'); } });
   await page.setViewportSize({ width: 1500, height: 850 });
   await page.goto(url);
   await page.locator('#connIndicator.conn-live').waitFor();
-  await page.keyboard.press('Control+\\');
-  await page.locator('[data-split-tab="room"]').click();
-  await page.locator('#splitChannelSelect').selectOption('review');
-  const pane = page.locator('#splitPaneBody');
+  assert.deepEqual(await besideRooms(page), ['launch'], 'the old second room comes back as a room beside this one');
+  assert.equal(await page.evaluate(() => localStorage.getItem('ahub_split_mode_v1')), 'off');
+  assert.equal(await page.locator('[data-split-tab="room"], #splitChannelSelect').count(), 0);
+  await column(page, 'launch').getByText('Step 60', { exact: true }).waitFor();
+  assert.equal(await column(page, 'launch').getByText('Step 1', { exact: true }).count(), 0);
+  await column(page, 'launch').locator('[data-older]').click();
+  await column(page, 'launch').getByText('Step 1', { exact: true }).waitFor({ state: 'attached' });
+  assert.equal(await column(page, 'launch').locator('[data-older]').isVisible(), false);
+  await beside(page, 'review');
+
+  const pane = column(page, 'review'), feed = pane.locator('.side-feed');
   const seq = await send('Prices are final');
   await pane.getByText('Prices are final').waitFor();
-
   const menu = async (action) => {
     await pane.locator(`[data-seq="${seq}"]`).hover({ position: { x: 4, y: 4 } });
     await pane.locator(`[data-msg-menu="${seq}"]`).click();
@@ -1485,7 +1674,7 @@ async function splitView({ page, post, db, url }) {
   await page.locator('#threadMode').waitFor({ state: 'hidden' });
   await page.waitForFunction((n) => document.activeElement?.dataset.openThread === n, String(seq));
 
-  // A new message leaves the other rows alone, and the room follows it although the message box has grown.
+  // A new message leaves the other rows alone, and the room follows it although the line below has grown.
   const row = pane.locator(`[data-seq="${seq}"]`);
   await row.locator('.msg-edited-detail summary').focus();
   await page.keyboard.press('Enter');
@@ -1493,23 +1682,104 @@ async function splitView({ page, post, db, url }) {
   await pane.getByText('Question 20').waitFor();
   assert.ok(await row.locator('.msg-edited-detail').evaluate((el) => el.open));
   assert.ok(await row.locator('.msg-edited-detail summary').evaluate((el) => el === document.activeElement));
-  const atEnd = () => page.waitForFunction(() => { const el = document.getElementById('splitPaneBody'); return el.scrollHeight - el.clientHeight - el.scrollTop <= 2; });
-  await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  await page.locator('#msgInput').fill('One\nTwo\nThree\nFour\nFive\nSix');
+  const atEnd = () => page.waitForFunction(() => { const el = document.querySelector('[data-side-room="review"] .side-feed'); return el.scrollHeight - el.clientHeight - el.scrollTop <= 2; });
+  await feed.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await pane.locator('textarea').last().fill('One\nTwo\nThree\nFour\nFive\nSix');
   await settleLayout(page);
   await atEnd();
   await send('Question 21');
   await pane.getByText('Question 21').waitFor();
   await atEnd();
-  await pane.evaluate((el) => { el.scrollTop = 40; });
+  await feed.evaluate((el) => { el.scrollTop = 40; });
   await settleLayout(page);
   await send('Question 22');
   await pane.getByText('Question 22').waitFor({ state: 'attached' });
-  assert.equal(await pane.evaluate((el) => el.scrollTop), 40, 'a reader who scrolled back is not moved');
+  assert.equal(await feed.evaluate((el) => el.scrollTop), 40, 'a reader who scrolled back is not moved');
+  await pane.getByText('1 new message', { exact: true }).click();
+  await atEnd();
 
-  await menu('Delete');
+  // An AI works, asks and is answered in the column.
+  const run = { run_id: 'r1', agent: 'claude', channel: 'review', status: 'running', started_at: new Date().toISOString(), activity: [] };
+  broadcast('run_started', { run });
+  await pane.locator('.room-status').getByText('Claude is working').waitFor();
+  broadcast('run_delta', { run_id: 'r1', delta: 'Reading the prices' });
+  await pane.locator('.run-card').getByText('Reading the prices').waitFor();
+  assert.equal(await page.locator('#liveRuns .run-card').count(), 0);
+  broadcast('approval_requested', { approval: { id: 'a1', run_id: 'r1', agent_id: 'claude', tool_name: 'Bash', status: 'pending', summary: 'npm test', input: {} } });
+  await pane.locator('.room-status').getByText('Claude needs your yes').waitFor();
+  const note = pane.locator('[data-deny-note="a1"]');
+  await note.fill('Use the short test');
+  // The room moves to the first place, with the card and what is typed in it.
+  await pane.locator('[data-room-pick]').click();
+  await page.getByRole('menuitemradio', { name: '#general' }).click();
+  await page.locator('#liveRuns [data-deny-note="a1"]').waitFor();
+  assert.equal(await page.locator('#liveRuns [data-deny-note="a1"]').inputValue(), 'Use the short test');
+  assert.equal(await page.locator('.side-room .run-card').count(), 0);
+  await beside(page, 'general', 'Close beside');
+  broadcast('run_finished', { run_id: 'r1', agent: 'claude', channel: 'review', status: 'done' });
+
+  // Diff and Terminal use the same place: one of the two is on screen.
+  assert.deepEqual(await besideRooms(page), ['launch']);
+  await page.keyboard.press('Control+\\');
+  await page.locator('#splitPane').waitFor();
+  assert.deepEqual(await besideRooms(page), []);
+  await page.locator('#closeSplitBtn').click();
+  await column(page, 'launch').waitFor();
+
+  await page.locator('[data-ch="review"]').click();
+  await page.locator(`#messageList [data-seq="${seq}"]`).hover({ position: { x: 4, y: 4 } });
+  await page.locator(`#messageList [data-msg-menu="${seq}"]`).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Sure?' }).click();
-  await row.waitFor({ state: 'detached' });
+  await page.locator(`#messageList [data-seq="${seq}"]`).waitFor({ state: 'detached' });
+}
+
+/** A teammate sees the rooms they may enter, and writes there under their own name. */
+async function sideRoomsOfTeammate({ page, post, db, url, broadcast }) {
+  db.upsertAgent({ id: 'claude', display_name: 'Claude', status: 'online' });
+  db.ensureChannel('general');
+  for (const name of ['design', 'money']) await post('/api/channels', { name });
+  db.postMessage({ sender: 'claude', channel: 'design', body: 'About design' });
+  const { join_url } = await (await post('/api/invites', { handle: 'riley', display_name: 'Riley' })).json();
+  const guest = await page.context().browser().newPage({ viewport: { width: 1280, height: 850 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  const problems = [];
+  guest.on('pageerror', (error) => problems.push(error.message));
+  guest.on('response', (r) => { if (r.status() === 403) problems.push(`403 ${new URL(r.url()).pathname}`); });
+  await guest.addInitScript(() => localStorage.setItem('ahub_workspace_mode_v1', 'full'));
+  await guest.goto(join_url);
+  await guest.locator('#connIndicator.conn-live').waitFor();
+  await post('/api/channels/money/members', { agent_id: 'riley', action: 'kick' });
+  await guest.locator('#channelList [data-ch="money"]').waitFor({ state: 'detached' });
+
+  await guest.locator('#sideRoomsBtn').click();
+  assert.deepEqual(await guest.locator('[data-room-item]').evaluateAll((all) => all.map((b) => b.dataset.roomItem)), ['general', 'design']);
+  await guest.getByRole('menuitemcheckbox', { name: '#design' }).click();
+  await guest.keyboard.press('Escape');
+  const design = column(guest, 'design'), line = design.locator('textarea');
+  await design.getByText('About design').waitFor();
+  assert.deepEqual(await design.locator('[data-owner-only="1"]:visible').count(), 0);
+
+  await line.fill('/stop all');
+  await line.press('Escape');
+  await line.press('Enter');
+  await guest.locator('.toast', { hasText: 'Only the owner can use /stop.' }).waitFor();
+  assert.equal(await line.inputValue(), '/stop all');
+  await line.fill('Looks good');
+  await line.press('Enter');
+  await design.locator('.message-list').getByText('Looks good').waitFor();
+  assert.equal(db.readMessages({ channel: 'design', limit: 5 }).at(-1).sender, 'riley');
+
+  // A question to the owner is shown as what it is, without the buttons.
+  broadcast('run_started', { run: { run_id: 'r1', agent: 'claude', channel: 'design', status: 'running', started_at: new Date().toISOString(), activity: [] } });
+  await design.locator('.room-status').getByText('Claude is working').waitFor();
+  assert.equal(await design.locator('[data-approve], [data-stop-run]').count(), 0);
+
+  // The owner closes the room that stands beside this one.
+  await post('/api/channels/design/members', { agent_id: 'riley', action: 'kick' });
+  await design.waitFor({ state: 'detached' });
+  assert.equal(await mainRoom(guest), '#general');
+  assert.equal(await guest.locator('.has-rooms').count(), 0);
+  assert.deepEqual(problems, []);
 }
 
 /** The line above a thread reply is about the thread's room, whichever room is selected. */
@@ -1674,7 +1944,9 @@ for (const engine of [chromium, webkit]) {
 
   test(`${engine.name()} • keep "Needs you" and search in reach at every width`, { timeout: 35_000 }, t => withRoom(t, engine, topBar, 'full'));
 
-  test(`${engine.name()} • use the second room of the split view like the first`, t => withRoom(t, engine, splitView, 'full'));
+  test(`${engine.name()} • watch several rooms side by side and write in each`, { timeout: 45_000 }, t => withRoom(t, engine, sideRooms));
+  test(`${engine.name()} • use a room beside the open one like the open one`, { timeout: 45_000 }, t => withRoom(t, engine, sideRoomWork, 'full'));
+  test(`${engine.name()} • show a teammate only their rooms side by side`, t => withRoom(t, engine, sideRoomsOfTeammate));
   test(`${engine.name()} • say who answers in the room of the thread`, t => withRoom(t, engine, threadOfAnotherRoom, 'full'));
   test(`${engine.name()} • start after an update with the mentions that are really unread`, t => withRoom(t, engine, firstStartAfterUpdate, 'full'));
   test(`${engine.name()} • resume paused agents and keep a planning agent in Plan`, t => withRoom(t, engine, pausedAgents, 'full', { runnersEnabled: true }));

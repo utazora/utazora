@@ -220,8 +220,8 @@
             <span data-icon="terminal"></span>
           </button>
 
-          <button type="button" id="splitViewBtn" class="ghost-icon-btn topbar-ghost-btn chat-only desktop-topbar-tool" data-dev-only="1" aria-pressed="false" title="Split view (Ctrl+\)" aria-label="Split view">
-            <span data-icon="columns"></span>
+          <button type="button" id="splitViewBtn" data-owner-only="1" class="ghost-icon-btn topbar-ghost-btn chat-only desktop-topbar-tool" data-dev-only="1" aria-pressed="false" title="Diff or terminal beside the chat (Ctrl+\)" aria-label="Diff or terminal beside the chat">
+            <span data-icon="panelRight"></span>
           </button>
 
           <button type="button" id="popoutChannelBtn" class="btn-secondary btn-xs chat-only desktop-topbar-tool popout-channel-btn" title="Pop out this room in a new window" aria-label="Pop out this room in a new window">
@@ -249,6 +249,7 @@
         </div>
 
         <div class="topbar-end">
+          <button type="button" id="sideRoomsBtn" class="ghost-icon-btn topbar-ghost-btn chat-only" aria-haspopup="menu" aria-pressed="false" title="Rooms side by side" aria-label="Rooms side by side"><span data-icon="columns"></span></button>
           <button type="button" id="filesBtn" data-owner-only="1" class="ghost-icon-btn topbar-ghost-btn" title="Files of this project (Ctrl+P)" aria-label="Files"><span data-icon="folder"></span></button>
           <button type="button" id="rosterToggleBtn" class="ghost-icon-btn topbar-ghost-btn roster-toggle-all" title="Show or hide the people in this room" aria-label="Show or hide the people in this room">
             <span data-icon="users"></span>
@@ -294,9 +295,9 @@
                 <span data-icon="terminal"></span>
                 <span>Terminal</span>
               </button>
-              <button type="button" class="mobile-overflow-item chat-only" data-dev-only="1" data-mobile-proxy="splitViewBtn" role="menuitem">
-                <span data-icon="columns"></span>
-                <span>Split view</span>
+              <button type="button" class="mobile-overflow-item chat-only" data-dev-only="1" data-mobile-proxy="splitViewBtn" data-owner-only="1" role="menuitem">
+                <span data-icon="panelRight"></span>
+                <span>Diff or terminal beside the chat</span>
               </button>
               <button type="button" class="mobile-overflow-item" data-dev-only="1" data-mobile-proxy="inspectorToggleBtn" data-owner-only="1" role="menuitem">
                 <span data-icon="activity"></span>
@@ -377,6 +378,11 @@
       <!-- RESTART RECOVERY (requests the hub could not finish) -->
       <div id="recoveryBanner" class="recovery-banner hidden" role="region" aria-label="Requests that did not finish"></div>
 
+      <!-- ROOMS SIDE BY SIDE: the open room is the first one, side-rooms.js puts the others beside it -->
+      <div id="roomStage" class="room-stage">
+      <div id="mainRoom" class="main-room">
+      <header id="mainRoomHead" class="room-head"></header>
+
       <!-- SUB-THREAD / PULL-BACK CONTEXT BAR -->
       <div id="subthreadBar" class="subthread-bar hidden" role="region" aria-label="Sub-thread context"></div>
 
@@ -395,13 +401,11 @@
         <section id="splitPane" class="split-pane hidden" data-dev-only="1" aria-label="Secondary split pane">
           <div class="split-pane-head">
             <div class="segmented-toggle" role="group" aria-label="Split pane content">
-              <button type="button" class="segmented-btn" data-split-tab="room" aria-pressed="false">Second room</button>
               <button type="button" class="segmented-btn" data-split-tab="diff" aria-pressed="false">Diff</button>
               <button type="button" class="segmented-btn" data-split-tab="terminal" aria-pressed="false">Terminal</button>
             </div>
-            <select id="splitChannelSelect" class="field-select compact hidden" aria-label="Secondary room"></select>
             <span class="flex-1"></span>
-            <button type="button" id="closeSplitBtn" class="ghost-icon-btn" title="Close split view (Ctrl+\)" aria-label="Close split view">
+            <button type="button" id="closeSplitBtn" class="ghost-icon-btn" title="Close (Ctrl+\)" aria-label="Close">
               <span data-icon="close"></span>
             </button>
           </div>
@@ -826,6 +830,10 @@
             <span data-icon="send"></span>
           </button>
         </div>
+      </div>
+      <div id="roomGrip" class="room-grip" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="80" title="Drag to change the width. Double-click to reset." aria-label="Width of the first room"></div>
+      </div>
+      <div id="sideRooms" class="side-rooms"></div>
       </div>
     </main>
 

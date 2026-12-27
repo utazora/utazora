@@ -12,6 +12,7 @@ export const ACTIVE_WORKSPACE_STORAGE_KEY = 'ahub_workspace_v1';
 export const WORKSPACE_MODE_STORAGE_KEY = 'ahub_workspace_mode_v1';
 export const RIGHT_PANEL_WIDTH_STORAGE_KEY = 'ahub_right_panel_w_v1';
 export const SPLIT_MODE_STORAGE_KEY = 'ahub_split_mode_v1';
+export const SIDE_ROOMS_STORAGE_KEY = 'ahub_side_rooms_v1';
 export const DESKTOP_SHELL_SESSION_KEY = 'ahub_desktop_shell_v1';
 
 const STAR_ASK_STORAGE_KEY = 'ahub_star_ask_v1';
@@ -22,7 +23,7 @@ const STAR_ASK_AGE_MS = 2 * 24 * 60 * 60 * 1000;
 const MAX_SAVED_CHANNELS = 80;
 const MAX_DRAFT_LENGTH = 12000;
 const MAX_TRACKED_READ_CHANNELS = 160;
-const SPLIT_MODES = new Set(['off', 'diff', 'terminal', 'room']);
+const SPLIT_MODES = new Set(['off', 'diff', 'terminal']);
 const NON_WAKEABLE = new Set(['system', 'all', 'everyone', 'team', '*']);
 const LIVE_RUN_STATUSES = new Set(['running', 'queued', 'starting', 'awaiting_approval']);
 const WAKE_ACTIVE_PHASES = new Set(['grace', 'waking', 'failed']);
@@ -256,6 +257,26 @@ export function loadSplitMode(storage) {
 }
 export const saveSplitMode = (storage, mode) =>
   persist(storage, SPLIT_MODE_STORAGE_KEY, SPLIT_MODES.has(mode) ? mode : 'off');
+
+/** The rooms somebody put side by side in a project session: the open one, those beside it, and the width of the first. */
+export function loadSideRooms(storage, workspaceId = 'default') {
+  const saved = readPlainObj(storage, SIDE_ROOMS_STORAGE_KEY)?.[workspaceId];
+  const rooms = Array.isArray(saved?.rooms) ? [...new Set(saved.rooms.filter((name) => name && typeof name === 'string'))] : [];
+  const share = Number(saved?.share);
+  return { main: typeof saved?.main === 'string' ? saved.main : '', rooms, share: share > 0 && share < 1 ? share : 0 };
+}
+export function saveSideRooms(storage, workspaceId = 'default', { main = '', rooms = [], share = 0 } = {}) {
+  const all = readPlainObj(storage, SIDE_ROOMS_STORAGE_KEY) || {};
+  if (rooms.length || share) putCapped(all, workspaceId, { main, rooms, ...(share ? { share: Number(share.toFixed(3)) } : {}) }, 40);
+  else delete all[workspaceId];
+  writeJson(storage, SIDE_ROOMS_STORAGE_KEY, all, !Object.keys(all).length);
+}
+/** The split view once had a second room. Says once whether somebody left it switched on. */
+export function takeOldSecondRoom(storage) {
+  if (readStore(storage, SPLIT_MODE_STORAGE_KEY) !== 'room') return false;
+  saveSplitMode(storage, 'off');
+  return true;
+}
 
 export function isDesktopShell(win = typeof window !== 'undefined' ? window : null) {
   if (!win) return false;
