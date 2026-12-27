@@ -7434,3 +7434,25 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes run-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes voice-pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+/* === Install and sign in, in Your AI Apps === */
+.app-status-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.app-status-end > :is(button, a) { flex-shrink: 0; min-width: 62px; text-align: center; text-decoration: none; }
+.app-status.is-bad .app-status-dot { background: var(--red); }
+.app-status.is-bad .app-status-text { color: var(--red); }
+.app-status.is-busy .app-status-dot { background: var(--blue); animation: run-pulse 1.4s ease-in-out infinite; }
+.app-status-fix > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.app-status-fix:has(.ai-runs) { justify-content: space-between; gap: 2px 12px; padding-top: 0; }
+.ai-pick-title { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.app-status-list + .ai-pick-title, .app-status-more + .ai-pick-title { margin-top: 14px; }
+.app-status-list + .app-status-more, .app-status-more + .app-status-more { margin-top: 2px; }
+.ai-line { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); }
+.ai-page, .ai-runs a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; }
+.ai-page:hover, .ai-runs a:hover, .ai-runs summary:hover { color: var(--text-primary); }
+.ai-runs summary { width: fit-content; margin-left: auto; color: var(--text-muted); cursor: pointer; }
+.app-status-more .ai-runs summary { padding: 0; }
+[data-open-ai-apps] + [data-recover-thread] { margin-left: 6px; }
+.ai-runs[open] { flex: 1 0 100%; }
+.ai-runs[open] summary { margin-left: 0; }
+.ai-runs code { display: block; margin: 6px 0 4px; padding: 7px 9px; border-radius: var(--radius-sm); background: var(--bg-subtle); font-size: 11.5px; overflow-wrap: anywhere; user-select: all; }
+@media (prefers-reduced-motion: reduce) { .app-status.is-busy .app-status-dot { animation: none; } }

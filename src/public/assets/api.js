@@ -198,6 +198,9 @@ export function sendBrowserToChat(payload = {}) {
 export const getOnboardingStatus = ({ check = false } = {}) => get(`/api/onboarding/status${check ? '?check=1' : ''}`);
 export const onboardingConnectAll = (payload = {}) => post('/api/onboarding/connect-all', buildObj(payload, { bool: ['includeLockGuards'] }));
 export const dismissOnboarding = () => post('/api/onboarding/dismiss');
+export const getAiSetup = () => get('/api/setup/ai');
+export const startAiSetup = (id, step) => post('/api/setup/ai', { id, step });
+export const cancelAiSetup = (id) => post('/api/setup/ai/cancel', { id });
 export const getUsageWindows = (opts = {}) => get('/api/usage/windows', { workspace_id: opts?.workspace_id });
 export const getComputerUseStatus = () => get('/api/computer/status');
 export const toggleComputerUse = ({ enabled, requireApprovalForRead } = {}) =>

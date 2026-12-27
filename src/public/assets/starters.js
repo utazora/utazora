@@ -8,6 +8,9 @@ export const ONBOARDING_STARTERS = Object.freeze([
   starter('test-hardening', 'Review a change', 'Review my latest change independently. Which behavior needs a regression test? Give one example and the expected result.', true),
 ]);
 
+/** The first message to an AI, behind "Say hello". */
+export const HELLO = 'Hi. What can you help me with here?';
+
 /** Everyone who answers when mentioned here: who is in the room, and the apps on this computer that a mention starts. */
 export function starterParticipants(buckets, { channel, sender, paused, apps = [] } = {}) {
   const participants = [];

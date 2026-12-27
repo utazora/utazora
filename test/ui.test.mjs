@@ -4364,13 +4364,63 @@ test('v3.8.0 renderOnboardingWizard renders detected/connected/unconnected tools
   const long = (n) => renderOnboardingWizard({ detectedClients: Array.from({ length: n }, (_, i) => ({ id: `a${i}`, label: `App ${i}`, configured: true, status: { state: i === n - 1 ? 'connected' : 'away', seen_at: new Date(Date.now() - 7.5e6).toISOString() } })) });
   assert.doesNotMatch(long(7), /more apps/);
   assert.match(visibleText(long(9)), /^App 8 Connected App 0 Last here 2h ago /);
-  assert.match(long(9), /<details class="app-status-more"><summary>3 more apps</);
+  assert.match(long(9), /<details class="app-status-more"[^>]*><summary>3 more apps</);
 
   // 4. An app that could not be connected is named with its reason
   const partly = renderOnboardingWizard({ detectedClients: clients, unconnectedCount: 1 }, { connectResult: { ok: false, connected: [], errors: [{ client: 'zed', label: 'Zed', error: 'settings.json is not valid JSON' }] } });
   assert.match(visibleText(partly), /Not connected\. Zed: settings\.json is not valid JSON\. Choose apps to connect one by hand\./);
   assert.doesNotMatch(doneHtml, /\sstyle=/i);
   assert.doesNotMatch(doneHtml, /\son[a-z]+=/i);
+});
+
+test('Your AI Apps: each AI has one button, and one next step for the whole screen', () => {
+  const ai = (id, name, more = {}) => ({ id, name, call: name.split(' ')[0], account: `With a paid ${name} plan`, found: false, signIn: true, command: `${id} login`, install: { command: `irm https://${id}.example/i | iex`, source: `https://docs.${id}.example/setup` }, job: null, ...more });
+  const client = (id, label, status, more = {}) => ({ id, label, installed: true, configured: true, supportsAutoConnect: true, status, ...more });
+  const job = (step, state, more = {}) => ({ job: { step, state, line: '', page: '', code: '', opened: false, error: '', endedAt: state === 'running' ? 0 : 5, ...more } });
+  const render = (aiSetup, detectedClients = [], more = {}, opts) => renderOnboardingWizard({ aiSetup, detectedClients, isFreshRoom: true, unconnectedCount: 0, ...more }, opts);
+  const primary = (html) => [...html.matchAll(/<button[^>]*btn-primary[^>]*>([\s\S]*?)<\/button>/g)].map((m) => visibleText(m[1]));
+  const ids = ['claude', 'codex', 'agy', 'grok', 'kimi', 'qwen'];
+
+  // A new computer: four AIs to pick from, the rest folded, the real command one click away.
+  const fresh = render(ids.map((id) => ai(id, id)));
+  assert.match(visibleText(fresh), /^Pick an AI to start with claude Install With a paid claude plan What this runs irm https:\/\/claude\.example\/i \| iex From docs\.claude\.example codex /);
+  assert.equal(fresh.split('id="moreAis"')[1].match(/data-ai-install="/g).length, 2);
+  assert.doesNotMatch(fresh, /No AI apps found|data-ai-sign-in|data-ai-hello/);
+
+  // One row through all its steps.
+  const steps = (more, status = { state: 'sign_in', command: 'claude auth login' }) => render([ai('claude', 'Claude Code', more), ai('codex', 'Codex')], more.found ? [client('claude', 'Claude Code', status)] : [], {}, { pickAi: true });
+  const installing = visibleText(steps(job('install', 'running', { line: 'Unpacking <files>' })));
+  assert.match(installing, /Claude Code Installing… Cancel Unpacking &lt;files&gt; Codex Install/);
+  assert.match(visibleText(steps(job('install', 'failed', { error: 'No <b>network' }))), /Claude Code Not installed Try again No &lt;b&gt;network What this runs/);
+  assert.match(visibleText(steps({ found: true, ...job('install', 'done') })), /Claude Code Needs sign-in Sign in Codex/);
+  const waiting = steps({ found: true, ...job('sign_in', 'running', { page: 'https://x.ai/device?a=1&b="2"', code: 'WXYZ-1', opened: true }) });
+  assert.match(visibleText(waiting), /Claude Code Waiting for you Cancel Finish signing in on the page in your browser\. Your code is WXYZ-1 Copy Open the page again/);
+  assert.match(waiting, /href="https:\/\/x\.ai\/device\?a=1&amp;b=&quot;2&quot;" target="_blank" rel="noopener noreferrer"/);
+  assert.match(visibleText(steps({ found: true, ...job('sign_in', 'failed', { error: 'It expired' }) })), /Claude Code Not signed in Try again It expired Or run claude auth login in a terminal Copy/);
+  const done = steps({ found: true, ...job('sign_in', 'done') }, { state: 'ready', handle: 'claude' });
+  assert.match(visibleText(done), /Claude Code @claude Ready Say hello to Claude Codex/);
+  assert.deepEqual(primary(done), ['Say hello to Claude'], 'one next step');
+  assert.match(done, /data-ai-hello="claude"/);
+
+  // An AI that signs in only in a terminal keeps its command, one that needs Node.js says so.
+  const qwen = ai('qwen', 'Qwen Code', { found: true, signIn: false });
+  assert.match(visibleText(render([qwen], [client('qwen', 'Qwen Code', { state: 'sign_in', command: 'qwen' })])), /^Qwen Code Needs sign-in Run qwen in a terminal Copy/);
+  const node = render([ai('opencode', 'OpenCode', { install: { command: 'npm install -g opencode-ai', source: 'https://opencode.example/docs', needs: 'Node.js' } })]);
+  assert.match(visibleText(node), /OpenCode Needs Node\.js first Get Node\.js/);
+  assert.doesNotMatch(node, /data-ai-install/);
+
+  // The message of an AI that is not signed in leads here, if it can be done here.
+  const alert = { seq: 7, sender: 'claude', kind: 'alert', channel: 'general', created_at: new Date().toISOString(), body: '**Claude Code is not signed in.** Sign in from a terminal, then ask again:\n\n```terminal\nclaude auth login\n```', meta: { managed: true, status: 'error', error_kind: 'auth', provider: 'claude', run_id: 'r1' } };
+  const inRoom = (aiSetup) => renderMessageHtml(alert, { agents: [], channels: [], channel: 'general', publicConfig: {}, currentSender: 'human', onboarding: { aiSetup } });
+  const claude = ai('claude', 'Claude Code', { found: true, command: 'claude auth login' });
+  assert.match(inRoom([claude]), /data-open-ai-apps="1"/);
+  for (const cannot of [null, [{ ...claude, signIn: false }], [ai('codex', 'Codex')]]) assert.doesNotMatch(inRoom(cannot), /data-open-ai-apps/);
+
+  // Where the computer is not theirs, nothing can be installed. Old settings of a removed AI are not the AI.
+  const remote = render(null, [client('claude', 'Claude Code', { state: 'sign_in', command: 'claude auth login' })]);
+  assert.doesNotMatch(remote, /data-ai-(?:install|sign-in|hello|cancel)/);
+  assert.doesNotMatch(render([ai('claude', 'Claude Code')], [client('claude', 'Claude Code', { state: 'connect' })]).split('id="moreAis"')[0], /Not connected/);
+  for (const html of [fresh, waiting, done, node]) assert.doesNotMatch(html, /\sstyle=|\son[a-z]+=/i);
 });
 
 test('An agent with only a lifetime cap gets one meter, and a zero daily limit draws none', () => {

@@ -2,6 +2,7 @@ import { channelContext } from './context-usage.js';
 import {
   api,
   approveRelay,
+  cancelAiSetup,
   clickBrowserPreview,
   closeBrowserPreview,
   copyToClipboard,
@@ -10,6 +11,7 @@ import {
   decideComputerApproval,
   dismissOnboarding,
   dropRelay,
+  getAiSetup,
   getBrowserConsole,
   getBrowserScreenshot,
   getBrowserStatus,
@@ -44,6 +46,7 @@ import {
   setChannelRelayMode,
   setUnauthorizedHandler,
   showToast,
+  startAiSetup,
   startIssueWorktree,
   startRemoteTunnel,
   stopRemoteTunnel,
@@ -213,7 +216,7 @@ import {
 } from './runners.js';
 import { initWorkflows, openWorkflowsDialog } from './workflows.js';
 import { blindDraftPlan, renderNotifyBar, resolveRecipients } from './recipients.js';
-import { starterDraft, starterParticipants } from './starters.js';
+import { HELLO, starterDraft, starterParticipants } from './starters.js';
 import {
   SEEN_MENTIONS_STORAGE_KEY,
   WORKSPACE_MODE_STORAGE_KEY,
@@ -6987,6 +6990,7 @@ function connectSSE() {
   });
   es.addEventListener('providers_updated', () => { if ($('settingsDialog')?.open && state.settingsTab === 'tools') loadSettingsData({ refreshProviders: true }).catch(() => {}); });
   es.addEventListener('setup_updated', () => { if ($('connectDialog')?.open) { loadSetupClients({ keepApplyResult: true }).catch(() => {}); loadSetupHooks().catch(() => {}); } });
+  es.addEventListener('ai_setup_updated', refreshAiSetup);
   es.addEventListener('reachability_updated', (ev) => {
     const d = safeJson(ev), activeCh = composerChannel();
     if (state.threadRoom) loadThreadRoom();
@@ -8334,14 +8338,76 @@ function syncStarterParticipants(buckets, selected = selectedStarterIds()) {
   }
 }
 
+let aiFocus = {};
 function renderOnboardingWizardUI() {
   const body = $('onboardingBody');
   if (!body) return;
   const selected = selectedStarterIds();
-  const open = ['.onboarding-prompts', '.app-status-more'].filter((part) => body.querySelector(part)?.open);
-  body.innerHTML = renderOnboardingWizard(state.onboarding || {}, { connecting: Boolean(state.onboardingConnecting), connectResult: state.onboardingResult, includeLockGuards: state.onboardingIncludeLockGuards !== false });
-  for (const part of open) body.querySelector(part)?.setAttribute('open', '');
+  const open = [...body.querySelectorAll('details[open][id]')].map((d) => d.id);
+  const focused = document.activeElement;
+  // A row without a button for a moment, such as while the sign-in is checked, gets the focus back with its next one.
+  if (focused && focused !== document.body) aiFocus = { row: focused.closest('#onboardingBody [data-ai-row]')?.dataset.aiRow, text: focused.textContent };
+  body.innerHTML = renderOnboardingWizard(state.onboarding || {}, { connecting: Boolean(state.onboardingConnecting), connectResult: state.onboardingResult, includeLockGuards: state.onboardingIncludeLockGuards !== false, pickAi: state.onboardingPickAi });
+  for (const id of open) $(id)?.setAttribute('open', '');
+  if (aiFocus.row) {
+    const choices = [...body.querySelectorAll(`[data-ai-row="${aiFocus.row}"] :is(button, a, summary)`)];
+    (choices.find((el) => el.textContent === aiFocus.text) || choices[0])?.focus();
+  }
   syncStarterParticipants(null, selected);
+}
+
+// ---------------- Install and sign in an AI from the list ----------------
+
+let aiPressed = {};
+const aiJobs = (ais) => new Map((ais || []).map((ai) => [ai.id, ai.job]));
+
+/** Takes the new state of the steps. Where one ended, the apps are looked at again, so the row shows what comes next. */
+function showAiSetup(ais) {
+  const before = aiJobs(state.onboarding?.aiSetup);
+  const ended = ais.filter((ai) => ['done', 'failed'].includes(ai.job?.state) && before.get(ai.id)?.endedAt !== ai.job.endedAt);
+  showOnboardingStatus({ ...state.onboarding, aiSetup: ais });
+  for (const { name, call, job } of ended) {
+    const said = job.state === 'failed' ? `${name}: ${job.error}` : job.step === 'install' ? `${name} is installed` : `${call} is signed in`;
+    if ($('onboardingDialog').open) setText('aiSetupLive', said);
+    else showToast(said, job.state === 'failed' ? 'error' : 'success', 6000);
+  }
+  if (ended.length) watchOnboardingApps();
+}
+
+let aiSetupLoad = null, aiSetupAgain = false;
+/** The room says that a step moved on. Several of these in a row are one question. */
+function refreshAiSetup() {
+  if (!state.onboarding?.aiSetup) return; // only for whoever sits at this computer
+  if (aiSetupLoad) { aiSetupAgain = true; return; }
+  aiSetupLoad = getAiSetup().then((res) => showAiSetup(res.ais)).catch(() => {}).finally(() => {
+    aiSetupLoad = null;
+    if (aiSetupAgain) { aiSetupAgain = false; refreshAiSetup(); }
+  });
+}
+
+async function runAiStep(btn, ask) {
+  // Cancel takes the place of Install at once, so the second half of a double click must not reach it.
+  const { aiRow: row } = btn.closest('[data-ai-row]').dataset;
+  const cancel = 'aiCancel' in btn.dataset;
+  if (aiPressed.row === row && aiPressed.cancel !== cancel && performance.now() - aiPressed.at < 700) return;
+  aiPressed = { row, cancel, at: performance.now() };
+  try { showAiSetup((await ask()).ais); }
+  catch (err) { showToast(err?.message || 'That did not start.', 'error', 6000); }
+}
+
+/** The first message to an AI that is ready. It goes straight into the room; a draft in the message box stays. */
+async function sayHello(btn) {
+  if ($('msgInput').disabled) return showToast('Open a writable room first.', 'info');
+  if (btn.dataset.busy) return;
+  btn.dataset.busy = '1';
+  try {
+    await postJson('/api/messages', { channel: composerChannel(), sender: activeActor(), kind: 'chat', body: `@${btn.dataset.aiHello} ${HELLO}`, wake: true });
+    await handleOnboardingDismiss();
+    switchView('chat');
+  } catch (err) {
+    showToast(err?.message || 'The message was not sent.', 'error');
+    delete btn.dataset.busy;
+  }
 }
 
 function showOnboardingStatus(status) {
@@ -8366,6 +8432,8 @@ async function openOnboardingWizard({ refresh = true } = {}) {
   if (!dlg) return;
   closeMobileDrawers();
   if (refresh) showOnboardingStatus(await getOnboardingStatus().catch(() => null));
+  if (!dlg.open) state.onboardingPickAi = !(state.onboarding?.aiSetup || []).some((ai) => ai.found);
+  setText('aiSetupLive', '');
   renderOnboardingWizardUI();
   if (!dlg.open) dlg.showModal();
   watchOnboardingApps();
@@ -8377,6 +8445,8 @@ async function checkOnboardingAutoOpen() {
   state.onboardingAutoChecked = true;
   try {
     showOnboardingStatus(await getOnboardingStatus());
+    // Now it is known which AI can be signed in from here.
+    if (state.onboarding?.aiSetup && state.messages.some((m) => m.meta?.error_kind === 'auth')) renderMessages();
     const { showWizard, dismissed } = state.onboarding || {};
     if (showWizard === true && !dismissed && !document.querySelector('dialog[open]')) await openOnboardingWizard({ refresh: false });
   } catch { /* endpoint optional */ }
@@ -8454,6 +8524,10 @@ function bindOnboardingWizardEvents() {
   });
   delegate('onboardingBody', {
     '[data-copy-text]': (b) => copyToClipboard(b.dataset.copyText, `Copied ${b.dataset.copyText}`),
+    '[data-ai-install]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiInstall, 'install')),
+    '[data-ai-sign-in]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiSignIn, 'sign_in')),
+    '[data-ai-cancel]': (b) => runAiStep(b, () => cancelAiSetup(b.dataset.aiCancel)),
+    '[data-ai-hello]': (b) => sayHello(b),
     '[data-onboarding-connect-all]': () => handleOnboardingConnectAll(),
     '[data-onboarding-protect]': (btn) => handleOnboardingProtect(btn),
     '[data-onboarding-dismiss]': () => handleOnboardingDismiss(),
@@ -10138,6 +10212,7 @@ function bindEvents() {
       if (msg) openHandoffDialog({ channel: msg.channel, reply_to: msg.reply_to || msg.seq, from_agent: msg.sender });
       return;
     }
+    if (e.target.closest('[data-open-ai-apps]')) return openOnboardingWizard();
     const visualBtn = e.target.closest('[data-expand-visual-seq]');
     if (visualBtn) return openVisualReplyModal(Number(visualBtn.dataset.expandVisualSeq), visualBtn.dataset.visualTitle || '', visualBtn.dataset.visualKind || '');
     const shotBtn = e.target.closest('[data-view-screenshot]');

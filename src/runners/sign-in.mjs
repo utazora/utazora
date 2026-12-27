@@ -20,11 +20,17 @@ async function claudeSignIn(cmd, { env }) {
   }
 }
 
+/** `--status` ends with 0 when signed in and 1 when not. A version that does not know it also ends with an error, so a no has to say so. */
+async function agySignIn(cmd, { env }) {
+  const res = await spawnCapture(cmd.file, [...(cmd.prefixArgs || []), 'login', '--status'], { env, timeoutMs: 10_000 });
+  return res.ok ? 'signed_in' : res.code === 1 && /not signed in/i.test(res.stdout + res.stderr) ? 'signed_out' : 'unknown';
+}
+
 // `check` is left out where a CLI can only show its sign-in by spending a turn.
 const SIGN_IN = {
   claude: { command: 'claude auth login', check: claudeSignIn },
   codex: { command: 'codex login', check: codexSignIn },
-  antigravity: { command: 'agy login' },
+  antigravity: { command: 'agy login', check: agySignIn },
   opencode: { command: 'opencode auth login' },
   kimi: { command: 'kimi login' },
   copilot: { command: 'copilot login' },

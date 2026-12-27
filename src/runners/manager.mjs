@@ -27,7 +27,7 @@ import { KEY_NAME_RE, Keychain } from './keychain.mjs';
 import { ACP_PRESETS, BLOCKED_ENDPOINTS, CLI_PRESETS, MODEL_PRESETS, PRESETS_CHECKED, acpPresetById, blockedEndpoint, blockedKeyKind, cliPresetById, estimateTurnCost, resolveContextWindow } from './presets.mjs';
 import { PROVIDER_TERMS, TERMS_CHECKED, checkTerms, looksLikeClaudeOAuth } from './terms.mjs';
 import { CLI_TOOL_SPECS, detectPresetBinaries, discoverCliModels, readCliVersion, runCliUpdate } from './cli-tools.mjs';
-import { checkSignIn, signInHint, signInMessage } from './sign-in.mjs';
+import { canCheckSignIn, checkSignIn, signInHint, signInMessage } from './sign-in.mjs';
 import {
   WORKFLOW_PATTERNS,
   analyzeWorkflowHealth,
@@ -63,6 +63,7 @@ const FATAL_AUTH_ERROR_RE =
   /(?:\b(?:not (?:logged|signed) in|please run \/login|authentication_error|invalid[_ ]api[_ ]key|401 unauthorized|login required|sign(?:ing)? in again|(?:access|refresh|authentication|oauth) token (?:is|was|has|has been|could not be) (?:expired|revoked|refreshed)|token_(?:expired|revoked))\b|\bunauthorized\s*\(401\))/i;
 /** Only an answer this short can be the error itself. In a longer one, "sign in again" is what the agent wrote about. */
 const ERROR_ONLY_CHARS = 400;
+const cliKey = (c) => (c.provider === 'acp' ? c.preset : c.provider);
 const SIGN_IN_WATCH = { pollMs: 15_000, slowPollMs: 60_000, slowAfterMs: 10 * 60_000, stopAfterMs: 60 * 60_000 };
 const CLOSING_ACK_RE =
   /\b(?:posted|sent|replied|shared|published|logged|see above|above|in #[a-z0-9_-]+|done|updated the channel|left a note)\b/i;
@@ -439,14 +440,23 @@ export class RunnerManager {
   // ---------------- Sign-in: hold an agent that has none, and let it go on by itself afterwards ----------------
 
   /** Whether a CLI on this computer is signed in, for the first screen. A yes is kept for a minute, anything else for a few seconds. */
-  cliSignIn(cli) {
-    const key = cli.preset || cli.provider;
+  cliSignIn(cli, { fresh = false } = {}) {
+    const key = cliKey(cli);
     const known = this.signInAnswers.get(key);
-    if (known && Date.now() < known.until) return known.answer;
+    if (known && Date.now() < known.until && !fresh) return known.answer;
+    if (!canCheckSignIn(cli)) return 'unknown';
     const entry = { until: Infinity, answer: this.checkSignIn(cli, resolveCommand(cli.command, { env: this.baseEnv }), { env: this.baseEnv }) };
     entry.answer.then((answer) => { entry.until = Date.now() + (answer === 'signed_in' ? 60_000 : 5000); });
     this.signInAnswers.set(key, entry);
     return entry.answer;
+  }
+
+  /** A sign-in inside Utazora worked. Its agents go on, also where the CLI cannot be asked. */
+  cliSignedIn(cli) {
+    this.signInAnswers.set(cliKey(cli), { until: canCheckSignIn(cli) ? Date.now() + 60_000 : Infinity, answer: 'signed_in' });
+    for (const st of this.agents.values()) {
+      if (st.signIn && cliKey(st.config) === cliKey(cli) && !st.config.apiKeyRef && !st.config.apiKeyEnv) this.#goOnSignedIn(st, st.signIn);
+    }
   }
 
   /** An agent with its own API key does not use the CLI's sign-in, so there is nothing to ask. */
@@ -463,6 +473,7 @@ export class RunnerManager {
     st.authPaused = true;
     st.authPausedReason = reason;
     st.signIn = { at: Date.now(), watched: true, question: msg ? { msg, hop } : null };
+    this.signInAnswers.delete(cliKey(st.config));
     this.#cancelQueue(st, { error: reason });
     this.#syncAgentRow(st.config, 'offline', st);
   }
@@ -483,7 +494,11 @@ export class RunnerManager {
 
   async #recheckSignIn(st) {
     const held = st.signIn;
-    if ((await this.#askSignIn(st)) !== 'signed_in' || this.closed || st.deleted || st.signIn !== held) return;
+    if ((await this.#askSignIn(st)) === 'signed_in') this.#goOnSignedIn(st, held);
+  }
+
+  #goOnSignedIn(st, held) {
+    if (this.closed || st.deleted || st.signIn !== held) return;
     this.#clearAuthPause(st, { resetBreaker: true, broadcast: true });
     const { question } = held;
     if (!question || this.db.getMessage(question.msg.seq)?.deleted_at || this.#blockReasonFor(st, question.msg)) return;

@@ -4,6 +4,9 @@ All notable changes to Agent Hub are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Install and sign in without a terminal**: "Your AI Apps" has one button per AI. **Install** runs the vendor's own installer and **Sign in** opens the vendor's page in your browser. The row shows each step, and ends with **Say hello**, which gets you the first answer. "What this runs" shows the exact command and where it comes from. This works only at the computer the app runs on. OpenCode, Qwen Code and Gemini CLI still sign in from a terminal.
+
 ### Improved
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.
 - **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.
