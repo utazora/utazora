@@ -1,5 +1,6 @@
 // Slack, Discord and GitHub on screen: how they are set up in Settings, who wrote from there, and what became of an answer.
 import { escHtml } from './escape.js';
+import { t } from './i18n.js';
 import { iconSvg } from './icons.js';
 
 const NAMES = { slack: 'Slack', discord: 'Discord', github: 'GitHub' };
@@ -9,74 +10,74 @@ const web = (url) => /^https:\/\//.test(String(url || ''));
 const button = (cls, act, label, off = false) => `<button type="button" class="${cls} btn-xs" ${act}${off ? ' disabled' : ''}>${label}</button>`;
 
 function stateLabel(s) {
-  if (s.state === 'connected') return s.service === 'github' ? `Signed in as ${s.login}` : s.service === 'discord' ? `Connected as ${s.team}` : `Connected to ${s.team || 'Slack'}`;
-  if (s.state === 'wrong_token') return s.service === 'github' ? 'Not signed in' : 'Wrong token';
-  return { connecting: 'Connecting…', retrying: 'Trying again', missing_permission: 'Missing permission', failed: 'Refused' }[s.state] || (s.has_bot_token || s.places.length ? 'Off' : 'Not set up');
+  if (s.state === 'connected') return s.service === 'github' ? t('Signed in as {name}', { name: s.login }) : s.service === 'discord' ? t('Connected as {name}', { name: s.team }) : t('Connected to {name}', { name: s.team || 'Slack' });
+  if (s.state === 'wrong_token') return s.service === 'github' ? t('Not signed in') : t('Wrong token');
+  return { connecting: t('Connecting…'), retrying: t('Trying again'), missing_permission: t('Missing permission'), failed: t('Refused') }[s.state] || (s.has_bot_token || s.places.length ? t('Off') : t('Not set up'));
 }
 
 const tokenField = (name, label, hint, saved) => `<label class="field-label"><span>${label}</span>
-  <input class="field-input mono-input" type="password" name="${name}" autocomplete="new-password" placeholder="${saved ? 'Saved. Leave blank to keep it.' : hint}" /></label>`;
+  <input class="field-input mono-input" type="password" name="${name}" autocomplete="new-password" placeholder="${saved ? t('Saved. Leave blank to keep it.') : hint}" /></label>`;
 
 /** What has to be done over there, in the order in which their pages ask for it. */
 function tokenSteps(s) {
   if (s.service === 'slack') {
     return `<ol class="outside-steps">
-      <li>${link(s.setup_url, 'btn-secondary btn-xs', 'Create the Slack App')} Pick your workspace and press Create.</li>
-      <li>Under Basic Information, make an app-level token with <code>connections:write</code>.${tokenField('app_token', 'App-level token', 'xapp-…', s.has_app_token)}</li>
-      <li>Under Install App, install it and copy its token.${tokenField('bot_token', 'Bot token', 'xoxb-…', s.has_bot_token)}</li>
+      <li>${link(s.setup_url, 'btn-secondary btn-xs', t('Create the Slack App'))} ${t('Pick your workspace and press Create.')}</li>
+      <li>${t('Under Basic Information, make an app-level token with <code>connections:write</code>.')}${tokenField('app_token', t('App-level token'), 'xapp-…', s.has_app_token)}</li>
+      <li>${t('Under Install App, install it and copy its token.')}${tokenField('bot_token', t('Bot token'), 'xoxb-…', s.has_bot_token)}</li>
     </ol>`;
   }
   return `<ol class="outside-steps">
-    <li>${link('https://discord.com/developers/applications', 'btn-secondary btn-xs', 'Open Discord’s Bot Page')} Make a new application and open Bot.</li>
-    <li>Switch on Message Content Intent.</li>
-    <li>Press Reset Token and copy it.${tokenField('bot_token', 'Bot token', 'Paste it here', s.has_bot_token)}</li>
+    <li>${link('https://discord.com/developers/applications', 'btn-secondary btn-xs', t('Open Discord’s Bot Page'))} ${t('Make a new application and open Bot.')}</li>
+    <li>${t('Switch on Message Content Intent.')}</li>
+    <li>${t('Press Reset Token and copy it.')}${tokenField('bot_token', t('Bot token'), t('Paste it here'), s.has_bot_token)}</li>
   </ol>`;
 }
 
-const roomPicker = (name, rooms, picked, label = 'Room') => `<select class="field-select compact" name="${escHtml(name)}" aria-label="${label}">${
+const roomPicker = (name, rooms, picked, label = t('Room')) => `<select class="field-select compact" name="${escHtml(name)}" aria-label="${label}">${
   rooms.map((r) => `<option value="${escHtml(r.channel)}"${r.channel === picked ? ' selected' : ''}>${escHtml(r.label)}</option>`).join('')}</select>`;
 
 const listRow = (main, act, problem = '') => `<li><span class="outside-row-main">${main}${problem ? ` <span class="outside-problem">${escHtml(problem)}</span>` : ''}</span>${act}</li>`;
 
 function waitingRows(s, rooms, channel) {
   if (!s.waiting.length) return '';
-  return `<h4>Wrote to an AI</h4><ul class="outside-list">${s.waiting.map((w, i) => {
+  return `<h4>${t('Wrote to an AI')}</h4><ul class="outside-list">${s.waiting.map((w, i) => {
     const linked = s.places.some((p) => p.id === w.place);
     const known = s.people.some((p) => p.id === w.person);
-    const what = linked || !known ? 'Allow' : 'Link';
-    return listRow(`<strong>${escHtml(w.person_name || w.person)}</strong> in #${escHtml(w.place_name || w.place)}`,
-      `${linked ? '' : roomPicker(`room-${w.place}-${w.person}`, rooms, channel, 'Room for this channel')}${button('btn-secondary', `data-outside-let-in="${i}"`, what)}`);
+    const what = linked || !known ? t('Allow') : t('Link');
+    return listRow(t('<strong>{name}</strong> in #{room}', { name: escHtml(w.person_name || w.person), room: escHtml(w.place_name || w.place) }),
+      `${linked ? '' : roomPicker(`room-${w.place}-${w.person}`, rooms, channel, t('Room for this channel'))}${button('btn-secondary', `data-outside-let-in="${i}"`, what)}`);
   }).join('')}</ul>`;
 }
 
 function chatLists(s, rooms, channel) {
   const label = (name) => rooms.find((r) => r.channel === name)?.label || name;
-  const bot = s.service === 'slack' ? 'AI Room' : s.team || 'your bot';
+  const bot = s.service === 'slack' ? 'AI Room' : s.team || t('your bot');
   const start = s.places.length && s.people.length ? '' : s.service === 'slack'
-    ? `<p class="outside-next">In a Slack channel, type <code>/invite @${escHtml(bot)}</code>, then write <code>@${escHtml(bot)} claude hello</code>. You then show up here.</p>`
-    : `<p class="outside-next">${web(s.invite_url) ? `${link(s.invite_url, 'btn-secondary btn-xs', 'Invite the Bot')} ` : ''}Then write <code>@${escHtml(bot)} claude hello</code> in a channel. You then show up here.</p>`;
+    ? `<p class="outside-next">${t('In a Slack channel, type <code>/invite @{bot}</code>, then write <code>@{bot} claude hello</code>. You then show up here.', { bot: escHtml(bot) })}</p>`
+    : `<p class="outside-next">${web(s.invite_url) ? `${link(s.invite_url, 'btn-secondary btn-xs', t('Invite the Bot'))} ` : ''}${t('Then write <code>@{bot} claude hello</code> in a channel. You then show up here.', { bot: escHtml(bot) })}</p>`;
   return `${start}${waitingRows(s, rooms, channel)}
-    ${s.places.length ? `<h4>Channels</h4><ul class="outside-list">${s.places.map((p) => listRow(`#${escHtml(p.name || p.id)} <span aria-hidden="true">→</span><span class="sr-only"> goes to </span> ${escHtml(label(p.channel))}`, button('btn-ghost-danger', `data-outside-drop="unlink" data-id="${escHtml(p.id)}" aria-label="Remove #${escHtml(p.name || p.id)}"`, 'Remove'), p.problem)).join('')}</ul>` : ''}
-    ${s.people.length ? `<h4>People</h4><ul class="outside-list">${s.people.map((p) => listRow(escHtml(p.name || p.id), button('btn-ghost-danger', `data-outside-drop="disallow" data-id="${escHtml(p.id)}" aria-label="Remove ${escHtml(p.name || p.id)}"`, 'Remove'))).join('')}</ul>` : ''}
-    <details class="outside-more" data-outside-more="${s.service}"><summary>Add by ID</summary>
-      <div class="outside-add"><input class="field-input compact mono-input" name="place" placeholder="Channel ID" aria-label="Channel ID" />${roomPicker('place-room', rooms, channel)}${button('btn-secondary', 'data-outside-add="link"', 'Add')}</div>
-      <div class="outside-add"><input class="field-input compact mono-input" name="person" placeholder="${s.service === 'slack' ? 'Member ID' : 'User ID'}" aria-label="${s.service === 'slack' ? 'Member ID' : 'User ID'}" />${button('btn-secondary', 'data-outside-add="allow"', 'Add')}</div>
+    ${s.places.length ? `<h4>${t('Channels')}</h4><ul class="outside-list">${s.places.map((p) => listRow(`#${escHtml(p.name || p.id)} <span aria-hidden="true">→</span><span class="sr-only"> ${t('goes to')} </span> ${escHtml(label(p.channel))}`, button('btn-ghost-danger', `data-outside-drop="unlink" data-id="${escHtml(p.id)}" aria-label="${t('Remove {name}', { name: `#${escHtml(p.name || p.id)}` })}"`, t('Remove')), p.problem)).join('')}</ul>` : ''}
+    ${s.people.length ? `<h4>${t('People')}</h4><ul class="outside-list">${s.people.map((p) => listRow(escHtml(p.name || p.id), button('btn-ghost-danger', `data-outside-drop="disallow" data-id="${escHtml(p.id)}" aria-label="${t('Remove {name}', { name: escHtml(p.name || p.id) })}"`, t('Remove')))).join('')}</ul>` : ''}
+    <details class="outside-more" data-outside-more="${s.service}"><summary>${t('Add by ID')}</summary>
+      <div class="outside-add"><input class="field-input compact mono-input" name="place" placeholder="${t('Channel ID')}" aria-label="${t('Channel ID')}" />${roomPicker('place-room', rooms, channel)}${button('btn-secondary', 'data-outside-add="link"', t('Add'))}</div>
+      <div class="outside-add"><input class="field-input compact mono-input" name="person" placeholder="${s.service === 'slack' ? t('Member ID') : t('User ID')}" aria-label="${s.service === 'slack' ? t('Member ID') : t('User ID')}" />${button('btn-secondary', 'data-outside-add="allow"', t('Add'))}</div>
     </details>`;
 }
 
 function githubLists(s, rooms) {
   const free = rooms.filter((r) => r.repo && !s.places.some((p) => p.id === r.repo));
   const label = (name) => rooms.find((r) => r.channel === name)?.label || name;
-  return `<h4>Repositories</h4>
-    ${s.places.length ? `<ul class="outside-list">${s.places.map((p) => listRow(`${escHtml(p.id)} <span aria-hidden="true">→</span><span class="sr-only"> goes to </span> ${escHtml(label(p.channel))}`, button('btn-ghost-danger', `data-outside-drop="unlink" data-id="${escHtml(p.id)}" aria-label="Remove ${escHtml(p.id)}"`, 'Remove'), p.problem)).join('')}</ul>` : ''}
-    ${free.length ? `<div class="outside-add">${roomPicker('repo-room', free.map((r) => ({ ...r, label: `${r.repo} → ${r.label}` })), '', 'Repository and room')}${button('btn-secondary', 'data-outside-add="repo"', 'Add')}</div>`
-    : s.places.length ? '' : '<p class="outside-next">No project here has a GitHub repository yet.</p>'}
-    <h4>People</h4>
-    ${s.people.length ? `<ul class="outside-list">${s.people.map((p) => listRow(`@${escHtml(p.name || p.id)}`, button('btn-ghost-danger', `data-outside-drop="disallow" data-id="${escHtml(p.id)}" aria-label="Remove ${escHtml(p.name || p.id)}"`, 'Remove'))).join('')}</ul>` : ''}
-    <div class="outside-add"><input class="field-input compact mono-input" name="person" placeholder="GitHub user name" aria-label="GitHub user name" />${button('btn-secondary', 'data-outside-add="allow"', 'Add')}</div>
-    <p class="outside-next">They write <code>/${escHtml(s.word)} claude</code> in an issue or a comment, or add the label <code>${escHtml(s.word)} claude</code>. It counts only if they may change the repository.</p>
-    <div class="outside-add"><label class="outside-word"><span>Word</span><input class="field-input compact mono-input" name="word" value="${escHtml(s.word)}" maxlength="24" /></label>${button('btn-secondary', 'data-outside-add="word"', 'Save')}</div>
-    <label class="check-row"><input type="checkbox" class="switch" data-outside-auto="1"${s.auto_send ? ' checked' : ''} /><span>Send answers to GitHub without asking me</span></label>`;
+  return `<h4>${t('Repositories')}</h4>
+    ${s.places.length ? `<ul class="outside-list">${s.places.map((p) => listRow(`${escHtml(p.id)} <span aria-hidden="true">→</span><span class="sr-only"> ${t('goes to')} </span> ${escHtml(label(p.channel))}`, button('btn-ghost-danger', `data-outside-drop="unlink" data-id="${escHtml(p.id)}" aria-label="${t('Remove {name}', { name: escHtml(p.id) })}"`, t('Remove')), p.problem)).join('')}</ul>` : ''}
+    ${free.length ? `<div class="outside-add">${roomPicker('repo-room', free.map((r) => ({ ...r, label: `${r.repo} → ${r.label}` })), '', t('Repository and room'))}${button('btn-secondary', 'data-outside-add="repo"', t('Add'))}</div>`
+    : s.places.length ? '' : `<p class="outside-next">${t('No project here has a GitHub repository yet.')}</p>`}
+    <h4>${t('People')}</h4>
+    ${s.people.length ? `<ul class="outside-list">${s.people.map((p) => listRow(`@${escHtml(p.name || p.id)}`, button('btn-ghost-danger', `data-outside-drop="disallow" data-id="${escHtml(p.id)}" aria-label="${t('Remove {name}', { name: escHtml(p.name || p.id) })}"`, t('Remove')))).join('')}</ul>` : ''}
+    <div class="outside-add"><input class="field-input compact mono-input" name="person" placeholder="${t('GitHub user name')}" aria-label="${t('GitHub user name')}" />${button('btn-secondary', 'data-outside-add="allow"', t('Add'))}</div>
+    <p class="outside-next">${t('They write <code>/{word} claude</code> in an issue or a comment, or add the label <code>{word} claude</code>. It counts only if they may change the repository.', { word: escHtml(s.word) })}</p>
+    <div class="outside-add"><label class="outside-word"><span>${t('Word')}</span><input class="field-input compact mono-input" name="word" value="${escHtml(s.word)}" maxlength="24" /></label>${button('btn-secondary', 'data-outside-add="word"', t('Save'))}</div>
+    <label class="check-row"><input type="checkbox" class="switch" data-outside-auto="1"${s.auto_send ? ' checked' : ''} /><span>${t('Send answers to GitHub without asking me')}</span></label>`;
 }
 
 function serviceRow(s, { rooms, channel, open, busy, result }) {
@@ -91,10 +92,10 @@ function serviceRow(s, { rooms, channel, open, busy, result }) {
       ${asks ? tokenSteps(s) : github ? githubLists(s, rooms) : chatLists(s, rooms, channel)}
       <p class="test-result ${tone}" role="status">${escHtml(said || '')}</p>
       <div class="form-actions">
-        ${!github && (s.has_bot_token || s.has_app_token) ? button('btn-ghost-danger', 'data-outside-forget="1"', 'Remove Token', busy) : ''}
+        ${!github && (s.has_bot_token || s.has_app_token) ? button('btn-ghost-danger', 'data-outside-forget="1"', t('Remove Token'), busy) : ''}
         <span class="flex-1"></span>
-        ${button('btn-secondary', 'data-outside-test="1"', busy === 'test' ? 'Testing…' : 'Test', busy)}
-        ${s.enabled && !asks ? button('btn-secondary', 'data-outside-power="off"', 'Turn Off', busy) : `<button type="submit" class="btn-primary btn-xs"${busy ? ' disabled' : ''}>${asks ? 'Connect' : 'Turn On'}</button>`}
+        ${button('btn-secondary', 'data-outside-test="1"', busy === 'test' ? t('Testing…') : t('Test'), busy)}
+        ${s.enabled && !asks ? button('btn-secondary', 'data-outside-power="off"', t('Turn Off'), busy) : `<button type="submit" class="btn-primary btn-xs"${busy ? ' disabled' : ''}>${asks ? t('Connect') : t('Turn On')}</button>`}
       </div>
     </form>
   </details>`;
@@ -103,7 +104,7 @@ function serviceRow(s, { rooms, channel, open, busy, result }) {
 export function renderOutsideCard({ services = [], rooms = [], channel = '', open = new Set(), busy = {}, results = {} } = {}) {
   if (!services.length) return '';
   return `<section class="settings-card outside-card" aria-labelledby="outsideTitle">
-    <div class="settings-card-head"><div><h3 id="outsideTitle">Slack, Discord and GitHub</h3><p class="mono-meta">People you allow can ask an AI from there. Its answer goes back to the same thread.</p></div></div>
+    <div class="settings-card-head"><div><h3 id="outsideTitle">${t('Slack, Discord and GitHub')}</h3><p class="mono-meta">${t('People you allow can ask an AI from there. Its answer goes back to the same thread.')}</p></div></div>
     ${services.map((s) => serviceRow(s, { rooms, channel, open: open.has(s.service), busy: busy[s.service] || '', result: results[s.service] })).join('')}
   </section>`;
 }
@@ -146,13 +147,13 @@ export function createOutsideSettings({ api, putJson, postJson, redraw, notify, 
     routes: {
       '[data-outside-test]': on((s, form) => run(s, 'test', async () => { held.results[s] = await postJson(`/api/outside/${s}/test`, tokensIn(form)); })),
       '[data-outside-power]': on((s) => save(s, { enabled: false })),
-      '[data-outside-forget]': on((s, form) => save(s, { clear_tokens: true }, form).then(() => notify(`The ${NAMES[s]} token is removed`))),
+      '[data-outside-forget]': on((s, form) => save(s, { clear_tokens: true }, form).then(() => notify(t('The {name} token is removed', { name: NAMES[s] })))),
       '[data-outside-drop]': on((s, _form, el) => save(s, { [el.dataset.outsideDrop]: el.dataset.id })),
       '[data-outside-let-in]': on((s, form, el) => {
         const w = held.services.find((x) => x.service === s)?.waiting[Number(el.dataset.outsideLetIn)];
         if (!w) return null;
         const room = value(form, `room-${w.place}-${w.person}`);
-        return save(s, { allow: w.person, ...(room ? { link: { place: w.place, channel: room } } : {}) }, null, `${w.person_name || w.person} can ask an AI from now on. The first message has to be written again.`);
+        return save(s, { allow: w.person, ...(room ? { link: { place: w.place, channel: room } } : {}) }, null, t('{name} can ask an AI from now on. The first message has to be written again.', { name: w.person_name || w.person }));
       }),
       '[data-outside-add]': on((s, form, el) => save(s, {
         link: { link: { place: value(form, 'place'), channel: value(form, 'place-room') } },
@@ -184,12 +185,12 @@ export function renderAnswerState(m, { owner = true, seal = '', nowMs = Date.now
   if (!name || m.deleted_at) return '';
   const seq = Number(m.seq);
   const act = (cls, action, label) => button(cls, `data-outside-answer="${seq}" data-outside-action="${action}" data-seen="${escHtml(m.edited_at || '')}"`, label);
-  const bar = (cls, html) => `<div class="outside-answer ${cls}" role="group" aria-label="Answer to ${name}">${html}</div>`;
-  if (a.state === 'waiting') return bar('is-waiting', owner ? `${act('btn-primary', 'send', `Send to ${name}`)}${act('btn-secondary', 'dismiss', 'Keep Here')}` : `<span>Not sent to ${name} yet</span>`);
-  if (a.state === 'failed') return bar('is-failed', `<span class="outside-problem">Not sent to ${name}. ${escHtml(a.error ? `${a.error.replace(/\.$/, '')}.` : '')}</span>${owner ? act('btn-secondary', 'send', 'Try Again') : ''}`);
-  if (a.state === 'queued') return bar('', `<span>Sending to ${name}…</span>`);
+  const bar = (cls, html) => `<div class="outside-answer ${cls}" role="group" aria-label="${t('Answer to {name}', { name })}">${html}</div>`;
+  if (a.state === 'waiting') return bar('is-waiting', owner ? `${act('btn-primary', 'send', t('Send to {name}', { name }))}${act('btn-secondary', 'dismiss', t('Keep Here'))}` : `<span>${t('Not sent to {name} yet', { name })}</span>`);
+  if (a.state === 'failed') return bar('is-failed', `<span class="outside-problem">${t('Not sent to {name}.', { name })} ${escHtml(a.error ? `${a.error.replace(/\.$/, '')}.` : '')}</span>${owner ? act('btn-secondary', 'send', t('Try Again')) : ''}`);
+  if (a.state === 'queued') return bar('', `<span>${t('Sending to {name}…', { name })}</span>`);
   if (a.state !== 'sent') return '';
   const fresh = Math.abs(nowMs - Date.parse(a.at)) < 4000;
-  const said = `Sent to ${name}`;
+  const said = t('Sent to {name}', { name });
   return bar(`is-sent${fresh ? ' is-fresh' : ''}`, `${a.approved !== undefined ? seal : iconSvg('check')}${web(a.url) ? link(a.url, 'outside-from', said) : `<span>${said}</span>`}`);
 }
