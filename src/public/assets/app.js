@@ -100,6 +100,7 @@ import {
   renderToolsSettingsTab,
   renderWebhooksSettingsTab,
 } from './settings.js';
+import { renderLimitWait, renderPlanLines, renderPlanTable } from './plan-limits.js';
 import { isOwnerCommand, matchSlashCommands, parseSlashCommand } from './slash.js';
 import { isSoundEnabled, playCue, setSoundEnabled } from './sound.js';
 import {
@@ -198,6 +199,7 @@ import {
   interruptManagedAgent,
   jumpToApprovalById,
   managedAgentStates,
+  onSameVendorPlan,
   openAgentsModal,
   patchManagedAgent,
   removeQueuedTurn,
@@ -2189,7 +2191,7 @@ function renderUsageTelemetry() {
   setText('aboutValSpend', compact);
   syncSpendPill();
   setHidden('agentsSpendBadge', compact === formatCompactSpend(null));
-  if ($('usageDialog')?.open) patchHtml('usageDialogBody', renderSpendBreakdown(state.usageData, state.usageWindows));
+  if ($('usageDialog')?.open) renderUsageDialog();
   resetHtmlCache('kitchenBar');
   renderKitchenBarUI();
 }
@@ -2364,13 +2366,31 @@ async function loadUsageData() {
   return null;
 }
 
+const renderUsageDialog = () => patchHtml('usageDialogBody', renderPlanTable(runnerSnapshot().agents) + renderSpendBreakdown(state.usageData, state.usageWindows));
+
+/** The countdown under a message about a used-up plan. Only its words change, so a focused button keeps the focus. */
+function paintLimitWaits() {
+  const boxes = document.querySelectorAll('[data-limit-notice]');
+  const managed = boxes.length ? managedAgentStates() : null;
+  for (const box of boxes) {
+    const fresh = document.createElement('template');
+    fresh.innerHTML = renderLimitWait(box.dataset.limitNotice, managed[box.dataset.limitAgent]?.state.plan_limits);
+    const [old, text] = [box, fresh.content].map((n) => n.querySelector('.limit-wait-text'));
+    if (old && text) old.textContent = text.textContent;
+    if (box.innerHTML === fresh.innerHTML) continue;
+    const focused = box.contains(document.activeElement);
+    box.replaceChildren(fresh.content);
+    if (focused) box.querySelector('button')?.focus({ preventScroll: true });
+  }
+}
+
 function openUsageDialog() {
   const dlg = $('usageDialog');
   if (!dlg) return;
   closeMobileDrawers();
   $('aboutDialog')?.close();
   $('needsYouDrawer')?.close();
-  patchHtml('usageDialogBody', renderSpendBreakdown(state.usageData, state.usageWindows));
+  renderUsageDialog();
   if (!dlg.open) dlg.showModal();
   loadUsageData().catch(() => {});
 }
@@ -5891,10 +5911,11 @@ async function executeThreadHandoff({ to_agent, prompt = '', context_id }, scope
   return true;
 }
 
-function openHandoffDialog(scope = handoffScope()) {
+function openHandoffDialog(scope = handoffScope(), { atLimit = false } = {}) {
   if (isTeammateSession()) return;
   const { channel, reply_to } = scope;
-  const targets = eligibleManagedAgents(channel).filter(({ config }) => config.id !== scope.from_agent);
+  const from = atLimit ? managedAgentStates()[scope.from_agent] : null;
+  const targets = eligibleManagedAgents(channel).filter((a) => a.config.id !== scope.from_agent && !(from && onSameVendorPlan(a, from.config)));
   let contextId, contextText = '', revision = 0;
   const form = openTurnActionDialog({
     title: reply_to ? `Hand off thread #${reply_to}` : `Hand off #${channelLabel(channel)}`,
@@ -6764,6 +6785,7 @@ function flushSseBurstPaint() {
   if (flags.has('radar')) renderRadar();
   if (flags.has('kitchenInspector')) renderKitchenInspectorUI();
   if (flags.has('docTitle') && !flags.has('channels')) updateDocumentTitle();
+  if (flags.has('limits')) { paintLimitWaits(); updateNotifyBar(); if ($('usageDialog')?.open) renderUsageDialog(); }
   if (flags.has('wakeBarsAll')) syncVisibleMessageWakeBars();
   else if (wakeSeqs) for (const seq of wakeSeqs) syncMessageWakeBar(seq);
   if (state.splitMode === 'room' && (flags.has('wakeBarsAll') || wakeSeqs)) renderSplitPane();
@@ -7623,7 +7645,7 @@ function updateNotifyBar() {
     ? `<button type="button" class="notify-count btn-secondary btn-xs" data-toggle-notify-list aria-controls="notifyList" aria-expanded="false">${result.everyone ? 'Everyone · ' : ''}${count} recipients ${iconSvg('chevronDown')}</button>`
     : '';
   const baseHtml = summary ? `${summary}<div class="notify-list" id="notifyList">${preview}</div>${blindControlHtml}${blindHint}` : preview + blindControlHtml + blindHint;
-  const html = baseHtml + quotaHtml;
+  const html = baseHtml + renderPlanLines(targetIds, managedAgentStates()) + quotaHtml;
   patchHtml(bar, html);
   state.blindNeedsAgents = missingForBlind;
   $('sendBtn').disabled = missingForBlind || $('msgInput').disabled || sendingMessage;
@@ -10188,7 +10210,16 @@ function bindEvents() {
     const recoverBtn = e.target.closest('[data-recover-thread]');
     if (recoverBtn && !isTeammateSession()) {
       const msg = findLoadedMessageBySeq(recoverBtn.dataset.recoverThread);
-      if (msg) openHandoffDialog({ channel: msg.channel, reply_to: msg.reply_to || msg.seq, from_agent: msg.sender });
+      if (msg) openHandoffDialog({ channel: msg.channel, reply_to: msg.reply_to || msg.seq, from_agent: msg.sender }, { atLimit: Boolean(msg.meta?.limit) });
+      return;
+    }
+    const limitBtn = e.target.closest('[data-limit-wait]');
+    if (limitBtn) {
+      // Not `disabled`: that would take the keyboard focus away from the button that comes in its place.
+      if (limitBtn.getAttribute('aria-busy')) return;
+      limitBtn.setAttribute('aria-busy', 'true');
+      postJson(`/api/runner/limit-waits/${encodeURIComponent(limitBtn.dataset.limitWait)}`, { action: limitBtn.dataset.limitAct })
+        .catch((err) => { limitBtn.removeAttribute('aria-busy'); showToast(err.message, 'error'); });
       return;
     }
     const visualBtn = e.target.closest('[data-expand-visual-seq]');
@@ -11569,6 +11600,8 @@ function bindEvents() {
     if (state.agents.length || state.view === 'radar') scheduleSseBurstPaint({ roster: state.agents.length > 0, radar: state.view === 'radar' });
     if (state.view === 'claims' && state.claimsViewMode !== 'worktrees' && state.claims.length > 0 && !state.draggingScopeKey && !$('claimsList')?.querySelector('.is-armed')) renderClaims();
     if ($('needsYouDrawer')?.open) renderNeedsYouDrawerUI();
+    paintLimitWaits();
+    updateNotifyBar(); // a plan limit may have reset
     // The server sends no event when an agent goes offline, which is what ends the work on a claimed worktree.
     if (state.needsYou?.unmerged_worktrees?.some((wt) => wt.in_progress)) loadNeedsYou();
     if (!isTeammateSession()) loadRamSnapshot({ refresh: false }).catch(() => {});
@@ -11720,7 +11753,7 @@ initRunners({
       runnersWerePaused = snap.paused;
       loadChannelMembers(); // who can answer in this room
     }
-    scheduleSseBurstPaint({ kitchenBar: true, promptQueue: true, channels: true, board: true, radar: true, kitchenInspector: true, docTitle: true, wakeBarsAll: true });
+    scheduleSseBurstPaint({ kitchenBar: true, promptQueue: true, channels: true, board: true, radar: true, kitchenInspector: true, docTitle: true, wakeBarsAll: true, limits: true });
   },
 });
 initWorkflows({

@@ -3,6 +3,7 @@ import { emblemFor, iconSvg } from './icons.js';
 import { MAX_SCREENSHOTS, screenshotUrl } from './chat-images.js';
 import { escHtml, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
+import { renderLimitWait } from './plan-limits.js';
 import { ONBOARDING_STARTERS } from './starters.js';
 import {
   findUnansweredWakeTargets,
@@ -1290,8 +1291,12 @@ export function renderMessageHtml(
     : '';
   const footerHtml = reactionsHtml || threadPill ? `<div class="msg-footer">${threadPill}${quickAckBtn}${reactionsHtml}</div>` : '';
 
-  const hasMeta = !isBlindSealedReply && hasRunMetaData(m.meta);
-  const canRecover = hasMeta && m.meta.managed && !m.deleted_at && ['error', 'interrupted'].includes(m.meta.status) && state.publicConfig?.currentActor?.role !== 'teammate';
+  const atLimit = Boolean(m.meta?.limit) && !isBlindSealedReply && !m.deleted_at;
+  const limitHtml = atLimit
+    ? `<div class="limit-wait" data-limit-notice="${Number(m.seq)}" data-limit-agent="${escHtml(m.sender)}">${renderLimitWait(m.seq, state.managed?.[m.sender]?.state?.plan_limits)}</div>`
+    : '';
+  const hasMeta = !isBlindSealedReply && hasRunMetaData(m.meta) && !(atLimit && !m.meta.tools?.length);
+  const canRecover = hasMeta && !atLimit && m.meta.managed && !m.deleted_at && ['error', 'interrupted'].includes(m.meta.status) && state.publicConfig?.currentActor?.role !== 'teammate';
   const runMetaHtml = hasMeta
     ? renderRunMeta(m.meta, { uiMode: state.uiMode || 'full', seq: m.seq }) +
       (canRecover ? `<button type="button" class="btn-secondary btn-xs" data-recover-thread="${Number(m.seq)}">${iconSvg('send')}Continue with another agent</button>` : '')
@@ -1358,7 +1363,7 @@ export function renderMessageHtml(
           ${readAloudBtn}${ackActBtn}${copyMsgBtn}${moreBtn}
         </div>
       </div>
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${limitHtml}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}
       ${reactionsHtml ? `<div class="msg-footer">${reactionsHtml}</div>` : ''}
     </article>`;
   }
@@ -1398,7 +1403,7 @@ export function renderMessageHtml(
     <div class="msg-avatar-col">${grouped ? '<span class="agent-swatch-bar" aria-hidden="true"></span>' : avatar(author, null, 'message', state.publicConfig.defaultHuman)}</div>
     <div class="msg-content">
       ${replyQuote}${msgHeadHtml}
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${limitHtml}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
     </div>
     <div class="msg-actions" role="toolbar" aria-label="Message actions">${feedActions}</div>
   </article>`;

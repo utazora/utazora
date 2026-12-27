@@ -1,5 +1,6 @@
 // Managed-agent configuration schema, validation, and provider capability metadata.
 // Configs live in SQLite (runner_agents.config_json) and must never contain secrets.
+import path from 'node:path';
 import { acpPresetById } from './presets.mjs';
 import { looksLikeSecret } from '../public/assets/redact.js';
 export { looksLikeSecret, redactSecrets } from '../public/assets/redact.js';
@@ -11,10 +12,10 @@ const ACP_MODES = ['ask', 'auto-edits', 'auto_safe', 'plan', 'read-only'];
 const PROVIDER_ROWS = [
   ['claude', 'Claude Code', 'claude', ['ask', 'auto-edits', 'auto_safe', 'auto', 'plan', 'read-only', 'yolo'],
     'Long-lived `claude -p` process speaking stream-json on stdin/stdout; tool approvals arrive as control_request/can_use_tool.',
-    { status: 'stable', models: ['', 'fable', 'opus', 'sonnet', 'haiku'], efforts: ['', 'low', 'medium', 'high', 'xhigh', 'max'], speeds: ['standard', 'fast'], contexts: ['default', '1m'], interactiveApprovals: true }],
+    { status: 'stable', models: ['', 'fable', 'opus', 'sonnet', 'haiku'], efforts: ['', 'low', 'medium', 'high', 'xhigh', 'max'], speeds: ['standard', 'fast'], contexts: ['default', '1m'], interactiveApprovals: true, accountFolderEnv: 'CLAUDE_CONFIG_DIR' }],
   ['codex', 'Codex CLI', 'codex', ['read-only', 'ask', 'auto-edits', 'auto_safe', 'plan', 'yolo'],
     'Long-lived `codex app-server` JSON-RPC v2 session with live model discovery, interactive approvals, guarded Timed full auto (yolo), and live diffs (set transport="exec" for per-turn `codex exec`). Workspace-write sandbox keeps network off.',
-    { efforts: ['', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'], speeds: ['standard', 'fast', 'ultrafast'], interactiveApprovals: true }],
+    { efforts: ['', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'], speeds: ['standard', 'fast', 'ultrafast'], interactiveApprovals: true, accountFolderEnv: 'CODEX_HOME' }],
   ['antigravity', 'Antigravity CLI', 'agy', ['plan', 'auto-edits', 'ask', 'auto_safe', 'yolo'],
     'Uses `agy acp` (Agent Client Protocol v1 over stdio) for interactive approvals & guarded Timed full auto (yolo), or `agy -p --output-format stream-json` per turn otherwise. Live models discovered via `agy models`. Each agy agent keeps an isolated home folder with filtered MCP config.',
     { efforts: ['', 'low', 'medium', 'high', 'xhigh', 'max'], interactiveApprovals: true, defaultRole: 'agy' }],
@@ -52,6 +53,8 @@ export const PROVIDERS = Object.fromEntries(
       approvalModes,
       interactiveApprovals: opts.interactiveApprovals ?? false,
       defaultRole: opts.defaultRole || id,
+      // Where this CLI keeps its sign-in, if its vendor documents a second folder for a second account.
+      accountFolderEnv: opts.accountFolderEnv || '',
       notes,
     },
   ]),
@@ -210,6 +213,13 @@ export function normalizeAgentConfig(input = {}, existing = null) {
     if (/^(AGENT_HUB_|PATH$|PATHEXT$|SYSTEMROOT$)/i.test(k)) throw new Error(`env '${k}' cannot be overridden per agent`);
     if (/(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/i.test(k)) throw new Error(`env '${k}' looks like a credential; set it in your shell and reference it with apiKeyEnv instead`);
     env[k] = String(v ?? '').slice(0, 1000);
+  }
+  if (input.accountFolder !== undefined) {
+    const folder = cleanText(input.accountFolder, 500).trim();
+    if (folder && !p.accountFolderEnv) throw new Error(`${p.label} has no separate account folder`);
+    if (folder && !path.isAbsolute(folder)) throw new Error('Account folder must be a full path');
+    for (const { accountFolderEnv } of Object.values(PROVIDERS)) delete env[accountFolderEnv];
+    if (folder) env[p.accountFolderEnv] = folder;
   }
 
   const channels = cleanList(merged.channels, /^[a-z0-9_-]{1,64}$/, 'channels', 30);

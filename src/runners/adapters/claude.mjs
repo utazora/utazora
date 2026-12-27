@@ -1,6 +1,7 @@
 // Claude Code adapter: one long-lived `claude -p` process per managed agent speaking stream-json.
 import crypto from 'node:crypto';
 import { estimateTurnCost, resolveContextWindow } from '../presets.mjs';
+import { planOf, readClaudeEvent, readClaudeUsage } from '../plan-limits.mjs';
 import { claudeProtectedDenyRules } from '../protected.mjs';
 import { claudeReadOnlyDenyRules } from '../workspace.mjs';
 import { StdioSession, emitToolResult, emitUsageEvent, toolDuration } from './shared.mjs';
@@ -71,6 +72,8 @@ export class ClaudeSession extends StdioSession {
     this.currentTextBlockKey = null;
     this.reportedContext = opts.resumeContext || null;
     this.contextMode = opts.config.context || 'default';
+    this.limitReached = false;
+    this.usageAsk = { id: '', at: -Infinity, off: !planOf(opts.config) };
   }
 
   start() {
@@ -89,7 +92,17 @@ export class ClaudeSession extends StdioSession {
     });
   }
 
-  #sendControl(request) { this.writeJson({ type: 'control_request', request_id: crypto.randomUUID(), request }); }
+  #sendControl(request) {
+    const request_id = crypto.randomUUID();
+    this.writeJson({ type: 'control_request', request_id, request });
+    return request_id;
+  }
+
+  /** How full the plan is, both windows at once. Costs no usage. A Claude Code that does not know the question is asked once. */
+  #askUsage(now) {
+    if (this.usageAsk.off || (!now && performance.now() - this.usageAsk.at < 60_000)) return;
+    Object.assign(this.usageAsk, { id: this.#sendControl({ subtype: 'get_usage', skip_behaviors: true }), at: performance.now() });
+  }
 
   #resetTurn(clearSessionMaps = false) {
     this.resetTurnState();
@@ -161,7 +174,8 @@ export class ClaudeSession extends StdioSession {
   }
 
   #observeUsage({ model: reportedModel, usage }, delta = false) {
-    if (reportedModel && reportedModel !== this.activeModel) {
+    // Claude Code signs its own notices, such as a used-up plan, with this name.
+    if (reportedModel && reportedModel !== '<synthetic>' && reportedModel !== this.activeModel) {
       this.activeModel = reportedModel;
       this.lastStepUsage = null;
     }
@@ -300,18 +314,36 @@ export class ClaudeSession extends StdioSession {
         const lastStepUsage = this.lastStepUsage;
         this.#resetTurn(true);
         const extraErrors = Array.isArray(ev.errors) ? ev.errors.map((e) => (typeof e === 'string' ? e : e?.message || JSON.stringify(e))).filter(Boolean).join('; ') : '';
-        const error = ev.is_error ? [typeof ev.result === 'string' ? ev.result.trim() : '', extraErrors].filter(Boolean).join(' — ') || String(ev.subtype || 'error') : null;
+        // The status says so even where an older version still calls the turn a success.
+        const refused = ev.api_error_status === 429;
+        const error = ev.is_error || refused ? [typeof ev.result === 'string' ? ev.result.trim() : '', extraErrors].filter(Boolean).join(' — ') || String(ev.subtype || 'error') : null;
         this.emit('turn_end', {
-          ok: !ev.is_error, resultText: typeof ev.result === 'string' ? ev.result : '',
+          ok: !error, limitReached: Boolean(error) && (refused || this.limitReached), resultText: typeof ev.result === 'string' ? ev.result : '',
           costUsd: reportedCost > 0 ? reportedCost : estimateTurnCost(model, ev.usage, pricingOpts),
           usage: ev.usage || null, lastStepUsage,
           ...window,
           model, sessionId: this.sessionId, error, denials: ev.permission_denials || [],
         });
+        this.#askUsage(Boolean(error));
+        return;
+      }
+
+      case 'rate_limit_event': {
+        const said = readClaudeEvent(ev.rate_limit_info);
+        if (!said) return;
+        if (said.reached || said.allowed !== undefined) this.limitReached = Boolean(said.reached);
+        this.emit('limits', said);
         return;
       }
 
       case 'control_response':
+        if (this.usageAsk.id && ev.response?.request_id === this.usageAsk.id) {
+          this.usageAsk.id = '';
+          this.usageAsk.off = ev.response.subtype === 'error';
+          const said = readClaudeUsage(ev.response.response);
+          if (said) this.emit('limits', said);
+          return;
+        }
         if (ev.response?.subtype === 'error' || ev.response?.error) {
           this.emit('log', { stream: 'warning', text: `Claude control error: ${String(ev.response.error || JSON.stringify(ev.response)).slice(0, 400)}` });
         }

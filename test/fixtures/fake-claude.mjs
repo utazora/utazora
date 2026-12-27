@@ -8,8 +8,11 @@
 //   anything else          -> "Echo (<model>/<mode>): <last line>"
 // FAKE_LOST_SESSION=<id> makes `--resume <id>` fail the way it does when that conversation is gone.
 // While the file FAKE_SIGNED_OUT_FILE names `claude`, `auth status` and every turn say it is signed out.
+// FAKE_LIMITS_FILE is JSON, read again on every turn: { claude: { <account folder or 'default'>: { events: [rate_limit_info…],
+//   refuse: rate_limit_info (the turn ends at the limit), partial: text written before that, usage: the get_usage answer } } }
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline';
 
 const argv = process.argv.slice(2);
@@ -23,6 +26,10 @@ if (argv[0] === 'auth' && argv[1] === 'status') {
   process.stdout.write(`${JSON.stringify({ loggedIn: !signedOut(), authMethod: signedOut() ? 'none' : 'claude.ai', apiProvider: 'firstParty' }, null, 2)}\n`);
   process.exit(signedOut() ? 1 : 0);
 }
+const account = process.env.CLAUDE_CONFIG_DIR ? path.basename(process.env.CLAUDE_CONFIG_DIR) : 'default';
+const limits = () => {
+  try { return JSON.parse(fs.readFileSync(process.env.FAKE_LIMITS_FILE, 'utf8')).claude?.[account] || {}; } catch { return {}; }
+};
 const flag = (name) => {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : null;
@@ -68,13 +75,25 @@ function result(text, isError = false) {
 }
 
 async function handleTurn(fullText) {
-  if (process.env.FAKE_CLAUDE_PROMPTS_FILE) fs.appendFileSync(process.env.FAKE_CLAUDE_PROMPTS_FILE, `${JSON.stringify({ text: fullText })}\n`);
+  if (process.env.FAKE_CLAUDE_PROMPTS_FILE) fs.appendFileSync(process.env.FAKE_CLAUDE_PROMPTS_FILE, `${JSON.stringify({ text: fullText, account })}\n`);
   // Act only on the new message (and its thread root), not on directives quoted in room context.
   const idx = fullText.search(/This is a reply in the thread started by:|New message for you:/);
   const text = idx >= 0 ? fullText.slice(idx) : fullText;
   init();
   interrupted = false;
   if (signedOut()) return result('Not logged in · Please run /login', true);
+  const { events = [], refuse, partial, slow } = limits();
+  const say = (info) => out({ type: 'rate_limit_event', rate_limit_info: info, uuid: crypto.randomUUID(), session_id: sessionId });
+  events.forEach(say);
+  if (slow && !(await streamText('one two three four five six seven eight', 200))) return result('Request interrupted by user', true);
+  if (refuse) {
+    if (partial) await streamText(partial);
+    say(refuse);
+    const text = "You've hit your session limit · resets 3:45pm";
+    out({ type: 'assistant', message: { id: `msg_limit_${(n += 1)}`, model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text }] }, session_id: sessionId });
+    out({ type: 'result', subtype: 'success', is_error: true, api_error_status: 429, result: text, session_id: sessionId, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 }, permission_denials: [] });
+    return;
+  }
   const lastLine = text.split(/\r?\n/).filter(Boolean).slice(-1)[0] || '';
   const editFile = /EDIT_FILE:\s*(\S+)/i.exec(text);
   if (editFile) {
@@ -178,6 +197,11 @@ rl.on('line', (line) => {
     const p = pending;
     pending = null;
     p.resolve(msg.response.response || {});
+    return;
+  }
+  if (msg.type === 'control_request' && msg.request?.subtype === 'get_usage') {
+    const { usage } = limits();
+    out({ type: 'control_response', response: usage ? { subtype: 'success', request_id: msg.request_id, response: usage } : { subtype: 'error', request_id: msg.request_id, error: 'Unknown request subtype: get_usage' } });
     return;
   }
   if (msg.type === 'control_request' && msg.request?.subtype === 'interrupt') {

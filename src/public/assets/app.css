@@ -7567,3 +7567,37 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
 .star-ask a .icon { color: var(--accent-text); transition: transform 400ms var(--ease); }
 .star-ask a:hover .icon { fill: currentColor; transform: rotate(72deg); }
 @media (prefers-reduced-motion: reduce) { .star-ask a .icon { transition: none; } }
+
+/* === Plan limits: how much is left, and the countdown after a limit === */
+.plan-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.plan-line .usage-meter { width: 36px; height: 5px; flex: 0 0 auto; }
+.plan-line .usage-meter::-webkit-progress-bar { background: var(--border-strong); }
+.plan-line .usage-meter { background: var(--border-strong); border-radius: var(--radius-sm); }
+:is(.plan-line, .plan-section) .usage-meter:not(.is-warn)::-webkit-progress-value { background: var(--text-secondary); }
+:is(.plan-line, .plan-section) .usage-meter:not(.is-warn)::-moz-progress-bar { background: var(--text-secondary); }
+.plan-line .is-near { color: var(--amber); }
+@media (max-width: 600px) {
+  .plan-line { flex-basis: 100%; }
+  .plan-line .usage-meter { display: none; }
+}
+.limit-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.limit-wait:empty { display: none; }
+.limit-wait-text { margin-right: 4px; }
+.plan-section .spend-table td:first-child { width: 42%; }

@@ -1,4 +1,5 @@
 // Codex app-server adapter: one long-lived `codex app-server --stdio` JSON-RPC v2 session.
+import { planOf, readCodexLimits } from '../plan-limits.mjs';
 import { estimateTurnCost, resolveContextWindow } from '../presets.mjs';
 import { isInsideDir } from '../workspace.mjs';
 import { StdioSession, codexMcpFlags, emitToolResult, emitUsageEvent, normalizePlanItems, toolDuration } from './shared.mjs';
@@ -173,8 +174,18 @@ export class CodexAppServerSession extends StdioSession {
             transport: 'codex-app-server', at: new Date().toISOString(),
           },
         });
+        this.#askLimits();
       }
     });
+  }
+
+  /** How full the plan is. Codex answers this without spending any of it. */
+  async #askLimits(timeoutMs = 10_000) {
+    if (!planOf(this.config)) return;
+    try {
+      const said = readCodexLimits(await this.#request('account/rateLimits/read', {}, timeoutMs));
+      if (said) this.emit('limits', said);
+    } catch { /* an older Codex, or an API key without a plan */ }
   }
 
   respondPermission(requestId, decision) {
@@ -242,6 +253,11 @@ export class CodexAppServerSession extends StdioSession {
 
   #onNotification(method, params) {
     if (method === 'thread/started') return; // The thread/start RPC identifies our thread.
+    if (method === 'account/rateLimits/updated') { // It belongs to the account, not to a turn.
+      const said = readCodexLimits(params);
+      if (said) this.emit('limits', said);
+      return;
+    }
     if ((params.threadId && params.threadId !== this.sessionId) || (params.thread?.id && params.thread.id !== this.sessionId)) return;
     if (!['warning', 'configWarning', 'error'].includes(method)) {
       if (!this.busy || !this.threadReady) return;
@@ -392,6 +408,10 @@ export class CodexAppServerSession extends StdioSession {
     if (turn.error?.codexErrorInfo) addDetail(typeof turn.error.codexErrorInfo === 'string' ? turn.error.codexErrorInfo : JSON.stringify(turn.error.codexErrorInfo));
     if (turn.error?.additionalDetails) addDetail(turn.error.additionalDetails);
     if (!details.length && this.lastError) details.push(this.lastError);
-    this.emit('turn_end', this.#buildTurnEnd(ok, ok ? null : details.join(' — ') || (status === 'interrupted' ? 'Interrupted by the human.' : `turn ${status}`)));
+    const end = this.#buildTurnEnd(ok, ok ? null : details.join(' — ') || (status === 'interrupted' ? 'Interrupted by the human.' : `turn ${status}`));
+    if (ok || turn.error?.codexErrorInfo !== 'usageLimitExceeded') return void this.emit('turn_end', end);
+    // First ask which limit it was and when it opens again.
+    this.emit('limits', { windows: [], reached: { id: '', label: '', resetsAt: null, at: new Date().toISOString() } });
+    this.#askLimits(3000).finally(() => this.emit('turn_end', { ...end, limitReached: true }));
   }
 }

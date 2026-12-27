@@ -1554,6 +1554,10 @@
               <span>Spending cap (USD, optional)</span>
               <input id="acMaxBudget" class="field-input mono-input" type="number" min="0.01" max="10000" step="0.01" placeholder="No cap" />
             </label>
+            <label class="field-label" id="acTakeOverWrap">
+              <span>When its plan is used up</span>
+              <select id="acTakeOver" class="field-select"></select>
+            </label>
           </div>
 
           <div class="field-label hidden" id="acCommandWrap">
@@ -1661,6 +1665,11 @@
               <label class="field-label" id="acAutocompactWrap">
                 <span>Compact the session at (tokens)</span>
                 <input id="acAutocompact" class="field-input mono-input" type="number" min="100000" step="50000" placeholder="Tool's default" />
+              </label>
+              <label class="field-label hidden" id="acAccountFolderWrap">
+                <span>Account folder (for a second account)</span>
+                <input id="acAccountFolder" class="field-input mono-input" type="text" placeholder="Your usual account" aria-describedby="acAccountFolderHint" />
+                <span id="acAccountFolderHint" class="field-hint">Each folder has its own sign-in.</span>
               </label>
               <label class="field-label hidden" id="acTransportWrap">
                 <span>Session transport</span>
@@ -2161,7 +2170,7 @@
       <div class="modal-head">
         <div>
           <h2 id="usageDialogTitle">Usage and Spending Limits</h2>
-          <p class="modal-desc tight">Turns recorded in this session. Agent limits apply across all sessions. Provider quotas and activity outside Utazora aren’t included.</p>
+          <p class="modal-desc tight">Spending counts the turns in this session. Agent limits apply across all sessions. Plan limits are what each AI’s own tool last reported.</p>
         </div>
         <div class="panel-head-actions">
           <button type="button" id="refreshUsageBtn" class="btn-secondary btn-xs" title="Refresh usage">

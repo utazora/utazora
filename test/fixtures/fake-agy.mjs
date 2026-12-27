@@ -6,6 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const argv = process.argv.slice(2);
+if (argv[0] === '--version') {
+  process.stdout.write('1.6.4\n');
+  process.exit(0);
+}
+// `agy usage --json`: the `agy` answer in the JSON file FAKE_LIMITS_FILE.
+if (argv[0] === 'usage') {
+  try { process.stdout.write(`${JSON.stringify(JSON.parse(fs.readFileSync(process.env.FAKE_LIMITS_FILE, 'utf8')).agy)}\n`); } catch {}
+  process.exit(0);
+}
 const conv = argv.includes('--conversation') ? argv[argv.indexOf('--conversation') + 1] : crypto.randomUUID();
 const home = process.env.USERPROFILE || process.env.HOME || '';
 let servers = {};
