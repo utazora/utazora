@@ -64,6 +64,12 @@ export class LimitWaits {
     if (JSON.stringify(this.#said(config)) !== JSON.stringify(before)) this.host.changed();
   }
 
+  /** An account that is gone. One that is added later in a folder of the same name starts with nothing known. */
+  forget(config) {
+    const account = accountKey(config, this.baseEnv);
+    if (this.readings.delete(account)) this.store.savePlanLimits(account, null);
+  }
+
   #said(config) {
     const reading = this.reading(config);
     return {

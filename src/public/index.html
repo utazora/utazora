@@ -1663,9 +1663,10 @@
                 <input id="acAutocompact" class="field-input mono-input" type="number" min="100000" step="50000" placeholder="Tool's default" />
               </label>
               <label class="field-label hidden" id="acAccountFolderWrap">
-                <span>Account folder (for a second account)</span>
-                <input id="acAccountFolder" class="field-input mono-input" type="text" placeholder="Your usual account" aria-describedby="acAccountFolderHint" />
-                <span id="acAccountFolderHint" class="field-hint">Each folder has its own sign-in.</span>
+                <span>Account</span>
+                <select id="acAccount" class="field-select" hidden></select>
+                <input id="acAccountFolder" class="field-input mono-input" type="text" placeholder="Path of a folder with its own sign-in" aria-label="Account folder" aria-describedby="acAccountFolderHint" />
+                <span id="acAccountFolderHint" class="field-hint">Empty is your usual account.</span>
               </label>
               <label class="field-label hidden" id="acTransportWrap">
                 <span>Session transport</span>

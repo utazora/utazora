@@ -203,6 +203,10 @@ export const dismissOnboarding = () => post('/api/onboarding/dismiss');
 export const getAiSetup = () => get('/api/setup/ai');
 export const startAiSetup = (id, step) => post('/api/setup/ai', { id, step });
 export const cancelAiSetup = (id) => post('/api/setup/ai/cancel', { id });
+export const getAccounts = () => get('/api/accounts');
+export const addAccount = (account) => post('/api/accounts', account);
+export const enterAccount = (id) => post('/api/accounts/enter', { id });
+export const removeAccount = (id, deleteFolder) => post('/api/accounts/remove', { id, delete_folder: deleteFolder });
 export const getUsageWindows = (opts = {}) => get('/api/usage/windows', { workspace_id: opts?.workspace_id });
 export const getComputerUseStatus = () => get('/api/computer/status');
 export const toggleComputerUse = ({ enabled, requireApprovalForRead } = {}) =>

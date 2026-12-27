@@ -3,8 +3,8 @@
 
 const OWNER_LISTS = new Set(['approvals', 'runner_approvals', 'computer_approvals', 'recent_logs', 'outside_answers']);
 const OWNER_EVENTS = new Set(['approval_requested', 'approval_resolved', 'mcp_trace', 'update_progress', 'outside_updated']);
-/** How much of the owner's plan is left is nobody else's business. */
-const OWNER_FIELDS = new Set(['plan_limits']);
+/** How much of the owner's plan is left is nobody else's business, and neither is where on the computer an account is kept (in `env`). */
+const OWNER_FIELDS = new Set(['plan_limits', 'env']);
 const ROOM_LINKS = new Set(['parent_channel', 'merged_into']);
 
 const isObj = (v) => Boolean(v) && typeof v === 'object';

@@ -46,7 +46,7 @@ export function threadRow(item, saved, room) {
 /** A conversation from Claude Code or Codex on this computer. The whole row carries on with it. */
 export function pastSessionRow(item) {
   return `<div class="thread-entry"><button type="button" class="thread-open past-session" data-open="${escHtml(item.key)}">` +
-    `<span class="thread-meta">${item.provider ? iconSvg(`ai-${item.provider}`) : ''}<span class="past-session-app">${escHtml(item.app)}</span>${item.folder ? `<span class="past-session-folder" title="${escHtml(item.cwd)}">${escHtml(item.folder)}</span>` : ''}` +
+    `<span class="thread-meta">${item.provider ? iconSvg(`ai-${item.provider}`) : ''}<span class="past-session-app">${escHtml(item.account ? `${item.app} (${item.account})` : item.app)}</span>${item.folder ? `<span class="past-session-folder" title="${escHtml(item.cwd)}">${escHtml(item.folder)}</span>` : ''}` +
     `<time datetime="${escHtml(item.updated_at)}">${escHtml(dateFmt.format(new Date(item.updated_at)))}</time></span>` +
     `<strong>${escHtml(item.title)}</strong>${item.snippet ? `<span class="thread-snippet">${escHtml(item.snippet)}</span>` : ''}` +
     `<span class="past-session-go">${item.room ? t('Open room') : t('Continue here')}</span></button></div>`;

@@ -1,6 +1,7 @@
 // Managed agents UI: live run cards (streaming text, tool activity, inline approvals), the Agents
 // setup dialog (per-agent model / effort / speed / context / approval mode), and memory notes.
 import { contextReading } from './context-usage.js';
+import { fillAccountSelect } from './accounts.js';
 import { api, showToast } from './api.js';
 import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
@@ -1419,6 +1420,7 @@ function applyProviderToForm(pid, cfg = {}) {
   if (pid === 'antigravity') setVal('acAgyAccount', cfg.agyAccount || '');
   show('acAccountFolderWrap', Boolean(p.accountFolderEnv));
   setVal('acAccountFolder', cfg.env?.[p.accountFolderEnv] || '');
+  if (p.accountFolderEnv) fillAccountSelect({ select: $('acAccount'), field: $('acAccountFolder'), provider: pid, hint: $('acAccountFolderHint') });
   renderTakeOver(pid, cfg);
   renderTermsBox(pid);
   updateYoloVisibility(cfg.approvalMode);

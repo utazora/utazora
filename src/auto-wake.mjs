@@ -12,6 +12,7 @@ import path from 'node:path';
 import { normalizeAgent, normalizeChannel, nowIso } from './config.mjs';
 import { mentionPattern, mentionText } from './public/assets/mentions.js';
 import { resolveCommand } from './runners/env.mjs';
+import { accountFolder } from './runners/plan-limits.mjs';
 import { PROVIDERS } from './runners/schema.mjs';
 import { detectWorktreeKey, normalizeWorktreeKey } from './worktrees.mjs';
 
@@ -197,7 +198,7 @@ function extractRawMentionTokens(text) {
   return out;
 }
 
-function pickApprovalModeForProvider(providerId) {
+export function pickApprovalModeForProvider(providerId) {
   const allowed = PROVIDERS[providerId]?.approvalModes || [];
   return ['auto_safe', 'auto-edits', 'ask'].find((m) => allowed.includes(m)) || allowed[0] || 'ask';
 }
@@ -445,6 +446,7 @@ export class AutoWakeEngine {
       if (
         cliId &&
         cId.startsWith(`${cliId}-`) &&
+        !accountFolder(c) && // @claude is the first account, never the one that is called @claude-work
         (!cRole || cRole === cId || cRole === cliDefaultRole || cRole === cliId || cRole === cleanHandle(c.provider))
       ) {
         return true;

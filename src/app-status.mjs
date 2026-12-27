@@ -8,7 +8,7 @@ const isFrom = (app, agent, apps) =>
   clientIdFromName(agent.client) === app.id || !apps.some((other) => other !== app && other.defaultAgent === app.defaultAgent);
 
 /**
- * `apps`: the apps found here. `reach`: the reachability rows. `agents`: everyone who ever joined.
+ * `apps`: the apps found here. `reach`: the reachability rows, without those of second accounts. `agents`: everyone who ever joined.
  * `signIn(cli)`: 'signed_in', 'signed_out', 'unknown', or null while nobody has asked yet.
  *
  * States: sign_in, ready (an @mention starts it), unchecked (the same, but its sign-in cannot be seen for free),

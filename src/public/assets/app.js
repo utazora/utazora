@@ -1,3 +1,4 @@
+import { accountApps, createAccountPanel, sunrise } from './accounts.js';
 import { channelContext } from './context-usage.js';
 import {
   api,
@@ -8122,9 +8123,16 @@ function clearMintedToken() {
   setHidden('mintedTokenBox', true);
 }
 
+const accountPanel = createAccountPanel({
+  box: $('connectDetailCard'), status: () => state.onboarding, workspace: () => state.workspaceId || 'default', notify: showToast,
+  managed: () => managedAgentStates(),
+  took: (accounts, ais = state.onboarding?.aiSetup) => showOnboardingStatus({ ...state.onboarding, accounts, aiSetup: ais }),
+  repaint: () => { if (accountPanel.openId() || accountPanel.adding()) state.connectOpen = false; renderConnectBrowser(); renderConnectSnippet(); },
+});
+
 const connectRows = () => renderFoundApps(state.onboarding, {
   local: state.setupLocalAvailable, busy: state.setupApplyingAll ? 'all' : state.setupApplying ? state.connectClient : '',
-  open: state.connectOpen ? state.connectClient : '', showAll: state.connectShowAll,
+  open: state.connectOpen ? state.connectClient : accountPanel.openId(), showAll: state.connectShowAll, adding: accountPanel.adding(),
 });
 
 function renderConnectBrowser() {
@@ -8141,6 +8149,7 @@ function renderConnectSnippet() {
   const activeTok = state.mintedToken?.agent_id === agent ? state.mintedToken.token : '';
   const snippet = buildConnectSnippet(state.connectClient, agent, { ...state.publicConfig, remoteAccess: state.remoteAccess }, activeTok);
   const detailEl = $('connectDetailCard');
+  if (accountPanel.paint()) return;
   if (!state.connectOpen) { detailEl.innerHTML = ''; return; }
   preserveFocus(detailEl, '#connectAgentName', () => {
     paintAppRows(detailEl, renderConnectDetails(snippet, {
@@ -8484,6 +8493,7 @@ async function handleWebPushAction(action) {
 /** `open`: its settings are shown. Connecting from a row needs the choice only. */
 function selectConnectClient(clientId, { open = true } = {}) {
   if (!clientId) return;
+  accountPanel.reset();
   Object.assign(state, { connectClient: clientId, connectOpen: open, connectManualOpen: null, setupApplyResult: null, setupHooksResult: null, setupPreview: null });
   if (!state.connectAgentCustom) state.connectAgent = defaultConnectHandle(clientId);
   renderConnectBrowser();
@@ -8528,6 +8538,7 @@ function openConnectDialog() {
   $('windowSetup').open = false;
   $('windowSetupForm').reset();
   delete $('windowHandle').dataset.edited;
+  accountPanel.reset();
   Object.assign(state, { connectOpen: false, connectShowAll: false, connectQuery: '', connectManualOpen: null, setupApplyResult: null, setupHooksResult: null, setupPreview: null });
   if (!state.connectAgentCustom) state.connectAgent = defaultConnectHandle(state.connectClient);
   setText('tokenErr', '');
@@ -8589,6 +8600,7 @@ function paintAppRows(box, html) {
     rowFocus = { box, row: row && (row.dataset.aiRow ? `[data-ai-row="${row.dataset.aiRow}"]` : '.connect-foot'), text: focused.textContent, label: focused.ariaLabel };
   }
   box.innerHTML = html;
+  sunrise(box, state.onboarding?.aiSetup);
   for (const fold of box.querySelectorAll('details[data-fold]')) if (open.includes(fold.dataset.fold)) fold.open = true;
   if (rowFocus.box !== box || !rowFocus.row) return;
   const choices = [...box.querySelectorAll(`${rowFocus.row} :is(button, a, summary)`)];
@@ -8612,13 +8624,17 @@ const aiJobs = (ais) => new Map((ais || []).map((ai) => [ai.id, ai.job]));
 function showAiSetup(ais) {
   const before = aiJobs(state.onboarding?.aiSetup);
   const ended = ais.filter((ai) => ['done', 'failed'].includes(ai.job?.state) && before.get(ai.id)?.endedAt !== ai.job.endedAt);
-  showOnboardingStatus({ ...state.onboarding, aiSetup: ais });
+  const otherAccounts = ais.filter((ai) => ai.of).map((ai) => ai.id).join() !== (state.onboarding?.accounts || []).map((a) => a.id).join();
+  // Until the apps are looked at again, an account that has just signed in is not called signed out.
+  const signedIn = (a) => ended.some((ai) => ai.id === a.id && ai.job.state === 'done');
+  const accounts = state.onboarding?.accounts?.map((a) => (signedIn(a) ? { ...a, status: { ...a.status, state: 'checking' } } : a));
+  showOnboardingStatus({ ...state.onboarding, aiSetup: ais, ...(accounts ? { accounts } : {}) });
   for (const { name, call, job } of ended) {
     const said = job.state === 'failed' ? `${name}: ${job.error}` : job.step === 'install' ? t('{name} is installed', { name }) : t('{name} is signed in', { name: call });
     if ($('onboardingDialog').open) setText('aiSetupLive', said);
     else showToast(said, job.state === 'failed' ? 'error' : 'success', 6000);
   }
-  if (ended.length) watchOnboardingApps();
+  if (ended.length || otherAccounts) watchOnboardingApps();
 }
 
 let aiSetupLoad = null, aiSetupAgain = false;
@@ -8664,6 +8680,7 @@ const APP_ROW_ACTIONS = {
   '[data-ai-sign-in]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiSignIn, 'sign_in')),
   '[data-ai-cancel]': (b) => runAiStep(b, () => cancelAiSetup(b.dataset.aiCancel)),
   '[data-ai-hello]': (b) => sayHello(b),
+  '[data-account-enter]': (b) => accountPanel.enter(b.dataset.accountEnter),
 };
 
 function showOnboardingStatus(status) {
@@ -8679,7 +8696,7 @@ let onboardingTimer = 0;
 async function watchOnboardingApps() {
   clearTimeout(onboardingTimer);
   if (!document.hidden) showOnboardingStatus(await getOnboardingStatus({ check: true }).catch(() => null));
-  const waiting = (state.onboarding?.detectedClients || []).some((c) => ['sign_in', 'restart', 'checking'].includes(c.status?.state));
+  const waiting = [...(state.onboarding?.detectedClients || []), ...(state.onboarding?.accounts || [])].some((c) => ['sign_in', 'restart', 'checking'].includes(c.status?.state));
   if (waiting && ($('onboardingDialog').open || $('connectDialog').open)) onboardingTimer = setTimeout(watchOnboardingApps, 8000);
 }
 
@@ -9608,6 +9625,7 @@ function buildPaletteItems(query) {
     ] : []),
     ...(!isTeammate ? [
       { group: 'Agents', icon: 'plug', label: t('Connect Apps'), keywords: 'mcp claude codex cursor chatgpt hermes antigravity', run: () => openConnectDialog() },
+      ...(accountApps(state.onboarding?.aiSetup).length ? [{ group: 'Agents', icon: 'plug', label: t('Add another account'), keywords: 'second work private claude codex login profile', run: () => { openConnectDialog(); accountPanel.add(); } }] : []),
       { group: 'Agents', icon: 'plug', label: t('Setup wizard'), keywords: 'onboarding first run connect all', run: () => openOnboardingWizard({ refresh: true }) },
       { group: 'Agents', icon: 'send', label: t('Hand off to another agent…'), meta: '/handoff', keywords: 'switch model transfer thread', run: () => openHandoffDialog() },
       { group: 'Agents', icon: 'stop', label: t('Stop all agents'), shortcut: formatKeyCombo('mod+shift+x'), keywords: 'cancel interrupt kill emergency', run: () => stopAllRunningAgents() },
@@ -11766,6 +11784,8 @@ function bindEvents() {
     '[data-app-connect]': (b) => connectFromRow(b.dataset.appConnect),
     '[data-client]': (b) => selectConnectClient(b.dataset.client, { open: b.ariaExpanded !== 'true' }),
     '[data-connect-show-all]': () => showAllConnectApps(!state.connectShowAll),
+    '[data-account-add]': () => accountPanel.add(),
+    '[data-account-open]': (b) => accountPanel.open(b.dataset.accountOpen),
     '[data-connect-all-detected]': () => applyConnectAllDetected(),
   });
   delegate('connectAppGrid', { '[data-connect-reset]': clearConnectSearch, '[data-client]': (b) => selectConnectClient(b.dataset.client) });

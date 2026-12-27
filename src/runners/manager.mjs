@@ -30,7 +30,7 @@ import { PROVIDER_TERMS, TERMS_CHECKED, checkTerms, looksLikeClaudeOAuth } from 
 import { CLI_TOOL_SPECS, detectPresetBinaries, discoverCliModels, readCliVersion, runCliUpdate } from './cli-tools.mjs';
 import { canCheckSignIn, checkSignIn, signInHint, signInMessage } from './sign-in.mjs';
 import { LimitWaits } from './limit-waits.mjs';
-import { accountFolder, accountKey, askPlanLimits, limitMessage } from './plan-limits.mjs';
+import { accountEnv, accountFolder, accountKey, askPlanLimits, limitMessage } from './plan-limits.mjs';
 import {
   WORKFLOW_PATTERNS,
   analyzeWorkflowHealth,
@@ -64,7 +64,6 @@ const FATAL_AUTH_ERROR_RE =
   /(?:\b(?:not (?:logged|signed) in|please run \/login|authentication_error|invalid[_ ]api[_ ]key|401 unauthorized|login required|sign(?:ing)? in again|(?:access|refresh|authentication|oauth) token (?:is|was|has|has been|could not be) (?:expired|revoked|refreshed)|token_(?:expired|revoked))\b|\bunauthorized\s*\(401\))/i;
 /** Only an answer this short can be the error itself. In a longer one, "sign in again" is what the agent wrote about. */
 const ERROR_ONLY_CHARS = 400;
-const cliKey = (c) => (c.provider === 'acp' ? c.preset : c.provider);
 // How Claude Code and Codex say that an earlier session cannot be opened again (or not here, or not now).
 const REOPEN_FAILED = /No conversation found|Failed to resume|running in (?:the|a) background|This session was started with|no rollout found|Could not resume the original session/i;
 const SIGN_IN_WATCH = { pollMs: 15_000, slowPollMs: 60_000, slowAfterMs: 10 * 60_000, stopAfterMs: 60 * 60_000 };
@@ -329,6 +328,7 @@ export class RunnerManager {
     this.onAfterTurn = typeof options.onAfterTurn === 'function' ? options.onAfterTurn : null;
     this.resolveWorktreeCwd = typeof options.resolveWorktreeCwd === 'function' ? options.resolveWorktreeCwd : null;
     this.roomOrigin = typeof options.roomOrigin === 'function' ? options.roomOrigin : null;
+    this.accountName = options.accountName || (() => ''); // of an agent on a second account, such as Work
     this.baseEnv = options.env || process.env;
     this.checkSignIn = options.checkSignIn || checkSignIn;
     this.signInPollMs = options.signInPollMs || SIGN_IN_WATCH.pollMs;
@@ -458,13 +458,19 @@ export class RunnerManager {
 
   // ---------------- Sign-in: hold an agent that has none, and let it go on by itself afterwards ----------------
 
+  /** One sign-in: a program with the folder it keeps its login in. */
+  #loginKey({ provider, preset, env }) { return accountKey({ provider, preset, env }, this.baseEnv); }
+
+  /** The environment in which a program is asked about the sign-in of this agent. */
+  #envOf(c) { return Object.keys(c.env || {}).length ? buildChildEnv(accountEnv(c), this.baseEnv) : this.baseEnv; }
+
   /** Whether a CLI on this computer is signed in, for the first screen. A yes is kept for a minute, anything else for a few seconds. */
   cliSignIn(cli, { fresh = false } = {}) {
-    const key = cliKey(cli);
+    const key = this.#loginKey(cli);
     const known = this.signInAnswers.get(key);
     if (known && Date.now() < known.until && !fresh) return known.answer;
     if (!canCheckSignIn(cli)) return 'unknown';
-    const entry = { until: Infinity, answer: this.checkSignIn(cli, resolveCommand(cli.command, { env: this.baseEnv }), { env: this.baseEnv }) };
+    const entry = { until: Infinity, answer: this.checkSignIn(cli, resolveCommand(cli.command, { env: this.baseEnv }), { env: this.#envOf(cli) }) };
     entry.answer.then((answer) => { entry.until = Date.now() + (answer === 'signed_in' ? 60_000 : 5000); });
     this.signInAnswers.set(key, entry);
     return entry.answer;
@@ -472,16 +478,17 @@ export class RunnerManager {
 
   /** A sign-in inside Utazora worked. Its agents go on, also where the CLI cannot be asked. */
   cliSignedIn(cli) {
-    this.signInAnswers.set(cliKey(cli), { until: canCheckSignIn(cli) ? Date.now() + 60_000 : Infinity, answer: 'signed_in' });
+    const key = this.#loginKey(cli);
+    this.signInAnswers.set(key, { until: canCheckSignIn(cli) ? Date.now() + 60_000 : Infinity, answer: 'signed_in' });
     for (const st of this.agents.values()) {
-      if (st.signIn && cliKey(st.config) === cliKey(cli) && !st.config.apiKeyRef && !st.config.apiKeyEnv) this.#goOnSignedIn(st, st.signIn);
+      if (st.signIn && this.#loginKey(st.config) === key && !st.config.apiKeyRef && !st.config.apiKeyEnv) this.#goOnSignedIn(st, st.signIn);
     }
   }
 
   /** An agent with its own API key does not use the CLI's sign-in, so there is nothing to ask. */
   #askSignIn({ config: c }) {
     if (c.apiKeyRef || c.apiKeyEnv) return Promise.resolve('unknown');
-    const env = c.env && Object.keys(c.env).length ? { ...this.baseEnv, ...c.env } : this.baseEnv;
+    const env = this.#envOf(c);
     return this.checkSignIn(c, resolveAgentCommand(c, PROVIDERS[c.provider].command, { env }), { env });
   }
 
@@ -492,7 +499,7 @@ export class RunnerManager {
     st.authPaused = true;
     st.authPausedReason = reason;
     st.signIn = { at: Date.now(), watched: true, question: msg ? { msg, hop } : null };
-    this.signInAnswers.delete(cliKey(st.config));
+    this.signInAnswers.delete(this.#loginKey(st.config));
     this.#cancelQueue(st, { error: reason });
     this.#syncAgentRow(st.config, 'offline', st);
   }
@@ -550,7 +557,7 @@ export class RunnerManager {
   async #askPlanLimits(st) {
     const c = st.config;
     const home = st.mcpPlan?.home;
-    const env = { ...this.baseEnv, ...(home ? { USERPROFILE: home, HOME: home } : {}), ...(c.env || {}) };
+    const env = buildChildEnv({ ...(home ? { USERPROFILE: home, HOME: home } : {}), ...accountEnv(c) }, this.baseEnv);
     const said = await this.askPlanLimits(c, resolveAgentCommand(c, PROVIDERS[c.provider].command, { env }), { env }).catch(() => null);
     this.limits.record(c, said);
     return said;
@@ -603,6 +610,7 @@ export class RunnerManager {
       provider: config.provider, approvalMode: config.approvalMode,
       yoloExpiresAt: config.yoloExpiresAt || null, maxBudgetUsd: config.maxBudgetUsd ?? null,
       budget_paused: budgetPaused, auth_paused: authPaused, auth_paused_reason: String(liveSt?.authPausedReason || ''),
+      account: this.accountName(config),
     };
     delete nextMeta.retired_at;
     delete nextMeta.removed_at;
@@ -911,6 +919,7 @@ export class RunnerManager {
         recent_logs: st.logs.slice(-8),
         harness: st.inventory,
         plan_limits: this.limits.view(st),
+        account: this.accountName(c),
         terms: checkTerms(c),
         worktree: this.#cachedWorktreeView(st),
         mcp: mcpPlan
@@ -957,6 +966,11 @@ export class RunnerManager {
     try { fs.mkdirSync(folder); } catch { throw new RunnerHttpError(400, `Could not make the account folder ${folder}. Check that the folder it is in exists.`); }
   }
 
+  /** The names of the accounts are known only after the AIs were loaded. */
+  refreshAccounts() {
+    for (const st of this.agents.values()) if (accountFolder(st.config)) this.#syncAgentRow(st.config, this.#agentPresence(st), st);
+  }
+
   createAgent(input) {
     const config = normalizeAgentConfig(input, null);
     const status = handleStatus(config.id, this.#identityCtx());
@@ -986,17 +1000,17 @@ export class RunnerManager {
     const login = this.codexLogins.get(account);
     if (Date.now() - login.at > 10 * 60_000) this.#refreshCodexLogin(st, login);
     if (login.kind === 'api-key') return false;
-    return [...this.agents.values()].some((o) => o !== st && o.current && o.config.provider === 'codex' && accountKey(o.config, this.baseEnv) === account);
+    return [...this.agents.values()].some((o) => o !== st && o.current && o.config.provider === 'codex' && accountKey(o.current.startedAs || o.config, this.baseEnv) === account);
   }
 
   #refreshCodexLogin(st, login) {
     if (login.checking) return;
-    const env = { ...this.baseEnv, ...(st.config.env || {}) };
+    const env = this.#envOf(st.config);
     const cmd = resolveAgentCommand(st.config, PROVIDERS.codex.command, { env });
     if (!cmd) return;
     login.checking = true;
     const child = spawn(cmd.file, [...cmd.prefixArgs, 'login', 'status'], {
-      env: buildChildEnv(st.config.env || {}, this.baseEnv), windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
+      env: buildChildEnv(accountEnv(st.config), this.baseEnv), windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
@@ -1079,6 +1093,7 @@ export class RunnerManager {
     st.config = config;
     st.mcpPlan = null;
     if (otherAccount) {
+      if (st.current) st.current.startedAs ||= prev; // a turn that runs ends on the account it began with
       // Its sessions and its sign-in are in the folder it leaves.
       this.#invalidateContext(st);
       this.store.clearSession(config.uid);
@@ -1119,6 +1134,7 @@ export class RunnerManager {
       this.#closeOutRun(st, ctx, 'agent deleted mid-run; check its work');
     }
     const stopP = this.#stopAllSessions(st).catch(() => {});
+    st.stopped = stopP;
     this.agents.delete(id);
     this.#clearPrecompacted(st.config.uid);
     for (const [k, v] of [...this.hopPauses.entries()]) if (v.target === id) this.hopPauses.delete(k);
@@ -2268,7 +2284,7 @@ export class RunnerManager {
     const { session } = ctx;
     if (session) st.canSteer = session.steer ? session.canSteer ?? st.canSteer ?? true : false;
     const can = st.canSteer ?? ['claude', 'codex', 'openai-compat'].includes(st.config.provider);
-    return !can || ctx.outside || this.#blindRound(ctx.msg) ? '' : ctx.untrustedTrigger ? 'all' : 'owner';
+    return !can || ctx.outside || ctx.startedAs || this.#blindRound(ctx.msg) ? '' : ctx.untrustedTrigger ? 'all' : 'owner';
   }
 
   /** What the composer promises: who the turn hears now, for a plain message and for one sent in plan mode. */
@@ -2531,7 +2547,7 @@ export class RunnerManager {
     if (st) st.terms = terms;
     if (terms.block) throw new Error(terms.block);
     const dataDir = this.config.dataDir;
-    const extraEnv = { ...(c.env || {}) };
+    const extraEnv = accountEnv(c);
     const hubMcp = { command: process.execPath, args: ['--no-warnings', MCP_STDIO_PATH, '--agent', c.id, '--url', this.getBaseUrl(), '--data-dir', dataDir] };
     if (c.hubTools && HUB_MCP_PROVIDERS.includes(c.provider) && this.token && !fs.existsSync(this.config.tokenPath)) {
       extraEnv.AGENT_HUB_TOKEN = this.token;
@@ -3512,7 +3528,7 @@ export class RunnerManager {
   async #onTurnEnd(st, r) {
     const ctx = st.current;
     if (!ctx) return;
-    const c = st.config;
+    const c = ctx.startedAs ? { ...st.config, env: ctx.startedAs.env } : st.config;
     st.current = null;
     st.finalizing = true;
     st.ending = ctx;
@@ -3541,12 +3557,12 @@ export class RunnerManager {
       let errInfo = !r.ok ? classifyTurnError(`${rawBody}\n${errStr}`) : null;
       if (errInfo?.kind === 'auth' && rawBody.length > ERROR_ONLY_CHARS) errInfo = classifyTurnError(errStr);
       const looksLikeLimit = !r.ok && !ctx.interrupted && (r.limitReached === true || ['quota', 'rate_limit'].includes(errInfo.kind));
-      if (looksLikeLimit) await this.#askLimitsAfterTurn(st, true);
+      if (looksLikeLimit && !ctx.startedAs) await this.#askLimitsAfterTurn(st, true);
       const limit = this.limits.hitBy(c, looksLikeLimit);
       if (limit) errInfo = classifyTurnError('usage limit reached');
       const wrote = limit ? withoutError(rawBody, errStr, r.resultText) : ctx.text.trim();
       const waitId = ctx.msg.meta?._limit_wait || '';
-      const fatalAuth = !r.ok && !ctx.interrupted && errInfo?.kind === 'auth';
+      const fatalAuth = !r.ok && !ctx.interrupted && errInfo?.kind === 'auth' && !ctx.startedAs; // else it says nothing about the sign-in it has now
       const turnModel = r.model || ctx.usageLive?.model || ctx.turnModel || c.model || '';
 
       const failRecord = (logText) => {

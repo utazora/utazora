@@ -1,4 +1,5 @@
 import { language, t, tn } from './i18n.js';
+import { accountApps, accountMark } from './accounts.js';
 import { contextReading } from './context-usage.js';
 import { highlightDiff } from './highlight.js';
 import { emblemFor, iconSvg } from './icons.js';
@@ -842,9 +843,9 @@ export function renderRosterList(
 
   const statusPill = (cls, label, tip) =>
     `<span class="presence-pill presence-${escHtml(cls)}" title="${escHtml(tip)}"><span class="p-dot" aria-hidden="true"></span><span>${escHtml(label)}</span></span>`;
-  const handle = (eid, altName = '') =>
+  const handle = (eid, altName = '', mark = '') =>
     btn('roster-handle', `data-insert-mention="${eid}" title="${t('Mention @{id}', { id: eid })}" aria-label="${t('Mention @{id}', { id: eid })}"`,
-      `<strong>@${eid}</strong>${altName ? `<span class="agent-display">${escHtml(altName)}</span>` : ''}`);
+      `<strong>@${eid}</strong>${altName ? `<span class="agent-display">${escHtml(altName)}</span>` : ''}${mark}`);
   const menuOptions = { roomLabel: buckets.roomScoped ? chDisplay : '', autoWakeOff: reachability?.auto_wake_enabled === false, uiMode };
   const moreBtn = (eid, entry) => (owner && renderRosterMenu(entry, menuOptions)
     ? btn('ghost-icon-btn roster-more', `data-person-menu="${eid}" title="${t('More actions')}" aria-label="${t('More actions for @{id}', { id: eid })}" aria-haspopup="menu"`, iconSvg('more'))
@@ -896,7 +897,7 @@ export function renderRosterList(
       attr: `data-agent-id="${eid}"`,
       cls: (isOfflineGroup || (status === 'offline' && !rb)) && !authPaused ? ' is-offline' : '',
       lead: avatar(a, m?.config, status, defaultHuman),
-      name: mentionable ? handle(eid, altName) : `<span class="agent-display">${escHtml(a.display_name || a.id)}</span>`,
+      name: mentionable ? handle(eid, altName, accountMark(a)) : `<span class="agent-display">${escHtml(a.display_name || a.id)}</span>`,
       status: pillHtml,
       detail: `${detailOf(a, managedAgent)}${excluded.length ? ` · ${tn(excluded.length, 'not in {n} room', 'not in {n} rooms')}` : ''}`,
       seen: live || wake === 'wake' || a.id === viewer ? '' : formatRelativeTime(a.last_seen),
@@ -1856,7 +1857,7 @@ function senderIdentity(id, state) {
   if (a?.metadata?.managed) originTip = t('Runs inside Utazora');
   else if (a && id !== 'system' && id !== (state.publicConfig?.defaultHuman || 'human')) originTip = `${t('Runs in its own app')}${a.client ? ` (${a.client})` : ''}`;
   const detail = originTip ? [originTip, agentContext(a)].filter(Boolean).join(' · ') : '';
-  return `${name}<span class="msg-sender"${detail ? ` title="${escHtml(detail)}"` : ''}>@${escHtml(id)}</span>`;
+  return `${name}<span class="msg-sender"${detail ? ` title="${escHtml(detail)}"` : ''}>@${escHtml(id)}</span>${accountMark(a)}`;
 }
 
 const FOLDABLE_KINDS = new Set(['chat', 'handoff']);
@@ -3583,9 +3584,9 @@ const outLink = (cls, href, text) => `<a class="${cls}" href="${escHtml(href)}" 
 /**
  * One app or AI: what is true of it, what is running, and the one thing to do next. `ai` is its row of the setup table,
  * known only to whoever sits at this computer. `main`: this is the next step for the whole screen. `manage`: the Connect
- * Apps window, where a row also connects its app and opens its settings.
+ * Apps window, where a row also connects its app and opens its settings. `account`: the row is a second account of an AI.
  */
-function renderAppStatus({ id, label, status }, ai = null, { main = false, manage = null } = {}) {
+function renderAppStatus({ id, label, status, account = null }, ai = null, { main = false, manage = null } = {}) {
   let [, cls, text] = APP_STATES[status.state];
   if (status.state === 'away') text = t('Last here {time}', { time: formatRelativeTime(status.seen_at) });
   const { step, state: ran, line, page, code, opened, error } = ai?.job || {};
@@ -3601,9 +3602,12 @@ function renderAppStatus({ id, label, status }, ai = null, { main = false, manag
     [cls, text] = yours ? ['is-warn', t('Waiting for you')] : ['is-busy', step === 'install' ? t('Installing…') : t('Opening the sign-in page…')];
     actions.push(act('cancel', t('Cancel'), false));
     if (line) below.push(`<span class="ai-line">${escHtml(line)}</span>`);
-    if (yours) below.push(`<span>${t('Finish signing in on the page in your browser.')}</span>`);
+    if (yours) below.push(`<span>${account ? t('Sign in with your {name} account on the page in your browser.', { name: escHtml(account.name) }) : t('Finish signing in on the page in your browser.')}</span>`);
     if (code) below.push(`<span>${t('Your code is {code}', { code: `<code>${escHtml(code)}</code>` })}${copyBtn(code)}</span>`);
     if (page) below.push(outLink('ai-page', page, t('Open the page again')));
+  } else if (account && status.state === 'absent') {
+    text = t('Not in the room');
+    actions.push(btn('btn-secondary btn-xs', `data-account-enter="${escHtml(id)}"`, t('Add to room')));
   } else if (status.state === 'absent') {
     const { needs } = ai.install;
     if (ran === 'failed') { [cls, text] = ['is-bad', t('Not installed')]; below.push(`<span>${escHtml(error)}</span>`); }
@@ -3621,7 +3625,7 @@ function renderAppStatus({ id, label, status }, ai = null, { main = false, manag
     else if (inTerminal) below.push(inTerminal);
   } else {
     if (status.state === 'unchecked' && ai?.signIn) actions.push(act('sign-in', t('Sign in'), false));
-    if (canAnswer(status) && (main || ran === 'done')) actions.push(act('hello', t('Say hello to {name}', { name: ai?.call || label || id })));
+    if (canAnswer(status) && (main || ran === 'done')) actions.push(account ? btn('btn-secondary btn-xs', `data-ai-hello="${escHtml(status.handle)}" aria-label="${escHtml(t('Say hello to {name}', { name: label }))}"`, t('Say hello')) : act('hello', t('Say hello to {name}', { name: ai?.call || label || id })));
     const byHand = manage && (status.state === 'manual' || (status.state === 'connect' && !manage.local));
     if (byHand) { text = ''; actions.push(btn('btn-secondary btn-xs', `data-client="${escHtml(id)}"`, t('Set up'))); }
     else if (manage && status.state === 'connect') {
@@ -3629,12 +3633,12 @@ function renderAppStatus({ id, label, status }, ai = null, { main = false, manag
       else { text = ''; actions.push(btn('btn-secondary btn-xs', `data-app-connect="${escHtml(id)}"`, t('Connect'))); }
     }
   }
-  if (manage && status.state !== 'absent') {
-    actions.push(btn('ghost-icon-btn app-status-more-btn', `data-client="${escHtml(id)}" aria-expanded="${manage.open === id}" aria-label="${t('Settings of {name}', { name: escHtml(label || id) })}"`, iconSvg('more')));
+  if (manage && (account || status.state !== 'absent')) {
+    actions.push(btn('ghost-icon-btn app-status-more-btn', `data-${account ? 'account-open' : 'client'}="${escHtml(id)}" aria-expanded="${manage.open === id}" aria-label="${t('Settings of {name}', { name: escHtml(label || id) })}"`, iconSvg('more')));
   }
   const handle = status.handle ? ` <span class="mono-meta">@${escHtml(status.handle)}</span>` : '';
   const said = text ? `<span class="app-status-text"><span class="app-status-dot" aria-hidden="true"></span>${escHtml(text)}</span>` : '';
-  return `<li class="app-status ${cls}" data-ai-row="${escHtml(id)}">${appLogo(id, label)}` +
+  return `<li class="app-status ${cls}${account ? ' is-account' : ''}" data-ai-row="${escHtml(id)}">${account ? '<span class="account-branch" aria-hidden="true"></span>' : appLogo(id, label)}` +
     `<span class="app-status-name">${escHtml(label || id)}${handle}</span>` +
     `<span class="app-status-end">${said}${actions.join('')}</span>` +
     `${below.length ? `<span class="app-status-fix">${below.join('')}</span>` : ''}</li>`;
@@ -3642,7 +3646,10 @@ function renderAppStatus({ id, label, status }, ai = null, { main = false, manag
 
 /** The AIs and apps of the first screen, and the row that holds the next step. */
 function appRows(st, pickAi, manage = null) {
-  const ais = (Array.isArray(st.aiSetup) ? st.aiSetup : []).filter((ai) => ai.found || ai.install);
+  const setup = Array.isArray(st.aiSetup) ? st.aiSetup : [];
+  const ais = setup.filter((ai) => !ai.of && (ai.found || ai.install));
+  const accounts = Array.isArray(st.accounts) ? st.accounts : [];
+  const accountRows = (of) => accounts.filter((a) => a.of === of).map((a) => renderAppStatus({ ...a, account: a }, setup.find((ai) => ai.id === a.id), { manage })).join('');
   const aiOf = new Map(ais.map((ai) => [ai.id, ai]));
   const rank = (c) => APP_STATES[c.status.state][0];
   const apps = (Array.isArray(st.detectedClients) ? st.detectedClients : [])
@@ -3655,7 +3662,7 @@ function appRows(st, pickAi, manage = null) {
   const latest = ais.filter((ai) => ai.job?.state === 'done').sort((a, b) => b.job.endedAt - a.job.endedAt)[0];
   const next = apps.find((c) => c.id === latest?.id) ||
     (st.isFreshRoom && ais.length && !manage ? apps.find((c) => c.status.state === 'ready') || apps.find((c) => c.status.state === 'sign_in' && aiOf.get(c.id)?.signIn) || apps.find((c) => canAnswer(c.status)) : null);
-  const row = (c) => renderAppStatus({ ...c, label: aiOf.get(c.id)?.name || c.label }, aiOf.get(c.id), { main: c === next, manage });
+  const row = (c) => renderAppStatus({ ...c, label: aiOf.get(c.id)?.name || c.label }, aiOf.get(c.id), { main: c === next, manage }) + accountRows(c.id);
   const absent = (ai) => renderAppStatus({ id: ai.id, label: ai.name, status: { state: 'absent' } }, ai);
   const list = (rows, label) => rows.length ? `<ul class="app-status-list" aria-label="${label}">${rows.join('')}</ul>` : '';
   const more = (id, title, rows) => rows.length ? `<details class="app-status-more" data-fold="${id}"><summary>${title}</summary>${list(rows, title)}</details>` : '';
@@ -3672,16 +3679,20 @@ function appRows(st, pickAi, manage = null) {
     const aiRow = (ai) => ai.found ? row(apps.find((c) => c.id === ai.id)) : absent(ai);
     html = `<h3 class="ai-pick-title">${t('Pick an AI to start with')}</h3>${list(ais.filter(shown).map(aiRow), t('AIs'))}${manage ? '' : more('moreAis', t('More AIs'), ais.filter((ai, i) => !shown(ai, i)).map(aiRow))}` +
       (rows.length ? `<h3 class="ai-pick-title">${t('Other apps on this computer')}</h3>${appsHtml}` : '');
-  } else if (!manage) html += more('moreAis', t('Add another AI'), ais.filter((ai) => !ai.found).map(absent));
+  }
+  // Accounts of an AI that has no row of its own at the moment.
+  html += list([...new Set(accounts.map((a) => a.of))].filter((of) => !apps.some((c) => c.id === of)).map(accountRows), t('Accounts'));
+  if (!pick && !manage) html += more('moreAis', t('Add another AI'), ais.filter((ai) => !ai.found).map(absent));
   return { apps, html, next: ais.some((ai) => ai.job?.state === 'running') || Boolean(next && (canAnswer(next.status) || aiOf.get(next.id)?.signIn)), offered: ais.length > 0, first: pick && !others.length };
 }
 
 /** Connect Apps: what is on this computer, and one button for everything else. '' where nothing is known or found. */
-export function renderFoundApps(onboarding, { local = true, busy = '', open = '', showAll = false } = {}) {
+export function renderFoundApps(onboarding, { local = true, busy = '', open = '', showAll = false, adding = false } = {}) {
   const { apps, html } = appRows(onboarding || {}, undefined, { local, busy, open });
   if (!html) return '';
   const connectable = local ? apps.filter((c) => c.status.state === 'connect').length : 0;
   return `${html}<div class="connect-foot">${btn('btn-secondary btn-sm', `data-connect-show-all="1" aria-expanded="${showAll}" aria-controls="connectAll"`, showAll ? t('Show less') : t('Show all'))}` +
+    `${!adding && accountApps(onboarding?.aiSetup).length ? btn('btn-secondary btn-sm', 'data-account-add="1"', t('Add another account')) : ''}` +
     `${connectable > 1 ? btn('btn-secondary btn-sm', `data-connect-all-detected="1"${busy ? ' disabled' : ''}`, t('Connect all {n}', { n: connectable })) : ''}</div>`;
 }
 
