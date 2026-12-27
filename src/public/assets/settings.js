@@ -6,7 +6,7 @@ import { isDesktopShell } from './ux.js';
 import { APPROVAL_LABELS, formatRelativeTime, plural, PROVIDER_NAMES } from './views.js';
 import { renderTelegramBridgeCard } from './automations-ui.js';
 
-const SETTINGS_TABS = [['general', 'General'], ['tools', 'AI Tools & Updates'], ['safety', 'Safety & Approvals'], ['connections', 'Connections'], ['webhooks', 'Telegram & Webhooks'], ['data', 'Data & Backups']];
+const SETTINGS_TABS = [['general', 'General'], ['looks', 'Appearance'], ['tools', 'AI Tools & Updates'], ['safety', 'Safety & Approvals'], ['connections', 'Connections'], ['webhooks', 'Telegram & Webhooks'], ['data', 'Data & Backups']];
 const UPDATE_INTERVALS = [[6, 'Every 6 hours'], [12, 'Every 12 hours'], [24, 'Daily (24 hours)'], [168, 'Weekly (7 days)']];
 const UPDATE_PROVIDERS = ['claude', 'codex', 'antigravity'].map((id) => [id, PROVIDER_NAMES[id]]);
 const APPROVAL_MODES = ['ask', 'auto_safe', 'auto-edits', 'plan', 'read-only'].map((id) => [id, `${APPROVAL_LABELS[id]}${id === 'ask' ? ' (recommended)' : ''}`]);

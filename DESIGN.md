@@ -26,6 +26,22 @@ Ink, paper and one red sun.
 - Green works or approved, amber waits on you, red text failed. Status colours appear on dots and short words, not on borders or fills.
 - Use the variables in `app.css`. No new hex values in components. All text meets WCAG AA (4.5:1).
 
+## Themes
+
+Every theme is another sky for the same sun. The table above is Ink Night and Paper Day.
+
+| Theme | Idea | What makes it its own |
+|---|---|---|
+| Neon Rain | Rain on black glass | Edges drawn in light, a lit tube where you are, almost no round corners |
+| Indigo Sea | A woodblock print in one blue | Cream lines on indigo, the sun behind carved waves |
+| Manga Page | A printed comic page | Ink outlines, hard shadows, square corners, dots instead of grey |
+
+- `data-theme` on `<html>` says dark or light, `data-look` names the theme. A new theme is one block of variables at the end of `app.css` and one line in `themes.js`.
+- A theme changes surfaces, lines, text, code and AI colours, corners and shadows. The sun stays red and stays the only accent. An AI keeps its colour family.
+- The drawn sky (`sky-*.svg`) lies under the room list, only where there is room for the whole sun, and never under text. An empty room has the dragon and its sun, so the sky steps aside.
+- `test/looks.test.mjs` works out the contrast of every theme from `app.css`. Text needs 4.5:1, edges of fields and the focus ring 3:1.
+- In a rule with `font: … var(--font-mono)`, set no other font property after it. Text size could not follow otherwise, and the test says so.
+
 ## Mark, name and painting
 
 - `src/public/favicon.svg` is the one vector mark: the dragon's head in front of the sun. It is copied to `docs/assets/`, `desktop/welcome/` and `mobile/welcome/`.
@@ -60,7 +76,7 @@ The [demo room](./docs/index.html#sandbox) is part of the first screen and plays
 6. **Proposal Approval Gates & Ack Receipts (`src/public/assets/views.js`)**: Flat hairline-separated proposal controls with one primary action (`Approve`) and restrained secondary/destructive controls, plus compact ack receipt summaries.
 7. **Needs You Inbox & Live MCP Protocol Inspector (`src/public/assets/views.js`, `inspector.js`)**: One drawer for everything that asks for the owner, in the order *Waiting on you*, *Ready to review*, *Notices*. The topbar count covers only the first group. The `Mod+Shift+L` MCP trace inspector is separate.
 8. **Inline Diff Review Chips (`src/public/assets/kitchen.js`)**: Click-to-comment diff lines inside Kitchen Inspector attach `file:L<n>` review chips directly above the composer.
-9. **Opt-In Procedural Audio & Keyboard Cockpit (`src/public/assets/sound.js`, `keys.js`)**: Synthesized Web Audio micro-chimes with topbar mute toggle and cross-OS keyboard shortcuts (`Mod+1..6`, `Mod+K`, `Mod+Shift+L`, `Mod+Alt+M`, `/`, `c`, `?`).
+9. **Opt-In Procedural Audio & Keyboard Cockpit (`src/public/assets/sound.js`, `keys.js`, `shortcuts.js`)**: Synthesized Web Audio micro-chimes with topbar mute toggle and cross-OS keyboard shortcuts (`Mod+1..6`, `Mod+K`, `Mod+Shift+L`, `Mod+Alt+M`, `/`, `c`, `?`). Each can get other keys. Write the usual ones in a tooltip, as in `Terminal (Ctrl+J)`: the page puts the changed ones in.
 10. **Self-contained session replay** in `src/db.mjs` uses a standalone HTML player with speed controls, a timeline, synchronized radar and theme toggle. SHA-256 CSP hashes protect the embedded scripts and styles.
 
 ## Keeping It Simple

@@ -114,6 +114,15 @@ function checkCssVariables() {
     const full = path.join(ROOT, rel);
     if (!fs.existsSync(full)) continue;
     const css = fs.readFileSync(full, 'utf8');
+    // A bracket lost in a merge puts everything after it inside another rule, and nothing else notices.
+    let depth = 0;
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, (c) => (c.startsWith('/* ===') ? '§' : '') + c.replace(/[^\n]/g, '')).replace(/"[^"\n]*"/g, '""');
+    for (const [i, line] of bare.split('\n').entries()) {
+      if (line.startsWith('§') && depth) { errors.push(`${rel}:${i + 1} a section starts inside another rule: a closing bracket is missing above it`); break; }
+      for (const c of line) depth += c === '{' ? 1 : c === '}' ? -1 : 0;
+      if (depth < 0) { errors.push(`${rel}:${i + 1} has a closing bracket too many`); break; }
+    }
+    if (depth > 0) errors.push(`${rel} ends with ${depth} open brackets`);
     const defs = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]));
     for (const m of css.matchAll(/var\((--[a-z0-9-]+)(?:,[^)]+)?\)/gi)) {
       const name = m[1];

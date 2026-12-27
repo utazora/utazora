@@ -322,7 +322,7 @@ test('Coalesced sound cues, /stop all, /ram slash commands, and RAM renderer', (
     policy: { concurrency_cap: 1, memory_paused: false, auto_hibernated_total: 2, auto_browser_closed_total: 1 },
     recent_actions: [{ ts: new Date().toISOString(), detail: 'Hibernated <script>alert(1)</script>' }],
   });
-  assert.match(html, /Windows Commit/);
+  assert.match(html, /With the page file/);
   assert.match(html, /Active \(protected\)/);
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
 });
