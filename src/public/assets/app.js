@@ -9890,6 +9890,8 @@ function renderSettingsModal() {
   if (!nav || !genPane || !dynPane) return;
   const tab = state.settingsTab || 'general';
   nav.innerHTML = renderSettingsNav(tab);
+  const chosen = nav.querySelector('.active').getBoundingClientRect(), row = nav.getBoundingClientRect();
+  if (chosen.right > row.right || chosen.left < row.left) nav.scrollLeft += chosen.left - row.left - 12; // on a phone the tabs are one long row
   const isGeneral = tab === 'general', isLooks = tab === 'looks';
   genPane.classList.toggle('hidden', !isGeneral);
   dynPane.classList.toggle('hidden', isGeneral || isLooks);

@@ -5370,6 +5370,7 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
     align-self: center;
   }
   .composer-editor-shell .send-btn { justify-self: end; }
+  .palette-item-label { white-space: normal; }
   .mention-popup { inset-inline-start: 0; width: 100%; }
   .mention-option.mention-agent { padding: 8px; gap: 8px; }
   .mention-handle { gap: 6px; }
@@ -7525,7 +7526,7 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
 .code-block-head > span:only-of-type { margin-right: auto; white-space: nowrap; }
 .code-block-head > .md-file { margin-right: auto; }
 .code-block-head > span:has(+ .md-file) { margin-right: 0; }
-.code-block-head .msg-act-btn { font-family: inherit; font-size: 12px; }
+.code-block-head .msg-act-btn { flex-shrink: 0; font-family: inherit; font-size: 12px; white-space: nowrap; }
 .code-block-wrap pre {
   margin: 0;
   padding: 5px 13px 12px;
@@ -8236,6 +8237,7 @@ button.fv-row:focus-visible { background: var(--fv-mark); outline: 1px solid var
   .look-editor { grid-template-columns: minmax(0, 1fr); }
   .look-colors input[type="color"] { width: 32px; height: 32px; }
   .look-follow { min-height: 40px; }
+  .look-reading .settings-row-item { flex-wrap: wrap; }
   .look-reading .settings-row-item > strong { white-space: nowrap; }
   .look-reading .segmented-btn { padding-inline: 8px; }
 }
@@ -8323,7 +8325,7 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
 .settings-card .computer-status-badge.is-disabled { border-color: var(--border); background: transparent; color: var(--text-muted); }
 @media (max-width: 780px) {
   #settingsDialog { height: 100dvh; }
-  .settings-layout { gap: 10px; }
+  .settings-layout { grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
   .settings-body { padding-right: 0; }
 }
 
@@ -8908,13 +8910,24 @@ html:not([lang="en"]) .mission-title { width: auto; max-width: 92%; height: auto
 }
 .talk-btn:hover { color: var(--text-primary); border-color: var(--text-muted); }
 .talk-btn-sun { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
-/* The hint in the empty box ends before it, and beside an open diff only the sun is left. */
+/* The hint in the empty box ends before it. */
 #msgInput:placeholder-shown { padding-inline-end: 100px; }
+/* In a narrow column, such as beside an open diff, your words get the whole width and the buttons go below. */
 .composer-wrap { container: composer / inline-size; }
-@container composer (min-width: 391px) and (max-width: 520px) {
-  .talk-btn { gap: 0; width: 30px; padding: 0; justify-content: center; inset-inline-end: 16px; }
-  .talk-btn > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #msgInput:placeholder-shown { padding-inline-end: 44px; }
+@media (min-width: 601px) {
+  @container composer (max-width: 480px) {
+    .composer-editor-shell:not(.has-rooms *) { flex-wrap: wrap; }
+    .composer-editor-shell:not(.has-rooms *) .composer-box { order: -2; flex: 1 0 100%; }
+    .composer-editor-shell:not(.has-rooms *) .talk-way { position: absolute; inset: 0 0 auto auto; }
+    .composer-editor-shell:not(.has-rooms *) .talk-btn { inset-inline-end: 9px; bottom: auto; top: 8px; }
+    .composer-editor-shell:not(.has-rooms *) .send-btn { margin-inline-start: auto; }
+  }
+}
+@media (min-width: 781px) and (max-width: 1500px) {
+  .right-is-wide .msg-row { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding-inline: 6px; }
+  .right-is-wide .msg-rail { display: none; }
+  .right-is-wide .mobile-seq-meta { display: inline; }
+  .right-is-wide .run-card { margin-left: 0; }
 }
 /* It makes room for your words. */
 #msgInput:not(:placeholder-shown) ~ .talk-way, #msgInput:disabled ~ .talk-way { display: none; }
