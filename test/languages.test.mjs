@@ -4,9 +4,11 @@ import { renderSwarmGraph } from '../src/public/assets/graph.js';
 import { LANGUAGES, language, pickLanguage, t, tn, useWords } from '../src/public/assets/i18n.js';
 import { renderMcpInspector } from '../src/public/assets/inspector.js';
 import { MODE_WORDS } from '../src/public/assets/runners.js';
-import { plural } from '../src/public/assets/views.js';
 import { APPROVAL_MODES } from '../src/runners/schema.mjs';
-import { checkWords, everyText, readWords, textsInCode, textsInPage } from '../scripts/languages.mjs';
+import { READY } from '../src/public/assets/lang/ready.js';
+import { languageChoices } from '../src/public/assets/settings.js';
+import { plural } from '../src/public/assets/views.js';
+import { checkWords, everyText, readWords, readyLanguages, textsInCode, textsInPage } from '../scripts/languages.mjs';
 
 afterEach(() => useWords('en', {}));
 
@@ -77,4 +79,10 @@ test('The badge on the radar has room for longer words', () => {
   assert.equal(badge(), 60);
   useWords('de', { '{n} scope|{n} scopes': { one: '{n} Arbeitsbereich', other: '{n} Arbeitsbereiche' } });
   assert.ok(badge() >= 6 * '1 Arbeitsbereich'.length, `${badge()}`);
+});
+
+test('Settings offers the browser\'s language, English, and only languages that have a dictionary', () => {
+  assert.deepEqual(READY, readyLanguages(), 'run `node scripts/languages.mjs` after filling a dictionary');
+  assert.deepEqual(languageChoices(['de', 'en']), [['', 'Same as the browser'], ['en', 'English'], ['de', 'Deutsch']]);
+  assert.deepEqual(languageChoices().map(([code]) => code), ['', ...READY]);
 });

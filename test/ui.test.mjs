@@ -4222,7 +4222,7 @@ test('v3.7.0 API helpers (all 9 endpoints), index.html strict CSP, app.js canvas
   assert.match(appJs, /sendBrowserToChat\(/);
   assert.match(html, /id="browserDrawerBtn" data-owner-only="1"/);
   assert.match(appJs, /if \(isTeammateSession\(\) \|\| state\.uiMode === 'simple'\) return;/);
-  assert.match(appJs, /group:\s*'Tools',\s*icon:\s*'eye',\s*label:\s*'Browser'/);
+  assert.match(appJs, /group:\s*'Tools',\s*icon:\s*'eye',\s*label:\s*(?:t\()?'Browser'/);
   assert.match(appJs, /bindBrowserDrawerEvents\(\)/);
 
   // 4. Verify app.css zero undefined CSS custom properties & all v3.7.0 font-sizes >= 11px
@@ -4715,7 +4715,7 @@ test('v3.8.0 API helpers (all 9 endpoints), index.html markup, app.js wizard/voi
   const appJs = fs.readFileSync(path.join(root, 'src/public/assets/app.js'), 'utf8');
   assert.match(appJs, /function openOnboardingWizard\(/);
   assert.match(appJs, /function checkOnboardingAutoOpen\(/);
-  assert.match(appJs, /label: 'Setup wizard'/);
+  assert.match(appJs, /label: (?:t\()?'Setup wizard'/);
   assert.match(appJs, /window\.SpeechRecognition \|\| window\.webkitSpeechRecognition/);
   assert.match(appJs, /function toggleVoiceDictation\(/);
   assert.match(appJs, /function stopVoiceDictation\(/);
@@ -5011,8 +5011,8 @@ test('v3.9.0 API helpers, index.html strict CSP, app.js wiring & app.css integri
   assert.match(appJs, /async function handleProjectScriptClick\(/);
   assert.match(appJs, /async function executeThreadHandoff\(/);
   assert.match(appJs, /if \(!result\?\.queued\) throw/);
-  assert.match(appJs, /Handoff queued for @\$\{to_agent\}/);
-  assert.match(appJs, /Hand off thread #\$\{reply_to\}/);
+  assert.match(appJs, /Handoff queued for @\{name\}', \{ name: to_agent \}/);
+  assert.match(appJs, /Hand off thread #\{seq\}', \{ seq: reply_to \}/);
   assert.match(appJs, /\/handoff @agent \[note\]/);
   assert.match(appJs, /function openVisualReplyModal\(/);
   assert.match(appJs, /data-expand-visual-seq/);
@@ -5366,11 +5366,11 @@ test('v4.0.0 Pop-Out mode (#popoutChannelBtn, .is-popout-mode), app.js wiring & 
   assert.match(appJs, /function openFindInThread\(/);
   assert.match(appJs, /function stepFindInThread\(/);
   assert.match(appJs, /combo:\s*'mod\+shift\+f'/);
-  assert.match(appJs, /label: 'Find in this room'/);
+  assert.match(appJs, /label: (?:t\()?'Find in this room'/);
   assert.match(appJs, /function openPopoutChannelWindow\(/);
   assert.match(appJs, /\/\?channel=\$\{encodeURIComponent\(ch\)\}&popout=1/);
   assert.match(appJs, /window\.open\(url,\s*'_blank',\s*'noopener,noreferrer'\)/);
-  assert.match(appJs, /label: 'Open this room in a new window'/);
+  assert.match(appJs, /label: (?:t\()?'Open this room in a new window'/);
   assert.match(appJs, /params\.get\('popout'\)\s*===\s*'1'/);
   assert.match(appJs, /document\.body\.classList\.add\('is-popout-mode'\)/);
   assert.match(appJs, /async function sendAllQueuedPromptsForAgent\(/);

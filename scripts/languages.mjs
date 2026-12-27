@@ -1,5 +1,5 @@
 // Collects every text the app shows and compares it with the dictionaries in src/public/assets/lang.
-//   node scripts/languages.mjs            what each language still lacks
+//   node scripts/languages.mjs            what each language still lacks; also writes lang/ready.js, the languages Settings offers
 //   node scripts/languages.mjs ja         the missing texts of one language, as JSON to fill in
 //   node scripts/languages.mjs --keys     every text
 import fs from 'node:fs';
@@ -87,12 +87,21 @@ export function checkWords(code, words, texts) {
 }
 export const readWords = (code) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'assets', 'lang', `${code}.json`), 'utf8')); } catch (err) { if (err.code === 'ENOENT') return {}; throw err; } };
 
+/** English and every language whose dictionary has words in it. */
+export const readyLanguages = () => LANGUAGES.map(([code]) => code).filter((code) => code === 'en' || Object.keys(readWords(code)).length);
+function writeReady() {
+  const file = path.join(ROOT, 'assets', 'lang', 'ready.js');
+  const text = `// Written by \`node scripts/languages.mjs\`: the languages that have a dictionary, so Settings can offer them.\nexport const READY = ${JSON.stringify(readyLanguages()).replaceAll('"', "'").replaceAll(',', ', ')};\n`;
+  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== text) fs.writeFileSync(file, text);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { texts, bad } = everyText();
   const [what] = process.argv.slice(2);
   if (what === '--keys') console.log(JSON.stringify(texts, null, 1));
   else if (what) console.log(JSON.stringify(Object.fromEntries(checkWords(what, readWords(what), texts).missing.map((text) => [text, text.includes('|') ? {} : ''])), null, 1));
   else {
+    writeReady();
     console.log(`${texts.length} texts`);
     for (const line of bad) console.log(`cannot translate ${line}`);
     for (const [code, name] of LANGUAGES.slice(1)) {

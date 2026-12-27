@@ -8866,3 +8866,6 @@ a.outside-from:hover { color: var(--text-primary); }
   .outside-body :is(.field-input, .field-select) { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .outside-card summary::before { transition: none; } }
+
+/* Settings > General > Language */
+#languageSelect { width: auto; max-width: 190px; }
