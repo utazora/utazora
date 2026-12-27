@@ -2,8 +2,9 @@
 // 1) Inline Composer Kitchen Bar — tweak model/effort/speed/context/mode right above the message box.
 // 2) Agent Kitchen Inspector Drawer — inspect any managed or external native-app session in #rightPanel.
 import { contextReading } from './context-usage.js';
+import { highlightDiff } from './highlight.js';
 import { iconSvg } from './icons.js';
-import { escHtml } from './markdown.js';
+import { escHtml, previewText } from './markdown.js';
 import { mentionPattern, mentionText } from './mentions.js';
 import { agentBadges, agentHueClass, APPROVAL_LABELS, avatar, formatDur, formatRelativeTime, formatTime, plural, presence, PROVIDER_NAMES, statusBadge, statusText } from './views.js';
 import { isActiveClaim } from './ux.js';
@@ -260,7 +261,7 @@ export function parseDiffLines(patch, fallbackFile = 'diff', maxLines = 160) {
       push('hunk');
     } else if (line.startsWith('+')) push('add', inHunk ? newLine++ : null);
     else if (line.startsWith('-')) push('del', inHunk ? oldLine++ : null);
-    else if (line.startsWith('\\ No newline')) push('meta');
+    else if (line.startsWith('\\ No newline') || (!inHunk && line)) push('meta');
     else {
       const ln = inHunk ? newLine++ : null;
       if (inHunk) oldLine += 1;
@@ -360,12 +361,13 @@ export function renderRunDiff(diff, { runId = '' } = {}) {
     btn('diff-file-pill', { 'data-open-file': f.path, 'data-copy-text': f.path, title: `Open ${f.path} in editor or copy path` },
       `<span>${escHtml(f.path)}</span>${metaSpan(f.untracked ? 'new' : `+${Number(f.added || 0)} -${Number(f.deleted || 0)}`)}`),
   ).join('');
-  const lines = (diff.patch ? parseDiffLines(diff.patch, files[0]?.path || 'diff', 160) : []).map((e) =>
+  const parsed = diff.patch ? parseDiffLines(diff.patch, files[0]?.path || 'diff', 160) : [], colours = highlightDiff(parsed);
+  const lines = parsed.map((e, i) =>
     e.commentable && e.line
       ? `<div class="diff-line ${e.cls} is-commentable" data-diff-file="${escHtml(e.file)}" data-diff-line="${e.line}" ` +
         `data-diff-text="${escHtml(e.text)}" role="button" tabindex="0" title="Comment on ${escHtml(`${e.file}:L${e.line}`)}">` +
-        `<span class="diff-lineno">${e.line}</span><span class="diff-code">${escHtml(e.text || ' ')}</span><span class="diff-comment-hint" aria-hidden="true">+</span></div>`
-      : `<div class="diff-line ${e.cls}"><span class="diff-lineno"></span><span class="diff-code">${escHtml(e.text || ' ')}</span></div>`,
+        `<span class="diff-lineno">${e.line}</span><span class="diff-code">${colours[i] ?? escHtml(e.text || ' ')}</span><span class="diff-comment-hint" aria-hidden="true">+</span></div>`
+      : `<div class="diff-line ${e.cls}"><span class="diff-lineno"></span><span class="diff-code">${colours[i] ?? escHtml(e.text || ' ')}</span></div>`,
   ).join('');
   const revertControl = diff.reverted_at ? pill('Reverted')
     : !runId || !diff.patch || diff.truncated ? ''
@@ -540,7 +542,7 @@ export function renderKitchenInspector({
       }), `No turns yet. Mention @${idEsc} in a room.`), runs.length)
     : kitchenSection('Recent messages', kitchenList(msgs.map((m) =>
         listItem(`<div class="kitchen-run-top">${tagBtn({ 'data-jump-seq': Number(m.seq) }, `#${Number(m.seq)}`)}${metaSpan(`#${m.channel} · ${formatRelativeTime(m.created_at)}`)}</div>` +
-          `<div class="kitchen-msg-preview">${escHtml((m.subject || m.body || '').slice(0, 120))}</div>`),
+          `<div class="kitchen-msg-preview">${escHtml(previewText(m.subject || m.body, 120))}</div>`),
       ), 'No recent messages here.'), msgs.length);
 
   const memorySection = c

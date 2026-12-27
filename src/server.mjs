@@ -36,6 +36,8 @@ import {
   pushBranch, resolveGitRoot, rewindToCheckpoint, stageFiles, unstageFiles,
 } from './git.mjs';
 import { MAX_SCREENSHOTS, MAX_SCREENSHOT_BYTES, MAX_GALLERY_BYTES } from './public/assets/chat-images.js';
+import { escHtml } from './public/assets/escape.js';
+import { previewText } from './public/assets/markdown.js';
 import { desktopInventoryFile, readDesktopClients } from './desktop-clients.mjs';
 import {
   checkRemoteGitHead, detectSelfUpdateMode, performGitSelfUpdate,
@@ -1249,7 +1251,8 @@ function createOwnedHubServer(options, config, roomLock) {
   }
 
   function dispatchWebhookNotification(event, payload = {}) {
-    dispatchWebPush(event, payload);
+    // A phone shows a notification as plain text. Webhooks get the message as it is.
+    dispatchWebPush(event, { ...payload, title: previewText(payload.title, 120), body: previewText(redactSecrets(payload.body || ''), 260) });
     try {
       const whCfg = db.getWebhookConfig();
       if (!whCfg.enabled || !Array.isArray(whCfg.events) || !whCfg.events.includes(event)) return;
@@ -2283,6 +2286,7 @@ function createOwnedHubServer(options, config, roomLock) {
     "default-src 'none'", "style-src 'unsafe-inline'", 'img-src data:', "font-src 'none'",
     "connect-src 'none'", "script-src 'none'", "form-action 'none'", "frame-ancestors 'self'",
   ].join('; ');
+  const REMOTE_IMAGE_CSP = "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; frame-ancestors 'self'";
   const SSE_HEADERS = {
     ...BASE_SECURITY_HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
@@ -4101,6 +4105,10 @@ function createOwnedHubServer(options, config, roomLock) {
 
       const baseDir = (body.workspace_id && db.getWorkspace(body.workspace_id)?.cwd) || config.rootDir;
       const candidatePath = path.isAbsolute(rawFile) ? path.resolve(rawFile) : path.resolve(baseDir, rawFile);
+      // On Windows, only looking for a file on another computer already sends this account's sign-in there.
+      if (/^[\\/]{2}/.test(candidatePath) && !allowedRoots.some((root) => isPathInsideRoot(candidatePath, root))) {
+        throw new HttpError(403, 'Path is outside registered workspace roots');
+      }
       if (!fs.existsSync(candidatePath)) {
         if (!allowedRoots.some((root) => isPathInsideRoot(candidatePath, root))) {
           throw new HttpError(403, 'Path is outside registered workspace roots');
@@ -4150,6 +4158,19 @@ function createOwnedHubServer(options, config, roomLock) {
       }
       return { ok: true, file: targetReal, line: lineNum, editor: chosen.id, available_editors: availableEditors };
     }),
+
+    // The page around one picture from another site. The room itself never loads anything from outside.
+    'GET /api/remote-image': (c) => {
+      let url;
+      try { url = new URL(String(c.sp.get('url') || '').slice(0, 2048)); } catch { throw new HttpError(400, 'url is required'); }
+      if (!/^https?:$/.test(url.protocol)) throw new HttpError(400, 'Only http and https images can be shown');
+      url.username = url.password = '';
+      c.res.writeHead(200, {
+        ...BASE_SECURITY_HEADERS, 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': REMOTE_IMAGE_CSP,
+        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store',
+      });
+      c.res.end(`<!doctype html><title>Image</title><style>html,body{margin:0;height:100%}img{display:block;max-width:100%;max-height:100%}</style><img src="${escHtml(url.href)}" alt="" referrerpolicy="no-referrer">`);
+    },
 
     'GET /api/settings': withOwner(ownerWeb('Viewing full hub settings'), () => ({
       settings: db.getHubSettings(), effective: getEffectiveSettings(),

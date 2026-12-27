@@ -15,6 +15,7 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 ### Improved
 - **Call an AI and it answers**: Naming Claude, Codex or another AI starts it in the room, also when you connected it from its own app. It is left alone while it works in its own window, and you can still switch it off per AI.
 - **You see who heard you**: A mention shows a ring for each AI you called. It fills when that AI answers.
+- **Replies read well**: Code is coloured, long code folds, wide tables scroll, flow charts and sequence diagrams are drawn, and a file name opens the file. Pictures from other sites load only when you ask.
 - **Real logos**: Claude, Codex, Gemini, Cursor, OpenCode and Ollama show their own logo in the room, the message rings and Radar.
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.
 - **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.

@@ -1,7 +1,8 @@
 import { contextReading } from './context-usage.js';
+import { highlightDiff } from './highlight.js';
 import { emblemFor, iconSvg } from './icons.js';
 import { MAX_SCREENSHOTS, screenshotUrl } from './chat-images.js';
-import { escHtml, renderMarkdown } from './markdown.js';
+import { escHtml, previewText, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
 import { renderLimitWait } from './plan-limits.js';
 import { ONBOARDING_STARTERS } from './starters.js';
@@ -1233,7 +1234,7 @@ export function renderMessageHtml(
         'reply-quote',
         `data-open-thread="${m.reply_to}"`,
         `<span>↳ #${m.reply_to}${m.reply_preview ? ` @${escHtml(m.reply_preview.sender)}` : ''}</span>` +
-        (m.reply_preview?.preview ? `<span class="reply-quote-text">${escHtml(m.reply_preview.preview)}</span>` : ''),
+        (m.reply_preview?.preview ? `<span class="reply-quote-text">${escHtml(previewText(m.reply_preview.preview))}</span>` : ''),
       )
     : '';
   const filesHtml = !isBlindSealedReply && (m.files || []).length
@@ -1343,7 +1344,7 @@ export function renderMessageHtml(
   const ackActBtn = (inThread || !quickAckBtn) && m.kind !== 'proposal' && !m.ack_required && m.sender !== currentActor && !m.reactions?.ack?.includes(currentActor)
     ? actBtn(`data-react-seq="${m.seq}" data-reaction="ack"`, 'Acknowledge this message', 'Ack') : '';
   const moreBtn = actBtn(`data-msg-menu="${m.seq}" aria-label="More actions for message #${m.seq}" aria-haspopup="menu"`, 'More actions', iconSvg('more'));
-  const subjectHtml = m.subject ? `<div class="msg-subject">${escHtml(m.subject)}</div>` : '';
+  const subjectHtml = m.subject ? `<div class="msg-subject">${escHtml(previewText(m.subject))}</div>` : '';
   const handoffHtml = !isBlindSealedReply && m.meta?.handoff ? renderHandoffCard(m.meta.handoff) : '';
   const mergedFromCh = !isBlindSealedReply && m.meta?.merged_from_channel ? String(m.meta.merged_from_channel) : '';
   const mergedFromLabel = mergedFromCh ? String(m.meta?.merged_from_label || mergedFromCh) : '';
@@ -2305,12 +2306,12 @@ export function renderLedgerHandoffsList(messages = [], state = {}) {
       ? pill(String(m.proposal_status).replace(/_/g, ' '), `proposal-pill proposal-pill-${escHtml(m.proposal_status)}`)
       : m.reactions?.done?.length ? '<span class="tag-pill st-done">done</span>'
       : pill(m.kind || 'handoff', `tag-kind-${escHtml(m.kind || 'handoff')}`);
-    const bodyPreview = String(m.body || '').replace(/\s+/g, ' ').trim();
+    const bodyPreview = previewText(m.body);
     const ec = escHtml(m.channel || '');
     return entryRow({
       cls: agentHueClass(m.sender),
       attrs: ` data-handoff-seq="${seq}"`,
-      headLeft: `<button type="button" class="tag-pill clickable" data-jump-seq="${seq}" data-jump-ch="${ec}">#${seq}</button><span class="entry-title">${escHtml(m.subject || bodyPreview.slice(0, 88) || 'Handoff')}</span>`,
+      headLeft: `<button type="button" class="tag-pill clickable" data-jump-seq="${seq}" data-jump-ch="${ec}">#${seq}</button><span class="entry-title">${escHtml(previewText(m.subject) || bodyPreview.slice(0, 88) || 'Handoff')}</span>`,
       headRight: `${pill(`#${chLabel}`)}${statusBadge}`,
       body: bodyPreview ? `<div class="entry-detail-line">${escHtml(bodyPreview.slice(0, 260))}${bodyPreview.length > 260 ? '…' : ''}</div>` : '',
       footLeft: `<span>@${escHtml(m.sender)}${escHtml(targetStr)}</span><span>${escHtml(formatRelativeTime(m.created_at))}</span>`,
@@ -2360,11 +2361,15 @@ export function renderUnifiedDiffLines(diffText, maxLines = 360) {
   const raw = String(diffText || '');
   if (!raw.trim()) return '<p class="mono-meta wt-diff-empty">No changes compared with its base branch.</p>';
   const allLines = raw.split('\n');
-  const rows = allLines.slice(0, maxLines).map((line) => {
-    const cls = line.startsWith('diff --git ') || line.startsWith('--- ') || line.startsWith('+++ ') || line.startsWith('index ') ? 'meta'
-      : line.startsWith('@@') ? 'hunk' : line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : 'ctx';
-    return `<div class="diff-line ${cls}"><span class="diff-code">${escHtml(line || ' ')}</span></div>`;
-  }).join('');
+  let file = '';
+  const parsed = allLines.slice(0, maxLines).map((text) => {
+    const cls = text.startsWith('diff --git ') || text.startsWith('--- ') || text.startsWith('+++ ') || text.startsWith('index ') ? 'meta'
+      : text.startsWith('@@') ? 'hunk' : text.startsWith('+') ? 'add' : text.startsWith('-') ? 'del' : 'ctx';
+    if (cls === 'meta' && /^(?:---|\+\+\+) [ab]\//.test(text)) file = text.slice(6).trim();
+    return { cls, text, file, line: text[0] === ' ' };
+  });
+  const colours = highlightDiff(parsed);
+  const rows = parsed.map(({ cls, text }, i) => `<div class="diff-line ${cls}"><span class="diff-code">${colours[i] ?? escHtml(text || ' ')}</span></div>`).join('');
   return `<div class="kitchen-diff-code wt-diff-code" role="region" aria-label="Worktree unified diff">${rows}</div>` +
     (allLines.length > maxLines ? `<div class="wt-diff-trunc mono-meta">Showing the first ${maxLines} of ${allLines.length} lines.</div>` : '');
 }
@@ -3141,7 +3146,7 @@ export function summarizeNeedsYou(data) {
 export function mentionsOnlyInbox({ unread_mentions = [], pending_acks = [] }, workspaceOf) {
   const row = ({ seq, channel, sender, subject, body, created_at }) => ({
     seq, channel, workspace_id: workspaceOf(channel), sender, created_at,
-    preview: String(subject || body).replace(/\s+/g, ' ').trim().slice(0, 160),
+    preview: previewText(subject || body, 160),
   });
   const mentions = unread_mentions.filter((m) => !pending_acks.some((ack) => ack.seq === m.seq));
   return {
@@ -3157,7 +3162,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
   const messageItem = (m, title, label) => nyItem('ny-message-item', `data-ny-seq="${Number(m.seq)}"`, {
     title,
     meta: metaOf(m.channel, m.created_at),
-    body: nyText(m.preview),
+    body: nyText(previewText(m.preview)),
     actions: act('btn-secondary', `data-ny-open-message="${Number(m.seq)}" data-channel="${escHtml(String(m.channel || ''))}" data-workspace="${escHtml(String(m.workspace_id || ''))}"`, label),
   });
 
