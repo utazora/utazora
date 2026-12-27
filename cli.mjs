@@ -22,6 +22,7 @@ import {
   rotateLogIfLarge,
   timingSafeTokenEqual,
 } from './src/config.mjs';
+import { greeting } from './src/greeting.mjs';
 import { roomStopProof } from './src/room-stop.mjs';
 import {
   CLIENT_ALIASES,
@@ -700,6 +701,12 @@ function openBrowserUrl(targetUrl) {
 
 function usage(baseUrl) {
   console.log(`Utazora CLI v${VERSION} (${baseUrl})
+
+Start here:
+  start --open                              Open the room in your browser
+  setup                                     Connect the AI apps on this computer
+  doctor                                    Check that everything is in place
+  stop                                      Close the room
 
 Lifecycle & Setup:
   start [--preset general|security|minimal] [--port <n>] [--data-dir <dir>] [--open]
@@ -1606,9 +1613,15 @@ const COMMANDS = {
   async start({ rt, flags }) {
     const h = await ensureRunning(rt);
     const loginUrl = `${rt.baseUrl}/?token=${readExistingToken(rt.config)}`;
-    console.log(`Utazora running at ${rt.baseUrl} (latest_seq=${h.latest_seq}, preset=${h.preset || rt.config.preset})`);
-    console.log(`Open UI: ${loginUrl}`);
-    if (flags.open && process.env.AGENT_HUB_NO_OPEN !== '1') openBrowserUrl(loginUrl);
+    const opened = Boolean(flags.open) && process.env.AGENT_HUB_NO_OPEN !== '1';
+    if (process.stdout.isTTY) {
+      const run = process.env.npm_command === 'exec' ? 'npx github:ichikuruma22-star/agent-hub' : fs.existsSync(path.join(__dirname, '.git')) ? 'node cli.mjs' : 'agent-hub';
+      console.log(greeting({ version: VERSION, link: loginUrl, opened, stop: `${run} stop` }));
+    } else {
+      console.log(`Utazora running at ${rt.baseUrl} (latest_seq=${h.latest_seq}, preset=${h.preset || rt.config.preset})`);
+      console.log(`Open UI: ${loginUrl}`);
+    }
+    if (opened) openBrowserUrl(loginUrl);
   },
 
   async stop({ rt }) {

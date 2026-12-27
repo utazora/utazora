@@ -153,3 +153,18 @@ test('Phase 5D: scripts/upgrade-room.mjs validates backup + migration dry-run an
     fs.rmSync(roomDir, { recursive: true, force: true });
   }
 });
+
+test('start greets a person with the dragon where the terminal can show it, and with plain words elsewhere', async () => {
+  const { greeting } = await import('../src/greeting.mjs');
+  const link = 'http://127.0.0.1:18790/?token=t';
+  const at = (columns, depth, env = {}) => greeting({ version: '9.9.9', link, stop: 'agent-hub stop', env, out: { columns, rows: 30, getColorDepth: () => depth } });
+  const plain = (text) => text.replace(/\x1b\[[\d;]*m/g, '');
+  const widest = (text) => Math.max(...plain(text).split('\n').map((line) => line.length));
+  for (const text of [at(120, 24), at(80, 8)]) {
+    assert.match(text, /[▀▄]/);
+    assert.ok(plain(text).includes(link) && plain(text).includes('agent-hub stop'));
+  }
+  assert.ok(widest(at(80, 24)) <= 80 && widest(at(120, 24)) > widest(at(80, 24)));
+  for (const text of [at(60, 24), at(120, 4), at(120, 24, { NO_COLOR: '1' })]) assert.doesNotMatch(text, /[▀▄]/);
+  assert.equal(at(120, 24, { NO_COLOR: '1' }), plain(at(120, 24, { NO_COLOR: '1' })), 'no colour codes when they are not wanted');
+});
