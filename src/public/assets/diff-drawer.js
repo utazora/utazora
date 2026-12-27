@@ -1,4 +1,5 @@
 // Slide-Out Git Diff, Inline Review Comments & Commit/Push/PR/CI Drawer (strict-CSP safe).
+import { highlightDiff } from './highlight.js';
 import { iconSvg } from './icons.js';
 import { escHtml } from './markdown.js';
 import { parseDiffLines } from './kitchen.js';
@@ -44,28 +45,30 @@ export function buildSplitDiffRows(parsedLines = []) {
   return rows;
 }
 
-function renderDiffLineCell(entry, commentedSet, side = '') {
+function renderDiffLineCell(entry, commentedSet, colours, side = '') {
   const baseCls = side ? 'diff-split-cell diff-line' : 'diff-line';
   const sideAttr = side ? ` data-side="${side}"` : '';
   if (!entry) return `<div class="diff-split-cell diff-split-empty"${sideAttr}><span class="diff-lineno"></span><span class="diff-code"> </span></div>`;
+  const code = colours.get(entry) ?? escHtml(entry.text || ' ');
   if (entry.commentable && entry.line) {
     const ref = `${entry.file}:L${entry.line}`;
     const attrs = `class="${baseCls} ${entry.cls} is-commentable${commentedSet.has(ref) ? ' is-commented' : ''}"` +
       `${sideAttr} data-diff-file="${escHtml(entry.file)}" data-diff-line="${entry.line}" ` +
       `data-diff-text="${escHtml(entry.text)}" role="button" tabindex="0" title="Comment on ${escHtml(ref)}"`;
     return `<div ${attrs}><span class="diff-lineno">${entry.line}</span>` +
-      `<span class="diff-code">${escHtml(entry.text || ' ')}</span><span class="diff-comment-hint" aria-hidden="true">+</span></div>`;
+      `<span class="diff-code">${code}</span><span class="diff-comment-hint" aria-hidden="true">+</span></div>`;
   }
-  return `<div class="${baseCls} ${entry.cls}"${sideAttr}><span class="diff-lineno"></span><span class="diff-code">${escHtml(entry.text || ' ')}</span></div>`;
+  return `<div class="${baseCls} ${entry.cls}"${sideAttr}><span class="diff-lineno"></span><span class="diff-code">${code}</span></div>`;
 }
 
 function renderDiffRows(parsed, commentedSet, split) {
   if (!parsed.length) return emptyNote('No changes to show.');
-  if (!split) return parsed.map((entry) => renderDiffLineCell(entry, commentedSet)).join('');
+  const html = highlightDiff(parsed), colours = new Map(parsed.map((entry, i) => [entry, html[i]]));
+  if (!split) return parsed.map((entry) => renderDiffLineCell(entry, commentedSet, colours)).join('');
   return buildSplitDiffRows(parsed).map((r) =>
     r.kind === 'meta' || r.kind === 'hunk'
       ? `<div class="diff-split-banner diff-line ${r.kind}"><span class="diff-code">${escHtml(r.text || ' ')}</span></div>`
-      : `<div class="diff-split-row">${renderDiffLineCell(r.left, commentedSet, 'old')}${renderDiffLineCell(r.right, commentedSet, 'new')}</div>`,
+      : `<div class="diff-split-row">${renderDiffLineCell(r.left, commentedSet, colours, 'old')}${renderDiffLineCell(r.right, commentedSet, colours, 'new')}</div>`,
   ).join('');
 }
 

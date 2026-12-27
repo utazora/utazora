@@ -213,6 +213,7 @@ import {
 } from './runners.js';
 import { initWorkflows, openWorkflowsDialog } from './workflows.js';
 import { blindDraftPlan, renderNotifyBar, resolveRecipients } from './recipients.js';
+import { replyHandlers } from './reply-actions.js';
 import { starterDraft, starterParticipants } from './starters.js';
 import {
   SEEN_MENTIONS_STORAGE_KEY,
@@ -9866,6 +9867,8 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-wake-agent]': (b) => wakeAgentNow(b.dataset.wakeAgent, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b }),
     '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', 'Code block copied'),
     '[data-copy-msg]': (b) => copyMsg(Number(b.dataset.copyMsg)),
+    // Someone who unfolds code at the end of the chat wants to read on from there, not from the new end.
+    ...replyHandlers(() => { syncChatScroll($('viewChat'), false); syncSplitScroll($('splitPaneBody'), false); }),
     '[data-read-aloud-seq]': (b) => toggleReadAloud(Number(b.dataset.readAloudSeq)),
     '[data-copy-prompt-link-seq]': (b) => copyPromptLinkBySeq(Number(b.dataset.copyPromptLinkSeq)),
     '[data-decide-seq]': (b) => {
@@ -10411,6 +10414,8 @@ function bindEvents() {
     }),
   };
   delegate('messageList', messageRoutes);
+  const inReplies = ['[data-copy-code]', '[data-open-file]', '[data-code-more]', '[data-diagram-source]', '[data-show-image]'];
+  for (const id of ['liveRuns', 'compareReviewList']) delegate(id, Object.fromEntries(inReplies.map((sel) => [sel, messageRoutes[sel]])));
   delegate(messageMenu.el, messageRoutes);
   on('messageList', 'click', (e) => {
     if (window.innerWidth > 780 || e.target.closest('button, a, input, textarea, select, summary, pre, code')) return;

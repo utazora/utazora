@@ -192,7 +192,7 @@ test('Git changes keeps file boundaries, treats patches as text and labels workt
   assert.deepEqual(parts.map(part => part.file), ['file one.txt', 'second']);
   assert.match(parts[0].patch, /pretend/);
   const diff = renderUnifiedDiffLines(parts[0].patch);
-  assert.ok(diff.includes('+&lt;script&gt; &amp; &lt;SCRIPT&gt;'));
+  assert.ok(diff.includes('<span class="diff-sign">+</span>&lt;script&gt; &amp; &lt;SCRIPT&gt;'));
   assert.doesNotMatch(diff, /<script\b/i);
   assert.deepEqual(changeFiles(''), []);
   const button = checkoutButton({ id: 'demo', branch: '<test>', agent: 'codex', dirty_count: 2, ahead: 1 }, true);
@@ -2290,8 +2290,8 @@ test('Batch 5 hardening: markdown URL protection & streaming fences, recipients 
 
   // 2. Unclosed trailing code fence during streaming renders as a proper code block
   const streamingMd = renderMarkdown('Working:\n```js\nconst total = 42;', []);
-  assert.match(streamingMd, /<div class="code-block-head"><span>js<\/span>/);
-  assert.match(streamingMd, /<pre><code>const total = 42;<\/code><\/pre>/);
+  assert.match(streamingMd, /<div class="code-block-head"><span>JavaScript<\/span>/);
+  assert.match(streamingMd.replace(/<\/?span[^>]*>/g, ''), /<pre><code>const total = 42;<\/code><\/pre>/);
 
   // 3. Recipients: case-insensitive @role#qual, runnersPaused, and live busy steer/queue honesty
   const ctx = {

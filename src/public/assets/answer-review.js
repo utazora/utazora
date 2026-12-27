@@ -1,6 +1,6 @@
 import { api, copyToClipboard } from './api.js';
 import { getBlindRound, getCompareTargets } from './ux.js';
-import { escHtml } from './markdown.js';
+import { escHtml, renderMarkdown } from './markdown.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,7 +36,7 @@ export function reviewCard(answer, index, pick, agents = []) {
   const heading = pick < 0 ? `Answer ${String.fromCharCode(65 + index)}` : [name, `@${answer.sender}`, author?.role].filter(Boolean).join(' · ');
   return `<article class="answer-option${selected ? ' is-choice' : ''}"><div><strong>${escHtml(heading)}</strong>` +
     `<button type="button" class="btn-secondary btn-xs" data-choose="${index}" aria-pressed="${selected}">${selected ? 'Selected' : 'Choose'}</button>` +
-    `</div><pre tabindex="0">${escHtml(answer.body)}</pre></article>`;
+    `</div><section class="msg-body" tabindex="0" aria-label="${escHtml(heading)}">${renderMarkdown(answer.body, agents.map((a) => a.id))}</section></article>`;
 }
 
 export function openAnswerReview({ thread, winner, sender, current, notify, room, agents = [] }) {
@@ -65,7 +65,7 @@ export function openAnswerReview({ thread, winner, sender, current, notify, room
     actions.querySelector('[data-copy-choice]').onclick = async () => {
       if (await copyToClipboard(answers[pick].body, 'Answer copied')) return;
       const range = document.createRange(), sel = window.getSelection();
-      range.selectNodeContents(list.querySelector('.is-choice pre'));
+      range.selectNodeContents(list.querySelector('.is-choice .msg-body'));
       sel.removeAllRanges();
       sel.addRange(range);
       status.textContent = 'Clipboard unavailable. Copy the selected answer manually.';

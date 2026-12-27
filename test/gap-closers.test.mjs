@@ -538,12 +538,12 @@ test('Gap 3 E2E: Quick HTTPS tunnel, single-use /pair QR sign-in, encrypted Web 
   await fetch(`${url}/api/messages`, {
     method: 'POST',
     headers: ownerHeaders,
-    body: JSON.stringify({ channel: 'general', sender: 'claude', body: '@human PR #73 is ready to review' }),
+    body: JSON.stringify({ channel: 'general', sender: 'claude', body: '@human **PR #73** is `ready` to review:\n\n```js\nlet a;\n```\n\n- [x] see [the page](https://x.example/a)' }),
   });
   await new Promise((r) => setTimeout(r, 40));
   assert.ok(pushCalls.length >= 2, 'direct @human mention should dispatch encrypted Web Push');
   const decryptedMention = JSON.parse(decryptRfc8291Packet({ encrypted: pushCalls.at(-1).init.body, uaEcdh, authSecret }));
-  assert.ok(decryptedMention.body.includes('PR #73 is ready to review'));
+  assert.equal(decryptedMention.body, '@human PR #73 is ready to review: see the page', 'plain words on a phone');
 
   // 5. Teammate invite RBAC: teammate CANNOT start tunnel, generate owner pair-code, or subscribe owner push
   const invRes = await fetch(`${url}/api/invites`, {

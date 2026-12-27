@@ -534,9 +534,9 @@ describe('Bug Class #4 & #5: Cron parser, watch globs & single-pass skill prompt
 describe('Bug Class #6, #7, #8, #9: Markdown XSS/ReDoS, blindDraftPlan, Windows paths/env & semver', () => {
   it('renderMarkdown escapes all raw HTML/XSS, protects URLs from mention mangling, and stays linear-time', () => {
     const ALLOWED_MD_TAGS = new Set([
-      'p', 'br', 'hr', 'h2', 'h3', 'h4', 'blockquote', 'ul', 'ol', 'li',
+      'p', 'br', 'hr', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li',
       'span', 'strong', 'em', 'del', 'code', 'pre', 'div', 'button', 'a',
-      'table', 'thead', 'tbody', 'tr', 'th', 'td',
+      'table', 'thead', 'tbody', 'tr', 'th', 'td', 'svg', 'path', 'rect', 'circle', 'text',
     ]);
     forAll(
       gen.record({

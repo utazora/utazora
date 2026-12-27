@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { escHtml } from './markdown.js';
+import { escHtml, previewText } from './markdown.js';
 import { iconSvg } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,12 +28,12 @@ export function toggleSavedThread(storage, workspace, id) {
 export function threadRow(item, saved, room) {
   const label = item.pending ? 'Pending proposal' : item.interrupted ? 'Interrupted' : '';
   const snippet = item.answers >= 2 || (item.matched === item.seq && item.title === item.preview)
-    ? '' : `<span class="thread-snippet">@${escHtml(item.match_sender)} · ${escHtml(item.preview)}</span>`;
+    ? '' : `<span class="thread-snippet">@${escHtml(item.match_sender)} · ${escHtml(previewText(item.preview))}</span>`;
   return `<div class="thread-entry"><div class="thread-summary">` +
     `<button type="button" class="thread-open" data-open="${item.seq}">` +
     `<span class="thread-meta"><span class="thread-room">#${escHtml(room)}</span>${label ? `<span class="thread-pending">${label}</span>` : ''}` +
     `<time datetime="${escHtml(item.updated)}">${escHtml(dateFmt.format(new Date(item.updated)))}</time></span>` +
-    `<strong>${escHtml(item.title.trim() || `Thread #${item.seq}`)}</strong>${snippet}` +
+    `<strong>${escHtml(previewText(item.title) || `Thread #${item.seq}`)}</strong>${snippet}` +
     `<span class="thread-stats">Started by @${escHtml(item.sender)} · ${item.replies} ${item.replies === 1 ? 'reply' : 'replies'}</span></button>` +
     `${item.answers >= 2 ? `<button type="button" class="btn-secondary btn-xs" data-mask="${item.seq}">Compare without names</button>` : ''}</div>` +
     `<div class="thread-tools">` +

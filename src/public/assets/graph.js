@@ -1,7 +1,7 @@
 // Swarm Radar 2.0 — live interactive SVG collaboration graph, node/edge inspector,
 // mobile topology cards, and mention/handoff swimlane.
 // Zero external dependencies, strict CSP compliant (CSS classes and delegated events only).
-import { escHtml } from './markdown.js';
+import { escHtml, previewText } from './markdown.js';
 import { agentHueClass, formatRelativeTime, formatTime, plural, presence, statusBadge } from './views.js';
 import { agentContext } from './mentions.js';
 import { isActiveClaim } from './ux.js';
@@ -109,20 +109,7 @@ const scopeName = (c) => String(c.target || c.scope_key || '').trim() || 'Scope'
 /** The files of a scope, without the one it is already named after. */
 const extraPaths = (c) => parseClaimPaths(c).filter((p) => p !== c.target);
 
-function formatInlinePreview(rawText, maxLen = 136) {
-  const collapsed = String(rawText || '').replace(/\s+/g, ' ').trim();
-  if (!collapsed) return '(no text)';
-  let clipped = collapsed.length > maxLen ? `${collapsed.slice(0, maxLen - 1).trimEnd()}…` : collapsed;
-  if (((clipped.match(/`/g) || []).length) % 2 === 1) {
-    const idx = clipped.lastIndexOf('`');
-    clipped = clipped.slice(0, idx) + clipped.slice(idx + 1);
-  }
-  return clipped.split(/(`[^`]+`)/g).map((seg, idx) =>
-    idx % 2 === 1
-      ? `<code class="radar-inline-code">${escHtml(seg.slice(1, -1))}</code>`
-      : escHtml(seg).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>'),
-  ).join('');
-}
+const inlinePreview = (rawText, maxLen) => escHtml(previewText(rawText, maxLen) || '(no text)');
 
 function renderNodePopoverInner(node) {
   const leasesHtml = node.locks.length
@@ -136,7 +123,7 @@ function renderNodePopoverInner(node) {
     : '';
   return popoverShell(
     agentHeaderHtml(node, 'radar-popover', 'title-group', 'handle'),
-    `${node.focus ? `<div class="radar-popover-focus">${formatInlinePreview(node.focus, 160)}</div>` : ''}${leasesHtml}`,
+    `${node.focus ? `<div class="radar-popover-focus">${inlinePreview(node.focus, 160)}</div>` : ''}${leasesHtml}`,
     (node.self ? '' : btn('btn-primary btn-xs', { 'data-radar-action': 'mention', 'data-radar-target': node.id, 'data-insert-mention': node.id }, '@ Mention')) +
       btn('btn-secondary btn-xs', { 'data-radar-action': 'inspect', 'data-radar-target': node.id, 'data-inspect-agent': node.id }, 'Inspect') +
       btn('btn-secondary btn-xs', { 'data-radar-action': 'clear-filter' }, 'Show all agents'),
@@ -154,7 +141,7 @@ function renderEdgePopoverInner(edge) {
       `<div class="radar-popover-handle mono-meta">#${seq} · ${escHtml(edge.channel ? `#${edge.channel}` : '#general')}${escHtml(rel)}</div></div>` +
       `${kindEsc ? `<span class="tag-pill tag-kind-${kindEsc}">${kindEsc}</span>` : ''}`,
     `<div class="radar-popover-stats"><span class="radar-popover-stat"><strong>${edge.count}</strong> recent ${edge.count === 1 ? 'message' : 'messages'}</span></div>` +
-      `<div class="radar-popover-preview">${formatInlinePreview(edge.latestPreview, 180)}</div>`,
+      `<div class="radar-popover-preview">${inlinePreview(edge.latestPreview, 180)}</div>`,
     btn('btn-primary btn-xs', { 'data-jump-seq': seq, 'data-jump-ch': edge.channel || '' }, `Open #${seq}`) +
       btn('btn-secondary btn-xs', { 'data-radar-action': 'select-agent', 'data-radar-target': edge.from }, `Inspect @${fromEsc}`) +
       btn('btn-secondary btn-xs', { 'data-radar-action': 'select-agent', 'data-radar-target': edge.to }, `Inspect @${toEsc}`),
@@ -279,7 +266,7 @@ function renderSwimlaneRows(latestSwimlane, activeFilter) {
       btn('tag-pill clickable swimlane-seq', { 'data-jump-seq': seq, 'data-jump-ch': m.channel || '', title: `Open #${seq}` }, `#${seq}`) +
       btn(`swimlane-agent-btn ${hue}`, { 'data-filter-agent': sender }, `@${escHtml(sender)}`) +
       `${targetHtml}${kind === 'chat' ? '' : `<span class="tag-pill tag-kind-${escHtml(kind)}">${escHtml(kind)}</span>`}${proposalBadge}</div>` +
-      `<div class="swimlane-preview">${formatInlinePreview(m.subject || m.body || '', 136)}</div>` +
+      `<div class="swimlane-preview">${inlinePreview(m.subject || m.body || '', 136)}</div>` +
       `<div class="swimlane-time mono-meta" title="${escHtml(formatTime(m.created_at))}">${escHtml(formatRelativeTime(m.created_at))}</div></article>`;
   }).join('');
 }
