@@ -257,7 +257,7 @@ export function renderBoardView(model, {
         ${c?.provider === 'openai-compat' ? agentBadges(a, c, defaultHuman) : ''}
         ${claimCount ? `<span class="tag-pill st-active">${plural(claimCount, 'scope')}</span>` : ''}
         <span class="flex-1"></span>
-        ${primaryBtn}${btn('btn-secondary btn-xs', `data-inspect-agent="${id}"`, `${iconSvg('sliders')} ${t('Inspect')}`)}
+        ${primaryBtn}${btn('btn-secondary btn-xs', `data-inspect-agent="${id}"`, `${iconSvg('sliders')} ${t('Details')}`)}
       </div>
     </article>`;
   };

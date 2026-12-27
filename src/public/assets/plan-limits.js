@@ -125,5 +125,5 @@ export function renderPlanTable(agents, now = Date.now()) {
     return `<tr><td><strong>${escHtml(name)}</strong> <span class="mono-meta">${ids.map((id) => `@${escHtml(id)}`).join(', ')}${plan.at && windows.length ? ` · ${t('read {time}', { time: escHtml(clockTime(plan.at, now)) })}` : ''}</span></td><td>${cells}</td></tr>`;
   }).join('');
   return `<div class="spend-breakdown"><section class="spend-section plan-section"><h3 class="spend-section-title">${t('Plan limits')}</h3>
-    <div class="spend-table-wrap"><table class="spend-table"><thead><tr><th scope="col">${t('Plan')}</th><th scope="col">${t('Used')}</th></tr></thead><tbody>${rows}</tbody></table></div></section></div>`;
+    <div class="spend-table-wrap"><table class="spend-table"><thead><tr><th scope="col">${t('Subscription')}</th><th scope="col">${t('Used')}</th></tr></thead><tbody>${rows}</tbody></table></div></section></div>`;
 }

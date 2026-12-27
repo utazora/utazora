@@ -166,13 +166,13 @@ const NAMES = {
   rust: ['Rust', 'rust rs'], go: ['Go', 'go golang'], java: ['Java', 'java'], cs: ['C#', 'cs csharp c#'], c: ['C', 'c h', 'cpp'],
   cpp: ['C++', 'cpp c++ cc cxx hpp hh'], kotlin: ['Kotlin', 'kotlin kt kts'], swift: ['Swift', 'swift'], php: ['PHP', 'php'], ruby: ['Ruby', 'ruby rb'],
   sql: ['SQL', 'sql sqlite postgres postgresql mysql plpgsql'], yaml: ['YAML', 'yaml yml'], toml: ['TOML', 'toml'], ini: [t('Settings file'), 'ini cfg conf env dotenv properties', 'toml'],
-  docker: ['Dockerfile', 'dockerfile docker'], md: ['Markdown', 'md markdown mdx'], diff: [t('Changes'), 'diff patch'], text: [t('Text'), 'text txt plain plaintext log output'],
+  docker: ['Dockerfile', 'dockerfile docker'], md: ['Markdown', 'md markdown mdx'], diff: [t('Changes'), 'diff patch'], text: [t('Plain text'), 'text txt plain plaintext log output'],
   mermaid: ['Mermaid', 'mermaid mmd'], solidity: ['Solidity', 'solidity sol', 'js'],
 };
 const BY_ALIAS = new Map(Object.entries(NAMES).flatMap(([id, [, aliases]]) => aliases.split(' ').map((a) => [a, id])));
 
 export const languageId = (name) => BY_ALIAS.get(String(name || '').toLowerCase()) || '';
-export const languageLabel = (name) => NAMES[languageId(name)]?.[0] || String(name || '').slice(0, 24) || t('Text');
+export const languageLabel = (name) => NAMES[languageId(name)]?.[0] || String(name || '').slice(0, 24) || t('Plain text');
 export const languageOfFile = (file) => {
   const base = String(file || '').split(/[\\/]/).pop();
   return /^dockerfile\b/i.test(base) ? 'docker' : /^\.env\b/.test(base) ? 'ini' : base.includes('.') ? languageId(base.slice(base.lastIndexOf('.') + 1)) : '';

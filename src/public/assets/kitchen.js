@@ -189,7 +189,7 @@ export function renderKitchenBar({
     `${planToggle}${modeControl}${worktreeControl}${mcpBadge}${budgetTag}</div>` +
     `<div class="kitchen-bar-actions">${ctxPill}` +
     `${btn(`btn-secondary btn-xs kitchen-new-session${hasSession ? '' : ' hidden'}`, { 'data-kitchen-reset': c.id, title: t('@{id} remembers this room from earlier turns. Start again without that.', { id: c.id }) }, t('New session'))}` +
-    `${secBtn({ 'data-inspect-agent': c.id, title: t('Session, tools and history of @{id}', { id: c.id }) }, `${iconSvg('sliders')} ${t('Inspect')}`)}</div></div>`;
+    `${secBtn({ 'data-inspect-agent': c.id, title: t('Session, tools and history of @{id}', { id: c.id }) }, `${iconSvg('sliders')} ${t('Details')}`)}</div></div>`;
 }
 
 let diffCommentHandler = null;

@@ -58,7 +58,7 @@ const STRUCTURAL_EVENTS = new Set([
 ]);
 const LEGACY_PRESET_ALIASES = { moonshot: 'kimi', zhipu: 'glm' };
 const PRESET_GROUPS = [
-  ['frontier', t('Global')], ['china', t('China')],
+  ['frontier', t('International')], ['china', t('China')],
   ['router', t('Routers')], ['local', t('Local')], ['other', t('Other')],
 ];
 const TRANSPORT_OPTS = {

@@ -130,7 +130,7 @@ function renderNodePopoverInner(node) {
     agentHeaderHtml(node, 'radar-popover', 'title-group', 'handle'),
     `${node.focus ? `<div class="radar-popover-focus">${inlinePreview(node.focus, 160)}</div>` : ''}${leasesHtml}`,
     (node.self ? '' : btn('btn-primary btn-xs', { 'data-radar-action': 'mention', 'data-radar-target': node.id, 'data-insert-mention': node.id }, t('@ Mention'))) +
-      btn('btn-secondary btn-xs', { 'data-radar-action': 'inspect', 'data-radar-target': node.id, 'data-inspect-agent': node.id }, t('Inspect')) +
+      btn('btn-secondary btn-xs', { 'data-radar-action': 'inspect', 'data-radar-target': node.id, 'data-inspect-agent': node.id }, t('Details')) +
       btn('btn-secondary btn-xs', { 'data-radar-action': 'clear-filter' }, t('Show all agents')),
   );
 }
