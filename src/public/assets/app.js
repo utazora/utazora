@@ -101,6 +101,7 @@ import {
   renderToolsSettingsTab,
   renderWebhooksSettingsTab,
 } from './settings.js';
+import { createOutsideSettings, senderHandle } from './outside-ui.js';
 import { renderLimitWait, renderPlanLines, renderPlanTable } from './plan-limits.js';
 import { isOwnerCommand, matchSlashCommands, parseSlashCommand } from './slash.js';
 import { isSoundEnabled, playClap, playCue, setSoundEnabled } from './sound.js';
@@ -3224,7 +3225,7 @@ function sameLocalDay(aIso, bIso) {
 }
 
 function isGroupedMsg(prev, m) {
-  if (!prev || prev.sender !== m.sender || prev.channel !== m.channel || m.reply_to || m.subject || m.kind !== 'chat') return false;
+  if (!prev || prev.sender !== m.sender || prev.channel !== m.channel || m.reply_to || m.subject || m.kind !== 'chat' || m.meta?.outside) return false;
   if (m.meta?.blind_round || m.meta?.blind_sealed || m.meta?.blind_round_id) return false;
   const prevMs = Date.parse(prev.created_at);
   const curMs = Date.parse(m.created_at);
@@ -7186,6 +7187,7 @@ function connectSSE() {
     scheduleSseBurstPaint({ inspector: true });
   });
   es.addEventListener('attention_updated', () => loadNeedsYou());
+  es.addEventListener('outside_updated', (ev) => outsideSettings.update(safeJson(ev)?.services));
   es.addEventListener('proposal_decided', () => { if (state.view === 'radar') renderRadar(); });
   es.addEventListener('findings_updated', () => { if (state.view === 'findings') loadFindings(); if (state.view === 'board') loadBoardData(); });
   es.addEventListener('job_updated', () => { if (state.view === 'board') loadBoardData(); });
@@ -9500,7 +9502,7 @@ function buildPaletteItems(query) {
       { group: 'Settings', icon: 'plug', label: 'Connections', keywords: 'remote access phone mobile lan tailscale tunnel chatgpt teammate invite token', run: () => openSettingsDialog('connections') },
       { group: 'Settings', icon: 'shield', label: 'Safety & Approvals', keywords: 'computer use desktop approval audit', run: () => openSettingsDialog('safety') },
       { group: 'Settings', icon: 'sliders', label: 'AI Tools & Updates', keywords: 'cli models upgrade version', run: () => openSettingsDialog('tools') },
-      { group: 'Settings', icon: 'download', label: 'Telegram & Webhooks', keywords: 'telegram discord slack ntfy push notifications', run: () => openSettingsDialog('webhooks') },
+      { group: 'Settings', icon: 'download', label: 'Messages & Alerts', keywords: 'telegram discord slack github issues webhooks ntfy push notifications', run: () => openSettingsDialog('webhooks') },
       { group: 'Settings', icon: 'download', label: 'Data & Backups', keywords: 'sqlite backup restore export', run: () => openSettingsDialog('data') },
     ] : []),
     ...(!isSimple ? [{ group: 'Settings', icon: isSoundEnabled() ? 'volumeOff' : 'volume', label: isSoundEnabled() ? 'Turn audio cues off' : 'Turn audio cues on', shortcut: formatKeyCombo('mod+alt+m'), keywords: 'sound chime mute', run: () => toggleSoundCues() }] : []),
@@ -9761,7 +9763,7 @@ function renderSettingsModal() {
       saving: Boolean(state.webhookSaving), testing: Boolean(state.webhookTesting),
       telegramBridge: state.settingsTelegramBridge || {}, telegramTestResult: state.telegramTestResult || null,
       telegramSaving: Boolean(state.telegramSaving), telegramTesting: Boolean(state.telegramTesting),
-      channels: workspaceChannels(),
+      channels: workspaceChannels(), outsideHtml: outsideSettings.render(),
     }),
     data: () => renderDataSettingsTab({
       dbStats: data.dbStats || {},
@@ -9787,6 +9789,7 @@ async function loadSettingsData({ refreshProviders = false } = {}) {
     listInvites().catch(() => null),
     getRemoteAccess().catch(() => null),
     getComputerUseStatus().catch(() => null),
+    outsideSettings.load(),
   ]);
   if (settingsRes) state.settingsData = settingsRes;
   if (provRes?.providers) state.settingsProviders = provRes.providers;
@@ -9800,6 +9803,11 @@ async function loadSettingsData({ refreshProviders = false } = {}) {
   if (computerRes && computerRes.ok !== false) state.computerStatus = computerRes;
   if ($('settingsDialog')?.open) renderSettingsModal();
 }
+
+const outsideSettings = createOutsideSettings({
+  api, putJson, postJson, notify: showToast, currentRoom: () => state.channel,
+  redraw: () => { if ($('settingsDialog')?.open && state.settingsTab === 'webhooks') renderSettingsModal(); },
+});
 
 async function createWorkspaceSnapshot() {
   try {
@@ -9858,7 +9866,9 @@ function bindSettingsDialog() {
     $('settingsGeneralForm').reset();
   });
   delegate('settingsNav', { '[data-settings-tab]': (b) => { state.settingsTab = b.dataset.settingsTab; renderSettingsModal(); } });
+  on('settingsTabDynamic', 'toggle', (e) => outsideSettings.toggle(e), true);
   on('settingsTabDynamic', 'change', async (e) => {
+    if (e.target.closest('[data-outside-auto]') && e.isTrusted) return outsideSettings.change(e.target);
     const compReadCb = e.target.closest('[data-toggle-computer-read-approval]');
     if (compReadCb) return handleToggleComputerUse(Boolean(state.computerStatus?.enabled), { requireApprovalForRead: Boolean(compReadCb.checked) });
     const kindSel = e.target.closest('[data-webhook-kind]');
@@ -9883,6 +9893,8 @@ function bindSettingsDialog() {
     });
   });
   on('settingsTabDynamic', 'submit', async (e) => {
+    const outsideForm = e.target.closest('[data-outside-form]');
+    if (outsideForm) { e.preventDefault(); return outsideSettings.submit(outsideForm); }
     const autoForm = e.target.closest('[data-settings-autoupdate-form]');
     if (autoForm) {
       e.preventDefault();
@@ -10020,6 +10032,7 @@ function bindSettingsDialog() {
     '[data-install-app]': () => installAsApp(),
     '[data-toggle-computer-use]': (b) => handleToggleComputerUse(b.dataset.toggleComputerUse === 'enable'),
     '[data-export-computer-audit]': () => handleExportComputerAudit(),
+    ...outsideSettings.routes,
     '[data-settings-test-telegram]': () => runSettingsTest('/api/bridges/telegram/test', 'telegramTesting', 'telegramTestResult', (res) => `Connected to Telegram bot${res?.bot?.username ? ` @${res.bot.username}` : ''}.`, 'Telegram test failed.'),
     '[data-settings-test-webhook]': () => runSettingsTest('/api/webhooks/test', 'webhookTesting', 'webhookTestResult', () => 'Test webhook delivered cleanly.', 'Webhook test failed.'),
     '[data-settings-create-backup]': async (b) => { b.disabled = true; b.textContent = 'Creating…'; await createWorkspaceSnapshot(); },
@@ -10073,6 +10086,7 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
       const cardEl = b.closest('.proposal-card');
       return decideProposal(Number(b.dataset.decideSeq), b.dataset.decision, cardEl?.querySelector('[data-decide-note-seq]')?.value || '', cardEl);
     },
+    '[data-outside-answer]': (b) => withBtnBusy(b, null, () => withToast(() => postJson(`/api/outside/answers/${b.dataset.outsideAnswer}`, { action: b.dataset.outsideAction, seen: b.dataset.seen }))),
     '[data-reveal-blind]': (b) => revealBlindRound(b.dataset.revealBlind, b),
     '[data-crosscheck-blind]': (b) => prefillBlindCrosscheck(b.dataset.crosscheckBlind, b.dataset.crosscheckTargets || ''),
     '[data-pick-compare-winner]': (b) => handlePickCompareWinner(b.dataset.pickCompareWinner, Number(b.dataset.compareRoot || getRootSeq() || 0)),
@@ -10599,7 +10613,7 @@ function bindEvents() {
     '[data-switch-ch]': (b) => selectChannel(b.dataset.switchCh, { resetPinned: false }),
     '[data-jump-seq]': (b) => jumpToMessage(Number(b.dataset.jumpSeq)),
     '[data-open-thread]': (b) => openThread(Number(b.dataset.openThread)),
-    '[data-reply-seq]': (b) => { state.replyTo = Number(b.dataset.replySeq); setText('replyText', `Replying to #${state.replyTo} (@${b.dataset.replySender})`); setHidden('replyBanner', false); $('msgInput').focus(); },
+    '[data-reply-seq]': (b) => { state.replyTo = Number(b.dataset.replySeq); setText('replyText', `Replying to #${state.replyTo} (${senderHandle(b.dataset.replySender)})`); setHidden('replyBanner', false); $('msgInput').focus(); },
     '[data-remember-seq]': (b) => { const m = findLoadedMessageBySeq(b.dataset.rememberSeq); if (m) openMemoryDialog({ content: m.body.slice(0, 1500), seq: m.seq, channel: m.channel }); },
     '[data-rewind-seq]': (b) => openRewindDialog(Number(b.dataset.rewindSeq), b.dataset.checkpointRef || ''),
     '[data-quick-handoff-seq]': (b) => openHandoffDialog({

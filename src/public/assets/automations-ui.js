@@ -269,7 +269,7 @@ export function renderAutomationsView({
   return `${tabsHtml}${unavailable.includes(activeTab) ? '<p class="routine-note" role="alert">Couldn’t load this section. Refresh to try again.</p>' : ''}${bodyHtml}`;
 }
 
-/** Render the opt-in Telegram Bot Long-Polling Bridge card inside Settings -> Telegram & Webhooks. */
+/** Render the opt-in Telegram Bot Long-Polling Bridge card inside Settings -> Messages & Alerts. */
 export function renderTelegramBridgeCard({ bridge = {}, channels = [], testResult = null, saving = false, testing = false } = {}) {
   const cfg = bridge && typeof bridge === 'object' ? bridge : {};
   const enabled = Boolean(cfg.enabled);

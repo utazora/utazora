@@ -881,7 +881,8 @@ export class AutoWakeEngine {
     const defaultHuman = this.config?.defaultHuman || 'human';
     const aliases = this.config?.aliases || {};
     const senderClean = cleanHandle(msg.sender);
-    const rawTokens = extractRawMentionTokens(`${msg.subject || ''}\n${msg.body || ''}`);
+    // Text from outside calls nobody. Only the AIs that the message was given to count.
+    const rawTokens = msg.meta?.outside ? [] : extractRawMentionTokens(`${msg.subject || ''}\n${msg.body || ''}`);
     const rawToList = Array.isArray(msg.to) ? msg.to : [];
     const rawMentionsList = Array.isArray(msg.mentions) ? msg.mentions : [];
     const isAllToken = (v) => ALL_TOKENS.has(cleanHandle(v));
@@ -981,8 +982,13 @@ export class AutoWakeEngine {
     return this.db?.getChannel?.(channel)?.workspace_id || 'default';
   }
 
-  #watermarkKey(workspaceId, channel, agentId) {
-    return `${workspaceId}:${channel}:${agentId}`;
+  // A message from outside is answered on its own, so it neither replaces nor covers what is said in the room.
+  #watermarkKey(workspaceId, channel, agentId, msg = null) {
+    return `${workspaceId}:${channel}:${agentId}${msg?.meta?.outside ? ':outside' : ''}`;
+  }
+
+  #wakeKey(agentId, msg) {
+    return `${agentId}#${msg.channel}${msg.meta?.outside ? `#${msg.seq}` : ''}`;
   }
 
   #rosterOrDefault(channel, workspaceId) {
@@ -1146,7 +1152,7 @@ export class AutoWakeEngine {
         recordBlocked(targetId, pauseReason, viaBroadcastAll);
         continue;
       }
-      if ((this.lastWokenSeq.get(this.#watermarkKey(workspaceId, msg.channel, targetId)) || 0) >= msg.seq) continue;
+      if ((this.lastWokenSeq.get(this.#watermarkKey(workspaceId, msg.channel, targetId, msg)) || 0) >= msg.seq) continue;
       if (this.#isClaimed(targetId, msg)) continue;
       if (this.circuitOpen.get(targetId)) {
         recordBlocked(targetId, 'circuit_open', viaBroadcastAll, 'failed', true);
@@ -1157,7 +1163,7 @@ export class AutoWakeEngine {
         continue;
       }
 
-      const pendingKey = `${targetId}#${msg.channel}`;
+      const pendingKey = this.#wakeKey(targetId, msg);
       if (this.inFlight.has(targetId)) {
         this.queuedAfterInFlight.set(pendingKey, { targetId, msg, isHuman, viaBroadcastAll });
         outcomes.push({ agent: targetId, status: 'queued', via: 'auto_wake' });
@@ -1224,7 +1230,7 @@ export class AutoWakeEngine {
     if (this.closed) return;
     const { msg, isHuman } = entry;
     const workspaceId = this.#workspaceForChannel(msg.channel);
-    const wmKey = this.#watermarkKey(workspaceId, msg.channel, targetId);
+    const wmKey = this.#watermarkKey(workspaceId, msg.channel, targetId, msg);
     const resolvedNow = this.resolveTarget(targetId);
     const roster = this.db?.getChannelRoster?.(msg.channel, workspaceId) || null;
     const cancel = (reason, phase = 'cancelled') =>
@@ -1242,7 +1248,7 @@ export class AutoWakeEngine {
     if (this.circuitOpen.get(targetId)) return cancel('circuit_open', 'failed');
     if (this.#isHopCapReached(msg, isHuman)) return cancel('max_hops_reached');
     if (this.inFlight.has(targetId)) {
-      this.queuedAfterInFlight.set(`${targetId}#${msg.channel}`, entry);
+      this.queuedAfterInFlight.set(this.#wakeKey(targetId, msg), entry);
       return;
     }
     await this.#executeWake(targetId, msg, { manual: false, isHuman, called: entry.called });
@@ -1390,7 +1396,7 @@ export class AutoWakeEngine {
     if (this.closed) return { ok: false, agent: targetId, reason: 'closed' };
     const channel = msg.channel || 'general';
     const seq = msg.seq ?? null;
-    const wmKey = this.#watermarkKey(this.#workspaceForChannel(channel), channel, targetId);
+    const wmKey = this.#watermarkKey(this.#workspaceForChannel(channel), channel, targetId, msg);
     const prevWm = this.lastWokenSeq.get(wmKey) || 0;
     const prevAgentWm = this.agentLastWokenSeq.get(targetId) || 0;
 

@@ -7731,3 +7731,84 @@ input.switch:checked { background: var(--accent); }
 input.switch:checked::before { transform: translateX(14px); }
 input.switch:disabled { opacity: 0.45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { input.switch, input.switch::before { transition: none; } }
+
+/* === Slack, Discord and GitHub === */
+.outside-card { gap: 0; }
+.outside-card > .settings-card-head { margin-bottom: 12px; }
+.outside-card > .outside-service:last-child > .outside-body { padding-bottom: 4px; }
+.outside-service { border-top: 1px solid var(--border); }
+.outside-service > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 44px;
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.outside-card summary::-webkit-details-marker { display: none; }
+.outside-card summary::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border: solid var(--text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  transition: transform 160ms var(--ease);
+}
+.outside-card details[open] > summary::before { transform: rotate(45deg); }
+.outside-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.outside-state::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+}
+.outside-state.is-ok::before { border-color: var(--green); background: var(--green); }
+.outside-state.is-wait::before { border-color: var(--amber); background: var(--amber); }
+.outside-state.is-bad { color: var(--red); }
+.outside-state.is-bad::before { border-color: var(--red); background: var(--red); }
+.outside-body { display: grid; gap: 10px; padding: 2px 0 16px 22px; font-size: 13px; }
+.outside-body h4 { margin: 6px 0 -6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.outside-body code { font-size: 12px; overflow-wrap: anywhere; }
+.outside-body > .test-result:empty { display: none; }
+.outside-body > .form-actions { flex-wrap: wrap; align-items: center; }
+.outside-steps { display: grid; gap: 14px; margin: 0; padding-left: 20px; line-height: 1.6; }
+.outside-steps .field-label { margin-top: 6px; }
+.outside-steps a.btn-secondary, .outside-next a.btn-secondary { display: inline-flex; margin-right: 6px; text-decoration: none; }
+.outside-next { margin: 0; line-height: 1.7; color: var(--text-secondary); }
+.outside-list { margin: 0; padding: 0; list-style: none; }
+.outside-list li, .outside-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.outside-list li { min-height: 36px; border-bottom: 1px solid var(--border); }
+.outside-row-main { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.outside-problem { color: var(--red); }
+.outside-add > .field-input { flex: 1 1 140px; min-width: 0; width: auto; }
+.outside-add > .field-select, .outside-list .field-select { flex: 0 1 auto; width: auto; max-width: 100%; }
+.outside-word { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; }
+.outside-word > .field-input { width: 140px; }
+.reply-quote > span:first-child { flex: none; }
+.outside-more > summary { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 6px 0; list-style: none; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+.outside-more .outside-add { margin-top: 6px; }
+.outside-from { font-size: 12px; color: var(--text-muted); }
+a.outside-from { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+a.outside-from:hover { color: var(--text-primary); }
+.outside-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
+.outside-answer > svg:not(.seal) { width: 14px; height: 14px; color: var(--green); }
+@media (max-width: 600px) {
+  .outside-body { padding-left: 0; }
+  .outside-body :is(.btn-xs, .field-input, .field-select), .outside-answer .btn-xs { min-height: 40px; }
+  .outside-body :is(.field-input, .field-select) { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .outside-card summary::before { transition: none; } }

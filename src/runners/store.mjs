@@ -36,6 +36,8 @@ const EXTRA_COLUMNS = [
   ['runner_runs', ['input_tokens', 'output_tokens', 'cached_tokens', 'context_used', 'context_window'], 'INTEGER NOT NULL DEFAULT 0'],
   ['runner_approvals', ['instance_uid', 'expires_at'], "TEXT NOT NULL DEFAULT ''"],
   ['runner_approvals', ['protected'], 'INTEGER NOT NULL DEFAULT 0'],
+  // A turn for somebody on Slack, Discord or GitHub, which has no part in the agent's own conversation in the room.
+  ['runner_runs', ['outside'], 'INTEGER NOT NULL DEFAULT 0'],
   ['agent_memory', ['owner_uid'], "TEXT NOT NULL DEFAULT ''"],
   ['agent_memory', ['scope'], "TEXT NOT NULL DEFAULT 'private'"],
 ];
@@ -354,10 +356,10 @@ export class RunnerStore {
 
   // ---------------- Runs & telemetry ----------------
 
-  createRun({ agent_id, instance_uid = '', channel, trigger_seq, hop, followup = '' }) {
+  createRun({ agent_id, instance_uid = '', channel, trigger_seq, hop, followup = '', outside = false }) {
     const id = `run_${crypto.randomUUID().slice(0, 12)}`;
     this.#insert('runner_runs', {
-      id, agent_id, instance_uid, channel, trigger_seq: trigger_seq ?? null, status: 'queued', hop: hop || 0, started_at: nowIso(), followup,
+      id, agent_id, instance_uid, channel, trigger_seq: trigger_seq ?? null, status: 'queued', hop: hop || 0, started_at: nowIso(), followup, outside: outside ? 1 : 0,
     });
     return this.getRun(id);
   }
@@ -416,12 +418,12 @@ export class RunnerStore {
   }
 
   lastFinishedRunSeq(uid, channel) {
-    const r = this.#get("SELECT MAX(reply_seq) AS s FROM runner_runs WHERE instance_uid = ? AND channel = ? AND status IN ('done','error','interrupted')", uid, channel);
+    const r = this.#get("SELECT MAX(reply_seq) AS s FROM runner_runs WHERE instance_uid = ? AND channel = ? AND outside = 0 AND status IN ('done','error','interrupted')", uid, channel);
     return Number(r?.s || 0);
   }
 
   hasAnswered(uid, channel) {
-    return Boolean(this.#get("SELECT 1 FROM runner_runs WHERE instance_uid = ? AND channel = ? AND status = 'done' LIMIT 1", uid, channel));
+    return Boolean(this.#get("SELECT 1 FROM runner_runs WHERE instance_uid = ? AND channel = ? AND outside = 0 AND status = 'done' LIMIT 1", uid, channel));
   }
 
   dailySpend(sinceIso) {

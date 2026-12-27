@@ -25,6 +25,8 @@ const HUMAN_INVITE_HANDLE_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/i;
 const HUMAN_INVITE_TOKEN_RE = /^ahinv_[a-f0-9]{20,120}$/i;
 const RESERVED_HUMAN_INVITE_HANDLES = new Set(['human', 'owner', 'system', 'all', 'admin', 'everyone', 'here', 'bot']);
 const RESERVED_ROSTER_IDS = new Set(['system', 'all', 'everyone', 'team']);
+/** The senders of messages from Slack, Discord and GitHub. Nobody in a room can take these names. */
+const OUTSIDE_SENDER_RE = /^from-(?:slack|discord|github)$/;
 export const DEFAULT_FILE_LEASE_TTL_MINUTES = 60;
 export const LEASE_RENEW_FLOOR_MINUTES = 30;
 const LIVE_LEASE_AGENT_STATUSES = new Set(['online', 'working', 'busy', 'waiting', 'listening']);
@@ -1190,6 +1192,7 @@ export class HubDB {
   upsertAgent({ id, display_name, role, model, status, focus, color, client, metadata, allowRemoved = false }) {
     const agentId = normalizeAgent(id, this.aliases);
     if (!agentId) throw new Error('Invalid agent id');
+    if (OUTSIDE_SENDER_RE.test(agentId)) throw statusError(409, `@${agentId} is a reserved name`);
     const existing = this.getAgent(agentId);
     if (!allowRemoved && existing?.metadata?.removed_at && !this.#isReservedAgent(agentId)) {
       throw statusError(403, `Agent @${agentId} was removed from this Hub by the owner. Ask the owner to restore it in Settings → Safety.`);
@@ -1971,7 +1974,7 @@ export class HubDB {
       this._stmt('UPDATE channels SET merged_into = ? WHERE merged_into = ?').run(b, a);
       this._stmt('UPDATE messages SET channel = ? WHERE channel = ?').run(b, a);
       this._stmt('UPDATE channel_cursors SET channel = ? WHERE channel = ?').run(b, a);
-      for (const t of ['channel_members', 'channel_worktrees', 'channel_origins', 'pending_relays', 'runner_runs', 'automations']) {
+      for (const t of ['channel_members', 'channel_worktrees', 'channel_origins', 'pending_relays', 'runner_runs', 'automations', 'outside_places', 'outside_threads']) {
         if (this.hasTable(t)) this._stmt(`UPDATE ${t} SET channel = ? WHERE channel = ?`).run(b, a);
       }
       if (this.hasTable('agent_memory')) this._stmt("UPDATE agent_memory SET channel = ? WHERE scope = 'room' AND channel = ?").run(b, a);
@@ -2346,7 +2349,7 @@ export class HubDB {
         }
         this._stmt('DELETE FROM runner_runs WHERE channel = ?').run(ch);
       }
-      for (const t of ['channel_cursors', 'channel_members', 'channel_worktrees', 'channel_origins', 'pending_relays']) {
+      for (const t of ['channel_cursors', 'channel_members', 'channel_worktrees', 'channel_origins', 'pending_relays', 'outside_places', 'outside_threads']) {
         if (t === 'channel_cursors' || this.hasTable(t)) this._stmt(`DELETE FROM ${t} WHERE channel = ?`).run(ch);
       }
       // Keep the definition for retargeting, but never watch for a deleted destination.
@@ -2694,7 +2697,10 @@ export class HubDB {
     }
     let chRow = this._stmt('SELECT name, archived, workspace_id, members_restricted, auto_notify FROM channels WHERE name = ?').get(ch);
     if (!allowArchived && chRow?.archived) throw statusError(409, `#${ch} is archived. Unarchive it to post there.`);
-    this.assertAgentAllowed(from, ch);
+    // From Slack, Discord or GitHub. Such a message reaches only the AIs it was given to, and its sender is nobody in this room.
+    const outside = Boolean(meta?.outside);
+    if (!outside && OUTSIDE_SENDER_RE.test(from)) throw statusError(409, `@${from} is a reserved name`);
+    if (!outside) this.assertAgentAllowed(from, ch);
     if (!chRow) {
       const c = this.ensureChannel(ch, '', from);
       chRow = {
@@ -2706,7 +2712,7 @@ export class HubDB {
     const wsId = chRow.workspace_id || 'default';
     let rawKnownAgents = this._stmt('SELECT id, status, last_seen, client, metadata_json FROM agents').all();
     let fromExistingRow = from !== 'system' ? rawKnownAgents.find((a) => a.id === from) || null : null;
-    if (from !== 'system' && !fromExistingRow) {
+    if (from !== 'system' && !fromExistingRow && !outside) {
       if (inTransaction) this.upsertAgent({ id: from, status: 'online', client });
       else this.touchAgent(from, 'online', client);
       rawKnownAgents = this._stmt('SELECT id, status, last_seen, client, metadata_json FROM agents').all();
@@ -2723,7 +2729,7 @@ export class HubDB {
     });
     const rawToList = Array.isArray(to) ? to : typeof to === 'string' && to ? to.split(/[,\s]+/) : [];
     const toHasAll = rawToList.some((t) => ['all', 'everyone', 'team'].includes(String(t || '').trim().toLowerCase().replace(/^@/, '')));
-    const { mentions: rawTextMentions, mentionAll: textMentionAll, unresolved, unknown } = extractMentions(`${subject}\n${text}`, [], {
+    const { mentions: rawTextMentions, mentionAll: textMentionAll, unresolved, unknown } = extractMentions(outside ? '' : `${subject}\n${text}`, [], {
       aliases: this.aliases, knownAgents: parsedKnownAgents, defaultHuman: this.defaultHuman, expandAll: false,
     });
     const mentionAll = Boolean(textMentionAll || toHasAll);
@@ -2834,7 +2840,7 @@ export class HubDB {
     const insert = () => {
       if (from !== 'system' && fromExistingRow) this.#touchExistingAgent(fromExistingRow, 'online', client);
       const isAiSender =
-        from !== this.defaultHuman && from !== 'human' && from !== 'system' &&
+        from !== this.defaultHuman && from !== 'human' && from !== 'system' && !outside &&
         cleanKind !== 'status' && !metaObj.managed_notice && !metaObj.blind_round;
       const matchedBlind = isAiSender ? this.#matchBlindPromptForSender(ch, from, requestedBlindRoundId, replyToNum) : null;
       if (matchedBlind) {

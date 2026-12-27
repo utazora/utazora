@@ -6,6 +6,8 @@ const SECRET_PATTERNS = [
   /\bgh[pousr]_[A-Za-z0-9]{20,}/, // GitHub tokens
   /\bAIza[0-9A-Za-z_-]{30,}/, // Google API keys
   /\bxai-[A-Za-z0-9]{20,}/,
+  /\b(?:xox[a-z]|xapp)-[A-Za-z0-9-]{10,}/, // Slack
+  /\b(?:[MNO][A-Za-z0-9]{3}){5}[\w-]{2,7}\.[\w-]{5,7}\.[\w-]{27,}/, // Discord bots, which start with their number in Base64
   // The whole key. Without its END line, only the headers and long key lines that follow, plus the shorter last line. Other text stays.
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----|(?:(?:\s|\\[nrt])*(?:Proc-Type|DEK-Info):[^\n"\\]*)*(?:(?:(?:\s|\\[nrt])*[\w+/=]{16,})+(?:(?:\s|\\[nrt])+[\w+/=]+)?)?)/,
 ];

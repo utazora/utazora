@@ -17,6 +17,7 @@ import {
 import { appStatus } from './app-status.mjs';
 import { AutoWakeEngine } from './auto-wake.mjs';
 import { AgentBusBridge, TELEGRAM_TOKEN_KEY, TelegramBridge } from './bridge.mjs';
+import { OUTSIDE_SERVICES, OutsideBridge } from './outside.mjs';
 import { createBrowserCdpManager } from './browser-cdp.mjs';
 import { createKeepAwake } from './keep-awake.mjs';
 import { createPairingCodeStore, createRemoteTunnelManager } from './remote-tunnel.mjs';
@@ -1153,11 +1154,13 @@ function createOwnedHubServer(options, config, roomLock) {
       try { runnerApprovals = runner.store.listApprovals({ status: 'pending', limit: 50 }); } catch { runnerApprovals = []; }
     }
     const computerApprovals = approvals && computerUse ? computerUse.listPendingApprovals() : [];
+    const outsideAnswers = approvals && outside ? outside.pendingAnswers(cleanWorkspaceId(workspaceId)) : [];
     return {
       ...summary,
       runner_approvals: runnerApprovals,
       computer_approvals: computerApprovals,
-      count: summary.count + runnerApprovals.length + computerApprovals.length,
+      outside_answers: outsideAnswers,
+      count: summary.count + runnerApprovals.length + computerApprovals.length + outsideAnswers.length,
     };
   }
 
@@ -1271,6 +1274,7 @@ function createOwnedHubServer(options, config, roomLock) {
   let browserCdp = null;
   let automationEngine = null;
   let telegramBridge = null;
+  let outside = null;
   let runnerTurnCounter = 0;
   let hubClosed = false;
 
@@ -1347,6 +1351,7 @@ function createOwnedHubServer(options, config, roomLock) {
       });
     }
     if (telegramBridge) void telegramBridge.notifyMessage(message).catch(() => {});
+    outside?.onRoomMessage(message);
     const wokenByWaiter = isSealedBlindReply ? new Set() : notifyWaiters(message);
     const runnerDeliveries = canWake ? routeToRunners(message) : [];
     const pendingRelayAgents = new Set(runnerDeliveries.filter((d) => d.status === 'pending_relay' && d.agent).map((d) => d.agent));
@@ -1421,7 +1426,7 @@ function createOwnedHubServer(options, config, roomLock) {
       }),
     ];
     const delivery = { delivered, undelivered, warnings };
-    if (!deferDelivery && message.meta?.actor === 'human' && (delivered.length || undelivered.length || warnings.length)) {
+    if (!deferDelivery && ['human', 'outside'].includes(message.meta?.actor) && (delivered.length || undelivered.length || warnings.length)) {
       broadcastEvent('mention_delivery', { seq: message.seq, channel: message.channel, delivery }, null, true);
     }
     return { message, bus_delivered, delivery, ...(warnings.length ? { warnings } : {}) };
@@ -1476,6 +1481,11 @@ function createOwnedHubServer(options, config, roomLock) {
   telegramBridge = new TelegramBridge({
     db, secretKeychain, postAndBroadcast, defaultHuman: config.defaultHuman, hubName: config.hubName,
     apiBaseUrl: options.telegramApiBaseUrl || undefined, fetchImpl: options.telegramFetchImpl || null,
+  });
+  outside = new OutsideBridge({
+    db, secretKeychain, postAndBroadcast, broadcastEvent, broadcastAttention, defaultHuman: config.defaultHuman, aliases: config.aliases,
+    worksForOutside: (id) => runner?.worksForOutside(id), env: options.runnerEnv || process.env, options: options.outside,
+    repoFolder: (workspace) => db.getWorkspace(workspace)?.cwd || (workspace === 'default' ? config.rootDir : ''),
   });
 
   async function routineWorktree(auto) {
@@ -4596,6 +4606,17 @@ function createOwnedHubServer(options, config, roomLock) {
       return c.json(result.ok ? 200 : 502, result);
     }),
 
+    // Slack, Discord and GitHub: work that starts outside the room (outside.mjs)
+    'GET /api/outside': withOwner(ownerWeb('Viewing Slack, Discord and GitHub settings'), async () => {
+      const spaces = new Map(db.listWorkspaces().map((w) => [w.id, w.name || w.id]));
+      const rooms = db.listChannels().filter((ch) => spaces.has(ch.workspace_id));
+      const repos = await outside.links.github.repos(rooms);
+      return {
+        ok: true, services: OUTSIDE_SERVICES.map((s) => outside.status(s)),
+        rooms: rooms.map((ch) => ({ channel: ch.name, label: `${spaces.size > 1 ? `${spaces.get(ch.workspace_id)} / ` : ''}#${ch.display_name || ch.name}`, repo: repos[ch.workspace_id] || '' })),
+      };
+    }),
+
     'GET /api/usage/windows': withOwner(ownerApi('Viewing live usage windows'), (c) =>
       computeUsageWindowsPayload({ workspaceId: c.sp.get('workspace_id') || null }),
     ),
@@ -4868,19 +4889,20 @@ function createOwnedHubServer(options, config, roomLock) {
       await Promise.resolve();
       if (hubClosed || c.res.destroyed || c.res.writableEnded) return;
       const computer_approvals = computerUse ? computerUse.listPendingApprovals() : [];
+      const outside_answers = outside.pendingAnswers();
       const usage = computeUsageWindowsPayload({ workspaceId: wsId });
       const { alerts: usage_alerts, generated_at: usage_generated_at } = usage;
       const paused = new Set(paused_agents.map((p) => `${p.agent}:${p.reason}_paused`));
       const extraAlerts = usage_alerts.filter((alert) => !paused.has(`${alert.agent_id}:${alert.kind}`));
       const blocked = pending_relays.length + pending_approvals.length + computer_approvals.length + pending_proposals.length + paused_agents.length
-        + unread_mentions.length + pending_acks.length;
+        + outside_answers.length + unread_mentions.length + pending_acks.length;
       // An expired lease is already free, so it stays in the list and out of the notices.
       const notices = expiring_leases.filter((cl) => !cl.expired).length + extraAlerts.length + blocked_claims.length;
       return {
         ok: true,
         total_count: blocked + expiring_leases.length + extraAlerts.length + blocked_claims.length + ready_blind_rounds.length + unmerged_worktrees.length,
         counts: { blocked, review: ready_blind_rounds.length + unmerged_worktrees.filter((wt) => !wt.in_progress).length, notices },
-        pending_relays, pending_approvals, computer_approvals, pending_proposals, unread_mentions, pending_acks, blocked_claims,
+        pending_relays, pending_approvals, computer_approvals, outside_answers, pending_proposals, unread_mentions, pending_acks, blocked_claims,
         usage_alerts, usage_generated_at,
         ...(c.sp.get('include_usage_windows') === 'true' ? { usage_windows: usage } : {}),
         paused_agents, expiring_leases, ready_blind_rounds, unmerged_worktrees,
@@ -5855,6 +5877,15 @@ function createOwnedHubServer(options, config, roomLock) {
       });
       c.res.end(bodyBuf);
     }],
+    ['PUT', /^\/api\/outside\/(slack|discord|github)$/, withOwner(ownerApi('Setting up Slack, Discord and GitHub'), async (c, m) =>
+      ({ ok: true, service: await outside.configure(m[1], await readJsonObject(c.req)) }))],
+    ['POST', /^\/api\/outside\/(slack|discord|github)\/test$/, withOwner(ownerApi('Testing Slack, Discord and GitHub'), async (c, m) =>
+      outside.test(m[1], await readOptionalJson(c.req)))],
+    ['POST', /^\/api\/outside\/answers\/(\d+)$/, async (c, m) => {
+      // It goes out under the owner's name, so no key for programs is enough, not even the owner's own.
+      if (c.actor !== 'human' || c.boundAgent) throw new HttpError(403, ownerWeb('Sending an answer to GitHub'));
+      return { ok: true, message: outside.decide(Number(m[1]), await readJsonObject(c.req)) };
+    }],
     ['POST', /^\/api\/messages\/(\d+)\/decide$/, async (c, m) => {
       c.forbidScoped(`Scoped token for @${c.boundAgent} cannot approve or reject proposals`);
       const seq = Number(m[1]);
@@ -6196,7 +6227,7 @@ function createOwnedHubServer(options, config, roomLock) {
 
   hubApiRef = {
     server, db, config, bridge, token, runtime, terminalManager,
-    browserCdp, computerUse, automationEngine, telegramBridge, autoWake,
+    browserCdp, computerUse, automationEngine, telegramBridge, outside, autoWake,
     listen() {
       return new Promise((resolve, reject) => {
         const onListenError = (err) => reject(err);
@@ -6228,6 +6259,7 @@ function createOwnedHubServer(options, config, roomLock) {
             ramGuard.start();
           }
           telegramBridge?.start();
+          outside.start();
           resolve({ host, port: serverPort, url: `http://${host}:${serverPort}` });
         });
       });
@@ -6242,6 +6274,7 @@ function createOwnedHubServer(options, config, roomLock) {
       autoWake?.close();
       bridge.stop();
       telegramBridge?.stop();
+      await outside.stop();
       await automationEngine?.shutdown().catch(() => {});
       await terminalManager?.shutdown().catch(() => {});
       await browserCdp?.close().catch(() => {});

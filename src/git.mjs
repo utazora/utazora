@@ -191,9 +191,9 @@ export async function resolveSafeRepoPath(repoRoot, rawPath) {
   return { abs: candidateReal, relPosix: segments.join('/') };
 }
 
-function runExecFile(bin, args, cwd, { env = process.env, timeout, maxBuffer, encoding = 'utf8' }) {
+function runExecFile(bin, args, cwd, { env = process.env, timeout, maxBuffer, encoding = 'utf8', input }) {
   return new Promise((resolve) => {
-    execFile(bin, args, { cwd, env, shell: false, windowsHide: true, timeout, maxBuffer, encoding }, (err, stdout, stderr) => {
+    const child = execFile(bin, args, { cwd, env, shell: false, windowsHide: true, timeout, maxBuffer, encoding }, (err, stdout, stderr) => {
       const out = encoding === 'buffer' ? stdout || Buffer.alloc(0) : String(stdout || '');
       resolve(
         err
@@ -201,6 +201,10 @@ function runExecFile(bin, args, cwd, { env = process.env, timeout, maxBuffer, en
           : { ok: true, code: 0, enoent: false, stdout: out, stderr: String(stderr || '') },
       );
     });
+    if (input !== undefined) {
+      child.stdin?.on('error', () => {});
+      child.stdin?.end(String(input));
+    }
   });
 }
 
@@ -255,7 +259,7 @@ function execGitStdin(args, input, cwd, { env = process.env, timeout = GIT_TIMEO
   });
 }
 
-async function execGh(args, cwd, { env = process.env, timeout = GH_TIMEOUT_MS, maxBuffer = 4 * 1024 * 1024, ghBin = 'gh' } = {}) {
+export async function execGh(args, cwd, { env = process.env, timeout = GH_TIMEOUT_MS, maxBuffer = 4 * 1024 * 1024, ghBin = 'gh', input } = {}) {
   let bin, fullArgs;
   if (Array.isArray(ghBin) && ghBin.length > 0) {
     bin = String(ghBin[0]);
@@ -266,7 +270,7 @@ async function execGh(args, cwd, { env = process.env, timeout = GH_TIMEOUT_MS, m
     bin = resolved?.file || rawBin;
     fullArgs = resolved?.prefixArgs?.length ? [...resolved.prefixArgs, ...args] : args;
   }
-  const { ok, code, enoent, stdout, stderr } = await runExecFile(bin, fullArgs, cwd, { env, timeout, maxBuffer });
+  const { ok, code, enoent, stdout, stderr } = await runExecFile(bin, fullArgs, cwd, { env, timeout, maxBuffer, input });
   return { ok, code, ghMissing: enoent, stdout, stderr };
 }
 
