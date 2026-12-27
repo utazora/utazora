@@ -4,34 +4,35 @@ import { changeFiles } from './git-changes.js';
 import { iconSvg } from './icons.js';
 import { escHtml, renderMarkdown } from './markdown.js';
 import { checkRing } from './pull-row.js';
-import { formatRelativeTime, plural, renderUnifiedDiffLines } from './views.js';
+import { formatRelativeTime, joinNames, plural, renderUnifiedDiffLines } from './views.js';
+import { t, tn } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 20_000;
 const code = (text) => `<code>${escHtml(text)}</code>`;
-const names = (list) => list.map(escHtml).join(', ').replace(/, ([^,]*)$/, ' and $1');
+const names = (list) => joinNames(list.map(escHtml));
 const link = (url, text) => (/^https?:\/\//i.test(url || '') ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text);
 const option = (id, label, chosen) => `<option value="${escHtml(id)}"${id === chosen ? ' selected' : ''}>${escHtml(label)}</option>`;
 
 export function checksText({ total, passed, failed, pending } = {}) {
-  if (!total) return 'No checks';
-  if (!failed && !pending) return total === 1 ? 'The check passed' : `All ${total} passed`;
-  return [failed && `${failed} failed`, pending && `${pending} running`, passed && `${passed} passed`].filter(Boolean).join(', ');
+  if (!total) return t('No checks');
+  if (!failed && !pending) return tn(total, 'The check passed', 'All {n} passed');
+  return [failed && t('{n} failed', { n: failed }), pending && t('{n} running', { n: pending }), passed && t('{n} passed', { n: passed })].filter(Boolean).join(', ');
 }
 
 function reviewText({ approvedBy, changesBy, waitingFor, needed }, isOpen) {
   const parts = [
-    changesBy.length && `${names(changesBy)} asked for changes`,
-    approvedBy.length && `Approved by ${names(approvedBy)}`,
-    isOpen && waitingFor.length && `Waiting for ${names(waitingFor)}`,
+    changesBy.length && t('{names} asked for changes', { names: names(changesBy) }),
+    approvedBy.length && t('Approved by {names}', { names: names(approvedBy) }),
+    isOpen && waitingFor.length && t('Waiting for {names}', { names: names(waitingFor) }),
   ].filter(Boolean);
-  if (isOpen && needed && !waitingFor.length) parts.push(approvedBy.length ? 'One more approval is needed' : 'Somebody has to approve it');
-  return parts.join('. ') || 'Nobody has looked at it yet';
+  if (isOpen && needed && !waitingFor.length) parts.push(approvedBy.length ? t('One more approval is needed') : t('Somebody has to approve it'));
+  return parts.join('. ') || t('Nobody has looked at it yet');
 }
 
 const row = (name, html, action = '') => `<tr><th scope="row">${name}</th><td${action ? '' : ' colspan="2"'}>${html}</td>${action ? `<td class="pull-fact-act">${action}</td>` : ''}</tr>`;
 const CHECK_ORDER = ['fail', 'pending', 'pass', 'skipped'];
-const CHECK_WORD = { fail: 'failed', pending: 'running', pass: 'passed', skipped: 'skipped' };
+const CHECK_WORD = { fail: t('failed'), pending: t('running'), pass: t('passed'), skipped: t('skipped') };
 
 /** What there is to know at a glance: title, branches, changes, checks, review, merge. */
 export function renderPullTop(p) {
@@ -42,34 +43,41 @@ export function renderPullTop(p) {
     ? `<details class="pull-checks"${p.checks.failed && p.state === 'open' ? ' open' : ''}><summary>${checksText(p.checks)}</summary><ul>${items.map((c) =>
         `<li class="is-${c.state}"><span>${link(c.link, escHtml(c.name))}</span><span class="pull-check-word">${CHECK_WORD[c.state]}</span></li>`).join('')}</ul></details>`
     : checksText(p.checks);
+  const from = { ref: escHtml(p.ref), author: escHtml(p.author) };
   return `<header class="pull-head">
-      ${checkRing(p.checks, { merged: p.state === 'merged', label: p.state === 'merged' ? 'Merged' : checksText(p.checks) })}
+      ${checkRing(p.checks, { merged: p.state === 'merged', label: p.state === 'merged' ? t('Merged') : checksText(p.checks) })}
       <div><h3 tabindex="-1">${escHtml(p.title)}</h3>
-        <p class="pull-sub">${escHtml(p.ref)} by ${escHtml(p.author)}${p.draft ? ', still a draft' : ''} · ${code(p.branch)} into ${code(p.base)} · ${link(p.url, escHtml(p.siteName))}</p></div>
+        <p class="pull-sub">${p.draft ? t('{ref} by {author}, still a draft', from) : t('{ref} by {author}', from)} · ${t('{branch} into {base}', { branch: code(p.branch), base: code(p.base) })} · ${link(p.url, escHtml(p.siteName))}</p></div>
     </header>
     <table class="pull-facts"><tbody>
-      ${row('Changes', `${plural(files, 'file')}${lines}`, files ? '<button type="button" class="btn-secondary btn-xs" data-pull-read>Read changes</button>' : '')}
-      ${row('Checks', checks)}
-      ${row('Review', reviewText(p.review, p.state === 'open'))}
-      ${row('Merge', `${escHtml(p.merge.why)}${p.merge.siteWillMerge ? `. ${escHtml(p.siteName)} is set to merge it by itself` : ''}`)}
+      ${row(t('Changes'), `${plural(files, 'file')}${lines}`, files ? `<button type="button" class="btn-secondary btn-xs" data-pull-read>${t('Read changes')}</button>` : '')}
+      ${row(t('Checks'), checks)}
+      ${row(t('Review'), reviewText(p.review, p.state === 'open'))}
+      ${row(t('Merge'), `${escHtml(p.merge.why)}${p.merge.siteWillMerge ? `. ${t('{site} is set to merge it by itself', { site: escHtml(p.siteName) })}` : ''}`)}
     </tbody></table>`;
 }
 
-const VERDICT = { approved: 'approved', changes: 'asked for changes' };
+/** "Mia asked for changes at src/app.js:12, settled", as far as it applies. */
+function saidBy(c) {
+  const name = `<strong>${escHtml(c.author)}</strong>`;
+  let who = c.verdict === 'approved' ? t('{name} approved', { name }) : c.verdict === 'changes' ? t('{name} asked for changes', { name }) : name;
+  if (c.where) who = t('{who} at {place}', { who, place: code(c.where) });
+  return c.open === false ? t('{who}, settled', { who }) : who;
+}
 
 export function renderPullTalk(p) {
   const said = p.comments.map((c) => `<li>
-      <p class="pull-who"><strong>${escHtml(c.author)}</strong>${c.verdict ? ` ${VERDICT[c.verdict]}` : ''}${c.where ? ` at ${code(c.where)}` : ''}${c.open === false ? ', settled' : ''} <span class="mono-meta">${escHtml(formatRelativeTime(c.at))}</span></p>
+      <p class="pull-who">${saidBy(c)} <span class="mono-meta">${escHtml(formatRelativeTime(c.at))}</span></p>
       ${c.text ? `<div class="msg-body">${renderMarkdown(c.text)}</div>` : ''}</li>`).join('');
-  return `${p.body ? `<div class="msg-body pull-body">${renderMarkdown(p.body)}</div>` : ''}${said ? `<ol class="pull-talk" aria-label="Comments">${said}</ol>` : ''}`;
+  return `${p.body ? `<div class="msg-body pull-body">${renderMarkdown(p.body)}</div>` : ''}${said ? `<ol class="pull-talk" aria-label="${t('Comments')}">${said}</ol>` : ''}`;
 }
 
 export function renderPullSay(p) {
   if (p.state !== 'open') return '';
   const act = (verdict, label) => `<button type="submit" class="btn-secondary btn-sm" data-verdict="${verdict}">${label}</button>`;
   return `<form class="pull-say" data-pull-say>
-      <textarea class="field-textarea" name="text" rows="2" maxlength="20000" aria-label="Your comment" placeholder="Write to ${escHtml(p.you.author ? 'the reviewers' : p.author)}"></textarea>
-      <div class="form-actions">${act('comment', 'Comment')}${p.you.author ? '' : act('changes', 'Ask for changes')}${p.you.canApprove ? act('approve', 'Approve') : ''}</div>
+      <textarea class="field-textarea" name="text" rows="2" maxlength="20000" aria-label="${t('Your comment')}" placeholder="${p.you.author ? t('Write to the reviewers') : t('Write to {name}', { name: escHtml(p.author) })}"></textarea>
+      <div class="form-actions">${act('comment', t('Comment'))}${p.you.author ? '' : act('changes', t('Ask for changes'))}${p.you.canApprove ? act('approve', t('Approve')) : ''}</div>
     </form>`;
 }
 
@@ -80,36 +88,36 @@ export function renderPullFoot(p, { agents = [], method = '' } = {}) {
   if (p.state !== 'open') return '';
   const w = p.watch || {};
   const helpers = w.on && agents.length
-    ? `<div class="pull-watch-who"><select class="field-select compact" data-watch-agent aria-label="When a check fails or somebody comments">${option('', 'Just tell me', w.agent)}${agents.map((a) => option(a.id, `Start ${a.name} by itself`, w.agent)).join('')}</select>${
-        w.agent && agents.length > 1 ? `<select class="field-select compact" data-watch-checker aria-label="Who checks the work afterwards">${option('', 'Nobody checks', w.checker)}${agents.filter((a) => a.id !== w.agent).map((a) => option(a.id, `${a.name} checks`, w.checker)).join('')}</select>` : ''}</div>`
+    ? `<div class="pull-watch-who"><select class="field-select compact" data-watch-agent aria-label="${t('When a check fails or somebody comments')}">${option('', t('Just tell me'), w.agent)}${agents.map((a) => option(a.id, t('Start {name} by itself', { name: a.name }), w.agent)).join('')}</select>${
+        w.agent && agents.length > 1 ? `<select class="field-select compact" data-watch-checker aria-label="${t('Who checks the work afterwards')}">${option('', t('Nobody checks'), w.checker)}${agents.filter((a) => a.id !== w.agent).map((a) => option(a.id, t('{name} checks', { name: a.name }), w.checker)).join('')}</select>` : ''}</div>`
     : '';
   const watch = `<div class="pull-watch"><label class="check-row"><span class="toggle-pill-wrap"><input type="checkbox" class="toggle-pill-input" data-pull-watch${w.on ? ' checked' : ''}><span class="toggle-pill-track" aria-hidden="true"></span></span>` +
-    `<span>Watch this ${escHtml(p.kind)}</span></label>${helpers}</div>`;
-  const into = `${code(p.branch)} into ${code(p.base)}`;
+    `<span>${p.kind === 'merge request' ? t('Watch this merge request') : t('Watch this pull request')}</span></label>${helpers}</div>`;
+  const into = { branch: code(p.branch), base: code(p.base) };
   let merge = '';
   if (w.merge) {
-    merge = `<p class="pull-planned">Merges ${into} once the checks pass, while this app is open.</p><button type="button" class="btn-secondary btn-sm" data-pull-unplan>Cancel</button>`;
+    merge = `<p class="pull-planned">${t('Merges {branch} into {base} once the checks pass, while this app is open.', into)}</p><button type="button" class="btn-secondary btn-sm" data-pull-unplan>${t('Cancel')}</button>`;
   } else if (p.you.canMerge && p.merge.methods.length && (p.merge.state === 'ready' || canWait(p))) {
     const chosen = p.merge.methods.some((m) => m.id === method) ? method : p.merge.preferred;
     const how = p.merge.methods.length > 1
-      ? `<select class="field-select compact" data-merge-method aria-label="How to merge">${p.merge.methods.map((m) => option(m.id, m.label, chosen)).join('')}</select>` : '';
+      ? `<select class="field-select compact" data-merge-method aria-label="${t('How to merge')}">${p.merge.methods.map((m) => option(m.id, m.label, chosen)).join('')}</select>` : '';
     // With a failed check it is still allowed, but no longer the thing to do.
     const main = (when, text) => `<button type="button" class="${p.checks.failed ? 'btn-secondary' : 'btn-primary'} btn-sm" data-pull-merge="${when}">${text}</button>`;
     merge = how + (canWait(p)
-      ? `${p.merge.state === 'ready' ? '<button type="button" class="btn-secondary btn-sm" data-pull-merge="now">Merge now</button>' : ''}${main('checks', `Merge ${into} once the checks pass`)}`
-      : main('now', `Merge ${into}`));
+      ? `${p.merge.state === 'ready' ? `<button type="button" class="btn-secondary btn-sm" data-pull-merge="now">${t('Merge now')}</button>` : ''}${main('checks', t('Merge {branch} into {base} once the checks pass', into))}`
+      : main('now', t('Merge {branch} into {base}', into)));
   }
   return `${watch}<div class="pull-merge">${merge}</div>`;
 }
 
 export function renderIssue(i, siteName) {
   return `<header class="pull-head"><div><h3 tabindex="-1">${escHtml(i.title)}</h3>
-      <p class="pull-sub">#${Number(i.number)} by ${escHtml(i.author || 'somebody')}${i.labels?.length ? ` · ${i.labels.map(escHtml).join(', ')}` : ''} · ${link(i.url, escHtml(siteName))}</p></div></header>
-    <div class="msg-body pull-body">${i.body ? renderMarkdown(i.body) : '<p>No description.</p>'}</div>`;
+      <p class="pull-sub">${t('{ref} by {author}', { ref: `#${Number(i.number)}`, author: escHtml(i.author || t('somebody')) })}${i.labels?.length ? ` · ${i.labels.map(escHtml).join(', ')}` : ''} · ${link(i.url, escHtml(siteName))}</p></div></header>
+    <div class="msg-body pull-body">${i.body ? renderMarkdown(i.body) : `<p>${t('No description.')}</p>`}</div>`;
 }
 
 const pullItem = (p, site) => ({
-  number: p.number, title: p.title, sub: [`${site === 'gitlab' ? '!' : '#'}${p.number}`, p.author, p.isDraft && 'draft', p.failedChecksCount ? `${plural(p.failedChecksCount, 'check')} failed` : ''],
+  number: p.number, title: p.title, sub: [`${site === 'gitlab' ? '!' : '#'}${p.number}`, p.author, p.isDraft && t('draft'), p.failedChecksCount ? tn(p.failedChecksCount, '{n} check failed', '{n} checks failed') : ''],
 });
 const issueItem = (i) => ({ number: i.number, title: i.title, sub: [`#${i.number}`, i.author, ...(i.labels || []).slice(0, 2)] });
 
@@ -163,12 +171,12 @@ export function bindPulls({ scope, isOwner, agents, readInDrawer, openMessage })
 
   async function read(number, { quiet = false } = {}) {
     const signal = begin();
-    if (!quiet) { pull = null; method = ''; say(`Reading ${number}…`); }
+    if (!quiet) { pull = null; method = ''; say(t('Reading {number}…', { number })); }
     try {
       const next = await api(`/api/git/prs/${number}?${query()}`, { signal });
       if (!live(signal)) return;
-      if (!next.available) return quiet ? undefined : say(next.reason || 'It could not be read.');
-      if (wantedUrl && !wantedUrl.startsWith(next.url)) { wantedUrl = ''; return say('That one belongs to another repository than the folder of this room.'); }
+      if (!next.available) return quiet ? undefined : say(next.reason || t('It could not be read.'));
+      if (wantedUrl && !wantedUrl.startsWith(next.url)) { wantedUrl = ''; return say(t('That one belongs to another repository than the folder of this room.')); }
       wantedUrl = '';
       pull = next;
       // Somebody who is choosing something at the bottom keeps it.
@@ -179,7 +187,7 @@ export function bindPulls({ scope, isOwner, agents, readInDrawer, openMessage })
   function drawIssue() {
     body.innerHTML = renderIssue(issue, lists.issues.site === 'gitlab' ? 'GitLab' : 'GitHub');
     tidy(body);
-    foot.innerHTML = `<p class="pull-planned">Opens a thread with this text. There you pick the AI.</p><div class="pull-merge"><button type="button" class="btn-primary btn-sm" data-issue-start="${issue.number}">Start work</button></div>`;
+    foot.innerHTML = `<p class="pull-planned">${t('Opens a thread with this text. There you pick the AI.')}</p><div class="pull-merge"><button type="button" class="btn-primary btn-sm" data-issue-start="${issue.number}">${t('Start work')}</button></div>`;
   }
 
   function pick(number, { focus = false } = {}) {
@@ -205,19 +213,19 @@ export function bindPulls({ scope, isOwner, agents, readInDrawer, openMessage })
       b.setAttribute('aria-pressed', String(on));
     }
     list.replaceChildren();
-    if (keep) pick(keep); else { begin(); pull = issue = null; show('list'); say('Reading…'); }
+    if (keep) pick(keep); else { begin(); pull = issue = null; show('list'); say(t('Reading…')); }
     const data = await (tab === 'pulls' ? getGitHubPrs : getGitHubIssues)(where).catch((err) => ({ available: false, reason: err.message }));
     if (!dialog.open || tab !== mine) return;
     const rows = (tab === 'pulls' ? data.prs : data.issues) || [];
     lists[tab] = { site: data.site, items: rows };
-    $('pullsHeading').textContent = data.site === 'gitlab' ? 'Merge Requests' : 'Pull Requests';
-    if (tab === 'pulls') $('pullsTabs').firstElementChild.textContent = data.site === 'gitlab' ? 'Merge requests' : 'Pull requests';
+    $('pullsHeading').textContent = data.site === 'gitlab' ? t('Merge Requests') : t('Pull Requests');
+    if (tab === 'pulls') $('pullsTabs').firstElementChild.textContent = data.site === 'gitlab' ? t('Merge requests') : t('Pull requests');
     list.innerHTML = renderPullList(rows.map((r) => (tab === 'pulls' ? pullItem(r, data.site) : issueItem(r))), chosen);
     dialog.dataset.empty = String(!rows.length);
     if (chosen) return;
-    if (data.available === false) return say(data.reason || 'Sign in with gh auth login, then try again.');
-    if (!rows.length) return say(tab === 'pulls' ? 'Nothing is open.' : 'No open issues.');
-    say(tab === 'pulls' ? 'Choose one to see what it changes.' : 'Choose an issue to start work on it.');
+    if (data.available === false) return say(data.reason || t('Sign in with gh auth login, then try again.'));
+    if (!rows.length) return say(tab === 'pulls' ? t('Nothing is open.') : t('No open issues.'));
+    say(tab === 'pulls' ? t('Choose one to see what it changes.') : t('Choose an issue to start work on it.'));
     if (window.innerWidth > 720) pick(rows[0].number);
   }
 
@@ -249,12 +257,12 @@ export function bindPulls({ scope, isOwner, agents, readInDrawer, openMessage })
       const data = await api(`/api/git/prs/${pull.number}/diff?${query()}`);
       const files = changeFiles(data.diff);
       inDiff = true;
-      body.innerHTML = `<div class="pull-diff"><button type="button" class="btn-secondary btn-xs" data-pull-back>Back</button>
-        <select class="field-select compact" aria-label="Changed file">${files.map((f, i) => option(String(i), f.file, '0')).join('')}</select></div><div data-diff-of></div>`;
+      body.innerHTML = `<div class="pull-diff"><button type="button" class="btn-secondary btn-xs" data-pull-back>${t('Back')}</button>
+        <select class="field-select compact" aria-label="${t('Changed file')}">${files.map((f, i) => option(String(i), f.file, '0')).join('')}</select></div><div data-diff-of></div>`;
       const pickFile = () => { body.querySelector('[data-diff-of]').innerHTML = renderUnifiedDiffLines(files[Number(body.querySelector('select').value)]?.patch, 1200); };
       body.querySelector('select').addEventListener('change', pickFile);
       pickFile();
-      if (data.truncated) body.insertAdjacentHTML('beforeend', '<p class="pull-note">Only the first part is shown. The rest is too long.</p>');
+      if (data.truncated) body.insertAdjacentHTML('beforeend', `<p class="pull-note">${t('Only the first part is shown. The rest is too long.')}</p>`);
       body.querySelector('[data-pull-back]').focus();
     });
   }
@@ -280,7 +288,7 @@ export function bindPulls({ scope, isOwner, agents, readInDrawer, openMessage })
         if (inDiff) { inDiff = false; body.replaceChildren(); }
         draw();
         if (done.merged) body.querySelector('.check-ring')?.classList.add('just-merged');
-        showToast(done.merged ? `Merged ${ref} into ${base}` : done.note, 'success');
+        showToast(done.merged ? t('Merged {ref} into {base}', { ref, base }) : done.note, 'success');
         lists.pulls = null;
       });
     }
@@ -302,12 +310,12 @@ export function bindPulls({ scope, isOwner, agents, readInDrawer, openMessage })
   dialog.addEventListener('submit', (e) => {
     e.preventDefault();
     const verdict = e.submitter?.dataset.verdict, text = e.target.elements.text.value.trim();
-    if (verdict !== 'approve' && !text) { e.target.elements.text.focus(); return problem(verdict === 'changes' ? 'Say what should change.' : 'Write a comment first.'); }
+    if (verdict !== 'approve' && !text) { e.target.elements.text.focus(); return problem(verdict === 'changes' ? t('Say what should change.') : t('Write a comment first.')); }
     act(e.submitter, async () => {
       const done = await send(`prs/${pull.number}/review`, { verdict, text, sha: pull.sha });
       drafts.delete(pull.number);
       e.target.elements.text.value = '';
-      showToast(done.note || { approve: 'Approved', changes: 'Asked for changes', comment: 'Comment sent' }[verdict], 'success');
+      showToast(done.note || { approve: t('Approved'), changes: t('Asked for changes'), comment: t('Comment sent') }[verdict], 'success');
       await read(pull.number, { quiet: true });
     });
   });

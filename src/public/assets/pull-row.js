@@ -1,6 +1,7 @@
 // Pull requests inside the conversation: the ring that closes as checks pass, and the line that hands work to an AI.
 import { iconSvg } from './icons.js';
 import { escHtml } from './markdown.js';
+import { t } from './i18n.js';
 
 const MAX_ARCS = 24;
 const ORDER = { pass: 0, skipped: 0, pending: 1, fail: 2 };
@@ -31,7 +32,7 @@ export function pullLinks(text) {
 }
 
 const openBtn = ({ number, ref, url = '' }, channel) =>
-  `<button type="button" class="btn-secondary btn-xs" data-open-pull="${Number(number)}" data-channel="${escHtml(channel)}"${url ? ` data-pull-url="${escHtml(url)}"` : ''}>${iconSvg('pullRequest')}<span>Open ${escHtml(ref)}</span></button>`;
+  `<button type="button" class="btn-secondary btn-xs" data-open-pull="${Number(number)}" data-channel="${escHtml(channel)}"${url ? ` data-pull-url="${escHtml(url)}"` : ''}>${iconSvg('pullRequest')}<span>${t('Open {ref}', { ref: escHtml(ref) })}</span></button>`;
 
 const option = (id, label) => `<option value="${escHtml(id)}">${escHtml(label)}</option>`;
 
@@ -45,13 +46,15 @@ export function renderWorkRow(m, { agents = [], nameOf = (id) => id } = {}) {
   const open = work.kind === 'issue' ? '' : openBtn(work, m.channel);
   const sun = work.event === 'merged' ? checkRing(null, { merged: true }) : '';
   if (work.agent) {
-    return `<div class="work-row" data-work>${open}<span class="work-row-text">${escHtml(nameOf(work.agent))} has it.${work.checker ? ` ${escHtml(nameOf(work.checker))} checks it afterwards.` : ''}</span></div>`;
+    const taken = t('{name} has it.', { name: escHtml(nameOf(work.agent)) });
+    const checked = work.checker ? ` ${t('{name} checks it afterwards.', { name: escHtml(nameOf(work.checker)) })}` : '';
+    return `<div class="work-row" data-work>${open}<span class="work-row-text">${taken}${checked}</span></div>`;
   }
   if (!['checks', 'comments', 'issue'].includes(work.event) || !agents.length) return open || sun ? `<div class="work-row" data-work>${sun}${open}</div>` : '';
   const seq = Number(m.seq);
-  const give = `<select class="field-select compact" data-work-agent aria-label="Who takes it">${agents.map((a) => option(a.id, a.name)).join('')}</select>`;
+  const give = `<select class="field-select compact" data-work-agent aria-label="${t('Who takes it')}">${agents.map((a) => option(a.id, a.name)).join('')}</select>`;
   const checker = agents.length > 1
-    ? `<select class="field-select compact" data-work-checker aria-label="Who checks the work afterwards">${option('', 'Nobody checks')}${agents.map((a) => option(a.id, `${a.name} checks`)).join('')}</select>`
+    ? `<select class="field-select compact" data-work-checker aria-label="${t('Who checks the work afterwards')}">${option('', t('Nobody checks'))}${agents.map((a) => option(a.id, t('{name} checks', { name: a.name }))).join('')}</select>`
     : '';
-  return `<div class="work-row" data-work>${open}<span class="work-row-text">Give it to</span>${give}${checker}<button type="button" class="btn-secondary btn-xs" data-give-work="${seq}">Start</button></div>`;
+  return `<div class="work-row" data-work>${open}<span class="work-row-text">${t('Give it to')}</span>${give}${checker}<button type="button" class="btn-secondary btn-xs" data-give-work="${seq}">${t('Start')}</button></div>`;
 }
