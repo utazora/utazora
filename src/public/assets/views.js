@@ -1196,7 +1196,8 @@ export function renderMessageHtml(
     : isBlindRevealedReply ? `<span class="tag-pill tag-blind-revealed">${iconSvg('shield')}<span>Blind · Independent</span></span>`
     : compareAgents.length >= 2 ? `<span class="tag-pill tag-kind-handoff">Compare · ${compareAgents.length} agents</span>` : '';
 
-  const replyQuote = !inThread && m.reply_to
+  const imported = m.meta?.imported; // A conversation from another app is one thread, and reads as a plain chat in its room.
+  const replyQuote = !inThread && m.reply_to && !imported
     ? btn(
         'reply-quote',
         `data-open-thread="${m.reply_to}"`,
@@ -1245,12 +1246,13 @@ export function renderMessageHtml(
     ))
     .join('');
 
-  const threadPill = !inThread && (card || compareAgents.length >= 2 || m.reply_count > 0)
+  const replyCount = (m.reply_count || 0) - (Number(imported?.replies) || 0);
+  const threadPill = !inThread && (card || compareAgents.length >= 2 || replyCount > 0)
     ? `<button type="button" class="thread-pill" data-open-thread="${m.seq}">${
         blindRound
           ? blindRound.status === 'sealed' ? 'Open thread' : `Compare replies (${Math.max(m.reply_count || 0, blindSubmitted)}/${blindRound.targets.length})`
           : compareAgents.length >= 2 ? `Compare replies (${m.reply_count || 0}/${compareAgents.length})`
-          : m.reply_count ? plural(m.reply_count, 'reply', 'replies') : 'Open thread'
+          : replyCount > 0 ? plural(replyCount, 'reply', 'replies') : 'Open thread'
       }</button>`
     : '';
   const quickAckBtn = card && m.kind !== 'proposal' && !m.ack_required && !m.reactions?.ack?.length
@@ -2156,7 +2158,7 @@ export function renderPlaybookCards({ mode = 'full' } = {}) {
   </div>`;
 }
 
-export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple' } = {}) {
+export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple', pastApps = [] } = {}) {
   const isSimple = uiMode !== 'full';
   const rows = [
     ['connect', 'plug', 'Connect an AI app', 'Keep using an app you already have.', 'Connect →', ' data-owner-only="1"'],
@@ -2176,7 +2178,8 @@ export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false
         `<span class="mission-action-copy"><strong>${title}</strong><span>${sub}</span></span>` +
         `<span class="mission-action-cue mono-meta">${cue}</span>`,
       ))
-      .join('')}</div>
+      .join('')}</div>${pastApps?.length ? `
+    <button type="button" class="mission-past" data-mission-action="past" data-owner-only="1">${iconSvg('clock')}<span>Continue something you started in ${escHtml(pastApps.join(' or '))}</span></button>` : ''}
     <div class="mission-mode-foot">
       <span class="mono-meta">${isSimple ? 'Simple view' : 'Full view'}</span>
       <span class="mono-meta" aria-hidden="true">·</span>

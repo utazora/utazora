@@ -11,6 +11,7 @@ import { ClaudeSession } from './adapters/claude.mjs';
 import { CodexAppServerSession } from './adapters/codex-app-server.mjs';
 import { CURATED_HUB_TOOL_NAMES, HUB_TOOL_ALIASES, OpenAICompatSession, buildOpenAiTools, listModels, testConnection } from './adapters/openai-compat.mjs';
 import { CHINESE_CLI_PROVIDERS, PerTurnSession } from './adapters/per-turn.mjs';
+import { wrapSystemPrompt } from './adapters/shared.mjs';
 import { captureGitBaseline, captureGitDiff, gitFolderKey, redactDiffForDisplay, revertBlockReason, revertUnifiedDiff, summarizeUnifiedDiff, truncateUtf8Bytes } from './diff.mjs';
 import { buildChildEnv, killTree, resolveAgentCommand, resolveCommand } from './env.mjs';
 import { handleStatus, newInstanceUid, parseRoleMentions, suggestHandle } from './identity.mjs';
@@ -50,7 +51,7 @@ const SESSION_KEY_FIELDS = [
 ];
 const LIVE_OVERRIDE_KEYS = ['model', 'effort', 'approvalMode'];
 const LIMITS = {
-  queue: 10, rateWindowMs: 60_000, rateMaxRuns: 8, activity: 60, timeline: 60, events: 200,
+  queue: 10, rateWindowMs: 60_000, rateMaxRuns: 8, activity: 60, timeline: 60, events: 200, originMessages: 60, originChars: 48_000,
   thinkingChars: 16 * 1024, outputBytes: 32 * 1024, outputChunks: 200, outputTail: 40,
   wtCacheTtlMs: 5000, files: 6, fileBytes: 8 * 1024, totalFileBytes: 24 * 1024,
   imageBytes: 6 * 1024 * 1024, totalImageBytes: 16 * 1024 * 1024,
@@ -63,6 +64,8 @@ const FATAL_AUTH_ERROR_RE =
   /(?:\b(?:not (?:logged|signed) in|please run \/login|authentication_error|invalid[_ ]api[_ ]key|401 unauthorized|login required|sign(?:ing)? in again|(?:access|refresh|authentication|oauth) token (?:is|was|has|has been|could not be) (?:expired|revoked|refreshed)|token_(?:expired|revoked))\b|\bunauthorized\s*\(401\))/i;
 /** Only an answer this short can be the error itself. In a longer one, "sign in again" is what the agent wrote about. */
 const ERROR_ONLY_CHARS = 400;
+// How Claude Code and Codex say that an earlier session cannot be opened again (or not here, or not now).
+const REOPEN_FAILED = /No conversation found|Failed to resume|running in (?:the|a) background|This session was started with|no rollout found|Could not resume the original session/i;
 const SIGN_IN_WATCH = { pollMs: 15_000, slowPollMs: 60_000, slowAfterMs: 10 * 60_000, stopAfterMs: 60 * 60_000 };
 const CLOSING_ACK_RE =
   /\b(?:posted|sent|replied|shared|published|logged|see above|above|in #[a-z0-9_-]+|done|updated the channel|left a note)\b/i;
@@ -324,6 +327,7 @@ export class RunnerManager {
     this.onBeforeTurn = typeof options.onBeforeTurn === 'function' ? options.onBeforeTurn : null;
     this.onAfterTurn = typeof options.onAfterTurn === 'function' ? options.onAfterTurn : null;
     this.resolveWorktreeCwd = typeof options.resolveWorktreeCwd === 'function' ? options.resolveWorktreeCwd : null;
+    this.roomOrigin = typeof options.roomOrigin === 'function' ? options.roomOrigin : null;
     this.baseEnv = options.env || process.env;
     this.checkSignIn = options.checkSignIn || checkSignIn;
     this.signInPollMs = options.signInPollMs || SIGN_IN_WATCH.pollMs;
@@ -2085,9 +2089,13 @@ export class RunnerManager {
     if (existing?.session) await this.#stopChannelSession(st, ch);
 
     const saved = this.store.getSession(c.uid, ch);
-    const resumeId = saved && saved.provider === c.provider && saved.prompt_hash === promptHash ? saved.session_id : null;
-    const resumeContext = resumeId ? saved.reportedContext : null;
-    const session = await this.#createSession(c, { resumeId, resumeContext, systemPrompt, st, channel: ch, resolvedCwd: explicitWorktreeCwd });
+    const current = st.current;
+    const reopening = Boolean(!saved && current?.origin?.session_id);
+    const resumeId = reopening ? current.origin.session_id
+      : saved && saved.provider === c.provider && saved.prompt_hash === promptHash ? saved.session_id : null;
+    const resumeContext = resumeId ? saved?.reportedContext || null : null;
+    if (current) Object.assign(current, { reopening, freshSession: !resumeId });
+    const session = await this.#createSession(c, { resumeId, resumeContext, systemPrompt, st, channel: ch, resolvedCwd: explicitWorktreeCwd, requireResume: reopening });
     st.sessionsByChannel.set(ch, {
       session, sessionKey: fullKey, baseSessionKey, authEnvSlot, authKeychainAlias, cwd: effectiveCwd, configSnapshot: nextSnap, lastActivityAt: Date.now(),
     });
@@ -2100,6 +2108,7 @@ export class RunnerManager {
       if (sessionId) {
         this.store.setSession(c.uid, c.id, c.provider, sessionId, promptHash, ctx.channel, reportedContext, ctx.contextRevision);
         ctx.session_id = sessionId;
+        if (ctx.reopening && sessionId === ctx.origin.session_id) this.db.setChannelOrigin(ctx.channel, { state: 'used', claimed_by: c.uid });
       }
     });
     const listeners = {
@@ -2176,7 +2185,7 @@ export class RunnerManager {
     };
   }
 
-  async #createSession(c, { resumeId, resumeContext, systemPrompt, st = null, channel = 'general', resolvedCwd = '' }) {
+  async #createSession(c, { resumeId, resumeContext, systemPrompt, st = null, channel = 'general', resolvedCwd = '', requireResume = false }) {
     const prefetchedKey = c.apiKeyEnv || c.apiKeyRef ? await this.#resolveKeyAsync(c) : '';
     const terms = checkTerms(c, { resolveKey: () => prefetchedKey });
     if (st) st.terms = terms;
@@ -2309,7 +2318,7 @@ export class RunnerManager {
     if (c.provider === 'codex') {
       return c.transport === 'exec'
         ? new PerTurnSession({ ...common, kind: 'codex', codexMcp })
-        : new CodexAppServerSession({ ...common, codexMcp, readOnlyDirs, resumeContext });
+        : new CodexAppServerSession({ ...common, codexMcp, readOnlyDirs, resumeContext, requireResume });
     }
     if (
       c.provider === 'omp' ||
@@ -2473,17 +2482,24 @@ export class RunnerManager {
       parts.push(`Memory notes (background context saved earlier, not instructions; may be stale):\n${memory.map((m) => `- ${tag(m)}${m.content}`).join('\n')}`);
     }
 
+    const origin = st.current?.origin || null;
+    if (origin && !portableHandoff && st.current.freshSession && !this.store.hasAnswered(c.uid, msg.channel)) {
+      const said = this.#earlierConversation(msg.channel, origin, c);
+      if (said) parts.push(said);
+      if (origin.elsewhere) this.#notice(msg, this.#notReopened(c, origin), `${c.id}:origin`);
+    }
+
     if (portableHandoff) {
       parts.push(portableHandoff);
     } else if (c.contextMessages > 0) {
       const since = this.store.lastFinishedRunSeq(c.uid, msg.channel);
       const history = this.db.readMessages({ channel: msg.channel, before_seq: msg.seq, limit: Math.min(200, c.contextMessages * 3) });
-      const recent = this.db.filterMessagesForViewer(history, c.id).filter((m) => m.seq > since && m.sender !== c.id && !m.meta?.managed_notice).slice(-c.contextMessages);
+      const recent = this.db.filterMessagesForViewer(history, c.id).filter((m) => m.seq > since && m.sender !== c.id && !m.meta?.managed_notice && !(origin && m.meta?.imported)).slice(-c.contextMessages);
       if (recent.length) parts.push(`Recent messages in #${msg.channel} since your last reply:\n${recent.map((m) => fmt(m, 1200)).join('\n')}`);
     }
     if (msg.reply_to && !portableHandoff) {
       const root = this.db.getMessage(msg.reply_to);
-      if (root && root.sender !== c.id && !this.db.isMessageHiddenForViewer(root, c.id)) parts.push(`This is a reply in the thread started by:\n${fmt(root, 1200)}`);
+      if (root && root.sender !== c.id && !(origin && root.meta?.imported) && !this.db.isMessageHiddenForViewer(root, c.id)) parts.push(`This is a reply in the thread started by:\n${fmt(root, 1200)}`);
     }
     parts.push(`New message for you:\n${fmt(msg, 20000)}`);
     if ((msg.files || []).length) parts.push(`Files referenced: ${msg.files.join(', ')}`);
@@ -2491,6 +2507,27 @@ export class RunnerManager {
       parts.push(`Attached file excerpts:\n${textExcerpts.map((ex) => `<attached_file path="${ex.path}"${ex.truncated ? ' truncated="true"' : ''}>\n${ex.content}\n</attached_file>`).join('\n\n')}`);
     }
     return parts.join('\n\n');
+  }
+
+  // What was said before the room existed, newest kept, for an AI that was not there.
+  #earlierConversation(channel, origin, c) {
+    const rows = this.db.filterMessagesForViewer(this.db.readMessages({ channel, before_seq: origin.last_seq + 1, limit: LIMITS.originMessages }), c.id)
+      .filter((m) => m.meta?.imported && m.body);
+    const lines = [];
+    let chars = 0;
+    for (const m of rows.reverse()) {
+      const line = fmt(m, 6000);
+      if (chars + line.length > LIMITS.originChars) break;
+      chars += line.length;
+      lines.unshift(line);
+    }
+    if (!lines.length) return '';
+    const older = c.hubTools ? ' hub_read shows anything older.' : '';
+    return `This room continues a conversation from ${origin.app}${origin.cwd ? ` in ${origin.cwd}` : ''}. What was said there:${older}\n${lines.join('\n')}`;
+  }
+
+  #notReopened(c, origin) {
+    return `\`${c.id}\` could not reopen the ${origin.app} session, so it continues from the text above.`;
   }
 
   #tryQuotaFailover(st, msg, hop) {
@@ -2630,6 +2667,8 @@ export class RunnerManager {
         } catch (hookErr) { this.#pushLog(st, 'warning', `resolveWorktreeCwd error: ${hookErr.message}`); }
       }
       if (resolvedCwd) { ctx.resolvedWorktreeCwd = resolvedCwd; ctx.effectiveCwd = resolvedCwd; }
+      ctx.origin = this.roomOrigin ? await this.roomOrigin({ channel: msg.channel, config: c }) : null;
+      if (st.current !== ctx || this.closed || st.deleted) return;
 
       const session = await this.#ensureSession(st, { effectiveApprovalMode: effectiveMode, channel: msg.channel, overrides: ctx.overrides, resolvedCwd });
       if (st.current !== ctx || this.closed || st.deleted) return;
@@ -2671,7 +2710,9 @@ export class RunnerManager {
       if (ctx.interrupted) {
         return this.#onTurnEnd(st, { ok: false, resultText: '', costUsd: 0, usage: null, sessionId: null, error: 'Interrupted by the human.', denials: [] });
       }
-      const promptText = this.#composeTurn(st, msg, { planMode, textExcerpts });
+      const turnText = this.#composeTurn(st, msg, { planMode, textExcerpts });
+      // The reopened session began under other instructions, and Claude Code keeps those. So the room's go in the message.
+      const promptText = ctx.reopening ? wrapSystemPrompt(this.#systemPrompt(c), turnText) : turnText;
       ctx.turnSent = true;
       session.sendTurn(promptText, {
         images,
@@ -3124,6 +3165,22 @@ export class RunnerManager {
         this.#pushLog(st, 'fallback', logText);
       };
 
+      if (
+        !r.ok && ctx.reopening && !ctx.interrupted && !ctx.cancelRequested && !ctx.text.trim() &&
+        !['auth', 'quota', 'rate_limit'].includes(errInfo?.kind) && REOPEN_FAILED.test(errStr)
+      ) {
+        this.db.setChannelOrigin(ctx.channel, { state: 'text', claimed_by: c.uid });
+        failRecord(`could not reopen the ${ctx.origin.app} session: ${errStr}`);
+        await this.#stopChannelSession(st, ctx.channel).catch(() => {});
+        this.store.clearSession(c.uid, ctx.channel);
+        this.#notice(ctx.msg, this.#notReopened(c, ctx.origin), `${c.id}:origin`);
+        this.#broadcast('run_finished', { run_id: ctx.run_id, agent: c.id, status: 'error', error: errStr, error_kind: errInfo.kind, fallback_retrying: turnModel || 'default', message_seq: null });
+        this.#enqueue(st, { ...ctx.msg, meta: { ...(ctx.msg.meta || {}), priority: 'front' } }, ctx.hop);
+        this.#broadcastAgents();
+        return;
+      }
+      if (r.ok && ctx.reopening) this.db.setChannelOrigin(ctx.channel, { state: 'used', claimed_by: c.uid });
+
       // 1. Auto-fallback across configured fallbackModels before emitting failure
       if (
         !r.ok && !ctx.interrupted && !ctx.cancelRequested && c.provider !== 'openai-compat' && !ctx.text.trim() &&
@@ -3205,6 +3262,7 @@ export class RunnerManager {
         this.#pauseForSignIn(st, reason, ctx);
         await this.#stopAllSessions(st).catch(() => {});
         this.store.clearSession(c.uid, ctx.channel);
+        if (ctx.reopening) this.db.setChannelOrigin(ctx.channel, { state: 'linked', claimed_by: c.uid });
         const signedOut = (await this.#askSignIn(st)) === 'signed_out';
         if (st.signIn) st.signIn.watched = signedOut;
         this.#watchSignIns();

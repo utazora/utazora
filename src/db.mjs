@@ -1971,7 +1971,7 @@ export class HubDB {
       this._stmt('UPDATE channels SET merged_into = ? WHERE merged_into = ?').run(b, a);
       this._stmt('UPDATE messages SET channel = ? WHERE channel = ?').run(b, a);
       this._stmt('UPDATE channel_cursors SET channel = ? WHERE channel = ?').run(b, a);
-      for (const t of ['channel_members', 'channel_worktrees', 'pending_relays', 'runner_runs', 'automations']) {
+      for (const t of ['channel_members', 'channel_worktrees', 'channel_origins', 'pending_relays', 'runner_runs', 'automations']) {
         if (this.hasTable(t)) this._stmt(`UPDATE ${t} SET channel = ? WHERE channel = ?`).run(b, a);
       }
       if (this.hasTable('agent_memory')) this._stmt("UPDATE agent_memory SET channel = ? WHERE scope = 'room' AND channel = ?").run(b, a);
@@ -2346,7 +2346,7 @@ export class HubDB {
         }
         this._stmt('DELETE FROM runner_runs WHERE channel = ?').run(ch);
       }
-      for (const t of ['channel_cursors', 'channel_members', 'channel_worktrees', 'pending_relays']) {
+      for (const t of ['channel_cursors', 'channel_members', 'channel_worktrees', 'channel_origins', 'pending_relays']) {
         if (t === 'channel_cursors' || this.hasTable(t)) this._stmt(`DELETE FROM ${t} WHERE channel = ?`).run(ch);
       }
       // Keep the definition for retargeting, but never watch for a deleted destination.
@@ -4254,6 +4254,9 @@ export class HubDB {
       id, normHandle, String(display_name ?? '').trim().slice(0, 80), sha256Hex(rawToken),
       String(created_by || this.defaultHuman || 'human').trim().slice(0, 64) || 'human', now, expiresAt,
     );
+    if (this.hasTable('channel_origins')) {
+      for (const { channel } of this._stmt('SELECT channel FROM channel_origins').all()) this.#keepTeammateOut(channel, normHandle);
+    }
     return { invite: this.hydrateHumanInvite(this._stmt(`SELECT ${INVITE_COLS} FROM human_invites WHERE id = ?`).get(id)), raw_token: rawToken };
   }
 
@@ -5361,6 +5364,100 @@ export class HubDB {
     return cleanWs
       ? this._stmt('SELECT * FROM channel_worktrees WHERE workspace_id = ? ORDER BY updated_at DESC').all(cleanWs)
       : this._stmt('SELECT * FROM channel_worktrees ORDER BY updated_at DESC').all();
+  }
+
+  // ---------------- Rooms continued from another app ----------------
+
+  /** Has anyone but the app itself written here? */
+  hasConversations() {
+    return Boolean(this._stmt("SELECT 1 FROM messages WHERE sender <> 'system' LIMIT 1").get());
+  }
+
+  getChannelOrigin(channel) {
+    if (!this.hasTable('channel_origins')) return null;
+    return this._stmt('SELECT * FROM channel_origins WHERE channel = ?').get(normalizeChannel(channel)) || null;
+  }
+
+  listChannelOrigins() {
+    return this.hasTable('channel_origins') ? this._stmt('SELECT * FROM channel_origins').all() : [];
+  }
+
+  // state: linked (never reopened yet), used (its AI has it open), text (it could not be reopened).
+  setChannelOrigin(channel, { state, claimed_by }) {
+    this._stmt('UPDATE channel_origins SET state = ?, claimed_by = ? WHERE channel = ?').run(state, claimed_by, normalizeChannel(channel));
+  }
+
+  // The room holds what the owner said in private elsewhere. A teammate gets in when the owner adds them.
+  #keepTeammateOut(channel, handle) {
+    const id = this.normalizeRosterAgentId(handle);
+    const wsId = this.getChannel(channel)?.workspace_id || 'default';
+    if (id && !this.#isReservedRosterId(id)) {
+      this._stmt(`INSERT OR IGNORE INTO channel_members (workspace_id, channel, agent_id, state, added_by, updated_at)
+        VALUES (?, ?, ?, 'kicked', ?, ?)`).run(wsId, normalizeChannel(channel), id, this.defaultHuman, nowIso());
+    }
+  }
+
+  /** The room a conversation was continued in before, open again if it had been archived. */
+  reopenOriginRoom({ provider, home, session_id }) {
+    if (!this.hasTable('channel_origins')) return null;
+    const known = this._stmt('SELECT channel FROM channel_origins WHERE provider = ? AND home = ? AND session_id = ?').get(provider, home, session_id);
+    if (!known) return null;
+    this._stmt('UPDATE channels SET archived = 0 WHERE name = ?').run(known.channel);
+    return this.getChannel(known.channel);
+  }
+
+  /** One room per conversation. Nothing here is delivered, mentions anyone or wakes an AI: it was said long ago. */
+  importConversation({ provider, home, session_id, cwd = '', title = '', topic = '', workspace_id = 'default', agent, app, messages = [], left_out = 0 }) {
+    const wsId = normWsFilter(workspace_id) || 'default';
+    if (!this.hasTable('channel_origins')) {
+      this.db.exec(`CREATE TABLE IF NOT EXISTS channel_origins (
+        channel TEXT PRIMARY KEY, provider TEXT NOT NULL, home TEXT NOT NULL, session_id TEXT NOT NULL, cwd ${T_STR},
+        state TEXT NOT NULL DEFAULT 'linked', claimed_by ${T_STR}, last_seq ${T_INT0}, created_at TEXT NOT NULL,
+        UNIQUE (provider, home, session_id)
+      )`);
+      this.#syncSchemaVersionMeta();
+    }
+    return this.#withTx(() => {
+      const known = this.reopenOriginRoom({ provider, home, session_id });
+      if (known) return { channel: known, created: false };
+      const words = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) || [];
+      let slug = '';
+      for (const w of words) {
+        if (slug.length + w.length > 38) break;
+        slug += `${slug ? '-' : ''}${w}`;
+      }
+      if (!slug || ['all', 'general'].includes(slug)) slug = normalizeChannel(`${slug} ${app} chat`);
+      let name = slug;
+      for (let n = 2; this.getChannel(wsId === 'default' ? name : `${wsId}__${name}`.slice(0, 64)); n += 1) name = `${slug}-${n}`;
+      const channel = this.ensureChannel(name, topic, this.defaultHuman, { workspace_id: wsId }).name;
+
+      const add = this._stmt(`
+        INSERT INTO messages (id, channel, sender, to_agents_json, mentions_json, reply_to, kind, subject, body, files_json, meta_json, ack_required, delivery_mode, proposal_status, created_at)
+        VALUES (?, ?, ?, '[]', '[]', ?, ?, '', ?, '[]', ?, 0, 'steer', NULL, ?)
+      `);
+      const say = (sender, body, { replyTo = null, kind = 'chat', meta = {}, at }) =>
+        Number(add.run(crypto.randomUUID(), channel, sender, replyTo, kind, body, JSON.stringify({ ...meta, delivery_checked: true }), at).lastInsertRowid);
+      let at = messages.map((m) => m.at).find((t) => Date.parse(t)) || nowIso();
+      let last = 0;
+      let root = null;
+      if (left_out) last = say('system', `${left_out === 1 ? 'One older message is' : `${left_out} older messages are`} only in ${app}.`, { kind: 'status', meta: { imported: { app } }, at });
+      for (const m of messages) {
+        // Times only ever move forward here, whatever the file says.
+        if (Date.parse(m.at) > Date.parse(at) && Date.parse(m.at) <= Date.now()) at = m.at;
+        const steps = (m.tools || []).map((t) => ({ type: 'tool', ...t }));
+        last = say(m.role === 'user' ? this.defaultHuman : agent, m.text, {
+          // One conversation is one entry in Threads.
+          replyTo: root, meta: { imported: { app, ...(root ? {} : { replies: messages.length - 1 }) }, ...(steps.length ? { timeline: steps } : {}) }, at,
+        });
+        root ??= last;
+      }
+      this._stmt('INSERT INTO channel_origins (channel, provider, home, session_id, cwd, last_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(channel, provider, home, session_id, cwd, last, nowIso());
+      this.setChannelCursor(this.defaultHuman, channel, last);
+      const teammates = this._stmt("SELECT id FROM agents WHERE json_extract(metadata_json, '$.teammate') = 1").all().map((a) => a.id);
+      for (const handle of new Set([...teammates, ...this.listHumanInvites().map((i) => i.handle)])) this.#keepTeammateOut(channel, handle);
+      return { channel: this.getChannel(channel), created: true };
+    });
   }
 
   // ---------------- v3.0 Attachments (Non-image code/text/PDF/image files) ----------------

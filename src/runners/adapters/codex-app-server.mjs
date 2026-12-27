@@ -34,6 +34,7 @@ export class CodexAppServerSession extends StdioSession {
     super(opts, ['model', 'effort', 'approvalMode', 'planMode']);
     this.codexMcp = opts.codexMcp || {};
     this.readOnlyDirs = opts.readOnlyDirs || [];
+    this.requireResume = Boolean(opts.requireResume);
     this.initialized = false;
     this.threadReady = false;
     this.activeTurnId = null;
@@ -153,7 +154,10 @@ export class CodexAppServerSession extends StdioSession {
         const baseParams = { cwd: this.cwd, model: this.config.model || null, approvalPolicy, sandbox: codexSandboxMode(this.config.approvalMode) };
         let res = null;
         if (this.sessionId) {
-          try { res = await this.#request('thread/resume', { threadId: this.sessionId, ...baseParams }); } catch { this.sessionId = null; }
+          try { res = await this.#request('thread/resume', { threadId: this.sessionId, ...baseParams }); } catch (err) {
+            if (this.requireResume) throw new Error(`Could not resume the original session: ${err.message}`);
+            this.sessionId = null;
+          }
         }
         if (!res) res = await this.#request('thread/start', { ...baseParams, developerInstructions: this.systemPrompt || null });
         this.sessionId = res?.thread?.id || this.sessionId;

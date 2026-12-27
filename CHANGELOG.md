@@ -4,6 +4,9 @@ All notable changes to Agent Hub are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Carry on with what you started in Claude Code or Codex**: **Threads** has a section **From your other apps** that lists your conversations on this computer and searches what was said. **Continue here** opens one as a room. The same AI reopens the original session with its full memory, and other AIs can read what was said. Only the owner sees the list, and only on the computer itself.
+
 ### Improved
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js 22.13 or newer that is already on the computer is still used first.
 - **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.

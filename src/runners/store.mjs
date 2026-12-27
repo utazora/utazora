@@ -368,6 +368,10 @@ export class RunnerStore {
     return Number(r?.s || 0);
   }
 
+  hasAnswered(uid, channel) {
+    return Boolean(this.#get("SELECT 1 FROM runner_runs WHERE instance_uid = ? AND channel = ? AND status = 'done' LIMIT 1", uid, channel));
+  }
+
   dailySpend(sinceIso) {
     return this.#all('SELECT agent_id, ROUND(cost_usd, 6) AS spent_usd, runs FROM runner_budget_daily WHERE day = ?', sinceIso.slice(0, 10));
   }

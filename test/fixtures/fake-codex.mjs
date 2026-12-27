@@ -8,6 +8,7 @@
 //   SLOW                  -> streams delta and waits 700 ms (or cancels on turn/interrupt)
 //   NEED_APPROVAL: <cmd>  -> sends item/commandExecution/requestApproval
 //   EDIT_FILE: <path>     -> sends item/fileChange/requestApproval + turn/diff/updated
+// FAKE_LOST_SESSION=<id> makes `thread/resume` fail for that thread.
 // While the file FAKE_SIGNED_OUT_FILE names `codex`, it behaves as Codex 0.177.4 does after its login
 // was revoked: `login status` still says it is logged in, `account/read` and every turn say it is not.
 import crypto from 'node:crypto';
@@ -100,6 +101,11 @@ if (argv[0] === 'app-server') {
       return;
     }
 
+    if (msg.method === 'thread/resume' && process.env.FAKE_LOST_SESSION === msg.params?.threadId) {
+      out({ id: msg.id, error: { code: -32600, message: `no rollout found for thread id ${msg.params.threadId}` } });
+      return;
+    }
+
     if (msg.method === 'thread/resume') {
       threadId = msg.params?.threadId || crypto.randomUUID();
       resumed = true;
@@ -134,6 +140,7 @@ if (argv[0] === 'app-server') {
       const startedAt = Date.now();
       const inputText = (msg.params?.input || []).map((x) => x.text || '').join('\n');
       const turnNum = turnCounter;
+      if (process.env.FAKE_CODEX_PROMPTS_FILE) fs.appendFileSync(process.env.FAKE_CODEX_PROMPTS_FILE, `${JSON.stringify({ text: inputText, threadId, resumed, cwd: msg.params?.cwd })}\n`);
       const effectiveResumed = resumed || turnNum > 1;
       const effectiveInstructions = turnNum === 1 ? hasInstructions : false;
       out({ id: msg.id, result: { turn: { id: turnId, items: [], status: 'inProgress' } } });
