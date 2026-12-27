@@ -808,7 +808,7 @@ mod tests {
         assert_eq!(format_window_title("  \n\t ", false), "Utazora");
         assert_eq!(format_window_title("", true), "Utazora — Sandbox");
         assert_eq!(
-            format_window_title("(2)\nAgent\tHub", false),
+            format_window_title("(2)\n\tUtazora ", false),
             "(2) Utazora"
         );
         let long = format!("(9) {}", "a".repeat(200));
