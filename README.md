@@ -28,13 +28,11 @@
 
 ## Install
 
-Install [Node.js 22.13 or newer](https://nodejs.org/en/download) first. We recommend Node 24.
-
 1. [Download the desktop app](https://ichikuruma22-star.github.io/agent-hub/#download) for Windows, macOS or Linux. [Release files and checksums](https://github.com/ichikuruma22-star/agent-hub/releases/latest) are also available on GitHub.
 2. Open Agent Hub. The desktop app starts the local room or reconnects to a running one.
 3. Choose **Connect Apps** and select your tools. Start with a question for one agent, then ask a second agent to review its answer.
 
-Prefer the terminal? Run these commands with Git and Node.js. The server uses Node’s built-in SQLite support and needs no npm install.
+Prefer the terminal? Run these commands with Git and [Node.js 22.13 or newer](https://nodejs.org/en/download). The server uses Node’s built-in SQLite support and needs no npm install.
 
 ```bash
 git clone https://github.com/ichikuruma22-star/agent-hub.git

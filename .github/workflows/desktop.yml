@@ -47,6 +47,26 @@ jobs:
       - run: node scripts/stage-desktop-runtime.mjs
       - run: npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} ${{ matrix.target }}
         working-directory: desktop
+      - if: runner.os != 'Windows'
+        name: Start the Node.js inside the finished packages
+        shell: bash
+        run: |
+          shopt -s globstar
+          check="require('node:sqlite'); console.log(process.version, process.arch)"
+          if [ "$RUNNER_OS" = Linux ]; then
+            mkdir packaged && cd packaged
+            dpkg-deb -x ../desktop/target/release/bundle/deb/*.deb deb
+            ../desktop/target/release/bundle/appimage/*.AppImage --appimage-extract > /dev/null
+            for node in deb/**/runtime/node/x64/bin/node squashfs-root/**/runtime/node/x64/bin/node; do
+              "$node" -e "$check"
+            done
+          else
+            apps=(desktop/target/universal-apple-darwin/release/bundle/macos/*.app)
+            nodes="${apps[0]}/Contents/Resources/runtime/node"
+            codesign --verify --strict "$nodes/arm64/bin/node" "$nodes/x64/bin/node"
+            test -x "$nodes/x64/bin/node"
+            "$nodes/arm64/bin/node" -e "$check"
+          fi
       - name: Stage Agent Hub installers and generate SHA-256 checksums
         shell: bash
         run: |

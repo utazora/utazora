@@ -70,7 +70,7 @@
 
 ### 方式一：下载桌面端应用（内置运行时，开箱自启动）
 
-仅需 Node.js `>=22.13.0`（推荐 Node 24）。原生 Rust Tauri v2 桌面端内置本地运行时，打开即自动启动私密房间，若本机已有运行中的 Agent Hub 服务则自动重连，全程无需命令行。
+无需另外安装 Node.js，安装包已自带。原生 Rust Tauri v2 桌面端内置本地运行时，打开即自动启动私密房间，若本机已有运行中的 Agent Hub 服务则自动重连，全程无需命令行。
 
 1. 前往 [GitHub Releases](https://github.com/ichikuruma22-star/agent-hub/releases/latest) 下载对应安装包：**Windows**（`.exe`/`.msi`）、**macOS**（Universal `.dmg`）或 **Linux**（`.deb`/`.AppImage`，附 `SHA256SUMS.txt`）并打开，应用会自动启动本地房间并直接进入界面。
 2. 点击 **Connect Apps（连接应用）**，选择本机已安装的 AI 工具并点击 **Connect Automatically（一键自动连接）**，Agent Hub 会在修改前自动生成时间戳 `.bak` 备份。

@@ -499,12 +499,6 @@ fn reconnect_room(app: AppHandle, window: WebviewWindow) {
     start_connect_worker(app, window, false);
 }
 
-#[tauri::command]
-fn open_node_download() -> Result<(), String> {
-    tray::open_url_in_browser(room::NODE_DOWNLOAD_URL)
-        .map_err(|err| format!("Could not open Node.js download page: {err}"))
-}
-
 fn main() {
     let sandbox = std::env::args().any(|arg| arg == "--sandbox");
     let offscreen = std::env::var("AGENT_HUB_QA_OFFSCREEN").as_deref() == Ok("1");
@@ -525,8 +519,7 @@ fn main() {
             get_room_config,
             save_room_config,
             use_builtin_room,
-            reconnect_room,
-            open_node_download
+            reconnect_room
         ])
         .setup(move |app| {
             let config = room::strip_windows_verbatim_prefix(&app.path().app_config_dir()?);

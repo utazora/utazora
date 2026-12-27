@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Stages the minimal zero-dependency Agent Hub runtime into `desktop/runtime/`
+ * Stages the minimal zero-dependency Agent Hub runtime and Node.js into `desktop/runtime/`
  * so the Tauri desktop app can bundle and auto-start a private local room on
  * Windows, macOS, and Linux without requiring a separate server checkout.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NODE, stageNode } from './desktop-node.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME_DIR = path.join(ROOT, 'desktop', 'runtime');
@@ -115,7 +116,9 @@ for (const rel of requiredStaged) {
   }
 }
 
+await stageNode({ dir: path.join(RUNTIME_DIR, 'node'), cache: path.join(ROOT, 'desktop', 'target', 'node') });
+
 const kb = (copiedBytes / 1024).toFixed(1);
 console.log(
-  `Staged Agent Hub desktop runtime into desktop/runtime/ (${copiedFiles} files, ${kb} KiB).`,
+  `Staged Agent Hub desktop runtime into desktop/runtime/ (${copiedFiles} files, ${kb} KiB) with Node.js ${NODE.version}.`,
 );

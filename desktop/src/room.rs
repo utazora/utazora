@@ -13,7 +13,6 @@ use std::{
 };
 use tauri::webview::Cookie;
 
-pub const NODE_DOWNLOAD_URL: &str = "https://nodejs.org/en/download";
 pub const MIN_NODE_VERSION: (u32, u32, u32) = (22, 13, 0);
 
 pub const OFFLINE: &str =
@@ -22,8 +21,8 @@ pub const UNEXPECTED: &str =
     "The service on this port could not be verified as your Agent Hub room.";
 pub const LOGIN_REJECTED: &str =
     "The Hub did not accept the connection. Check your room settings and try again.";
-pub const NODE_REQUIRED: &str =
-    "Node.js 22.13+ is needed to start your local room automatically.";
+pub const NODE_FAILED: &str =
+    "The Node.js that comes with Agent Hub did not start. Reinstall Agent Hub, or install Node.js 22.13 or newer.";
 pub const RUNTIME_MISSING: &str =
     "The bundled Agent Hub runtime could not be found. Reinstall Agent Hub or choose a room folder in Room settings.";
 pub const DIR_SERVER_MISSING: &str =
@@ -243,10 +242,6 @@ impl ConnectError {
         }
     }
 
-    fn install_node(detail: Option<String>) -> Self {
-        Self::fatal_with_action(NODE_REQUIRED, Some("install_node"), detail)
-    }
-
     fn into_failure(self) -> ConnectFailure {
         ConnectFailure {
             message: self.message,
@@ -268,19 +263,8 @@ enum ProbeError {
     Fatal(&'static str),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NodeBinary {
-    pub path: PathBuf,
-    pub version: (u32, u32, u32),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum NodeLookupError {
-    Missing,
-    TooOld { found: String },
-}
-
 struct LaunchSpec<'a> {
+    runtime_paths: &'a RuntimePaths,
     runtime_root: &'a Path,
     server_script: &'a Path,
     data_dir: &'a Path,
@@ -397,7 +381,6 @@ fn node_candidate_paths() -> Vec<PathBuf> {
     // 2. Check standard OS and version-manager install locations (GUI apps often miss shell PATH).
     #[cfg(target_os = "windows")]
     {
-        push_unique(PathBuf::from(r"C:\Program Files\nodejs\node.exe"));
         for var in ["ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(base) = env::var_os(var) {
                 push_unique(PathBuf::from(base).join("nodejs").join("node.exe"));
@@ -608,32 +591,68 @@ fn probe_node_version(binary: &Path) -> Option<(u32, u32, u32)> {
     parse_node_version(&text)
 }
 
-/// Discovers a Node.js binary `>= 22.13.0` from PATH and standard platform install directories.
-pub fn find_node_binary() -> Result<NodeBinary, NodeLookupError> {
-    let mut best_old: Option<(u32, u32, u32)> = None;
-    for candidate in node_candidate_paths() {
-        if !is_executable_file(&candidate) {
-            continue;
-        }
-        let Some(version) = probe_node_version(&candidate) else {
-            continue;
-        };
-        if is_supported_node_version(version) {
-            return Ok(NodeBinary {
-                path: candidate,
-                version,
-            });
-        }
-        if best_old.is_none_or(|prev| version > prev) {
-            best_old = Some(version);
+/// Finds the Node.js that comes with the app, for the processor this build runs on.
+fn bundled_node(paths: &RuntimePaths) -> Option<PathBuf> {
+    let (root, _) = resolve_bundled_runtime(paths)?;
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    let file = if cfg!(windows) {
+        "node.exe"
+    } else {
+        "bin/node"
+    };
+    let node = root.join("node").join(arch).join(file);
+    if !node.is_file() {
+        return None;
+    }
+    #[cfg(windows)]
+    if let Some(dir) = &paths.local_data_dir {
+        let dir = strip_windows_verbatim_prefix(dir).join("node");
+        return Some(copy_node(&node, &dir).unwrap_or(node));
+    }
+    Some(node)
+}
+
+/// Copies Node.js out of the install folder. Windows cannot replace a program that is running, and the room
+/// and the apps connected to it keep Node running, so an update would fail on it.
+#[cfg(windows)]
+fn copy_node(installed: &Path, dir: &Path) -> std::io::Result<PathBuf> {
+    let copy = dir.join("node.exe");
+    let stamp = |path: &Path| path.metadata().and_then(|m| Ok((m.len(), m.modified()?)));
+    fs::create_dir_all(dir)?;
+    // Copies of an earlier version go once nothing runs them any more.
+    for old in fs::read_dir(dir)?.flatten().map(|entry| entry.path()) {
+        if old != copy {
+            let _ = fs::remove_file(old);
         }
     }
-    match best_old {
-        Some((maj, min, pat)) => Err(NodeLookupError::TooOld {
-            found: format!("v{maj}.{min}.{pat}"),
-        }),
-        None => Err(NodeLookupError::Missing),
+    if stamp(&copy).ok() == Some(stamp(installed)?) {
+        return Ok(copy);
     }
+    let next = dir.join("node.next");
+    fs::copy(installed, &next)?;
+    if copy.exists() {
+        // A running program can be renamed, but not replaced.
+        let id = generate_nonce_hex().unwrap_or_default();
+        fs::rename(&copy, dir.join(format!("node.{id}.old")))?;
+    }
+    fs::rename(next, &copy)?;
+    Ok(copy)
+}
+
+fn runs_the_room(node: &Path) -> bool {
+    is_executable_file(node) && probe_node_version(node).is_some_and(is_supported_node_version)
+}
+
+/// A Node.js that is installed here keeps running the room. Without one, or with an old one, the app uses its own.
+fn find_node_binary(installed: Vec<PathBuf>, paths: &RuntimePaths) -> Option<PathBuf> {
+    installed
+        .into_iter()
+        .find(|node| runs_the_room(node))
+        .or_else(|| bundled_node(paths).filter(|node| runs_the_room(node)))
 }
 
 /// Resolves the bundled Agent Hub runtime root and its `src/server.mjs` entrypoint.
@@ -807,6 +826,7 @@ where
                 on_status(ConnectStatus::starting(attempt));
                 launch_and_wait_for_health(
                     &LaunchSpec {
+                        runtime_paths,
                         runtime_root: &root,
                         server_script: &server_script,
                         data_dir: &data_dir,
@@ -921,6 +941,7 @@ where
             on_status(ConnectStatus::starting(attempt));
             let health = launch_and_wait_for_health(
                 &LaunchSpec {
+                    runtime_paths,
                     runtime_root: &runtime_root,
                     server_script: &server_script,
                     data_dir: &data_dir,
@@ -992,17 +1013,10 @@ fn launch_and_wait_for_health(
         return Ok(health);
     }
 
-    let node = match find_node_binary() {
-        Ok(bin) => bin,
-        Err(NodeLookupError::Missing) => return Err(ConnectError::install_node(None)),
-        Err(NodeLookupError::TooOld { found }) => {
-            return Err(ConnectError::install_node(Some(format!(
-                "Found Node.js {found}. Upgrade to Node.js 22.13 or newer."
-            ))));
-        }
+    let Some(node) = find_node_binary(node_candidate_paths(), spec.runtime_paths) else {
+        return Err(ConnectError::fatal(NODE_FAILED));
     };
-
-    let node_path = strip_windows_verbatim_prefix(&node.path);
+    let node_path = strip_windows_verbatim_prefix(&node);
     let runtime_root = strip_windows_verbatim_prefix(spec.runtime_root);
     let server_script = strip_windows_verbatim_prefix(spec.server_script);
     let data_dir = strip_windows_verbatim_prefix(spec.data_dir);
@@ -1848,6 +1862,53 @@ mod tests {
             );
             assert!(resolved_server.is_file());
         }
+    }
+
+    // Needs `node scripts/stage-desktop-runtime.mjs`, as every build and CI run does.
+    #[test]
+    fn a_computer_without_node_runs_the_room_with_the_node_of_the_app() {
+        let data = tempfile::tempdir().unwrap();
+        let paths = RuntimePaths {
+            resource_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
+            local_data_dir: Some(data.path().to_path_buf()),
+        };
+        // Nothing installed, or nothing that can run the room.
+        let unusable = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")];
+        for installed in [Vec::new(), unusable] {
+            let node = find_node_binary(installed, &paths).expect("the app has its own Node.js");
+            assert_eq!(probe_node_version(&node).map(|v| v.0), Some(24));
+            // Windows locks a running program, so it does not run from the install folder.
+            assert_eq!(node.starts_with(data.path()), cfg!(windows), "{node:?}");
+        }
+        // Someone who has Node.js keeps using it.
+        let own = bundled_node(&RuntimePaths::default()).unwrap();
+        assert_eq!(find_node_binary(vec![own.clone()], &paths), Some(own));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_update_can_replace_node_while_the_room_runs() {
+        let install = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let installed = install.path().join("node.exe");
+        let staged = Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime/node/x64/node.exe");
+        fs::copy(staged, &installed).unwrap();
+
+        let copy = copy_node(&installed, data.path()).unwrap();
+        let mut room = Command::new(&copy)
+            .args(["-e", "setInterval(() => {}, 1000)"])
+            .spawn()
+            .unwrap();
+        fs::write(&installed, "the next version").unwrap();
+        assert_eq!(copy_node(&installed, data.path()).unwrap(), copy);
+        assert_eq!(fs::read(&copy).unwrap(), b"the next version");
+        assert!(room.try_wait().unwrap().is_none(), "the room keeps running");
+
+        room.kill().unwrap();
+        room.wait().unwrap();
+        copy_node(&installed, data.path()).unwrap();
+        let files = fs::read_dir(data.path()).unwrap().count();
+        assert_eq!(files, 1, "the old copy is gone");
     }
 
     #[test]

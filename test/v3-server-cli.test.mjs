@@ -21,6 +21,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { NODE, stageNode } from '../scripts/desktop-node.mjs';
 import { buildAgentCard } from '../src/a2a.mjs';
 import { AgentBusBridge } from '../src/bridge.mjs';
 import { VERSION } from '../src/config.mjs';
@@ -1601,6 +1602,51 @@ function listTreeRelative(dir, base = dir) {
   }
   return out.sort();
 }
+
+test('Every desktop installer gets Node.js with its licence, and only from an archive that matches its checksum', async () => {
+  const workflow = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', 'desktop.yml'), 'utf8');
+  const shipped = Object.fromEntries(Object.entries(NODE.archives).map(([platform, list]) => [platform, list.map(([arch]) => arch)]));
+  assert.deepEqual(shipped, { win32: ['x64'], darwin: ['arm64', 'x64'], linux: ['x64'] });
+  assert.match(workflow, /windows-latest[\s\S]*macos-latest[^\n]*universal-apple-darwin[\s\S]*ubuntu-22\.04/);
+  assert.match(fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'stage-desktop-runtime.mjs'), 'utf8'), /^await stageNode\(/m);
+  for (const [, , sum] of Object.values(NODE.archives).flat()) assert.match(sum, /^[0-9a-f]{64}$/);
+
+  const work = makeTempDir('ahub-desktop-node-');
+  try {
+    const win = process.platform === 'win32';
+    const program = win ? 'node.exe' : 'bin/node';
+    const file = win ? 'win-x64.zip' : 'linux-x64.tar.gz';
+    const root = `node-v0.0.1-${file.replace(/\.(?:zip|tar\.gz)$/, '')}`;
+    fs.mkdirSync(path.dirname(path.join(work, root, program)), { recursive: true });
+    fs.writeFileSync(path.join(work, root, program), 'program', { mode: 0o755 });
+    fs.writeFileSync(path.join(work, root, 'LICENSE'), 'licence');
+    fs.writeFileSync(path.join(work, root, 'README.md'), 'not needed');
+    const archive = path.join(work, 'archive');
+    execFileSync(win ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', [...(win ? ['--format', 'zip', '-cf'] : ['-czf']), archive, '-C', work, root]);
+    const data = fs.readFileSync(archive);
+    const sum = crypto.createHash('sha256').update(data).digest('hex');
+    // The processor name is made up, so the fake program is not started.
+    const node = (hash) => ({ version: '0.0.1', archives: { [process.platform]: [['test', file, hash]] } });
+    const urls = [];
+    const stage = (dir, hash, bytes = data) => stageNode({
+      dir: path.join(work, dir), cache: path.join(work, 'cache'), node: node(hash), get: async (url) => { urls.push(url); return bytes; },
+    });
+
+    await assert.rejects(stage('bad', sum, Buffer.concat([data, Buffer.from('!')])), /does not match its checksum/);
+    assert.equal(fs.existsSync(path.join(work, 'bad')), false);
+    await stage('good', sum);
+    await stage('again', sum);
+    assert.deepEqual(urls, Array(2).fill(`https://nodejs.org/dist/v0.0.1/node-v0.0.1-${file}`), 'a checked archive is downloaded once');
+    assert.deepEqual(listTreeRelative(path.join(work, 'again', 'test')), win ? ['LICENSE', 'node.exe'] : ['LICENSE', 'bin/', 'bin/node']);
+    if (!win) assert.ok(fs.statSync(path.join(work, 'good', 'test', program)).mode & 0o100, 'it stays a program');
+    fs.writeFileSync(path.join(work, 'cache', `node-v0.0.1-${file}`), 'damaged');
+    await stage('repaired', sum);
+    assert.equal(urls.length, 3);
+    await assert.rejects(stageNode({ dir: work, cache: work, platform: 'sunos' }), /No Node\.js for the desktop app/);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
 
 test('v3.0.1 Bundled Desktop runtime: AGENT_HUB_DATA_DIR auto-creates data/token/sqlite, survives closed stdin, returns HMAC proof, zero runtime writes', async () => {
   const sandbox = makeTempDir('ahub-v301-bundled-');

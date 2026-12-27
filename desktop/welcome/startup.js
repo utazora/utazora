@@ -3,7 +3,6 @@
   const statusEl = document.getElementById('status');
   const detailEl = document.getElementById('detail');
   const actionsEl = document.getElementById('actions');
-  const installNodeBtn = document.getElementById('installNodeBtn');
   const retryBtn = document.getElementById('retry');
   const useBuiltinBtn = document.getElementById('useBuiltinBtn');
   const settingsToggleBtn = document.getElementById('settingsToggle');
@@ -29,7 +28,6 @@
   let configRequest;
   let config;
   let saving = false;
-  let needsNode = false;
   let editor = 0;
 
   function syncActions() {
@@ -37,9 +35,6 @@
     const error = card.dataset.phase === 'error';
     settingsToggleBtn.setAttribute('aria-expanded', String(expanded));
     actionsEl.hidden = expanded || !error;
-    installNodeBtn.hidden = !needsNode;
-    useBuiltinBtn.hidden = needsNode;
-    retryBtn.className = needsNode ? 'startup-secondary' : 'startup-retry';
     saveConnectBtn.disabled = saving || Boolean(configRequest);
     cancelSettingsBtn.disabled = saving;
     cancelSettingsBtn.textContent = isSwitchMode && card.dataset.phase === 'idle' ? 'Back to room' : 'Cancel';
@@ -103,7 +98,6 @@
     }
 
     const isError = phase === 'error';
-    needsNode = isError && action === 'install_node';
     const wantsSettings = isError && action === 'open_settings';
 
     if (wantsSettings) setEditor(true);
@@ -168,22 +162,6 @@
     } else {
       window.location.replace('index.html');
     }
-  }
-
-  if (installNodeBtn) {
-    installNodeBtn.addEventListener('click', async () => {
-      const tauri = getTauri();
-      if (tauri?.core?.invoke) {
-        try {
-          await tauri.core.invoke('open_node_download');
-        } catch (err) {
-          if (detailEl) {
-            detailEl.textContent = String(err || 'Open https://nodejs.org/en/download in your browser.');
-            detailEl.hidden = false;
-          }
-        }
-      }
-    });
   }
 
   if (retryBtn) {
