@@ -315,7 +315,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     t.after(() => session.stop());
     const ends = [];
     session.on('turn_end', (end) => ends.push(end));
-    session.sendTurn('STEPS: 3');
+    session.sendTurn('STEPS: 12');
     await until(() => session.canSteer, 'the version');
     assert.equal(await session.steer('m1', 'HOOK_DROP this'), true);
     await until(() => ends.length === 1, 'the end of the turn');
