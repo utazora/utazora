@@ -52,7 +52,7 @@ Agent Hub is now called Utazora. Your rooms, settings, sign-ins and connected ap
 - **An AI that is working hears you**: A message to Claude Code, Codex or an OpenAI-compatible model that is in the middle of a job now reaches it during that job. The line above the message box says for each AI whether it hears the message now or reads it when it finishes, and one button lets it finish first. Under the message you see whether it was read, still waits or came too late and got its own answer. Older versions and other tools wait for the end, as before. **Stop** is next to the activity line when the AI's card is out of view.
 - **Connect Apps starts with your computer**: It lists the apps it found, each with its logo and one button. All other apps are behind **Show all**, and **Install App** for phones is now in **Settings → Connections**.
 - **No Node.js needed for the desktop app**: The installers for Windows, macOS and Linux now contain Node.js 24. A Node.js that is already on the computer is still used first, if it is new enough for real terminals (22.21, 24.9 or newer).
-- **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected because its settings file has Agent Hub in it, and it leaves out apps that are not installed.
+- **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected only because the room is in its settings file, and it leaves out apps that are not installed.
 
 ### Fixed
 - Deleting a room while an AI works in it also ends that AI's session.

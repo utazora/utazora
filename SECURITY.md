@@ -53,4 +53,4 @@ Utazora is **100% ToS-Safe by design**:
 
 ## Reporting a Vulnerability
 
-Please report security issues privately to the repository maintainers rather than opening a public issue with exploit details. Include reproduction steps, affected version, and impact assessment.
+Report it privately with [this form](https://github.com/utazora/utazora/security/advisories/new). Please open no public issue with exploit details. Include reproduction steps, affected version, and impact assessment.
