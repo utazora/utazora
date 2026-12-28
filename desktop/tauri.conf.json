@@ -38,6 +38,7 @@
         "dialogImagePath": "windows/dialog.bmp"
       }
     },
+    "macOS": { "signingIdentity": "-", "hardenedRuntime": false },
     "linux": {
       "deb": { "provides": ["agent-hub"], "conflicts": ["agent-hub"], "replaces": ["agent-hub"] }
     }
