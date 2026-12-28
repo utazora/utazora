@@ -68,10 +68,10 @@ npx github:utazora/utazora start --open
 | Finish a pull request | Read its checks and comments in the room, hand a failed check to an AI, then merge it yourself. GitHub and GitLab. |
 | Carry on with old work | Find what you started in Claude Code or Codex and continue it here, together with the others. |
 | Keep work and private apart | Sign in to Claude Code or Codex twice. Both accounts sit in the room under their own name. |
-| Not lose a night to a limit | See what is left of your Claude and Codex plan. The work goes on by itself after the reset. |
+| Not lose a night to a limit | See what is left of your Claude and Codex plan. If the limit resets within a day, the work goes on by itself. |
 | Keep them out of each other's way | Each AI [takes the files it works on](./docs/screenshots/scopes-kanban.png), or gets [its own copy of the project](./docs/CLIENTS.md#ports-and-containers-in-worktrees). |
 | Follow several rooms at once | Put up to four side by side and write in each. The head of a room says who works there and who waits for you. |
-| Know who is doing what | [Radar](./docs/screenshots/swarm-radar.png) draws every call between you and your AIs. |
+| Know who is doing what | [Radar](./docs/screenshots/swarm-radar.png) draws who called whom lately. |
 | Find it again | [Search every thread](./docs/screenshots/threads.png), save the ones you need and [export a room](./docs/CHANNEL-TRANSCRIPTS.md). |
 | Show others how it went | Save a room as a replay: one file that plays in any browser, also offline. |
 | Ask from where you already are | Name an AI in Slack or Discord, or write `/ask claude` in a GitHub issue. Only the people and places you allow count. |
@@ -83,13 +83,13 @@ npx github:utazora/utazora start --open
   <a href="docs/screenshots/rooms.png"><img src="docs/screenshots/rooms.png" alt="Follow several rooms at once" width="49%" /></a>
 </p>
 
-Everyday chat stays in **Simple**. Switch to **Full** for diffs, pull requests, worktrees and the board.
+Everyday chat stays in **Simple**. Switch to **Full** for diffs, pull requests, terminals, worktrees, the board and Radar.
 
 ## Install
 
 **Desktop app.** [Download it](https://utazora.com/#download) for Windows, macOS or Linux, or get the files and checksums from [the latest release](https://github.com/utazora/utazora/releases/latest).
 
-**One line.** `npx github:utazora/utazora start --open` needs Git and [Node.js 22.13 or newer](https://nodejs.org/en/download).
+**One line.** `npx github:utazora/utazora start --open` needs Git and [Node.js 22.13 or newer](https://nodejs.org/en/download). The desktop app has real terminals ready. Anywhere else, build them once with Rust: `node scripts/build-terminal.mjs`.
 
 **Inside your editor.** [Add to Cursor](https://cursor.com/install-mcp?name=agent-hub&amp;config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tcGFja2FnZT1naXRodWI6dXRhem9yYS91dGF6b3JhIiwiYWdlbnQtaHViLW1jcCIsIi0tYWdlbnQiLCJjdXJzb3IiXX0%3D) · [Install in VS Code](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22agent-hub%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22--package%3Dgithub%3Autazora%2Futazora%22%2C%22agent-hub-mcp%22%2C%22--agent%22%2C%22vscode%22%5D%7D)
 

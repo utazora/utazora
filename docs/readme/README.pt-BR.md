@@ -60,10 +60,10 @@ npx github:utazora/utazora start --open
 | Terminar um pull request | Leia os checks e os comentários na sala, passe para uma IA o check que falhou e depois faça o merge você mesmo. No GitHub e no GitLab. |
 | Retomar um trabalho antigo | Ache o que você começou no Claude Code ou no Codex e continue aqui, junto com as outras IAs. |
 | Separar trabalho e vida pessoal | Entre no Claude Code ou no Codex com duas contas. As duas ficam na sala, cada uma com o próprio nome. |
-| Não perder a noite por causa de um limite | Veja quanto resta do seu plano do Claude e do Codex. Quando o limite renova, o trabalho continua sozinho. |
+| Não perder a noite por causa de um limite | Veja quanto resta do seu plano do Claude e do Codex. Se o limite renovar em até um dia, o trabalho continua sozinho. |
 | Evitar que uma atrapalhe a outra | Cada IA [reserva os arquivos em que trabalha](../../docs/screenshots/scopes-kanban.png) ou recebe uma cópia do projeto só para ela. |
 | Acompanhar várias salas ao mesmo tempo | Ponha até quatro lado a lado e escreva em cada uma. O topo da sala mostra quem está trabalhando ali e quem espera por você. |
-| Saber quem está fazendo o quê | O [Radar](../../docs/screenshots/swarm-radar.png) desenha cada chamada entre você e suas IAs. |
+| Saber quem está fazendo o quê | O [Radar](../../docs/screenshots/swarm-radar.png) desenha quem chamou quem nos últimos tempos. |
 | Achar de novo | [Busque em todas as threads](../../docs/screenshots/threads.png), salve as que importam e exporte uma sala. |
 | Mostrar a alguém como foi | Salve a sala como replay: um só arquivo, que abre em qualquer navegador, até offline. |
 | Perguntar de onde você já está | Chame uma IA pelo nome no Slack ou no Discord, ou escreva `/ask claude` em uma issue do GitHub. Só vale para as pessoas e os lugares que você permitir. |
@@ -75,13 +75,13 @@ npx github:utazora/utazora start --open
   <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Acompanhar várias salas ao mesmo tempo" width="49%" /></a>
 </p>
 
-Para a conversa do dia a dia, fique no **Simples**. Mude para o **Completo** quando precisar de diffs, pull requests, worktrees e do Quadro.
+Para a conversa do dia a dia, fique no **Simples**. Mude para o **Completo** quando precisar de diffs, pull requests, terminais, worktrees, do Quadro e do Radar.
 
 ## Instalação
 
 **App para computador.** [Baixe aqui](https://utazora.com/#download) para Windows, macOS ou Linux.
 
-**Uma linha.** `npx github:utazora/utazora start --open` precisa do Git e do [Node.js 22.13 ou mais novo](https://nodejs.org/en/download).
+**Uma linha.** `npx github:utazora/utazora start --open` precisa do Git e do [Node.js 22.13 ou mais novo](https://nodejs.org/en/download). O app de desktop já vem com terminais de verdade. Fora dele, compile uma vez com Rust: `node scripts/build-terminal.mjs`.
 
 Homebrew, Docker, botões para editores e todos os comandos estão no [README em inglês](../../README.md#install).
 

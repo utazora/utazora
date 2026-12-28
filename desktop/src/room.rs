@@ -643,16 +643,34 @@ fn copy_node(installed: &Path, dir: &Path) -> std::io::Result<PathBuf> {
     Ok(copy)
 }
 
-fn runs_the_room(node: &Path) -> bool {
-    is_executable_file(node) && probe_node_version(node).is_some_and(is_supported_node_version)
+fn runs_the_room(node: &Path) -> Option<(u32, u32, u32)> {
+    if !is_executable_file(node) {
+        return None;
+    }
+    probe_node_version(node).filter(|version| is_supported_node_version(*version))
 }
 
-/// A Node.js that is installed here keeps running the room. Without one, or with an old one, the app uses its own.
+/// Real terminals need a newer Node.js than the room itself.
+fn opens_terminals(version: (u32, u32, u32)) -> bool {
+    match version.0 {
+        22 => version >= (22, 21, 0),
+        24 => version >= (24, 9, 0),
+        major => major > 24,
+    }
+}
+
+/// A Node.js that is installed here keeps running the room. Without one, or with one too old for everything the app does,
+/// the app uses its own.
 fn find_node_binary(installed: Vec<PathBuf>, paths: &RuntimePaths) -> Option<PathBuf> {
-    installed
+    let found = installed
         .into_iter()
-        .find(|node| runs_the_room(node))
-        .or_else(|| bundled_node(paths).filter(|node| runs_the_room(node)))
+        .find_map(|node| runs_the_room(&node).map(|version| (node, version)));
+    match found {
+        Some((node, version)) if opens_terminals(version) => Some(node),
+        older => bundled_node(paths)
+            .filter(|node| runs_the_room(node).is_some())
+            .or(older.map(|(node, _)| node)),
+    }
 }
 
 /// Resolves the bundled Utazora runtime root and its `src/server.mjs` entrypoint.
@@ -1883,6 +1901,32 @@ mod tests {
         // Someone who has Node.js keeps using it.
         let own = bundled_node(&RuntimePaths::default()).unwrap();
         assert_eq!(find_node_binary(vec![own.clone()], &paths), Some(own));
+    }
+
+    #[test]
+    fn terminals_need_a_newer_node_than_the_room() {
+        for version in [(22, 21, 0), (22, 22, 3), (24, 9, 0), (24, 11, 1), (25, 0, 0)] {
+            assert!(opens_terminals(version), "{version:?}");
+        }
+        for version in [(22, 13, 0), (22, 20, 9), (23, 11, 0), (24, 8, 0)] {
+            assert!(is_supported_node_version(version) && !opens_terminals(version), "{version:?}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_installed_node_without_terminals_gives_way_to_the_node_of_the_app() {
+        use std::os::unix::fs::PermissionsExt;
+        let data = tempfile::tempdir().unwrap();
+        let old = data.path().join("node");
+        fs::write(&old, "#!/bin/sh\necho v22.14.0\n").unwrap();
+        fs::set_permissions(&old, fs::Permissions::from_mode(0o755)).unwrap();
+        let with_own = RuntimePaths {
+            resource_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
+            local_data_dir: Some(data.path().to_path_buf()),
+        };
+        let node = find_node_binary(vec![old.clone()], &with_own).unwrap();
+        assert_eq!(probe_node_version(&node).map(|v| v.0), Some(24));
     }
 
     #[cfg(windows)]

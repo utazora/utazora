@@ -2,7 +2,7 @@
   "name": "agent-hub",
   "mcpName": "io.github.utazora/utazora",
   "version": "5.0.0",
-  "description": "One private, zero-dependency local room, MCP 2026-07-28 + MCP Apps server, A2A v1.0 streaming card, multi-repo worktrees, CDP browser Design Mode, opt-in approval-gated Computer Use, sandboxed visual replies, voice dictation, and live Web UI connecting 36 AI coding apps and 28 models.",
+  "description": "One chat room for all your AIs. Put Claude, Codex, Gemini and Cursor in the same chat, say who you want by name, and they answer you and each other. Runs on your computer.",
   "license": "MIT",
   "type": "module",
   "repository": {

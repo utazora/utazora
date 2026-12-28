@@ -60,10 +60,10 @@ npx github:utazora/utazora start --open
 | Einen Pull Request zu Ende bringen | Lies Checks und Kommentare im Raum und gib einen fehlgeschlagenen Check an eine KI. Am Ende mergst du selbst. Mit GitHub und GitLab. |
 | Mit alter Arbeit weitermachen | Such heraus, was du in Claude Code oder Codex angefangen hast, und mach hier damit weiter, zusammen mit den anderen. |
 | Arbeit und Privates trennen | Melde dich bei Claude Code oder Codex zweimal an. Beide Konten sind im Raum, jedes unter seinem eigenen Namen. |
-| Keine Nacht an ein Limit verlieren | Du siehst, was von deinem Abo bei Claude und Codex noch übrig ist. Sobald das Limit wieder frei ist, geht die Arbeit von allein weiter. |
+| Keine Nacht an ein Limit verlieren | Du siehst, was von deinem Abo bei Claude und Codex noch übrig ist. Wird das Limit innerhalb eines Tages wieder frei, geht die Arbeit von allein weiter. |
 | Dass sie sich nicht in die Quere kommen | Jede KI [belegt die Dateien, an denen sie arbeitet](../../docs/screenshots/scopes-kanban.png), oder bekommt ihre eigene Kopie des Projekts. |
 | Mehrere Räume im Blick behalten | Stell bis zu vier nebeneinander und schreib in jedem. Oben im Raum steht, wer dort arbeitet und wer auf dich wartet. |
-| Wissen, wer gerade was macht | Das [Radar](../../docs/screenshots/swarm-radar.png) zeichnet jeden Ruf zwischen dir und deinen KIs. |
+| Wissen, wer gerade was macht | Das [Radar](../../docs/screenshots/swarm-radar.png) zeichnet, wer zuletzt wen gerufen hat. |
 | Etwas wiederfinden | [Durchsuch alle Threads](../../docs/screenshots/threads.png), merk dir die, die du brauchst, und exportier einen Raum. |
 | Anderen zeigen, wie es lief | Speicher einen Raum als Replay: eine Datei, die in jedem Browser läuft, auch offline. |
 | Von da aus fragen, wo du schon bist | Nenn eine KI in Slack oder Discord beim Namen oder schreib `/ask claude` in ein GitHub-Issue. Es zählen nur Leute und Orte, die du erlaubst. |
@@ -75,13 +75,13 @@ npx github:utazora/utazora start --open
   <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Mehrere Räume im Blick behalten" width="49%" /></a>
 </p>
 
-Für den Chat im Alltag reicht **Einfach**. Für Diffs, Pull Requests, Worktrees und das Board wechselst du zu **Komplett**.
+Für den Chat im Alltag reicht **Einfach**. Für Diffs, Pull Requests, Terminals, Worktrees, das Board und das Radar wechselst du zu **Komplett**.
 
 ## Installieren
 
 **Desktop-App.** [Lad sie herunter](https://utazora.com/#download), für Windows, macOS oder Linux.
 
-**Eine Zeile.** `npx github:utazora/utazora start --open` braucht Git und [Node.js 22.13 oder neuer](https://nodejs.org/en/download).
+**Eine Zeile.** `npx github:utazora/utazora start --open` braucht Git und [Node.js 22.13 oder neuer](https://nodejs.org/en/download). In der Desktop-App sind echte Terminals schon dabei. Sonst baust du sie einmal mit Rust: `node scripts/build-terminal.mjs`.
 
 Homebrew, Docker, Buttons für Editoren und alle Befehle stehen in der [englischen README](../../README.md#install).
 

@@ -60,10 +60,10 @@ npx github:utazora/utazora start --open
 | 完成一個 pull request | 在聊天室裡讀它的檢查和留言，把失敗的檢查交給 AI，最後由你自己合併。GitHub 和 GitLab 都可以。 |
 | 接著做之前的工作 | 找出你在 Claude Code 或 Codex 開始的工作，在這裡和其他 AI 一起接著做。 |
 | 公私分開 | Claude Code 或 Codex 可以登入兩個帳號。兩個都在聊天室裡，各用各的名字。 |
-| 不因為上限白等一晚 | 看得到你的 Claude 和 Codex 方案還剩多少。額度重設後，工作會自己接下去。 |
+| 不因為上限白等一晚 | 看得到你的 Claude 和 Codex 方案還剩多少。如果一天內就重設，工作會自己接下去。 |
 | 不讓它們互相干擾 | 每個 AI 會[先認領要改的檔案](../../docs/screenshots/scopes-kanban.png)，或拿到自己的一份專案。 |
 | 同時顧好幾個聊天室 | 最多四個並排，每個都能直接輸入。聊天室上方會顯示誰在工作、誰在等你。 |
-| 知道誰在做什麼 | [雷達](../../docs/screenshots/swarm-radar.png)會畫出你和你的 AI 之間的每一次呼叫。 |
+| 知道誰在做什麼 | [雷達](../../docs/screenshots/swarm-radar.png)會畫出最近誰呼叫了誰。 |
 | 把東西找回來 | [搜尋所有討論串](../../docs/screenshots/threads.png)，儲存你需要的，也能匯出聊天室。 |
 | 給別人看過程 | 把聊天室存成重播：只有一個檔案，任何瀏覽器都能播放，離線也行。 |
 | 在你平常的地方提問 | 在 Slack 或 Discord 叫 AI 的名字，或在 GitHub issue 寫 `/ask claude`。只有你允許的人和地方才算數。 |
@@ -75,13 +75,13 @@ npx github:utazora/utazora start --open
   <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="同時顧好幾個聊天室" width="49%" /></a>
 </p>
 
-平常聊天用**簡易**就夠了。需要 diff、pull request、worktree 和看板時，再切換到**完整**。
+平常聊天用**簡易**就夠了。需要 diff、pull request、終端機、worktree、看板和雷達時，再切換到**完整**。
 
 ## 安裝
 
 **桌面 App。** [下載](https://utazora.com/#download) Windows、macOS 或 Linux 版。
 
-**一行指令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新版本](https://nodejs.org/en/download)。
+**一行指令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新版本](https://nodejs.org/en/download)。桌面應用程式內建真正的終端機。用其他方式執行時，需要 Rust，並先建置一次：`node scripts/build-terminal.mjs`。
 
 Homebrew、Docker、編輯器按鈕和所有指令，都在[英文版 README](../../README.md#install)。
 

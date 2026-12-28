@@ -60,10 +60,10 @@ npx github:utazora/utazora start --open
 | プルリクエストを仕上げる | チェックとコメントをルームで読み、失敗したチェックはAIに任せて、最後は自分でマージします。GitHubとGitLabで使えます。 |
 | 前の作業の続きをする | Claude CodeやCodexで始めた作業を探して、ほかのAIと一緒にここで続けられます。 |
 | 仕事と個人を分ける | Claude CodeやCodexに2つのアカウントでサインインできます。どちらも別々の名前でルームに入ります。 |
-| 上限で一晩を無駄にしない | ClaudeとCodexのプランの残りがわかります。リセットされると、作業の続きが自動で始まります。 |
+| 上限で一晩を無駄にしない | ClaudeとCodexのプランの残りがわかります。1日以内にリセットされる場合は、作業の続きが自動で始まります。 |
 | AI同士の作業をぶつけない | それぞれのAIが[作業するファイルを担当として押さえる](../../docs/screenshots/scopes-kanban.png)か、プロジェクトのコピーを専用に持ちます。 |
 | 複数のルームを同時に追う | 4つまで並べて、どのルームにも書き込めます。ルームの上端に、作業中のAIと、返事を待っているAIが出ます。 |
-| 誰が何をしているかを知る | [レーダー](../../docs/screenshots/swarm-radar.png)に、自分とAIのあいだの呼び出しがすべて描かれます。 |
+| 誰が何をしているかを知る | [レーダー](../../docs/screenshots/swarm-radar.png)に、最近だれがだれを呼び出したかが描かれます。 |
 | あとから見つける | [すべてのスレッドを検索](../../docs/screenshots/threads.png)し、必要なものを保存して、ルームを書き出せます。 |
 | 経過をほかの人に見せる | ルームをリプレイとして保存します。1つのファイルになり、どのブラウザでも、オフラインでも再生できます。 |
 | いつもの場所から聞く | SlackやDiscordでAIの名前を呼ぶか、GitHubのIssueに`/ask claude`と書きます。使えるのは、許可した人と場所だけです。 |
@@ -75,13 +75,13 @@ npx github:utazora/utazora start --open
   <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="複数のルームを同時に追う" width="49%" /></a>
 </p>
 
-ふだんのチャットは**シンプル**で足ります。差分、プルリクエスト、worktree、ボードを使うときは**フル**に切り替えます。
+ふだんのチャットは**シンプル**で足ります。差分、プルリクエスト、ターミナル、worktree、ボード、レーダーを使うときは**フル**に切り替えます。
 
 ## インストール
 
 **デスクトップアプリ：** Windows、macOS、Linux版を[ダウンロード](https://utazora.com/#download)できます。
 
-**コマンド1行：** `npx github:utazora/utazora start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。
+**コマンド1行：** `npx github:utazora/utazora start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。デスクトップアプリには本物のターミナルが入っています。それ以外では、Rustで一度だけビルドします：`node scripts/build-terminal.mjs`。
 
 Homebrew、Docker、エディター用のボタン、すべてのコマンドは[英語のREADME](../../README.md#install)にあります。
 

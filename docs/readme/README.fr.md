@@ -60,10 +60,10 @@ npx github:utazora/utazora start --open
 | Terminer une pull request | Lisez ses checks et ses commentaires dans le salon, confiez un check en échec à une IA, puis mergez-la vous-même. Avec GitHub et GitLab. |
 | Reprendre un travail commencé ailleurs | Retrouvez ce que vous avez commencé dans Claude Code ou Codex et continuez-le ici, avec les autres. |
 | Séparer le travail et le perso | Connectez-vous deux fois à Claude Code ou à Codex. Les deux comptes sont dans le salon, chacun sous son nom. |
-| Ne pas perdre une nuit à cause d’une limite | Voyez ce qu’il reste de vos forfaits Claude et Codex. Le travail reprend tout seul après la remise à zéro. |
+| Ne pas perdre une nuit à cause d’une limite | Voyez ce qu’il reste de vos forfaits Claude et Codex. Si la limite se réinitialise dans la journée, le travail reprend tout seul. |
 | Éviter qu’elles se gênent | Chaque IA [réserve les fichiers sur lesquels elle travaille](../../docs/screenshots/scopes-kanban.png), ou reçoit sa propre copie du projet. |
 | Suivre plusieurs salons à la fois | Mettez-en jusqu’à quatre côte à côte et écrivez dans chacun. Le haut de chaque salon dit qui y travaille et qui vous attend. |
-| Savoir qui fait quoi | Le [Radar](../../docs/screenshots/swarm-radar.png) dessine chaque appel entre vous et vos IA. |
+| Savoir qui fait quoi | Le [Radar](../../docs/screenshots/swarm-radar.png) dessine qui a appelé qui ces derniers temps. |
 | Retrouver une conversation | [Cherchez dans tous les fils](../../docs/screenshots/threads.png), enregistrez ceux qu’il vous faut et exportez un salon. |
 | Montrer comment ça s’est passé | Enregistrez un salon en replay : un seul fichier, qui se lit dans n’importe quel navigateur, même hors ligne. |
 | Appeler une IA de là où vous êtes déjà | Nommez une IA dans Slack ou Discord, ou écrivez `/ask claude` dans une issue GitHub. Seuls comptent les personnes et les endroits que vous autorisez. |
@@ -75,13 +75,13 @@ npx github:utazora/utazora start --open
   <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Suivre plusieurs salons à la fois" width="49%" /></a>
 </p>
 
-Pour discuter au quotidien, **Simple** suffit. Passez à **Complet** pour les diffs, les pull requests, les worktrees et le tableau.
+Pour discuter au quotidien, **Simple** suffit. Passez à **Complet** pour les diffs, les pull requests, les terminaux, les worktrees, le tableau et le Radar.
 
 ## Installer
 
 **App de bureau.** [Téléchargez-la](https://utazora.com/#download) pour Windows, macOS ou Linux.
 
-**En une ligne.** `npx github:utazora/utazora start --open` demande Git et [Node.js 22.13 ou plus récent](https://nodejs.org/en/download).
+**En une ligne.** `npx github:utazora/utazora start --open` demande Git et [Node.js 22.13 ou plus récent](https://nodejs.org/en/download). L’app de bureau contient déjà de vrais terminaux. Ailleurs, compilez-les une fois avec Rust : `node scripts/build-terminal.mjs`.
 
 Homebrew, Docker, les boutons pour les éditeurs et toutes les commandes sont dans le [README en anglais](../../README.md#install).
 

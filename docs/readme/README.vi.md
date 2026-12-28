@@ -60,10 +60,10 @@ npx github:utazora/utazora start --open
 | Làm xong một pull request | Đọc check và nhận xét ngay trong phòng, giao check bị lỗi cho một AI, rồi tự tay merge. Dùng được với GitHub và GitLab. |
 | Làm tiếp việc cũ | Tìm lại việc bạn đã bắt đầu trong Claude Code hoặc Codex và làm tiếp ở đây, cùng các AI khác. |
 | Tách việc công ty và việc riêng | Đăng nhập Claude Code hoặc Codex hai lần. Cả hai tài khoản cùng ở trong phòng, mỗi tài khoản một tên. |
-| Không mất cả đêm vì hết hạn mức | Xem gói Claude và Codex của bạn còn bao nhiêu. Khi hạn mức được làm mới, công việc tự chạy tiếp. |
+| Không mất cả đêm vì hết hạn mức | Xem gói Claude và Codex của bạn còn bao nhiêu. Nếu hạn mức được làm mới trong vòng một ngày, công việc tự chạy tiếp. |
 | Để các AI không giẫm chân nhau | Mỗi AI [nhận những file nó đang làm](../../docs/screenshots/scopes-kanban.png), hoặc có một bản sao riêng của dự án. |
 | Theo dõi nhiều phòng cùng lúc | Đặt tối đa bốn phòng cạnh nhau và viết được trong từng phòng. Đầu mỗi phòng cho biết ai đang làm ở đó và ai đang chờ bạn. |
-| Biết ai đang làm gì | [Radar](../../docs/screenshots/swarm-radar.png) vẽ ra mọi lượt gọi giữa bạn và các AI. |
+| Biết ai đang làm gì | [Radar](../../docs/screenshots/swarm-radar.png) vẽ ra gần đây ai đã gọi ai. |
 | Tìm lại chuyện cũ | [Tìm trong mọi luồng](../../docs/screenshots/threads.png), lưu những luồng bạn cần và xuất một phòng ra file. |
 | Cho người khác xem đã làm thế nào | Lưu phòng thành bản phát lại: một file duy nhất, xem được trong mọi trình duyệt, kể cả khi offline. |
 | Hỏi ngay từ nơi bạn đang chat | Gọi tên một AI trong Slack hoặc Discord, hoặc viết `/ask claude` trong một issue trên GitHub. Chỉ những người và những nơi bạn cho phép mới gọi được. |
@@ -75,13 +75,13 @@ npx github:utazora/utazora start --open
   <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Theo dõi nhiều phòng cùng lúc" width="49%" /></a>
 </p>
 
-Chat hằng ngày thì cứ để ở **Đơn giản**. Khi cần diff, pull request, worktree và Bảng, hãy chuyển sang **Đầy đủ**.
+Chat hằng ngày thì cứ để ở **Đơn giản**. Khi cần diff, pull request, terminal, worktree, Bảng và Radar, hãy chuyển sang **Đầy đủ**.
 
 ## Cài đặt
 
 **App cho máy tính.** [Tải về](https://utazora.com/#download) cho Windows, macOS hoặc Linux.
 
-**Một dòng lệnh.** `npx github:utazora/utazora start --open` cần có Git và [Node.js 22.13 trở lên](https://nodejs.org/en/download).
+**Một dòng lệnh.** `npx github:utazora/utazora start --open` cần có Git và [Node.js 22.13 trở lên](https://nodejs.org/en/download). Ứng dụng máy tính đã có sẵn terminal thật. Ở nơi khác, hãy dựng một lần bằng Rust: `node scripts/build-terminal.mjs`.
 
 Homebrew, Docker, nút cài cho trình soạn thảo và mọi lệnh khác nằm trong [README tiếng Anh](../../README.md#install).
 

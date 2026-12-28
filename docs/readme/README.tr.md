@@ -60,10 +60,10 @@ npx github:utazora/utazora start --open
 | Bir pull request’i bitirmek | Kontrollerini ve yorumlarını odada oku, başarısız olan kontrolü bir AI’a devret, sonra kendin merge et. GitHub ve GitLab için. |
 | Eski bir işe devam etmek | Claude Code’da veya Codex’te başladığın işi bul, burada diğerleriyle birlikte sürdür. |
 | İş ile özeli ayrı tutmak | Claude Code’a veya Codex’e iki ayrı hesapla giriş yap. İkisi de odada kendi adıyla durur. |
-| Limit yüzünden bir geceyi kaybetmemek | Claude ve Codex planlarından geriye ne kaldığını gör. Limit sıfırlanınca iş kendiliğinden devam eder. |
+| Limit yüzünden bir geceyi kaybetmemek | Claude ve Codex planlarından geriye ne kaldığını gör. Limit bir gün içinde sıfırlanıyorsa iş kendiliğinden devam eder. |
 | Birbirlerinin ayağına dolanmalarını önlemek | Her AI [üzerinde çalıştığı dosyaları üstlenir](../../docs/screenshots/scopes-kanban.png) ya da projenin kendine ait bir kopyasını alır. |
 | Birkaç odayı birden izlemek | En fazla dört odayı yan yana aç, her birine yaz. Odanın başlığında kimin çalıştığı ve kimin seni beklediği yazar. |
-| Kimin ne yaptığını bilmek | [Radar](../../docs/screenshots/swarm-radar.png), seninle AI’ların arasındaki her çağrıyı çizer. |
+| Kimin ne yaptığını bilmek | [Radar](../../docs/screenshots/swarm-radar.png), son zamanlarda kimin kimi çağırdığını çizer. |
 | Aradığını yeniden bulmak | [Bütün konularda ara](../../docs/screenshots/threads.png), gerekenleri kaydet, bir odayı dışa aktar. |
 | İşin nasıl gittiğini başkalarına göstermek | Odanın tekrar kaydını al: her tarayıcıda, internet olmadan da oynatılabilen tek bir dosya. |
 | Bulunduğun yerden sormak | Slack’te veya Discord’da bir AI’ı adıyla çağır ya da bir GitHub issue’suna `/ask claude` yaz. Yalnızca senin izin verdiğin kişiler ve yerler dikkate alınır. |
@@ -75,13 +75,13 @@ npx github:utazora/utazora start --open
   <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Birkaç odayı birden izlemek" width="49%" /></a>
 </p>
 
-Gündelik sohbet **Sade** görünümde kalır. Diff, pull request, worktree ve pano için **Tam** görünüme geç.
+Gündelik sohbet **Sade** görünümde kalır. Diff, pull request, terminal, worktree, pano ve Radar için **Tam** görünüme geç.
 
 ## Kurulum
 
 **Masaüstü uygulaması.** Windows, macOS veya Linux için [indir](https://utazora.com/#download).
 
-**Tek satır.** `npx github:utazora/utazora start --open` için Git ve [Node.js 22.13 veya daha yenisi](https://nodejs.org/en/download) gerekir.
+**Tek satır.** `npx github:utazora/utazora start --open` için Git ve [Node.js 22.13 veya daha yenisi](https://nodejs.org/en/download) gerekir. Masaüstü uygulamasında gerçek terminaller hazır gelir. Başka yerlerde Rust ile bir kez derle: `node scripts/build-terminal.mjs`.
 
 Homebrew, Docker, editör düğmeleri ve bütün komutlar [İngilizce README](../../README.md#install) dosyasında.
 

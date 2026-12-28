@@ -60,10 +60,10 @@ npx github:utazora/utazora start --open
 | 풀 리퀘스트 마무리하기 | 검사와 댓글을 대화방에서 읽고, 실패한 검사는 AI에게 맡기고, 병합은 직접 하세요. GitHub와 GitLab에서 돼요. |
 | 하던 작업 이어가기 | Claude Code나 Codex에서 시작한 작업을 찾아, 여기서 다른 AI와 함께 이어가세요. |
 | 업무와 개인 계정 나누기 | Claude Code나 Codex에 두 번 로그인하세요. 두 계정이 각자 이름으로 대화방에 있어요. |
-| 한도 때문에 밤을 날리지 않기 | Claude와 Codex 요금제가 얼마나 남았는지 볼 수 있어요. 한도가 초기화되면 작업이 자동으로 계속돼요. |
+| 한도 때문에 밤을 날리지 않기 | Claude와 Codex 요금제가 얼마나 남았는지 볼 수 있어요. 한도가 하루 안에 초기화되면 작업이 자동으로 계속돼요. |
 | 서로 부딪치지 않게 하기 | AI마다 [작업할 파일을 맡거나](../../docs/screenshots/scopes-kanban.png), 프로젝트 사본을 따로 받아요. |
 | 여러 대화방 한꺼번에 보기 | 네 개까지 나란히 놓고 각각에 글을 쓸 수 있어요. 대화방 맨 위에 누가 일하고 있고 누가 나를 기다리는지 나와요. |
-| 누가 무엇을 하는지 알기 | 나와 AI들이 서로 누구를 불렀는지 [레이더](../../docs/screenshots/swarm-radar.png)가 모두 그려 줘요. |
+| 누가 무엇을 하는지 알기 | 최근에 누가 누구를 불렀는지 [레이더](../../docs/screenshots/swarm-radar.png)가 그려 줘요. |
 | 다시 찾기 | [모든 스레드를 검색하고](../../docs/screenshots/threads.png), 필요한 스레드는 저장하고, 대화방은 내보낼 수 있어요. |
 | 어떻게 진행됐는지 보여 주기 | 대화방을 리플레이로 저장하세요. 파일 하나로 어떤 브라우저에서나 재생되고, 오프라인에서도 돼요. |
 | 지금 있는 곳에서 묻기 | Slack이나 Discord에서 AI를 이름으로 부르거나, GitHub 이슈에 `/ask claude`라고 쓰세요. 내가 허용한 사람과 장소에서만 돼요. |
@@ -75,13 +75,13 @@ npx github:utazora/utazora start --open
   <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="여러 대화방 한꺼번에 보기" width="49%" /></a>
 </p>
 
-평소 대화는 **간단**에서 하고, diff나 풀 리퀘스트, 워크트리, 보드가 필요하면 **전체**로 바꾸세요.
+평소 대화는 **간단**에서 하고, diff나 풀 리퀘스트, 터미널, 워크트리, 보드, 레이더가 필요하면 **전체**로 바꾸세요.
 
 ## 설치
 
 **데스크톱 앱.** Windows, macOS, Linux용을 [다운로드하세요](https://utazora.com/#download).
 
-**명령 한 줄.** `npx github:utazora/utazora start --open` 명령에는 Git과 [Node.js 22.13 이상](https://nodejs.org/en/download)이 필요해요.
+**명령 한 줄.** `npx github:utazora/utazora start --open` 명령에는 Git과 [Node.js 22.13 이상](https://nodejs.org/en/download)이 필요해요. 데스크톱 앱에는 진짜 터미널이 들어 있어요. 다른 방법으로 실행할 때는 Rust로 한 번 빌드하세요: `node scripts/build-terminal.mjs`.
 
 Homebrew, Docker, 편집기 버튼, 모든 명령은 [영어 README](../../README.md#install)에 있어요.
 
