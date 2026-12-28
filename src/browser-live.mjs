@@ -5,7 +5,7 @@
 // decided in browser-cdp.mjs, for every way of getting there. What the owner types is passed on and kept nowhere.
 import http from 'node:http';
 import net from 'node:net';
-import { SECRET_FIELD_HELPER, validateBrowserUrl } from './browser-cdp.mjs';
+import { SECRET_FIELD_HELPER } from './browser-cdp.mjs';
 import { statusError } from './db.mjs';
 import { canUpgrade, sameOrigin } from './pty-terminals.mjs';
 import { acceptWebSocket, isWebSocketRequest, refuseWebSocket } from './ws.mjs';

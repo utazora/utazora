@@ -7896,6 +7896,8 @@ button.fv-row:focus-visible { background: var(--fv-mark); outline: 1px solid var
   .fv-page { padding: 14px 16px 32px; }
   .changes-file-row > button { min-height: 40px; }
 }
+/* No room for it on the smallest phones: it moves into the menu. */
+@media (max-width: 359px) { #filesBtn { display: none; } }
 
 /* === Themes, text size, spacing and own shortcuts === */
 [data-theme="dark"],

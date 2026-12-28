@@ -95,7 +95,11 @@ export function createLivePage({ stage, canvas, call, mode, nameOf, draw, change
     socket = stream;
     watching = '';
     stream.onopen = () => { retry = 0; look(); };
-    stream.onmessage = ({ data }) => { if (stream === socket) (typeof data === 'string' ? receive(JSON.parse(data)) : show(data)); };
+    stream.onmessage = ({ data }) => {
+      if (stream !== socket) return;
+      if (typeof data === 'string') receive(JSON.parse(data));
+      else show(data);
+    };
     stream.onclose = () => {
       if (stream !== socket) return;
       socket = null;

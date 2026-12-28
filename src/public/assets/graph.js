@@ -33,7 +33,6 @@ let nextRenderId = 1;
 const low = (v, fb = '') => String(v || fb).toLowerCase();
 const arr = (v) => (Array.isArray(v) ? v : []);
 const fc = (n) => Number(n).toFixed(1);
-const clipText = (s, max) => (String(s).length > max ? `${String(s).slice(0, max - 1)}…` : String(s));
 const qAll = (root, sel, fn) => root?.querySelectorAll?.(sel).forEach(fn);
 const pushMap = (map, k, v) => (map.has(k) ? map.get(k) : map.set(k, []).get(k)).push(v);
 

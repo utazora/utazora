@@ -6,7 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { downloadInstaller, handoverCommand, installedAs, startHandover } from '../src/installer-update.mjs';
+import { downloadInstaller, handoverCommand, installedAs } from '../src/installer-update.mjs';
 import { dailyUpdates, isNewVersion } from '../src/public/assets/ux.js';
 import { renderToolsSettingsTab } from '../src/public/assets/settings.js';
 import { createHubServer } from '../src/server.mjs';

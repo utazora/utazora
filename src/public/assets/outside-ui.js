@@ -124,7 +124,7 @@ export function createOutsideSettings({ api, putJson, postJson, redraw, notify, 
   /** `form` is emptied first, so that what was just saved is not kept as an unsaved draft. */
   const save = (service, body, form = null, said = '') => run(service, 'save', async () => {
     const { service: s } = await putJson(`/api/outside/${service}`, body);
-    form?.isConnected && form.reset();
+    if (form?.isConnected) form.reset();
     document.querySelector(`[data-outside-form="${service}"]`)?.reset();
     take([s]);
     if (said) held.results[service] = { ok: true, detail: said };

@@ -772,7 +772,7 @@ export function createFileViewer({ root, panel, shell, scope, isOwner, sameCompu
     const button = bar.querySelector('[data-fv="save"]'), mine = ticket;
     if (button) button.disabled = true;
     try {
-      const { status, data } = await api('/api/files/save', { method: 'POST', allowConflict: true, body: JSON.stringify({ ...where, path: file.path, text, version: editing.version }) });
+      const { status } = await api('/api/files/save', { method: 'POST', allowConflict: true, body: JSON.stringify({ ...where, path: file.path, text, version: editing.version }) });
       if (mine !== ticket) return;
       if (status === 409) return await showConflict(text);
       const top = body.querySelector('.fv-editor')?.scrollTop || 0;

@@ -1,7 +1,6 @@
 // The window for pull requests and issues: read one, say something, approve, merge, or keep an eye on it.
 import { api, getGitHubIssues, getGitHubPrs, showToast } from './api.js';
 import { changeFiles } from './git-changes.js';
-import { iconSvg } from './icons.js';
 import { escHtml, renderMarkdown } from './markdown.js';
 import { checkRing } from './pull-row.js';
 import { formatRelativeTime, joinNames, plural, renderUnifiedDiffLines } from './views.js';

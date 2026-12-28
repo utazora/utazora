@@ -39,7 +39,6 @@ const toPosix = (p) => (path.sep === '\\' ? p.replace(/\\/g, '/') : p);
 /** Refuses a name that Windows or git would read as something else than a plain file below the folder. */
 export function checkFileName(rel, platform = process.platform) {
   const win = platform === 'win32';
-  // eslint-disable-next-line no-control-regex
   if (typeof rel !== 'string' || rel.length > 4096 || /[\u0000-\u001f\u007f]/.test(rel)) throw statusError(400, 'This is not a file name.');
   if (/^[\\/]/.test(rel) || (win && /[:*?"<>|]/.test(rel))) throw statusError(400, 'This is not a file name.');
   for (const part of rel.split(win ? /[\\/]/ : '/')) {

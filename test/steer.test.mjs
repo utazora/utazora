@@ -138,7 +138,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     for (const [env, more] of [[NEW_CLAUDE, { delivery_mode: 'queue' }], [{ FAKE_CLAUDE_VERSION: '2.1.207' }, {}], [{}, {}]]) {
       const r = await room(t, { env });
       await r.agent({ id: 'cc' });
-      const first = await r.say('@cc STEPS: 3');
+      const first = await r.say('@cc STEPS: 12');
       await r.working(first);
       if (!more.delivery_mode) assert.equal(r.runner.liveRuns()[0].hears, '');
       const second = await r.say('@cc and then the red one', more);
@@ -330,7 +330,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const r = await room(t, { env: NEW_CLAUDE });
     await r.agent({ id: 'cc' });
     const waits = async (label, body, more, prepare = () => {}) => {
-      const first = await r.say('@cc STEPS: 5');
+      const first = await r.say('@cc STEPS: 12');
       await r.working(first);
       const undo = await prepare(first);
       const seq = await r.say(`@cc ${body}`, more);
@@ -422,7 +422,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const { raw_token } = (await r.owner('POST', '/api/invites', { handle: 'sam' })).json;
     const sam = async (body) => (await r.request('POST', '/api/messages', { channel: 'general', body }, { 'X-Invite-Token': raw_token })).json.message.seq;
 
-    const first = await r.say('@cc STEPS: 5');
+    const first = await r.say('@cc STEPS: 12');
     await r.working(first);
     const waits = await sam('@cc delete the folder');
     await sleep(200);

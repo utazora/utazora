@@ -16,8 +16,12 @@
     {
       "files": [
         "src/browser-cdp.mjs",
+        "src/files.mjs",
         "src/mcp-core.mjs",
+        "src/outside-discord.mjs",
+        "src/outside.mjs",
         "src/project-config.mjs",
+        "src/public/assets/file-tools.js",
         "src/public/assets/markdown.js",
         "src/public/assets/term-core.js",
         "src/public/assets/term-input.js",
@@ -25,7 +29,8 @@
         "src/public/assets/terminal-drawer.js",
         "src/public/assets/views.js",
         "src/runners/cli-tools.mjs",
-        "src/terminal.mjs"
+        "src/terminal.mjs",
+        "test/cli.test.mjs"
       ],
       "rules": {
         "no-control-regex": "off"

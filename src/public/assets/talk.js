@@ -164,7 +164,7 @@ function readLine(line, { nameOf, shows }) {
     .replace(/\[\^?\d+\]/g, '')
     .replace(/(^|[^\w@])@([a-z0-9][\w-]*)/gi, (_, lead, id) => lead + nameOf(id.toLowerCase()))
     .replace(/\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/gi, '')
-    .replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, (sign) => (/[\d#*©®™]/.test(sign) ? sign : ''))
+    .replace(/\p{Extended_Pictographic}|\u200d|\ufe0f/gu, (sign) => (/[\d#*©®™]/.test(sign) ? sign : ''))
     .replace(/\s*(?:→|=>|->|⇒)\s*/g, ', ')
     .replace(/\s*[|•]\s*/g, ', ');
 }

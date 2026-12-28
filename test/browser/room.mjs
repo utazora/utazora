@@ -812,7 +812,7 @@ async function teammateView({ page, post, db, url }) {
   await guest.keyboard.press('Escape');
 
   await guest.locator('.view-tab[data-view="board"]:visible').first().click();
-  await guest.locator('[data-board-agent="claude"]').getByRole('button', { name: 'Inspect' }).click();
+  await guest.locator('[data-board-agent="claude"]').getByRole('button', { name: 'Details' }).click();
   const actions = guest.locator('#kitchenMode .kitchen-inspector-actions button:visible');
   await actions.first().waitFor();
   assert.deepEqual((await actions.allTextContents()).map((s) => s.trim()), ['@ Mention']);
@@ -1735,7 +1735,7 @@ async function sideRoomWork({ page, post, db, url, broadcast }) {
 }
 
 /** A teammate sees the rooms they may enter, and writes there under their own name. */
-async function sideRoomsOfTeammate({ page, post, db, url, broadcast }) {
+async function sideRoomsOfTeammate({ page, post, db, broadcast }) {
   db.upsertAgent({ id: 'claude', display_name: 'Claude', status: 'online' });
   db.ensureChannel('general');
   for (const name of ['design', 'money']) await post('/api/channels', { name });
