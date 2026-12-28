@@ -524,8 +524,8 @@ test('Discord: wrong token, hidden message text and a channel without rights are
   discord.denyThreads = true;
   const ask = discord.say('@claude hello');
   const [msg] = await until(() => incoming('discord').length && incoming('discord'), 'the message is in');
-  post('claude', 'Hello', { reply_to: msg.seq });
-  await until(() => discord.posts.length === 1, 'it is a reply');
+  const hello = post('claude', 'Hello', { reply_to: msg.seq });
+  await until(() => discord.posts.length === 1 && db.getMessage(hello.seq).meta.outside_answer?.state === 'sent', 'it is a reply');
   assert.deepEqual([discord.posts[0].channel, discord.posts[0].message_reference.message_id], [DEV, ask.id]);
   discord.say('more', { type: 19, message_reference: { message_id: discord.posts[0].id } });
   const second = await until(() => incoming('discord')[1], 'the reply is in');

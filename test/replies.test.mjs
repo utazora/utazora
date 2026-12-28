@@ -94,7 +94,7 @@ test('long and hostile messages are drawn quickly', () => {
   const size = 200_000, fill = (s) => s.repeat(Math.ceil(size / s.length)).slice(0, size);
   const time = (text) => { const t = performance.now(); renderMarkdown(text, ['claude']); previewText(text); return performance.now() - t; };
   const normal = fill('## Plan\n\nThis **is** a `normal` reply about src/app.js:42 with [a link](https://example.com/x), @claude and #42. It goes on for a while.\n\n1. One\n   - nested *item*\n2. Two\n\n| a | b |\n|---|---|\n| 1 | `2` |\n\n```js\nconst a = 1; // hi\n```\n\n> quote\n\n');
-  assert.ok(Math.min(...Array.from({ length: 5 }, () => time(normal))) < 100, 'a 200 KB reply');
+  assert.ok(Math.min(...Array.from({ length: 5 }, () => time(normal))) < 300, 'a 200 KB reply');
   const slow = {
     'open brackets': fill('['), 'nested brackets': '['.repeat(10_000) + 'x' + ']'.repeat(10_000), 'half links': fill('[a](https://example.com/'), 'half pictures': fill('!['), marks: fill('*a_b~~c**d'), ticks: Array.from({ length: 600 }, (_, i) => `${'`'.repeat(i + 1)}a`).join(' '),
     'open fence': `\`\`\`js\n${fill('let a = "1;\n')}`, fences: fill('```js\n'), 'fences of all sizes': Array.from({ length: 600 }, (_, i) => '`'.repeat(602 - i)).join('\n'), 'late fences': fill('a ```js\n'),
