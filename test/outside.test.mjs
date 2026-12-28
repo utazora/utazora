@@ -56,7 +56,9 @@ async function startHub(t, extra = {}) {
   const { postAndBroadcast } = hub.outside;
   hub.outside.postAndBroadcast = (params) => {
     const res = postAndBroadcast(params);
-    return { ...res, delivery: { ...res.delivery, delivered: [...res.delivery.delivered, ...(params.to || []).filter((agent) => listening.has(agent)).map((agent) => ({ agent }))] } };
+    // An app that is only marked as online counts on a computer without its command line tool, and not on one that has it.
+    const real = res.delivery.delivered.filter((d) => !d.via.startsWith('external_'));
+    return { ...res, delivery: { ...res.delivery, delivered: [...real, ...(params.to || []).filter((agent) => listening.has(agent)).map((agent) => ({ agent }))] } };
   };
   const post = (sender, body, x = {}) => hub.outside.postAndBroadcast({ channel: 'website', sender, body, ...x }).message;
   return {
