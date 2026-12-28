@@ -22,7 +22,7 @@ export function buildKeepAwakeCommand(platform = process.platform, pid = process
   if (platform === 'linux') {
     return {
       bin: 'systemd-inhibit',
-      args: ['--what=idle:sleep', '--who=AgentHub', '--why=Active AI agent runs', '--mode=block', 'cat'],
+      args: ['--what=idle:sleep', '--who=Utazora', '--why=Active AI agent runs', '--mode=block', 'cat'],
     };
   }
   return null;

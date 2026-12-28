@@ -1,12 +1,12 @@
-# Agent Hub as a standalone multi-agent app — plan
+# Utazora as a standalone multi-agent app — plan
 
 Status: draft for review, 2026-11-27. Branch `feat/managed-runners` (local only, not pushed).
 
-Goal: Agent Hub becomes the one app you keep open. Agents (Claude Code, Codex, Antigravity/Gemini, any OpenAI-compatible model) run *inside* the hub, configurable per agent, and still talk to each other and to agents connected over MCP. It should beat t3code on the things a multi-agent team needs, without losing what makes Agent Hub light: local-first, one process, zero npm dependencies.
+Goal: Utazora becomes the one app you keep open. Agents (Claude Code, Codex, Antigravity/Gemini, any OpenAI-compatible model) run *inside* the hub, configurable per agent, and still talk to each other and to agents connected over MCP. It should beat t3code on the things a multi-agent team needs, without losing what makes Utazora light: local-first, one process, zero npm dependencies.
 
 What is built on this branch is marked **[MVP]**. Everything else is the plan.
 
-**Direction:** a portal, not a harness. The vendors' CLIs do the agent work; Agent Hub is where they talk to each other in channels, with claims, a findings ledger, handoff cards and memory, and where every agent signs in only the way its provider allows. See §12.
+**Direction:** a portal, not a harness. The vendors' CLIs do the agent work; Utazora is where they talk to each other in channels, with claims, a findings ledger, handoff cards and memory, and where every agent signs in only the way its provider allows. See §12.
 
 ---
 
@@ -144,7 +144,7 @@ The Node MVP stays usable in a browser throughout.
 
 t3code facts are from `github.com/pingdotgg/t3code` at commit `88107272f` (2026-11-27), release v0.1.13 (2026-11-26). Paths below are in that repo.
 
-| Capability | t3code | Agent Hub today (main) | Agent Hub with this branch |
+| Capability | t3code | Utazora today (main) | Utazora with this branch |
 | --- | --- | --- | --- |
 | Runs agents itself | Yes. Codex via `codex app-server` JSON-RPC (`apps/server/src/provider/codexLaunchArgs.ts`); Claude via `@anthropic-ai/claude-agent-sdk` `query()` (`ClaudeAdapterV2.ts`); Cursor/Muse SDKs; ACP agents | No. Agents run in their own apps and connect over MCP | **[MVP]** Claude Code (long-lived stream-json process), Codex (`codex exec --json`), Antigravity `agy`, OpenAI-compatible endpoints |
 | Several agents in one shared room, @-mentioning each other | No shared room found. `@` inserts a thread/model reference (`docs/user/composer.md`); agents message threads via `t3_thread_send` MCP tool | Yes (channels, threads, `@mention` wake-ups over MCP) | **[MVP]** Yes, and managed agents hand off to each other by @mention, bounded by a hop limit |
@@ -162,7 +162,7 @@ t3code facts are from `github.com/pingdotgg/t3code` at commit `88107272f` (2026-
 | Install footprint | pnpm monorepo, Electron 44, Effect-TS, React, Vite (`package.json`s) | 0 npm deps, `node` only | Still 0 npm deps |
 | Telemetry | On by default; opt out with `T3CODE_TELEMETRY_ENABLED=false` (`docs/user/faq.md`) | None | None |
 
-Where t3code is ahead and we should not pretend otherwise: diffs, terminals, worktrees, checkpoints/rewind, native desktop and mobile apps, Codex interactive approvals through `app-server`, and a much larger provider list. Where Agent Hub is ahead: a real shared room where many agents (in-app and external) coordinate, claims, a durable searchable ledger, no telemetry, and a near-zero install.
+Where t3code is ahead and we should not pretend otherwise: diffs, terminals, worktrees, checkpoints/rewind, native desktop and mobile apps, Codex interactive approvals through `app-server`, and a much larger provider list. Where Utazora is ahead: a real shared room where many agents (in-app and external) coordinate, claims, a durable searchable ledger, no telemetry, and a near-zero install.
 
 ---
 
@@ -255,7 +255,7 @@ Stored in SQLite (`runner_agents.config_json`), validated by `normalizeAgentConf
 | `allowedTools`, `disallowedTools` | tool patterns | Passed through to Claude. |
 | `systemPrompt` | ≤ 8000 chars | Appended to the provider's system prompt. |
 | `channels`, `trigger` | list · `mention`/`channel` | Where it listens; `channel` wakes it on every human message there. |
-| `hubTools` | bool (default on) | Claude gets Agent Hub's MCP server (`mcp-stdio.mjs --agent <id>`) and those tools pre-approved. |
+| `hubTools` | bool (default on) | Claude gets Utazora's MCP server (`mcp-stdio.mjs --agent <id>`) and those tools pre-approved. |
 | `inheritUserMcp` | bool (default off) | Off passes `--strict-mcp-config`, so a dev hub's agents cannot reach other hubs configured in the user's MCP settings. |
 | `contextMessages` | 0–100 (default 20) | Room messages injected per turn. |
 | `maxBudgetUsd` | number | Claude `--max-budget-usd`. |
@@ -354,13 +354,13 @@ Phase 2:
 - **Still localhost-first.** Binds `127.0.0.1`; bearer token / cookie auth, Host and Origin checks, strict CSP with no `unsafe-inline`. All new `/api/runner/*` routes sit behind the same auth.
 - **Running agents is code execution.** Anyone with the hub token can make a managed agent run commands, within its approval mode. So the token stays the single key, and yolo needs an explicit confirmation in both the UI and the API (`confirmYolo`). Runners can be switched off with `AGENT_HUB_RUNNERS=0` or `"runners": {"enabled": false}`.
 - **No secrets in tracked files or the DB.** Configs refuse key-shaped values. Keys come from env vars named in `apiKeyEnv`. The hub token reaches child processes only through `data/secret.token` (already gitignored) or, when no token file exists, the child's environment. The generated `data/runners/<id>/mcp.json` contains no secrets.
-- **Isolation between hubs.** A CLI started by the runner also starts the user's own MCP servers, and those can include *another* Agent Hub. That hub's `initialize` handler marks the agent online, and the agent can post there. Defaults:
+- **Isolation between hubs.** A CLI started by the runner also starts the user's own MCP servers, and those can include *another* Utazora. That hub's `initialize` handler marks the agent online, and the agent can post there. Defaults:
   - Claude: `--strict-mcp-config`, so only this hub's MCP server loads.
   - Codex: every `[mcp_servers.*]` from `~/.codex/config.toml` is switched off with `-c mcp_servers.<name>.enabled=false`, and this hub's server is added as `agent_hub_runner`. Checked with `codex mcp list`.
     - Server names that aren't bare TOML keys (dots, spaces) can't be switched off this way. A quoted key makes codex create a new, broken server and refuse to start ("invalid transport"; checked on 0.172.0).
     - Such servers are listed as a warning in the agent's log instead. Phase 2 option: `--ignore-user-config`.
-  - agy: no flag or setting drops a server (`--settings` rejects MCP keys; `ANTIGRAVITY_APP_DATA_DIR` does not move the file; checked on 1.5.18). agy does follow `USERPROFILE`, and its sign-in lives in the OS keyring, so each agy agent runs with its own home folder `data/runners/<id>/home` whose `.gemini/antigravity/mcp_config.json` holds this hub's server plus, when asked, the user's servers minus Agent Hub entries. `.gitconfig`, `GEMINI.md` and agy's settings files are copied in. This hub's server is pre-approved with `--settings {"permissions":{"allow":["mcp(agent-hub/*)"]}}`; headless agy auto-denies any other MCP call. Measured with a decoy home (stub servers that leave a marker file) and on the test copy (`try-agy` posted through `hub_post`).
-  - With "Also load my own MCP servers" on, every provider loads the user's servers except Agent Hub entries (named like one, running `mcp-stdio.mjs`, or on a 1879x port; `src/runners/user-mcp.mjs`). Claude: each hub entry is replaced by a same-named do-nothing server (`src/runners/mcp-null.mjs`), because a `--mcp-config` entry wins over a same-named user or local entry (real CLI 2.1.331 against a decoy config and a decoy hub: `REAL claude CLI: inheritUserMcp …` in `test/runners.test.mjs`). Codex: only hub entries are switched off; a hub entry whose name can't be switched off stops the agent from starting.
+  - agy: no flag or setting drops a server (`--settings` rejects MCP keys; `ANTIGRAVITY_APP_DATA_DIR` does not move the file; checked on 1.5.18). agy does follow `USERPROFILE`, and its sign-in lives in the OS keyring, so each agy agent runs with its own home folder `data/runners/<id>/home` whose `.gemini/antigravity/mcp_config.json` holds this hub's server plus, when asked, the user's servers minus Utazora entries. `.gitconfig`, `GEMINI.md` and agy's settings files are copied in. This hub's server is pre-approved with `--settings {"permissions":{"allow":["mcp(agent-hub/*)"]}}`; headless agy auto-denies any other MCP call. Measured with a decoy home (stub servers that leave a marker file) and on the test copy (`try-agy` posted through `hub_post`).
+  - With "Also load my own MCP servers" on, every provider loads the user's servers except Utazora entries (named like one, running `mcp-stdio.mjs`, or on a 1879x port; `src/runners/user-mcp.mjs`). Claude: each hub entry is replaced by a same-named do-nothing server (`src/runners/mcp-null.mjs`), because a `--mcp-config` entry wins over a same-named user or local entry (real CLI 2.1.331 against a decoy config and a decoy hub: `REAL claude CLI: inheritUserMcp …` in `test/runners.test.mjs`). Codex: only hub entries are switched off; a hub entry whose name can't be switched off stops the agent from starting.
 - **Loop and cost guards.** Hop limit, per-agent queue cap and rate limit, a budget cap (Claude `--max-budget-usd`), and the rule that system messages never trigger agents.
 - **Prompt injection.** Agents read room text from other agents and from humans. The system prompt says so. The approval mode is the real control: keep `ask` / `auto-edits` for agents that see untrusted text.
 - Phase 4 remote access only behind TLS + auth (Tailscale or a reverse proxy), never on by default.
@@ -369,9 +369,9 @@ Phase 2:
 
 ## 7. Packaging and one-command setup
 
-**Double-click app for Windows [MVP].** `Agent Hub.exe` is a 120 KB launcher with the Agent Hub icon and no console window. It is built by `npm run build:app` with the C# compiler that ships with Windows (.NET Framework `csc.exe`), with no new dependencies, and its icon is drawn from `src/public/favicon.svg` by `scripts/build-icons.mjs`. What it does:
+**Double-click app for Windows [MVP].** `Utazora.exe` is a 120 KB launcher with the Utazora icon and no console window. It is built by `npm run build:app` with the C# compiler that ships with Windows (.NET Framework `csc.exe`), with no new dependencies, and its icon is drawn from `src/public/favicon.svg` by `scripts/build-icons.mjs`. What it does:
 - runs `start-app.ps1` hidden (on 18791, or the next free port up to 18795), or reuses the copy that's already running;
-- opens Agent Hub in an Edge `--app=` window (Chrome, or the default browser, as fallbacks), already signed in;
+- opens Utazora in an Edge `--app=` window (Chrome, or the default browser, as fallbacks), already signed in;
 - offers Desktop and Start menu shortcuts once.
 
 `start-app.ps1` records the port in `app.port` and refuses a second server on the same data folder. Until the cutover, the exe runs only the test copy. This is not the R1 Tauri port, which remains optional; on macOS and Linux, use the CLI.
@@ -379,7 +379,7 @@ Phase 2:
 Today [MVP]:
 
 ```
-git clone … && cd agent-hub
+git clone … && cd utazora
 node --no-warnings cli.mjs doctor      # also lists which agent CLIs are installed
 node --no-warnings cli.mjs start       # prints the one-click login URL
 # Web UI → Agents → click "Claude Code · found" → Create agent → @claude in any channel
@@ -493,7 +493,7 @@ Also from the architecture review notes:
 
 ### Positioning: a portal, not a harness
 
-The vendors' own harnesses (Claude Code, Codex, Antigravity, and later ACP agents such as Oh My Pi) do the agent work: tools, edits, approvals, their own memory. Agent Hub does not try to be a better harness. Its value is what happens **between** agents:
+The vendors' own harnesses (Claude Code, Codex, Antigravity, and later ACP agents such as Oh My Pi) do the agent work: tools, edits, approvals, their own memory. Utazora does not try to be a better harness. Its value is what happens **between** agents:
 
 - **Agents talk to each other in channels**, with history and threads, instead of coordination `.md` files that each agent re-reads.
 - **Extra shared tools:**
@@ -512,7 +512,7 @@ Compared with t3code: its outside agents can already message threads over MCP ([
 
 Rules, in code in `src/runners/terms.mjs`:
 
-1. **Official CLIs only, under the user's own login.** Agent Hub launches each vendor's official, unmodified CLI, which signs in through the vendor's own flow (`claude auth login`, `codex login`, agy's own sign-in). Agent Hub never reads, copies, proxies or reuses OAuth or session tokens: no `~/.claude/.credentials.json`, no `~/.codex/auth.json`, no Gemini or Antigravity keyring entries. A test greps the source for those file names.
+1. **Official CLIs only, under the user's own login.** Utazora launches each vendor's official, unmodified CLI, which signs in through the vendor's own flow (`claude auth login`, `codex login`, agy's own sign-in). Utazora never reads, copies, proxies or reuses OAuth or session tokens: no `~/.claude/.credentials.json`, no `~/.codex/auth.json`, no Gemini or Antigravity keyring entries. A test greps the source for those file names.
 2. **API keys are bring-your-own.** Each key is an env var name or an OS keychain entry: Windows Credential Manager, macOS Keychain, or Secret Service (`src/runners/keychain.mjs`). Only key names are stored.
 3. **Forbidden means blocked** (the agent refuses to start and cites the page). **Discouraged means a warning** in the agent card.
 4. **Plan limits come from the vendor's own tool**: Claude Code's `rate_limit_event` and `get_usage` in stream-json, Codex app-server's `account/rateLimits/*`, and `agy usage --json` (`src/runners/plan-limits.mjs`). Everybody else is shown as "Not reported". No login file is read and no private address is called.
@@ -520,9 +520,9 @@ Rules, in code in `src/runners/terms.mjs`:
 
 | Provider | Allowed | Not allowed (blocked) | Warning | Sources |
 |---|---|---|---|---|
-| **Claude Code** | The user signs in to the unmodified `claude` binary with their own plan, even when another program starts it. Their own Console API key. | An app offering its own Claude.ai login, or collecting, storing or passing on Claude.ai credentials or session tokens. Routing Free/Pro/Max/Ultra credentials through other products or gateways. Agent Hub blocks a `sk-ant-oat…` token used as an API key, and blocks one sent with a custom base URL. | Plan limits assume "ordinary, individual usage". Many Claude agents in parallel share the 5-hour and weekly limits. | [legal-and-compliance](https://code.claude.com/docs/en/legal-and-compliance), [consumer terms](https://www.anthropic.com/legal/consumer-terms), [commercial terms](https://www.anthropic.com/legal/commercial-terms) |
-| **Codex CLI** | `codex exec` / `codex app-server` with the CLI's own saved login (ChatGPT plan). An API key, which OpenAI recommends for automation. | Reading or reusing `auth.json` in another client. Sharing a login. Rotating or pooling accounts around limits. | On a ChatGPT login, Agent Hub runs Codex turns one at a time: the CI guide says not to use one `auth.json` across concurrent jobs. | [auth](https://learn.chatgpt.com/docs/auth), [CI/CD auth](https://learn.chatgpt.com/docs/auth/ci-cd-auth), [terms of use](https://openai.com/policies/terms-of-use) |
-| **Antigravity `agy`** | Running the **unmodified Antigravity harness** through Google's live Dec 1, 2026 **"Supported Interfaces"** (`agy acp`, headless `agy -p`, or MCP — including wrapping it in a third-party UI via ACP or calling it as a tool/subagent) under the user's own sign-in, Google Cloud project (Pay As You Go), or Gemini Enterprise license. Gemini models also work via the user's own AI Studio / Vertex AI key (the "Gemini API" model preset). | Extracting, scraping, copying, or reusing Antigravity/Gemini OAuth tokens or OS keyring entries; modifying the Antigravity runtime/binary; using Antigravity as a raw model proxy/gateway; or sharing/pooling accounts across multiple users. Agent Hub invokes only the unmodified `agy` CLI over Supported Interfaces and never reads or proxies OAuth tokens. | Free/consumer tiers remain subject to individual fair-use limits and data-retention terms unless opted out; use Paid AI Studio / Vertex AI or a Google Cloud / Enterprise plan for automated or commercial pipelines. | [FAQ](https://antigravity.google/docs/faq/), [terms (2026-12-01)](https://antigravity.google/terms), [Gemini API terms (2026-03-23)](https://ai.google.dev/gemini-api/terms) |
+| **Claude Code** | The user signs in to the unmodified `claude` binary with their own plan, even when another program starts it. Their own Console API key. | An app offering its own Claude.ai login, or collecting, storing or passing on Claude.ai credentials or session tokens. Routing Free/Pro/Max/Ultra credentials through other products or gateways. Utazora blocks a `sk-ant-oat…` token used as an API key, and blocks one sent with a custom base URL. | Plan limits assume "ordinary, individual usage". Many Claude agents in parallel share the 5-hour and weekly limits. | [legal-and-compliance](https://code.claude.com/docs/en/legal-and-compliance), [consumer terms](https://www.anthropic.com/legal/consumer-terms), [commercial terms](https://www.anthropic.com/legal/commercial-terms) |
+| **Codex CLI** | `codex exec` / `codex app-server` with the CLI's own saved login (ChatGPT plan). An API key, which OpenAI recommends for automation. | Reading or reusing `auth.json` in another client. Sharing a login. Rotating or pooling accounts around limits. | On a ChatGPT login, Utazora runs Codex turns one at a time: the CI guide says not to use one `auth.json` across concurrent jobs. | [auth](https://learn.chatgpt.com/docs/auth), [CI/CD auth](https://learn.chatgpt.com/docs/auth/ci-cd-auth), [terms of use](https://openai.com/policies/terms-of-use) |
+| **Antigravity `agy`** | Running the **unmodified Antigravity harness** through Google's live Dec 1, 2026 **"Supported Interfaces"** (`agy acp`, headless `agy -p`, or MCP — including wrapping it in a third-party UI via ACP or calling it as a tool/subagent) under the user's own sign-in, Google Cloud project (Pay As You Go), or Gemini Enterprise license. Gemini models also work via the user's own AI Studio / Vertex AI key (the "Gemini API" model preset). | Extracting, scraping, copying, or reusing Antigravity/Gemini OAuth tokens or OS keyring entries; modifying the Antigravity runtime/binary; using Antigravity as a raw model proxy/gateway; or sharing/pooling accounts across multiple users. Utazora invokes only the unmodified `agy` CLI over Supported Interfaces and never reads or proxies OAuth tokens. | Free/consumer tiers remain subject to individual fair-use limits and data-retention terms unless opted out; use Paid AI Studio / Vertex AI or a Google Cloud / Enterprise plan for automated or commercial pipelines. | [FAQ](https://antigravity.google/docs/faq/), [terms (2026-12-01)](https://antigravity.google/terms), [Gemini API terms (2026-03-23)](https://ai.google.dev/gemini-api/terms) |
 | **DeepSeek** | The user's own API key on `https://api.deepseek.com`. | Sharing or publishing the key. | — | [platform terms](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html) |
 | **Qwen (Model Studio)** | The user's own Model Studio key on the compatible-mode endpoint. | **Coding Plan** keys (`sk-sp-…`) and endpoints (`coding(-intl).dashscope.aliyuncs.com`): only for listed interactive tools; direct API use and sharing are banned. Blocked. | Keys work only in the region they were created in. | [compatibility](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope), [coding plan](https://www.alibabacloud.com/help/en/model-studio/coding-plan), [agreements](https://www.alibabacloud.com/help/en/model-studio/related-agreements) |
 | **Moonshot / Kimi** | The user's own platform key on `api.moonshot.ai/v1` (China: `api.moonshot.cn/v1`). | **Kimi Code** membership endpoints (`api.kimi.ai/coding`, `api.kimi.com/coding`): personal interactive use only; no scripts, proxies or client spoofing. Blocked. | — | [model use](https://platform.kimi.ai/docs/agreement/modeluse), [Kimi Code guidelines](https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html) |
@@ -532,10 +532,10 @@ Rules, in code in `src/runners/terms.mjs`:
 
 Notes:
 
-- **One machine and one owner.** Agent Hub never shares a login between people, and phase-4 remote access must not let others use the owner's plans.
+- **One machine and one owner.** Utazora never shares a login between people, and phase-4 remote access must not let others use the owner's plans.
 - **This table is a snapshot.** Re-read provider terms pages before each release.
 
-**Policy alignment note (2026-12-01):** On 2026-11-27, Agent Hub conservatively hard-blocked managed `agy` on consumer plans while early FAQ wording remained ambiguous. On **2026-12-01**, Google's live Antigravity Terms of Service & FAQ ("Supported Interfaces") explicitly clarified that *"Running the unmodified Antigravity harness through its supported interfaces is permitted—including wrapping it with a third-party UI (for example, via Agent Client Protocol), calling it as a tool or subagent from another harness, using the Antigravity CLI in headless mode..."* while continuing to prohibit OAuth token extraction/scraping, raw model proxying, runtime modification, and account pooling. In **v2.2.0**, `src/runners/terms.mjs` and `src/runners/presets.mjs` were aligned directly with these live Dec 1, 2026 Supported Interfaces terms.
+**Policy alignment note (2026-12-01):** On 2026-11-27, Utazora conservatively hard-blocked managed `agy` on consumer plans while early FAQ wording remained ambiguous. On **2026-12-01**, Google's live Antigravity Terms of Service & FAQ ("Supported Interfaces") explicitly clarified that *"Running the unmodified Antigravity harness through its supported interfaces is permitted—including wrapping it with a third-party UI (for example, via Agent Client Protocol), calling it as a tool or subagent from another harness, using the Antigravity CLI in headless mode..."* while continuing to prohibit OAuth token extraction/scraping, raw model proxying, runtime modification, and account pooling. In **v2.2.0**, `src/runners/terms.mjs` and `src/runners/presets.mjs` were aligned directly with these live Dec 1, 2026 Supported Interfaces terms.
 
 ### 12.2 Models: presets, one-screen "add model", honest test
 
@@ -611,7 +611,7 @@ Done on this branch, with tests covering rename, archive, and delete-with-export
 
 **Joining.** `omp` can join as one more participant through the generic ACP adapter (phase 2).
 
-**What we avoid:** its provider logins. Its `anthropic` provider supports Claude Pro/Max OAuth ([docs/providers](https://omp.sh/docs/providers)), and the Anthropic page above does not allow that in third-party apps. When Agent Hub runs `omp`, it will use API keys only, and the agent card will say so.
+**What we avoid:** its provider logins. Its `anthropic` provider supports Claude Pro/Max OAuth ([docs/providers](https://omp.sh/docs/providers)), and the Anthropic page above does not allow that in third-party apps. When Utazora runs `omp`, it will use API keys only, and the agent card will say so.
 
 ### 12.5 Memory
 
