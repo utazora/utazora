@@ -4096,6 +4096,7 @@ test('v2.4.0 Brand & Anti-Slop Integrity: one mark everywhere, concise README hy
     const markBuf = fs.readFileSync(path.join(ROOT_DIR, rel));
     assert.equal(Buffer.compare(faviconBuf, markBuf), 0, `${rel} must be byte-identical to src/public/favicon.svg`);
   }
+  assert.equal(fs.readFileSync(path.join(ROOT_DIR, 'brand/icon-512.png'))[25], 6, 'Tauri builds no app whose icon is not RGBA');
 
   // 2. Concise, anti-slop README.md preserving required links & Docker volume
   const readme = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf8');

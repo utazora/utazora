@@ -61,7 +61,7 @@ jobs:
         run: npm install -g @tauri-apps/cli@2.13.0
       - name: Initialize Tauri Android wrapper
         working-directory: mobile
-        run: tauri android init --ci
+        run: tauri android init --ci && tauri icon ../brand/phone-icon.json
       - name: Stage the Android activity with system window insets
         run: node scripts/prepare-mobile.mjs --android
       - name: Build installable Android ARM64 APK
@@ -124,7 +124,7 @@ jobs:
         run: npm install -g @tauri-apps/cli@2.13.0
       - name: Initialize Tauri iOS wrapper
         working-directory: mobile
-        run: tauri ios init --ci
+        run: tauri ios init --ci && tauri icon ../brand/phone-icon.json
       - name: Build unsigned iOS Simulator bundle
         working-directory: mobile
         run: tauri ios build --ci --target aarch64-sim --debug

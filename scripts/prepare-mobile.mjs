@@ -2,13 +2,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { iconPng } from './build-icons.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mobile = path.join(root, 'mobile');
 const icons = path.join(mobile, 'icons');
 
 fs.mkdirSync(icons, { recursive: true });
-fs.copyFileSync(path.join(root, 'src/public/assets/app-icon-512.png'), path.join(icons, 'icon.png'));
+fs.writeFileSync(path.join(icons, 'icon.png'), iconPng(512));
 fs.copyFileSync(path.join(root, 'launcher/agent-hub.ico'), path.join(icons, 'icon.ico'));
 fs.copyFileSync(path.join(root, 'src/public/favicon.svg'), path.join(mobile, 'welcome/mark.svg'));
 for (const file of ['wordmark.svg', 'dragon-dark.webp', 'dragon-light.webp']) fs.copyFileSync(path.join(root, 'src/public/assets', file), path.join(mobile, 'welcome', file));

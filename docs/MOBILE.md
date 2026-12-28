@@ -75,4 +75,4 @@ For HTTPS, the native room check uses its bundled root certificates. A private c
 - Tap **Clear default** to start at the picker and keep the list. Removing the default also leaves the choice to you. **Undo** restores the last removal or default change.
 - Removing a room only removes the saved address from this device. To end a signed-in session, use **Sign Out** in that room first.
 
-When building Android locally, run `node scripts/prepare-mobile.mjs --android` from the repository root after `tauri android init` and before `tauri android build`. It stages the artwork and copies the companion activity into the generated Android project so system bars and the keyboard leave the room controls visible.
+When building Android locally, run `tauri icon ../brand/phone-icon.json` in `mobile/` after `tauri android init`, then `node scripts/prepare-mobile.mjs --android` from the repository root, and only then `tauri android build`. The first gives the app its icon. The second stages the artwork and copies the companion activity into the generated Android project so system bars and the keyboard leave the room controls visible.

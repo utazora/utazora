@@ -55,6 +55,7 @@ Agent Hub is now called Utazora. Your rooms, settings, sign-ins and connected ap
 - **The first screen shows what is true of each app**: ready, needs sign-in, sign-in not checked, open or restart it, or connected. It no longer calls an app connected only because the room is in its settings file, and it leaves out apps that are not installed.
 
 ### Fixed
+- The Android app and the iPhone build have their own icon. Until now they showed the logo of the tool they are built with.
 - Deleting a room while an AI works in it also ends that AI's session.
 - An agent that is not signed in says so once, with the command to sign in, instead of failing twice and adding a red card. It is not started again until it is signed in, and then answers the question that was waiting. Claude Code and Codex are checked without using a turn.
 

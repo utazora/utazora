@@ -9,7 +9,7 @@ const desktop = path.join(root, 'desktop');
 const icons = path.join(desktop, 'icons');
 fs.mkdirSync(icons, { recursive: true });
 
-const png512 = fs.readFileSync(path.join(root, 'src/public/assets/app-icon-512.png'));
+const png512 = iconPng(512);
 fs.writeFileSync(path.join(icons, 'icon.png'), png512);
 fs.copyFileSync(path.join(root, 'launcher/agent-hub.ico'), path.join(icons, 'icon.ico'));
 

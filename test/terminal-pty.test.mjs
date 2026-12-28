@@ -30,6 +30,16 @@ async function until(check, what, ms = 15_000) {
   }
 }
 
+/** Windows keeps a folder busy for a moment after a program in it was ended. */
+const gone = (dir) => until(() => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'the folder to be free', 5_000);
+
 async function room(t, options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ahub-pty-'));
   const project = path.join(dir, 'project');
@@ -41,7 +51,7 @@ async function room(t, options = {}) {
   const { url, port } = await hub.listen();
   t.after(async () => {
     await hub.close().catch(() => {}); // One test closes it by itself.
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await gone(dir);
   });
   const login = await fetch(`${url}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: TOKEN }) });
   const cookie = login.headers.get('set-cookie').split(';')[0];
@@ -396,7 +406,7 @@ for (const how of ['the person closes it', 'the room stops', 'the room is killed
     const program = "const c=require('child_process').spawn(process.execPath,['-e','process.on(`SIGHUP`,()=>{});setInterval(()=>{},1000)'],{detached:true,stdio:'ignore'});console.log(`ids ${process.pid} ${c.pid}.`);process.on('SIGHUP',()=>{});setInterval(()=>{},1000)";
     if (how === 'the room is killed') {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ahub-pty-'));
-      t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+      t.after(() => gone(dir));
       fs.writeFileSync(path.join(dir, 'stay.cjs'), program);
       const helper = findPtyHelper();
       const [cmd] = findShells().filter((item) => item.id === shell);
