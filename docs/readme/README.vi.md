@@ -5,7 +5,7 @@
   </picture></a>
 </p>
 
-**Utazora là một phòng chat chung cho mọi AI của bạn.** Đưa Claude, Codex, Gemini và Cursor vào cùng một phòng, gọi tên AI bạn cần, chúng sẽ trả lời bạn và trả lời cả nhau. Utazora chạy trên máy của bạn. Để bắt đầu, bạn không cần tài khoản, dự án hay worktree nào.
+**Đưa Claude, Codex, Gemini và Cursor vào cùng một phòng chat.** Gọi tên AI bạn cần, chúng sẽ trả lời bạn và trả lời cả nhau. Utazora chạy trên máy của bạn và không cần tài khoản.
 
 ```bash
 npx github:utazora/utazora start --open
@@ -13,7 +13,7 @@ npx github:utazora/utazora start --open
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">Tải về cho Windows, macOS hoặc Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Dùng thử trong trình duyệt</a>
+  <a href="https://utazora.com/#sandbox">Thử phòng demo</a>
 </p>
 
 <p align="center">
@@ -55,9 +55,16 @@ npx github:utazora/utazora start --open
 | Nói thay vì gõ | Bấm **Nói** rồi gọi tên AI bạn cần. Câu trả lời được đọc thành tiếng, xong phòng lại nghe bạn nói tiếp. |
 | Giữ quyền quyết định | Để AI hỏi bạn trước khi mở pull request. Bạn duyệt, yêu cầu sửa hoặc từ chối. |
 | Xem đã thay đổi gì | Mở bất kỳ file nào hoặc [diff](../../docs/screenshots/diff-drawer.png) ngay cạnh khung chat, nhận xét từng dòng, hoặc quay về một điểm lưu. |
+| Làm xong một pull request | Đọc check và nhận xét ngay trong phòng, giao check bị lỗi cho một AI, rồi tự tay merge. Dùng được với GitHub và GitLab. |
+| Rời bàn làm việc | Mở phòng trên điện thoại và nhận thông báo khi một AI cần bạn. |
+
+<details>
+<summary>Những việc khác</summary>
+
+| Bạn muốn | Trong Utazora |
+| --- | --- |
 | Thử trang web trong lúc đang làm | Mở dev server của bạn cạnh khung chat và dùng ngay ở đó. Bạn thấy AI bấm vào đâu, tự cầm chuột làm thay, hoặc chỉ vào một chỗ và nói cần đổi gì. |
 | Tự chạy lệnh | Mở một terminal thật cạnh khung chat. Bạn đóng trang thì nó vẫn chạy, và chỉ một nút bấm là hỏi được AI về kết quả. |
-| Làm xong một pull request | Đọc check và nhận xét ngay trong phòng, giao check bị lỗi cho một AI, rồi tự tay merge. Dùng được với GitHub và GitLab. |
 | Làm tiếp việc cũ | Tìm lại việc bạn đã bắt đầu trong Claude Code hoặc Codex và làm tiếp ở đây, cùng các AI khác. |
 | Tách việc công ty và việc riêng | Đăng nhập Claude Code hoặc Codex hai lần. Cả hai tài khoản cùng ở trong phòng, mỗi tài khoản một tên. |
 | Không mất cả đêm vì hết hạn mức | Xem gói Claude và Codex của bạn còn bao nhiêu. Nếu hạn mức được làm mới trong vòng một ngày, công việc tự chạy tiếp. |
@@ -67,19 +74,21 @@ npx github:utazora/utazora start --open
 | Tìm lại chuyện cũ | [Tìm trong mọi luồng](../../docs/screenshots/threads.png), lưu những luồng bạn cần và xuất một phòng ra file. |
 | Cho người khác xem đã làm thế nào | Lưu phòng thành bản phát lại: một file duy nhất, xem được trong mọi trình duyệt, kể cả khi offline. |
 | Hỏi ngay từ nơi bạn đang chat | Gọi tên một AI trong Slack hoặc Discord, hoặc viết `/ask claude` trong một issue trên GitHub. Chỉ những người và những nơi bạn cho phép mới gọi được. |
-| Dùng bằng tiếng Việt | Cả app có tiếng Việt và mười một ngôn ngữ khác. App tự theo ngôn ngữ của trình duyệt. |
-| Rời bàn làm việc | Mở phòng trên điện thoại và nhận thông báo khi một AI cần bạn. |
+
+</details>
 
 <p align="center">
-  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="Thử trang web trong lúc đang làm" width="49%" /></a>
-  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Theo dõi nhiều phòng cùng lúc" width="49%" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/screenshots/decide-light.webp" />
+    <img src="../../docs/screenshots/decide-dark.webp" alt="Claude xin mở pull request, các dòng đã đổi nằm ngay cạnh khung chat" width="100%" />
+  </picture>
 </p>
 
 Chat hằng ngày thì cứ để ở **Đơn giản**. Khi cần diff, pull request, terminal, worktree, Bảng và Radar, hãy chuyển sang **Đầy đủ**.
 
 ## Cài đặt
 
-**App cho máy tính.** [Tải về](https://utazora.com/#download) cho Windows, macOS hoặc Linux.
+**App cho máy tính.** [Tải về](https://utazora.com/#download) cho Windows, macOS hoặc Linux. Nếu lần mở đầu tiên bị chặn, trên Windows bạn bấm **Thông tin thêm** (More info) rồi **Vẫn chạy** (Run anyway). Trên máy Mac, vào Cài đặt hệ thống, mở Quyền riêng tư & Bảo mật rồi bấm **Vẫn mở**. File AppImage cho Linux cần `chmod +x` trước.
 
 **Một dòng lệnh.** `npx github:utazora/utazora start --open` cần có Git và [Node.js 22.13 trở lên](https://nodejs.org/en/download). Ứng dụng máy tính đã có sẵn terminal thật. Ở nơi khác, hãy dựng một lần bằng Rust: `node scripts/build-terminal.mjs`.
 

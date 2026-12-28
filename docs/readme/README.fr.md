@@ -5,7 +5,7 @@
   </picture></a>
 </p>
 
-**Utazora est un salon de discussion pour toutes vos IA.** Réunissez Claude, Codex, Gemini et Cursor dans la même discussion et appelez qui vous voulez par son nom : elles vous répondent, et se répondent entre elles. Utazora tourne sur votre ordinateur. Pour commencer, il ne faut ni compte, ni projet, ni worktree.
+**Réunissez Claude, Codex, Gemini et Cursor dans la même discussion.** Appelez qui vous voulez par son nom : les IA vous répondent, et se répondent entre elles. Utazora tourne sur votre ordinateur, sans compte à créer.
 
 ```bash
 npx github:utazora/utazora start --open
@@ -13,7 +13,7 @@ npx github:utazora/utazora start --open
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">Télécharger pour Windows, macOS ou Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Essayer dans le navigateur</a>
+  <a href="https://utazora.com/#sandbox">Essayer le salon de démonstration</a>
 </p>
 
 <p align="center">
@@ -55,9 +55,16 @@ npx github:utazora/utazora start --open
 | Parler au lieu de taper | Cliquez sur **Parler** et dites qui vous voulez. La réponse est lue à voix haute, puis le salon écoute à nouveau. |
 | Garder la main | Une IA peut vous demander avant d’ouvrir une pull request. Approuvez, demandez des changements ou dites non. |
 | Voir ce qui a changé | Ouvrez un fichier ou [le diff](../../docs/screenshots/diff-drawer.png) à côté de la discussion, commentez une ligne ou revenez à un checkpoint. |
+| Terminer une pull request | Lisez ses checks et ses commentaires dans le salon, confiez un check en échec à une IA, puis mergez-la vous-même. Avec GitHub et GitLab. |
+| Quitter votre bureau | Ouvrez le salon sur votre téléphone et recevez une alerte quand une IA a besoin de vous. |
+
+<details>
+<summary>Tout le reste</summary>
+
+| Vous voulez | Dans Utazora |
+| --- | --- |
 | Essayer la page pendant qu’elle se construit | Ouvrez votre serveur de développement à côté de la discussion et utilisez la page sur place. Voyez où une IA clique, prenez la main avec votre souris, ou pointez un élément et dites ce qui doit changer. |
 | Lancer vos commandes vous-même | Ouvrez un vrai terminal à côté de la discussion. Il continue de tourner quand vous fermez la page, et un bouton suffit pour interroger une IA sur ce qu’il affiche. |
-| Terminer une pull request | Lisez ses checks et ses commentaires dans le salon, confiez un check en échec à une IA, puis mergez-la vous-même. Avec GitHub et GitLab. |
 | Reprendre un travail commencé ailleurs | Retrouvez ce que vous avez commencé dans Claude Code ou Codex et continuez-le ici, avec les autres. |
 | Séparer le travail et le perso | Connectez-vous deux fois à Claude Code ou à Codex. Les deux comptes sont dans le salon, chacun sous son nom. |
 | Ne pas perdre une nuit à cause d’une limite | Voyez ce qu’il reste de vos forfaits Claude et Codex. Si la limite se réinitialise dans la journée, le travail reprend tout seul. |
@@ -67,19 +74,21 @@ npx github:utazora/utazora start --open
 | Retrouver une conversation | [Cherchez dans tous les fils](../../docs/screenshots/threads.png), enregistrez ceux qu’il vous faut et exportez un salon. |
 | Montrer comment ça s’est passé | Enregistrez un salon en replay : un seul fichier, qui se lit dans n’importe quel navigateur, même hors ligne. |
 | Appeler une IA de là où vous êtes déjà | Nommez une IA dans Slack ou Discord, ou écrivez `/ask claude` dans une issue GitHub. Seuls comptent les personnes et les endroits que vous autorisez. |
-| L’utiliser dans votre langue | Toute l’app est en français et dans onze autres langues. Elle suit votre navigateur. |
-| Quitter votre bureau | Ouvrez le salon sur votre téléphone et recevez une alerte quand une IA a besoin de vous. |
+
+</details>
 
 <p align="center">
-  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="Essayer la page pendant qu’elle se construit" width="49%" /></a>
-  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Suivre plusieurs salons à la fois" width="49%" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/screenshots/decide-light.webp" />
+    <img src="../../docs/screenshots/decide-dark.webp" alt="Claude demande à ouvrir une pull request, avec les lignes modifiées à côté de la discussion" width="100%" />
+  </picture>
 </p>
 
 Pour discuter au quotidien, **Simple** suffit. Passez à **Complet** pour les diffs, les pull requests, les terminaux, les worktrees, le tableau et le Radar.
 
 ## Installer
 
-**App de bureau.** [Téléchargez-la](https://utazora.com/#download) pour Windows, macOS ou Linux.
+**App de bureau.** [Téléchargez-la](https://utazora.com/#download) pour Windows, macOS ou Linux. Si le premier lancement est bloqué, cliquez sous Windows sur **Informations complémentaires**, puis sur **Exécuter quand même**. Sur Mac, ouvrez Réglages Système, puis Confidentialité et sécurité, et cliquez sur **Ouvrir quand même**. Sous Linux, l’AppImage a d’abord besoin de `chmod +x`.
 
 **En une ligne.** `npx github:utazora/utazora start --open` demande Git et [Node.js 22.13 ou plus récent](https://nodejs.org/en/download). L’app de bureau contient déjà de vrais terminaux. Ailleurs, compilez-les une fois avec Rust : `node scripts/build-terminal.mjs`.
 

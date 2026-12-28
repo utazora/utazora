@@ -16,13 +16,12 @@
     project.add(new Option(item.dataset.title, item.id));
     const link = document.createElement('a');
     link.href = '#' + item.id;
-    const text = [item.dataset.title, item.querySelector('h2').textContent, item.dataset.stars];
+    const text = [item.dataset.title, item.querySelector('h2').textContent];
     for (const label of text) {
       const span = document.createElement('span');
       span.textContent = label;
       link.append(span);
     }
-    link.lastElementChild.setAttribute('aria-label', item.dataset.stars + ' stars');
     link.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       event.preventDefault();

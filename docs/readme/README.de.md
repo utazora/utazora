@@ -5,7 +5,7 @@
   </picture></a>
 </p>
 
-**Utazora ist ein Chatraum für alle deine KIs.** Hol Claude, Codex, Gemini und Cursor in denselben Chat und sprich an, wen du brauchst. Sie antworten dir und einander. Utazora läuft auf deinem Computer, und zum Anfangen brauchst du kein Konto, kein Projekt und keinen Worktree.
+**Hol Claude, Codex, Gemini und Cursor in denselben Chat.** Ruf beim Namen, wen du brauchst: Sie antworten dir und einander. Utazora läuft auf deinem Computer und braucht kein Konto.
 
 ```bash
 npx github:utazora/utazora start --open
@@ -13,7 +13,7 @@ npx github:utazora/utazora start --open
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">Download für Windows, macOS oder Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Im Browser ausprobieren</a>
+  <a href="https://utazora.com/#sandbox">Demo-Raum ausprobieren</a>
 </p>
 
 <p align="center">
@@ -55,9 +55,16 @@ npx github:utazora/utazora start --open
 | Reden statt tippen | Klick auf **Reden** und sag, wen du brauchst. Die Antwort wird vorgelesen, danach hört der Raum wieder zu. |
 | Das letzte Wort haben | Lass eine KI fragen, bevor sie einen Pull Request öffnet. Du genehmigst ihn, forderst Änderungen an oder lehnst ab. |
 | Sehen, was sich geändert hat | Öffne jede Datei oder [den Diff](../../docs/screenshots/diff-drawer.png) neben dem Chat, kommentier eine Zeile oder geh zu einem Checkpoint zurück. |
+| Einen Pull Request zu Ende bringen | Lies Checks und Kommentare im Raum und gib einen fehlgeschlagenen Check an eine KI. Am Ende mergst du selbst. Mit GitHub und GitLab. |
+| Weg vom Schreibtisch | Öffne den Raum auf dem Handy und bekomm eine Mitteilung, wenn eine KI dich braucht. |
+
+<details>
+<summary>Alles andere</summary>
+
+| Du willst | In Utazora |
+| --- | --- |
 | Die Seite ausprobieren, während sie entsteht | Öffne deinen Dev-Server neben dem Chat und bedien die Seite gleich dort. Du siehst, wo eine KI klickt, übernimmst mit deiner eigenen Maus oder zeigst auf etwas und sagst, was sich ändern soll. |
 | Selbst Befehle ausführen | Öffne ein echtes Terminal neben dem Chat. Es läuft weiter, wenn du die Seite schließt, und mit einem Klick fragst du eine KI nach der Ausgabe. |
-| Einen Pull Request zu Ende bringen | Lies Checks und Kommentare im Raum und gib einen fehlgeschlagenen Check an eine KI. Am Ende mergst du selbst. Mit GitHub und GitLab. |
 | Mit alter Arbeit weitermachen | Such heraus, was du in Claude Code oder Codex angefangen hast, und mach hier damit weiter, zusammen mit den anderen. |
 | Arbeit und Privates trennen | Melde dich bei Claude Code oder Codex zweimal an. Beide Konten sind im Raum, jedes unter seinem eigenen Namen. |
 | Keine Nacht an ein Limit verlieren | Du siehst, was von deinem Abo bei Claude und Codex noch übrig ist. Wird das Limit innerhalb eines Tages wieder frei, geht die Arbeit von allein weiter. |
@@ -67,19 +74,21 @@ npx github:utazora/utazora start --open
 | Etwas wiederfinden | [Durchsuch alle Threads](../../docs/screenshots/threads.png), merk dir die, die du brauchst, und exportier einen Raum. |
 | Anderen zeigen, wie es lief | Speicher einen Raum als Replay: eine Datei, die in jedem Browser läuft, auch offline. |
 | Von da aus fragen, wo du schon bist | Nenn eine KI in Slack oder Discord beim Namen oder schreib `/ask claude` in ein GitHub-Issue. Es zählen nur Leute und Orte, die du erlaubst. |
-| Alles auf Deutsch | Die ganze App gibt es auf Deutsch und in elf weiteren Sprachen. Sie richtet sich nach deinem Browser. |
-| Weg vom Schreibtisch | Öffne den Raum auf dem Handy und bekomm eine Mitteilung, wenn eine KI dich braucht. |
+
+</details>
 
 <p align="center">
-  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="Die Seite ausprobieren, während sie entsteht" width="49%" /></a>
-  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Mehrere Räume im Blick behalten" width="49%" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/screenshots/decide-light.webp" />
+    <img src="../../docs/screenshots/decide-dark.webp" alt="Claude fragt, ob er einen Pull Request öffnen darf. Die geänderten Zeilen stehen neben dem Chat" width="100%" />
+  </picture>
 </p>
 
 Für den Chat im Alltag reicht **Einfach**. Für Diffs, Pull Requests, Terminals, Worktrees, das Board und das Radar wechselst du zu **Komplett**.
 
 ## Installieren
 
-**Desktop-App.** [Lad sie herunter](https://utazora.com/#download), für Windows, macOS oder Linux.
+**Desktop-App.** [Lad sie herunter](https://utazora.com/#download), für Windows, macOS oder Linux. Wird der erste Start blockiert, klick unter Windows auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Am Mac öffnest du in den Systemeinstellungen „Datenschutz & Sicherheit“ und klickst auf **Dennoch öffnen**. Das AppImage für Linux braucht vorher `chmod +x`.
 
 **Eine Zeile.** `npx github:utazora/utazora start --open` braucht Git und [Node.js 22.13 oder neuer](https://nodejs.org/en/download). In der Desktop-App sind echte Terminals schon dabei. Sonst baust du sie einmal mit Rust: `node scripts/build-terminal.mjs`.
 

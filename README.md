@@ -5,7 +5,7 @@
   </picture></a>
 </p>
 
-**Utazora is one chat room for all your AIs.** Put Claude, Codex, Gemini and Cursor in the same chat, say who you want by name, and they answer you and each other. It runs on your computer and needs no account, no project and no worktree to start.
+**Put Claude, Codex, Gemini and Cursor in the same chat.** Say who you want by name, and they answer you and each other. Utazora runs on your computer and needs no account.
 
 ```bash
 npx github:utazora/utazora start --open
@@ -13,7 +13,7 @@ npx github:utazora/utazora start --open
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">Download for Windows, macOS or Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Try it in your browser</a> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">Try the demo room</a> &nbsp;·&nbsp;
   <a href="https://utazora.com/compare.html">Compare</a>
 </p>
 
@@ -63,9 +63,16 @@ npx github:utazora/utazora start --open
 | Talk instead of typing | Press **Talk** and say who you want. The answer is read aloud, then the room listens again. |
 | Stay in charge | Let an AI ask before it opens a pull request. Approve it, ask for changes or say no. |
 | See what changed | Open any file or [the diff](./docs/screenshots/diff-drawer.png) beside the chat, comment on a line, or go back to a checkpoint. |
+| Finish a pull request | Read its checks and comments in the room, hand a failed check to an AI, then merge it yourself. GitHub and GitLab. |
+| Leave your desk | [Open the room on your phone](./docs/MOBILE.md) and get an alert when an AI needs you. |
+
+<details>
+<summary>Everything else</summary>
+
+| You want to | In Utazora |
+| --- | --- |
 | Try the page while it is built | Open your dev server beside the chat and use it there. See where an AI clicks, take over with your own mouse, or point at something and say what should change. |
 | Run it yourself | Open a real terminal beside the chat. It keeps running when you close the page, and one button asks an AI about its output. |
-| Finish a pull request | Read its checks and comments in the room, hand a failed check to an AI, then merge it yourself. GitHub and GitLab. |
 | Carry on with old work | Find what you started in Claude Code or Codex and continue it here, together with the others. |
 | Keep work and private apart | Sign in to Claude Code or Codex twice. Both accounts sit in the room under their own name. |
 | Not lose a night to a limit | See what is left of your Claude and Codex plan. If the limit resets within a day, the work goes on by itself. |
@@ -75,19 +82,21 @@ npx github:utazora/utazora start --open
 | Find it again | [Search every thread](./docs/screenshots/threads.png), save the ones you need and [export a room](./docs/CHANNEL-TRANSCRIPTS.md). |
 | Show others how it went | Save a room as a replay: one file that plays in any browser, also offline. |
 | Ask from where you already are | Name an AI in Slack or Discord, or write `/ask claude` in a GitHub issue. Only the people and places you allow count. |
-| Use it in your language | English, Español, Português, Français, Deutsch, Русский, Türkçe, Tiếng Việt, 简体中文, 繁體中文, 日本語 or 한국어. |
-| Leave your desk | [Open the room on your phone](./docs/MOBILE.md) and get an alert when an AI needs you. |
+
+</details>
 
 <p align="center">
-  <a href="docs/screenshots/browser.png"><img src="docs/screenshots/browser.png" alt="Try the page while it is built" width="49%" /></a>
-  <a href="docs/screenshots/rooms.png"><img src="docs/screenshots/rooms.png" alt="Follow several rooms at once" width="49%" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="./docs/screenshots/decide-light.webp" />
+    <img src="./docs/screenshots/decide-dark.webp" alt="Claude asks to open a pull request. The changed lines stand beside the chat" width="100%" />
+  </picture>
 </p>
 
 Everyday chat stays in **Simple**. Switch to **Full** for diffs, pull requests, terminals, worktrees, the board and Radar.
 
 ## Install
 
-**Desktop app.** [Download it](https://utazora.com/#download) for Windows, macOS or Linux, or get the files and checksums from [the latest release](https://github.com/utazora/utazora/releases/latest).
+**Desktop app.** [Download it](https://utazora.com/#download) for Windows, macOS or Linux, or get the files and checksums from [the latest release](https://github.com/utazora/utazora/releases/latest). If the first start is stopped, press **More info** and then **Run anyway** on Windows, or **Open Anyway** in System Settings, under Privacy & Security, on a Mac. The Linux AppImage needs `chmod +x` first.
 
 **One line.** `npx github:utazora/utazora start --open` needs Git and [Node.js 22.13 or newer](https://nodejs.org/en/download). The desktop app has real terminals ready. Anywhere else, build them once with Rust: `node scripts/build-terminal.mjs`.
 
@@ -103,11 +112,11 @@ brew install utazora/tap/utazora
 utazora start --open
 ```
 
-**Docker.** The first command opens the room on `127.0.0.1:18790`. The second runs only the MCP server over stdio.
+**Docker.** The first command opens the room on `127.0.0.1:18790`. An AI app reaches it with the second one.
 
 ```bash
-docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:5.0.0 src/server.mjs
-docker run --rm -i -v agent-hub-data:/data ghcr.io/utazora/utazora:5.0.0
+docker run --rm --name utazora -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:5.0.0 src/server.mjs
+docker exec -i utazora node --no-warnings mcp-stdio.mjs
 ```
 
 **Gemini CLI**
@@ -212,13 +221,7 @@ Programmatic options take precedence over environment variables, followed by the
 
 ## Privacy and security
 
-Utazora listens on `127.0.0.1` by default and stores room history locally. Cloud providers still receive the prompts and context you send to them, and their usual limits and charges apply. Review which tools can access your room before sharing sensitive work. See the [security policy](./SECURITY.md) for reporting instructions.
-
-```bash
-npm test
-npm run check:repo
-npm run build:app
-```
+Utazora listens on `127.0.0.1` by default and stores room history locally. Cloud providers still receive the prompts and context you send to them, and their usual limits and charges apply. See the [security policy](./SECURITY.md) for reporting instructions.
 
 [Report a bug](https://github.com/utazora/utazora/issues/new/choose) · [Quality reports](https://github.com/utazora/utazora/actions/workflows/ci.yml?query=branch%3Amain) · [Contributing](./CONTRIBUTING.md) · [Code of conduct](./CODE_OF_CONDUCT.md) · [MIT license](./LICENSE)
 
@@ -227,13 +230,3 @@ npm run build:app
 Thank you to [everyone building Utazora](https://github.com/utazora/utazora/graphs/contributors).
 
 <p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora" alt="Utazora contributors" /></a></p>
-
-<p align="center">
-  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
-      <img alt="Star History Chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
-    </picture>
-  </a>
-</p>

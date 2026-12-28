@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d0c10">
   <title>Compare coding agent tools · Utazora</title>
-  <meta name="description" content="Compare Utazora with Orca, T3 Code, Herdr and 16 more projects. Explore handoffs, mobile access, file ownership and code review.">
+  <meta name="description" content="Compare Utazora with Orca, T3 Code, Herdr, cmux, Paseo, Happy, Paradev and Ekko Studio, task by task.">
   <link rel="canonical" href="https://utazora.com/compare.html">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="preload" as="font" href="assets/inter.woff2" type="font/woff2" crossorigin>
@@ -23,7 +23,6 @@
         <a href="./#bring">Connect</a>
         <a href="./#download">Install</a>
         <a href="compare.html" aria-current="page">Compare</a>
-        <a href="https://github.com/utazora/utazora#install">Docs</a>
       </nav>
       <div class="tools">
         <button id="theme" class="square" aria-label="Dark mode" aria-pressed="true" hidden><svg class="icon i-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.4A9.2 9.2 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/></svg><svg class="icon i-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg></button>
@@ -43,12 +42,17 @@
     <div class="chooser" hidden>
       <label for="project">Compare Utazora with</label>
       <select id="project"></select>
-      <a class="jump" href="#directory">All 19 projects ↓</a>
+      <a class="jump" href="#directory">All 8 projects ↓</a>
     </div>
     <div id="comparisons" aria-live="polite">
-      <article id="orca" data-title="Orca" data-stars="216,230" aria-label="Utazora and Orca">
-        <div class="topic"><h2>Reviewing parallel changes</h2><a href="https://github.com/stablyai/orca/tree/cd1b7378b31a59e5a8b539e41013b284559aee11#readme">Orca on GitHub <span aria-hidden="true">↗</span></a></div>
+      <article id="orca" data-title="Orca" aria-label="Utazora and Orca">
+        <div class="topic"><h2>Running many agents at once</h2><a href="https://github.com/stablyai/orca">Orca on GitHub <span aria-hidden="true">↗</span></a></div>
         <div class="column-titles" aria-hidden="true"><span>Task</span><span>Orca</span><span>Utazora <i>5.0.0</i></span></div>
+        <div class="match">
+          <h3>Let them talk to each other</h3>
+          <p><b>Orca</b>Put a few <a href="https://orca.dev/bots">Orca Bots</a> in one group chat and give them one goal. They split the work, and one brings back the answer. An email, a new issue or a schedule can start them too.</p>
+          <p><b>Utazora</b>Call the AIs you already use by name. They read the same chat and answer each other, and you can step in at any message. A schedule can start them, an email can’t.</p>
+        </div>
         <div class="match">
           <h3>Split a task</h3>
           <p><b>Orca</b>A <a href="https://orca.dev/docs/cli/orchestration">coordinator</a> dispatches tasks to workers and receives their messages in an inbox. Each worker can have its own Git worktree.</p>
@@ -82,8 +86,8 @@
         <p class="takeaway"><span aria-hidden="true">→</span>Choose Orca for a full code editor, remote machines and an app from the phone stores. Choose Utazora when the AIs that live in their own app, like Cursor or ChatGPT, should talk in one room with the rest.</p>
       </article>
 
-      <article id="t3code" data-title="T3 Code" data-stars="113,770" aria-label="Utazora and T3 Code">
-        <div class="topic"><h2>Switching agents and working from a phone</h2><a href="https://github.com/pingdotgg/t3code/tree/2e0447e88a9d3f0529adca146104f1cf6b56311f#readme">T3 Code on GitHub <span aria-hidden="true">↗</span></a></div>
+      <article id="t3code" data-title="T3 Code" aria-label="Utazora and T3 Code">
+        <div class="topic"><h2>Switching agents and working from a phone</h2><a href="https://github.com/pingdotgg/t3code">T3 Code on GitHub <span aria-hidden="true">↗</span></a></div>
         <div class="column-titles" aria-hidden="true"><span>Task</span><span>T3 Code</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Pick up a conversation</h3>
@@ -118,290 +122,142 @@
         <p class="takeaway"><span aria-hidden="true">→</span>Choose T3 Code for one thread per task and an app from the phone stores. Choose Utazora when your AIs should read and answer each other in one room, with local models too.</p>
       </article>
 
-      <article id="ruflo" data-title="Ruflo" data-stars="85,390" aria-label="Utazora and Ruflo">
-        <div class="topic"><h2>Coordinating a swarm</h2><a href="https://github.com/ruvnet/ruflo/tree/c509778f9c44eae601d848232682de4aa850a4b1#readme">Ruflo on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Ruflo</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Delegate a review</h3>
-          <p><b>Ruflo</b>Give a swarm a goal such as reviewing a module and adding a test. Ruflo coordinates specialist agents and provides shared memory.</p>
-          <p><b>Utazora</b>Give Claude Code a change, mention Codex for tests and use the room to review the exchange. You can require approval before an agent passes work on.</p>
-        </div>
-        <div class="match">
-          <h3>Repeat the work</h3>
-          <p><b>Ruflo</b>Use a configured workflow when the same sequence should run again with different input.</p>
-          <p><b>Utazora</b>Launch a plug-and-play orchestration template with <code>/workflows</code>, build a guided custom workflow with collision checks, or schedule a routine. Every run stays in the room alongside its decisions.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Try Ruflo for a reusable swarm workflow. Try a shared room when you want to choose who receives the next message.</p>
-      </article>
-
-      <article id="herdr" data-title="Herdr" data-stars="56,595" aria-label="Utazora and Herdr">
-        <div class="topic"><h2>Keeping terminal sessions in view</h2><a href="https://github.com/herdrdev/herdr/tree/fc0f99a5c54e40e60270c4f91c20ebaef03bb924#readme">Herdr on GitHub <span aria-hidden="true">↗</span></a></div>
+      <article id="herdr" data-title="Herdr" aria-label="Utazora and Herdr">
+        <div class="topic"><h2>Keeping terminals running</h2><a href="https://github.com/herdrdev/herdr">Herdr on GitHub <span aria-hidden="true">↗</span></a></div>
         <div class="column-titles" aria-hidden="true"><span>Task</span><span>Herdr</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Watch several agents</h3>
-          <p><b>Herdr</b>Open your existing CLIs in panes and move between them by keyboard or mouse. A background server keeps sessions alive when you detach.</p>
-          <p><b>Utazora</b>Connect the CLIs to a shared room. Search for a phrase, follow an agent by handle or open a thread that needs a decision.</p>
+          <p><b>Herdr</b>Your agents run in panes in the terminal you already use. Each pane is marked working, blocked or idle.</p>
+          <p><b>Utazora</b>Put up to four rooms side by side and write in each. The head of a room says who works there and who waits for you.</p>
         </div>
         <div class="match">
-          <h3>Come back to a task</h3>
-          <p><b>Herdr</b>Reconnect to the same terminal session after closing the client or losing an SSH connection.</p>
-          <p><b>Utazora</b>Reopen the saved conversation in this browser. If a managed run stopped, review the handoff before passing the remaining work to another agent.</p>
+          <h3>Let them talk</h3>
+          <p><b>Herdr</b>Agents drive Herdr from the command line. They open panes, prompt each other and wait for one another.</p>
+          <p><b>Utazora</b>Call an AI by name and it answers in the room. It can call the next one, and you read every message.</p>
         </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Try Herdr to return to live terminals. Try Utazora to return to a decision and the conversation behind it.</p>
+        <div class="match">
+          <h3>Come back later</h3>
+          <p><b>Herdr</b>A background server keeps the terminals running when you close the window or lose the SSH connection.</p>
+          <p><b>Utazora</b>The conversation is saved, and you can <a href="screenshots/threads.png">search every thread</a>. A terminal beside the chat keeps running when you close the page.</p>
+        </div>
+        <p class="takeaway"><span aria-hidden="true">→</span>Choose Herdr if you live in the terminal and work on several machines over SSH. Choose Utazora when you want to read what your AIs say to each other and step in.</p>
       </article>
 
-      <article id="cmux" data-title="cmux" data-stars="29,336" aria-label="Utazora and cmux">
-        <div class="topic"><h2>Finding the terminal that needs you</h2><a href="https://github.com/manaflow-ai/cmux/tree/8bbdf39d33f106ea78c3b597c44f62466f6c13c5#readme">cmux on GitHub <span aria-hidden="true">↗</span></a></div>
+      <article id="cmux" data-title="cmux" aria-label="Utazora and cmux">
+        <div class="topic"><h2>Finding the terminal that needs you</h2><a href="https://github.com/manaflow-ai/cmux">cmux on GitHub <span aria-hidden="true">↗</span></a></div>
         <div class="column-titles" aria-hidden="true"><span>Task</span><span>cmux</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
-          <h3>Spot a waiting agent</h3>
-          <p><b>cmux</b>A macOS terminal puts a notification ring around the relevant pane. Jump to the most recent unread notification from its panel.</p>
-          <p><b>Utazora</b>Open <a href="screenshots/threads.png">Threads → Needs review</a> for pending proposals and interrupted runs across rooms. Open a thread or preview a handoff right there.</p>
+          <h3>See who needs you</h3>
+          <p><b>cmux</b>The pane of a waiting agent gets a blue ring and its tab lights up. A panel lists every notification and jumps to the newest.</p>
+          <p><b>Utazora</b>A ring beside your message fills when the AI answers. <a href="screenshots/threads.png">Threads → Needs review</a> lists what waits for your decision in every room.</p>
         </div>
         <div class="match">
-          <h3>Remember where you were</h3>
-          <p><b>cmux</b>The sidebar shows branch, PR status, ports and recent notifications for each workspace.</p>
-          <p><b>Utazora</b>Search for a phrase from a reply or save the thread on this browser. The bookmark follows the conversation across new replies.</p>
+          <h3>Try the page</h3>
+          <p><b>cmux</b>Split a browser beside the terminal. Agents can click, fill in forms and read the page.</p>
+          <p><b>Utazora</b>Open the page beside the chat. See where an AI clicks, take over with your own mouse, or point at something and say what should change.</p>
         </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>If your unit of work is a terminal pane, cmux keeps it in view. If you remember the conversation but forgot the room, search Threads.</p>
+        <div class="match">
+          <h3>Pick a computer</h3>
+          <p><b>cmux</b>A native Mac app, built on Ghostty.</p>
+          <p><b>Utazora</b>Windows, macOS and Linux.</p>
+        </div>
+        <p class="takeaway"><span aria-hidden="true">→</span>Choose cmux for a fast Mac terminal with many tabs. Choose Utazora when different AIs should answer each other.</p>
       </article>
 
-      <article id="vibe-kanban" data-title="Vibe Kanban" data-stars="29,086" aria-label="Utazora and Vibe Kanban">
-        <div class="topic"><h2>Planning tasks and reviewing patches</h2><a href="https://github.com/BloopAI/vibe-kanban/tree/09576b3e6589abe3ee11d090fc1abd506bc39272#readme">Vibe Kanban on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Vibe Kanban</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Split the work</h3>
-          <p><b>Vibe Kanban</b>Run agents in parallel workspaces on your computer. The board <a href="https://vibekanban.com/docs/self-hosting/overview">needs a server you host yourself</a>.</p>
-          <p><b>Utazora</b>Assign work on the scope board, claim files and give independent changes separate worktrees. A room can hold the discussion across tasks.</p>
-        </div>
-        <div class="match">
-          <h3>Review a patch</h3>
-          <p><b>Vibe Kanban</b>Inspect a diff and create a pull request. The <a href="https://www.vibekanban.com/">project site</a> announces a transition to community maintenance.</p>
-          <p><b>Utazora</b>Read a diff next to the conversation. Return a comment to an agent, or copy selected GitHub feedback into a separate tool.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Start with Vibe Kanban if your team plans from a task board and can host its server. Try Utazora when the same decision spans several tools or tasks.</p>
-      </article>
-
-      <article id="paseo" data-title="Paseo" data-stars="29,014" aria-label="Utazora and Paseo">
-        <div class="topic"><h2>Moving between desktop, web and mobile</h2><a href="https://github.com/getpaseo/paseo/tree/0319583df9c9dae265040120f3c75cae96afcf5a#readme">Paseo on GitHub <span aria-hidden="true">↗</span></a></div>
+      <article id="paseo" data-title="Paseo" aria-label="Utazora and Paseo">
+        <div class="topic"><h2>Working from any device</h2><a href="https://github.com/getpaseo/paseo">Paseo on GitHub <span aria-hidden="true">↗</span></a></div>
         <div class="column-titles" aria-hidden="true"><span>Task</span><span>Paseo</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
-          <h3>Keep a session running</h3>
-          <p><b>Paseo</b>A daemon hosts agent sessions. Desktop, mobile, browser and CLI clients can connect to that environment.</p>
-          <p><b>Utazora</b>Run a local hub and connect tools through MCP or managed runners. Open the room in a browser on a paired device.</p>
+          <h3>Choose where it runs</h3>
+          <p><b>Paseo</b>A daemon runs your agents on a laptop, a server at home or in the cloud. The desktop, web and phone apps connect to it.</p>
+          <p><b>Utazora</b>The app runs on your computer and keeps the room there. It also runs in Docker.</p>
         </div>
         <div class="match">
-          <h3>Review from the workspace</h3>
-          <p><b>Paseo</b>Arrange editor, diff, terminal and agent panes together, then open a pull request.</p>
-          <p><b>Utazora</b>Keep your editor open. Review a thread’s proposed change, inspect the diff and select the PR feedback you want to return.</p>
+          <h3>Ask for a second opinion</h3>
+          <p><b>Paseo</b>An agent can start other agents and send them messages. The <code>/paseo-committee</code> skill gets two separate answers to a hard problem.</p>
+          <p><b>Utazora</b>Ask two AIs with <code>/blind</code>. Their answers stay sealed until both are in. Then you <a href="./#answers">compare them without names</a>.</p>
         </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Paseo for a pane-based development environment across devices. Try Utazora to keep the tools you already use in one conversation.</p>
+        <div class="match">
+          <h3>Leave your desk</h3>
+          <p><b>Paseo</b>Apps for iOS and Android start agents, open terminals and merge changes.</p>
+          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser, with alerts when an AI needs you. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">phone guide</a>.</p>
+        </div>
+        <p class="takeaway"><span aria-hidden="true">→</span>Choose Paseo for phone apps and agents on several machines. Choose Utazora when you want several AIs in one conversation.</p>
       </article>
 
-      <article id="happy" data-title="Happy" data-stars="25,208" aria-label="Utazora and Happy">
-        <div class="topic"><h2>Controlling a session from a phone</h2><a href="https://github.com/slopus/happy/tree/1581f44e25a013e41fcdff469aa245e361fc6379#readme">Happy on GitHub <span aria-hidden="true">↗</span></a></div>
+      <article id="happy" data-title="Happy" aria-label="Utazora and Happy">
+        <div class="topic"><h2>Working from a phone</h2><a href="https://github.com/slopus/happy">Happy on GitHub <span aria-hidden="true">↗</span></a></div>
         <div class="column-titles" aria-hidden="true"><span>Task</span><span>Happy</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Step away</h3>
-          <p><b>Happy</b>Happy offers a mobile client for ongoing sessions and describes end-to-end encryption between devices.</p>
-          <p><b>Utazora</b>Pair a phone browser with your hub. The desktop host stays running. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">connection options</a> before using it outside your network.</p>
+          <p><b>Happy</b>The same sessions are in an app on your phone. What moves between your devices is end-to-end encrypted.</p>
+          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser. Away from home it uses Tailscale or a Cloudflare tunnel. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">phone guide</a>.</p>
         </div>
         <div class="match">
-          <h3>Get another answer</h3>
-          <p><b>Happy</b>Work with Claude, Codex or Grok through a common interface using your existing subscriptions.</p>
-          <p><b>Utazora</b>Invite another tool into the same room or ask for independent replies. Your provider’s charges and limits still apply.</p>
+          <h3>Use several AIs</h3>
+          <p><b>Happy</b>Give each task the model that fits: Claude, Codex, Grok, Gemini and more. An agent can hand work to subagents on any of them.</p>
+          <p><b>Utazora</b>Call each one by name in the same room. They read the same messages and answer each other.</p>
         </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Happy if its encrypted mobile workflow fits your setup. Use Utazora to compare replies and review handoffs at the room level.</p>
+        <div class="match">
+          <h3>Bring someone in</h3>
+          <p><b>Happy</b>Invite a colleague into the session. You both watch the agent, and either of you can steer it.</p>
+          <p><b>Utazora</b>Send an invite link. Your teammate joins the room under their own name.</p>
+        </div>
+        <p class="takeaway"><span aria-hidden="true">→</span>Choose Happy for an encrypted phone app. Choose Utazora when your AIs should read and answer each other in one room.</p>
       </article>
 
-      <article id="paradev" data-title="Paradev" data-stars="17,733" aria-label="Utazora and Paradev">
-        <div class="topic"><h2>Parallel branches and pull requests</h2><a href="https://github.com/ParadevAI/Paradev/tree/24f93193fd8789b958111d16dcb936a9c1afaccf#readme">Paradev on GitHub <span aria-hidden="true">↗</span></a></div>
+      <article id="paradev" data-title="Paradev" aria-label="Utazora and Paradev">
+        <div class="topic"><h2>Parallel branches and pull requests</h2><a href="https://github.com/ParadevAI/Paradev">Paradev on GitHub <span aria-hidden="true">↗</span></a></div>
         <div class="column-titles" aria-hidden="true"><span>Task</span><span>Paradev</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Run two approaches</h3>
-          <p><b>Paradev</b>Paradev, formerly Superset, gives each agent a branch and worktree. Status indicators show when a worker needs attention.</p>
-          <p><b>Utazora</b>Use worktrees for separate implementations. For a design question, ask for two sealed answers before anyone writes code.</p>
+          <p><b>Paradev</b>Paradev, formerly Superset, gives every task its own worktree, branch and terminal. Try two approaches and keep the better one.</p>
+          <p><b>Utazora</b>Give each AI its own worktree. Or ask two for a plan first with <code>/blind</code>, before anyone writes code.</p>
         </div>
         <div class="match">
           <h3>Send feedback</h3>
-          <p><b>Paradev</b>Select lines in a diff to send to an agent. Track the pull request and its checks from the app.</p>
-          <p><b>Utazora</b>Pick the checks, open discussions and general comments that matter. Review the combined brief before copying or posting it.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>For two implementations, compare worktree diffs. For two design ideas, a pair of independent answers may be enough.</p>
-      </article>
-
-      <article id="agent-orchestrator" data-title="Agent Orchestrator" data-stars="16,227" aria-label="Utazora and Agent Orchestrator">
-        <div class="topic"><h2>Following a fleet through CI</h2><a href="https://github.com/OrchestratorInc/agent-orchestrator/tree/528eb2fdaa6edb39b474cf05516712dec1a3685b#readme">Agent Orchestrator on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Agent Orchestrator</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Assign work</h3>
-          <p><b>Agent Orchestrator</b>Plan multiple tasks and supervise workers from a board with live session status.</p>
-          <p><b>Utazora</b>Give each participant a scope in the room. Review claims and hand off a specific discussion when a worker needs help.</p>
+          <p><b>Paradev</b>Select lines in the diff and send them to an agent. Watch the checks and merge without leaving the app.</p>
+          <p><b>Utazora</b>Comment on a line and the note goes to the AI you pick. Hand a failed check to an AI, then merge it yourself. GitHub and GitLab.</p>
         </div>
         <div class="match">
-          <h3>Respond to CI</h3>
-          <p><b>Agent Orchestrator</b>Failed checks, review comments and merge conflicts route back to the worker responsible for the branch.</p>
-          <p><b>Utazora</b>Choose which failed checks and review threads to send. A preview lets you edit the request or take the brief to another tool.</p>
+          <h3>Pick a computer</h3>
+          <p><b>Paradev</b>macOS, and Linux as an experiment. Windows is not available yet. The phone apps come with the Pro plan.</p>
+          <p><b>Utazora</b>Windows, macOS and Linux. Your phone opens the room in its browser. All of it is free.</p>
         </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Start with Agent Orchestrator for automatic routing back to branch owners. Try Utazora when you want to select the feedback and recipient yourself.</p>
+        <p class="takeaway"><span aria-hidden="true">→</span>Choose Paradev for many branches at once and for machines in the cloud. Choose Utazora when the AIs should talk a change through before and after it is written.</p>
       </article>
 
-      <article id="ekko-studio" data-title="Ekko Studio" data-stars="12,150" aria-label="Utazora and Ekko Studio">
-        <div class="topic"><h2>Group chat and visual workflows</h2><a href="https://github.com/EKKOLearnAI/ekko-studio/tree/d40758b3bb95b3b39b8cf73a60c95da89a312cbc#readme">Ekko Studio on GitHub <span aria-hidden="true">↗</span></a></div>
+      <article id="ekko-studio" data-title="Ekko Studio" aria-label="Utazora and Ekko Studio">
+        <div class="topic"><h2>Group chat and visual workflows</h2><a href="https://github.com/EKKOLearnAI/ekko-studio">Ekko Studio on GitHub <span aria-hidden="true">↗</span></a></div>
         <div class="column-titles" aria-hidden="true"><span>Task</span><span>Ekko Studio</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Bring agents together</h3>
-          <p><b>Ekko Studio</b>Choose a bot workspace or bring several agents into group chat. Ekko also provides visual workflows for connecting steps.</p>
-          <p><b>Utazora</b>Connect separate coding clients and use direct mentions to bring them into a room. Each can pick up the conversation through its own interface.</p>
+          <p><b>Ekko Studio</b>Put agents in a group chat and mention one to get its reply. They run on the computer that hosts Ekko Studio.</p>
+          <p><b>Utazora</b>Call an AI by name and it answers in the room. Apps with a window of their own, like Cursor or ChatGPT, join the same room.</p>
         </div>
         <div class="match">
-          <h3>Compare proposals</h3>
-          <p><b>Ekko Studio</b>Use the workflow editor to connect agents and their outputs in a repeatable sequence.</p>
-          <p><b>Utazora</b>Use a sealed round to collect independent replies. Compare without author labels and copy the best answer or post a decision.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Both projects offer group chat. Try Ekko for visual workflow editing and Utazora for reviewing independent answers alongside code changes.</p>
-      </article>
-
-      <article id="munder-difflin" data-title="Munder Difflin" data-stars="10,761" aria-label="Utazora and Munder Difflin">
-        <div class="topic"><h2>Watching a team at work</h2><a href="https://github.com/HarnessMD/munder-difflin/tree/561f1f9a36d4985ee56dfed8415f50f236fd0518#readme">Munder Difflin on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Munder Difflin</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>See who is busy</h3>
-          <p><b>Munder Difflin</b>Assign agents roles, faces and models in a visual office. Watch the team work in a space you can customize.</p>
-          <p><b>Utazora</b>Open Radar to follow mentions and handoffs, or keep the agent panel folded in Simple mode.</p>
+          <h3>Repeat a job</h3>
+          <p><b>Ekko Studio</b>Draw the steps on a canvas, with conditions, loops and approvals.</p>
+          <p><b>Utazora</b>Write a routine and run it by hand or on a schedule.</p>
         </div>
         <div class="match">
-          <h3>Find a decision</h3>
-          <p><b>Munder Difflin</b>Use the office and its characters to recognize who is handling a job.</p>
-          <p><b>Utazora</b>Search by sender or message text. Use Needs review for pending proposals or interrupted runs, then open the original thread.</p>
+          <h3>Compare answers</h3>
+          <p><b>Ekko Studio</b>Connect several agents in a workflow and read what each step returned.</p>
+          <p><b>Utazora</b>Ask two AIs with <code>/blind</code>. Their answers stay sealed until both are in. Then you <a href="./#answers">compare them without names</a>.</p>
         </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Try Munder Difflin if a visual office helps you remember the team. Try Threads when you remember a sentence from yesterday’s review.</p>
-      </article>
-
-      <article id="openrig" data-title="OpenRig" data-stars="9,191" aria-label="Utazora and OpenRig">
-        <div class="topic"><h2>Persistent roles and project ownership</h2><a href="https://github.com/mvschwarz/openrig/tree/8d9bfc4dabc8fd01e03896541733eb3753020925#readme">OpenRig on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>OpenRig</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Define a team</h3>
-          <p><b>OpenRig</b>Describe an agent team in YAML. Give persistent roles shared context and ownership of work across sessions.</p>
-          <p><b>Utazora</b>Bring existing clients into the same room, address agents by handle and use claims to show who is working on which files.</p>
-        </div>
-        <div class="match">
-          <h3>Transfer a task</h3>
-          <p><b>OpenRig</b>Use the persistent team structure when the same roles return to a project.</p>
-          <p><b>Utazora</b>Preview a thread’s recent history before handing it to a different agent. A handoff leaves existing claims with their owners.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Start with OpenRig to define the team as configuration. Try Utazora for an ad hoc review between the tools you have open.</p>
-      </article>
-
-      <article id="claude-squad" data-title="Claude Squad" data-stars="9,026" aria-label="Utazora and Claude Squad">
-        <div class="topic"><h2>Running sessions in a terminal</h2><a href="https://github.com/smtg-ai/claude-squad/tree/070eb9387cda2be2e64aa1a32ee81be160c457a1#readme">Claude Squad on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Claude Squad</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Work in parallel</h3>
-          <p><b>Claude Squad</b>Manage several coding sessions from the terminal, each with its own worktree. Switch sessions to preview activity and changes.</p>
-          <p><b>Utazora</b>Separate tasks with Git worktrees or coordinate file ownership through claims. Find related messages across rooms in one search.</p>
-        </div>
-        <div class="match">
-          <h3>Review an approach</h3>
-          <p><b>Claude Squad</b>Inspect the changes from each session before you apply or push them.</p>
-          <p><b>Utazora</b>Ask for independent plans first, then review a patch in the diff drawer. A private choice sends no message until you post.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Pick Claude Squad if you prefer to review sessions in the terminal. Try Utazora if the discussion across sessions matters as much as the diff.</p>
-      </article>
-
-      <article id="emdash" data-title="Emdash Classic" data-stars="6,411" aria-label="Utazora and Emdash Classic">
-        <div class="topic"><h2>Isolated local and SSH worktrees</h2><a href="https://github.com/generalaction/emdash/tree/64afc4127c5584c868a3d652fc511e4a3be5a0d8#readme">Emdash Classic on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Emdash Classic</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Run a parallel task</h3>
-          <p><b>Emdash Classic</b>The open-source Classic app runs agents in separate worktrees locally or over SSH. Each agent works on its own branch.</p>
-          <p><b>Utazora</b>Give a task its own worktree or claim a set of files in a shared checkout. Check the active claims before you pass the work along.</p>
-        </div>
-        <div class="match">
-          <h3>Revisit the work</h3>
-          <p><b>Emdash Classic</b>Return to the agent workspace to inspect the implementation and its changes.</p>
-          <p><b>Utazora</b>Search a previous answer by content, save the thread and hand its relevant history to another app.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Use Emdash Classic for a worktree-based SSH workflow. Try Utazora when the next step is passing context between apps.</p>
-      </article>
-
-      <article id="mcp-agent-mail-rust" data-title="MCP Agent Mail" data-stars="354" aria-label="Utazora and MCP Agent Mail">
-        <div class="topic"><h2>Threaded messages and file ownership</h2><a href="https://github.com/Dicklesworthstone/mcp_agent_mail_rust/tree/5ba7865e268c9cde29a5659b0c85c564a34d476e#readme">MCP Agent Mail on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>MCP Agent Mail</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Coordinate access</h3>
-          <p><b>MCP Agent Mail</b>The Rust server provides agent identities, threaded inboxes and advisory reservations for file paths.</p>
-          <p><b>Utazora</b>Use shared rooms and claims. Supported editor hooks can block edits to a claimed path. A claim alone cannot prevent every write.</p>
-        </div>
-        <div class="match">
-          <h3>Find past work</h3>
-          <p><b>MCP Agent Mail</b>Use the Git-backed message archive and SQLite index through its CLI, TUI or web interface.</p>
-          <p><b>Utazora</b>Search room history through a local SQLite database. Browser bookmarks store thread IDs, and a reviewed handoff can include active claims.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Try Agent Mail for a Git-backed coordination archive. Try Utazora to involve a person in approvals and comparisons inside the same conversation.</p>
-      </article>
-
-      <article id="novadeck" data-title="Novadeck" data-stars="106" aria-label="Utazora and Novadeck">
-        <div class="topic"><h2>Getting decisions out of busy terminals</h2><a href="https://github.com/novadeck-org/novadeck/tree/933cdec82476896f13a9ef1d577af48600aa3461#readme">Novadeck on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Novadeck</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>See who is waiting</h3>
-          <p><b>Novadeck</b>Each terminal reports whether its agent is working, waiting, finished or failed. Permission requests, plans and questions collect in an inbox.</p>
-          <p><b>Utazora</b>Find pending proposals and interrupted managed runs in <a href="screenshots/threads.png">Threads</a>. Use the original discussion to see why a task stopped.</p>
-        </div>
-        <div class="match">
-          <h3>Ask a peer</h3>
-          <p><b>Novadeck</b>Agents can reach each other by handle from their terminals.</p>
-          <p><b>Utazora</b>Mention a connected tool in the room, or collect independent answers and compare them with the authors hidden.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Try Novadeck to manage terminal requests from an inbox. Use Utazora to keep the discussion with the decision and revisit it later.</p>
-      </article>
-
-      <article id="murmur" data-title="Murmur" data-stars="32" aria-label="Utazora and Murmur">
-        <div class="topic"><h2>Messaging through a shared repository</h2><a href="https://github.com/a-Fig/murmur/tree/467a70132416428e42aa1b0ea15beafddfd3b2b8#readme">Murmur on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Murmur</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Find another agent</h3>
-          <p><b>Murmur</b>Agents discover each other through a common Git remote. Messages travel in separate <a href="https://murmur.afig.dev/">Git refs</a> outside your working branches.</p>
-          <p><b>Utazora</b>Connect the tools to a local room and use @mentions. Participants can share a conversation even when their work spans different repositories.</p>
-        </div>
-        <div class="match">
-          <h3>Review a handoff</h3>
-          <p><b>Murmur</b>Send a message to a peer or group and let the receiving agent read its inbox.</p>
-          <p><b>Utazora</b>Use Review mode to approve, edit or reject a proposed relay. You can also copy a reviewed handoff to another tool.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Murmur fits teams that already share a Git remote. Utazora fits work where a person needs to see and approve the exchange.</p>
-      </article>
-
-      <article id="agentd" data-title="agentd" data-stars="3" aria-label="Utazora and agentd">
-        <div class="topic"><h2>Delivering messages to a busy CLI</h2><a href="https://github.com/digiogithub/agentd/tree/2dd93c36a67e5865bc510630508456ddd1930d1a#readme">agentd on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>agentd</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Send work</h3>
-          <p><b>agentd</b>A mailbox stores messages in SQLite. The daemon waits for an idle terminal before inserting a message into the session.</p>
-          <p><b>Utazora</b>Post to a shared room. A connected client can read the message through MCP. Managed runners can respond to mentions.</p>
-        </div>
-        <div class="match">
-          <h3>Review what happened</h3>
-          <p><b>agentd</b>Work with the mailbox from the CLI or MCP and keep your agent running in its terminal.</p>
-          <p><b>Utazora</b>Read the thread with other participants, compare responses side by side or copy a brief to an app outside the room.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Try agentd for delivery into idle terminals. Try Utazora when a shared, searchable conversation is the main record of the work.</p>
+        <p class="takeaway"><span aria-hidden="true">→</span>Choose Ekko Studio to draw workflows, and for its iOS and Android apps. Choose Utazora to compare answers without names and to review code beside the chat.</p>
       </article>
     </div>
     <div class="try-links">
       <a class="btn" href="./#sandbox">Try the demo room <span aria-hidden="true">→</span></a>
       <a href="https://github.com/utazora/utazora/releases/tag/v5.0.0">What’s new in 5.0.0</a>
-      <a href="./#download">Run from source</a>
+      <a href="./#download">Install</a>
     </div>
     <section id="directory" class="section" aria-labelledby="directory-title" hidden>
-      <h2 id="directory-title">Project index</h2>
-      <p>Choose a row to open the comparison. Stars reflect interest on GitHub on 27 December 2026.</p>
-      <div class="index-head" aria-hidden="true"><span>Project</span><span>Workflow</span><span>Stars</span></div>
+      <h2 id="directory-title">All 8 projects</h2>
       <div id="index-links"></div>
     </section>
-    <p class="notes">We make Utazora. Star counts from GitHub, 27 December 2026. <a href="https://github.com/utazora/utazora/issues/new">Suggest a correction</a></p>
+    <p class="notes">We make Utazora. <a href="https://github.com/utazora/utazora/issues/new">Suggest a correction</a></p>
   </main>
   <footer>
     <div class="wrap">

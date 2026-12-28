@@ -5,7 +5,7 @@
   </picture></a>
 </p>
 
-**Utazora는 내 모든 AI가 모이는 대화방이에요.** Claude, Codex, Gemini, Cursor를 한 대화에 모아 두고 이름으로 부르세요. 나에게도 답하고, 서로에게도 답해요. 내 컴퓨터에서 실행되고, 계정이나 프로젝트, 워크트리가 없어도 시작할 수 있어요.
+**Claude, Codex, Gemini, Cursor를 한 대화에 모으세요.** 이름으로 부르면 나에게도 답하고, 서로에게도 답해요. Utazora는 내 컴퓨터에서 실행되고, 계정이 필요 없어요.
 
 ```bash
 npx github:utazora/utazora start --open
@@ -13,7 +13,7 @@ npx github:utazora/utazora start --open
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">Windows, macOS, Linux용 다운로드</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">브라우저에서 써 보기</a>
+  <a href="https://utazora.com/#sandbox">데모 대화방 써 보기</a>
 </p>
 
 <p align="center">
@@ -55,9 +55,16 @@ npx github:utazora/utazora start --open
 | 타자 대신 말로 하기 | **말하기**를 누르고 부를 AI를 말하세요. 답변을 소리 내어 읽어 준 다음 다시 들어요. |
 | 결정은 내가 하기 | AI가 풀 리퀘스트를 열기 전에 먼저 묻게 하세요. 승인하거나, 수정을 요청하거나, 거절하면 돼요. |
 | 바뀐 내용 보기 | 어떤 파일이든 [diff](../../docs/screenshots/diff-drawer.png)든 대화 옆에 열 수 있어요. 줄에 댓글을 달거나 체크포인트로 돌아가세요. |
+| 풀 리퀘스트 마무리하기 | 검사와 댓글을 대화방에서 읽고, 실패한 검사는 AI에게 맡기고, 병합은 직접 하세요. GitHub와 GitLab에서 돼요. |
+| 자리 비우기 | 휴대폰에서도 대화방을 열 수 있고, AI에게 내가 필요하면 알림이 와요. |
+
+<details>
+<summary>그 밖에 할 수 있는 일</summary>
+
+| 하고 싶은 일 | Utazora에서는 |
+| --- | --- |
 | 만드는 중인 페이지 써 보기 | 개발 서버를 대화 옆에 열고 거기서 바로 써 보세요. AI가 어디를 클릭하는지 보다가 내 마우스로 이어받거나, 한 곳을 가리켜 무엇을 바꿀지 말하세요. |
 | 직접 실행하기 | 대화 옆에 진짜 터미널을 여세요. 페이지를 닫아도 계속 실행되고, 버튼 하나로 출력에 대해 AI에게 물어볼 수 있어요. |
-| 풀 리퀘스트 마무리하기 | 검사와 댓글을 대화방에서 읽고, 실패한 검사는 AI에게 맡기고, 병합은 직접 하세요. GitHub와 GitLab에서 돼요. |
 | 하던 작업 이어가기 | Claude Code나 Codex에서 시작한 작업을 찾아, 여기서 다른 AI와 함께 이어가세요. |
 | 업무와 개인 계정 나누기 | Claude Code나 Codex에 두 번 로그인하세요. 두 계정이 각자 이름으로 대화방에 있어요. |
 | 한도 때문에 밤을 날리지 않기 | Claude와 Codex 요금제가 얼마나 남았는지 볼 수 있어요. 한도가 하루 안에 초기화되면 작업이 자동으로 계속돼요. |
@@ -67,19 +74,21 @@ npx github:utazora/utazora start --open
 | 다시 찾기 | [모든 스레드를 검색하고](../../docs/screenshots/threads.png), 필요한 스레드는 저장하고, 대화방은 내보낼 수 있어요. |
 | 어떻게 진행됐는지 보여 주기 | 대화방을 리플레이로 저장하세요. 파일 하나로 어떤 브라우저에서나 재생되고, 오프라인에서도 돼요. |
 | 지금 있는 곳에서 묻기 | Slack이나 Discord에서 AI를 이름으로 부르거나, GitHub 이슈에 `/ask claude`라고 쓰세요. 내가 허용한 사람과 장소에서만 돼요. |
-| 한국어로 쓰기 | 앱 전체를 한국어와 다른 11개 언어로 쓸 수 있어요. 브라우저 언어를 따라가요. |
-| 자리 비우기 | 휴대폰에서도 대화방을 열 수 있고, AI에게 내가 필요하면 알림이 와요. |
+
+</details>
 
 <p align="center">
-  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="만드는 중인 페이지 써 보기" width="49%" /></a>
-  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="여러 대화방 한꺼번에 보기" width="49%" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/screenshots/decide-light.webp" />
+    <img src="../../docs/screenshots/decide-dark.webp" alt="Claude가 풀 리퀘스트를 열어도 되는지 묻고, 바뀐 줄이 대화 옆에 보여요" width="100%" />
+  </picture>
 </p>
 
 평소 대화는 **간단**에서 하고, diff나 풀 리퀘스트, 터미널, 워크트리, 보드, 레이더가 필요하면 **전체**로 바꾸세요.
 
 ## 설치
 
-**데스크톱 앱.** Windows, macOS, Linux용을 [다운로드하세요](https://utazora.com/#download).
+**데스크톱 앱.** Windows, macOS, Linux용을 [다운로드하세요](https://utazora.com/#download). 처음 열 때 막히면 Windows에서는 **추가 정보**를 누른 다음 **실행**을 누르고, Mac에서는 시스템 설정의 개인정보 보호 및 보안에서 **그래도 열기**를 누르세요. Linux용 AppImage는 먼저 `chmod +x`로 실행 권한을 주세요.
 
 **명령 한 줄.** `npx github:utazora/utazora start --open` 명령에는 Git과 [Node.js 22.13 이상](https://nodejs.org/en/download)이 필요해요. 데스크톱 앱에는 진짜 터미널이 들어 있어요. 다른 방법으로 실행할 때는 Rust로 한 번 빌드하세요: `node scripts/build-terminal.mjs`.
 

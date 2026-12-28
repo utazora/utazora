@@ -29,7 +29,6 @@
         <a href="#bring">Connect</a>
         <a href="#download">Install</a>
         <a href="compare.html">Compare</a>
-        <a href="https://github.com/utazora/utazora#install">Docs</a>
       </nav>
       <div class="tools">
         <button id="theme" class="square" aria-label="Dark mode" aria-pressed="true" hidden><svg class="icon i-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.4A9.2 9.2 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/></svg><svg class="icon i-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg></button>
@@ -48,7 +47,7 @@
           <a class="btn primary" id="get-app" href="#download">Download</a>
           <a class="btn" href="https://github.com/utazora/utazora">View on GitHub</a>
         </div>
-        <p class="fact">Free and open source. No account and no project to set up.</p>
+        <p class="fact" id="fact" role="status">Free and open source. No account and no project to set up.</p>
       </div>
       <div class="stage" id="sandbox">
         <div class="painting" aria-hidden="true"><span class="sun" id="sun"></span></div>
@@ -79,14 +78,15 @@
         <li><img src="assets/cursor.svg" alt="" width="30" height="30" class="ink">Cursor</li>
         <li><img src="assets/opencode.svg" alt="" width="30" height="30" class="ink">OpenCode</li>
         <li><img src="assets/ollama.svg" alt="" width="30" height="30" class="ink">Ollama</li>
-        <li>Claude Desktop</li><li>ChatGPT</li><li>Grok CLI</li><li>VS Code</li><li>GitHub Copilot CLI</li><li>Antigravity</li><li>Windsurf</li><li>Zed</li><li>Qwen Code</li><li>Kimi Code</li><li>Mistral Vibe</li><li>Cline</li><li>Roo Code</li><li>Kilo Code</li><li>Amp</li><li>Goose</li><li>Junie</li><li>Kiro</li><li>LM Studio</li><li>Trae</li><li>Qoder</li><li>CodeBuddy</li><li>Comate</li><li>Droid</li><li>Augment</li><li>Continue</li><li>Warp</li><li>Amazon Q</li><li>OpenHands</li><li>Hermes</li>
+        <li>ChatGPT</li><li>VS Code</li><li>GitHub Copilot CLI</li><li>Zed</li>
+        <li><a href="https://github.com/utazora/utazora/blob/main/docs/CLIENTS.md">and 27 more</a></li>
       </ul>
     </section>
 
     <section id="answers" class="wrap section split">
       <div>
-        <h2><span class="sr">Ask two. Pick one.</span><span class="line line-two" aria-hidden="true"></span></h2>
-        <p class="say">Send one question to two AIs. Read both answers with the names hidden, then choose the better one.</p>
+        <h2><span class="sr">Ask two at once.</span><span class="line line-ask" aria-hidden="true"></span></h2>
+        <p class="say">Both get the same question. Read their answers with the names hidden, then choose the better one.</p>
       </div>
       <div class="shot">
         <picture class="on-dark"><source media="(max-width: 760px)" srcset="screenshots/compare-phone-dark.webp" width="684" height="854"><img src="screenshots/compare-dark.webp" alt="Two answers to the same question, side by side, with the names hidden" width="1706" height="676" loading="lazy"></picture>
@@ -96,7 +96,7 @@
 
     <section id="walkthrough" class="wrap section">
       <div class="top">
-        <h2><span class="sr">They work. You decide.</span><span class="line line-decide" aria-hidden="true"></span></h2>
+        <h2><span class="sr">You have the last word.</span><span class="line line-word" aria-hidden="true"></span></h2>
         <p class="say">Let an AI ask before it opens a pull request. Read what changed beside the chat, then approve it or send it back.</p>
       </div>
       <div class="shot">
@@ -107,8 +107,8 @@
 
     <section id="point" class="wrap section split">
       <div>
-        <h2><span class="sr">You point. They fix.</span><span class="line line-point" aria-hidden="true"></span></h2>
-        <p class="say">Open the page you are building beside the chat. Point at what is wrong and say it in your own words. You see where the AI clicks, and your own mouse takes over at any time.</p>
+        <h2><span class="sr">Point at the problem.</span><span class="line line-problem" aria-hidden="true"></span></h2>
+        <p class="say">Open the page you are building beside the chat, click what is wrong and say what should change. You see where the AI clicks, and your own mouse takes over at any time.</p>
       </div>
       <div class="shot">
         <picture class="on-dark"><source media="(max-width: 760px)" srcset="screenshots/point-phone-dark.webp" width="780" height="1688"><img src="screenshots/point-dark.webp" alt="A shop page open in the app. One lamp is marked, and below it stands: This one is sold out" width="1400" height="1400" loading="lazy"></picture>
@@ -139,9 +139,9 @@
     <section id="download" class="wrap section">
       <h2><span class="sr">Open a room.</span><span class="line line-open" aria-hidden="true"></span></h2>
       <div class="installs">
-        <div class="os" data-os="windows"><h3>Windows</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_x64-setup.exe">Download for Windows</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_x64_en-US.msi">MSI</a></div>
-        <div class="os" data-os="macos"><h3>macOS</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_universal.dmg">Download for Mac</a><span class="more">Apple silicon and Intel</span></div>
-        <div class="os" data-os="linux"><h3>Linux</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_amd64.AppImage">Download for Linux</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_amd64.deb">DEB</a></div>
+        <div class="os" data-os="windows"><h3>Windows</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_x64-setup.exe">Download for Windows</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_x64_en-US.msi">MSI</a><p class="start">If Windows stops the first start, press <b>More info</b>, then <b>Run anyway</b>.</p></div>
+        <div class="os" data-os="macos"><h3>macOS</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_universal.dmg">Download for Mac</a><span class="more">Apple silicon and Intel</span><p class="start">If your Mac stops the first start, press <b>Open Anyway</b> in System Settings, under Privacy&nbsp;&amp;&nbsp;Security.</p></div>
+        <div class="os" data-os="linux"><h3>Linux</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_amd64.AppImage">Download for Linux</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_amd64.deb">DEB</a><p class="start">Make the AppImage executable before the first start, with <code>chmod +x</code>.</p></div>
       </div>
       <div class="cli">
         <div class="ways" role="group" aria-label="Install from the command line" hidden>
@@ -157,7 +157,7 @@ utazora start --open</template>
         <template id="way-source">git clone https://github.com/utazora/utazora.git
 cd utazora
 node --no-warnings cli.mjs start --open</template>
-        <p class="extras"><span>Needs <a href="https://nodejs.org/en/download">Node.js 22.13</a> or newer</span><a href="https://github.com/utazora/utazora/releases/tag/v5.0.0">What’s new in 5.0.0</a><a href="https://github.com/utazora/utazora/releases/download/v5.0.0/SHA256SUMS.txt">Checksums</a></p>
+        <p class="extras"><span id="needs">Needs Git and <a href="https://nodejs.org/en/download">Node.js 22.13</a> or newer</span><a href="https://github.com/utazora/utazora/releases/tag/v5.0.0">What’s new in 5.0.0</a><a href="https://github.com/utazora/utazora/releases/download/v5.0.0/SHA256SUMS.txt">Checksums</a></p>
       </div>
       <div class="faq">
         <details><summary>Do I need another subscription?</summary><p>No. Utazora is free under the <a href="https://github.com/utazora/utazora/blob/main/LICENSE">MIT license</a> and uses the AI apps you already have. Their plans and limits still apply.</p></details>

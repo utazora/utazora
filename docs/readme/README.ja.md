@@ -5,7 +5,7 @@
   </picture></a>
 </p>
 
-**Utazoraは、すべてのAIがひとつに集まるチャットルームです。** Claude、Codex、Gemini、Cursorを同じチャットに入れて、名前で呼べば答えます。AI同士でも答え合います。自分のパソコンで動き、始めるのにアカウントもプロジェクトもworktreeもいりません。
+**Claude、Codex、Gemini、Cursorを同じチャットに入れられます。** 名前で呼べば答え、AI同士でも答え合います。Utazoraは自分のパソコンで動き、アカウントはいりません。
 
 ```bash
 npx github:utazora/utazora start --open
@@ -13,7 +13,7 @@ npx github:utazora/utazora start --open
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">Windows、macOS、Linux版をダウンロード</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">ブラウザで試す</a>
+  <a href="https://utazora.com/#sandbox">デモのルームを試す</a>
 </p>
 
 <p align="center">
@@ -55,9 +55,16 @@ npx github:utazora/utazora start --open
 | 文字を打たずに話す | **話す**を押して、相手の名前を呼びます。回答が読み上げられ、そのあとまた聞き取りに戻ります。 |
 | 最後は自分で決める | プルリクエストを作る前に、AIに確認を求めさせます。承認するか、修正を頼むか、却下するかを選べます。 |
 | 何が変わったかを見る | チャットの横にファイルや[差分](../../docs/screenshots/diff-drawer.png)を開き、行にコメントしたり、チェックポイントに戻したりできます。 |
+| プルリクエストを仕上げる | チェックとコメントをルームで読み、失敗したチェックはAIに任せて、最後は自分でマージします。GitHubとGitLabで使えます。 |
+| 席を離れる | スマホでルームを開けます。AIが返事を待っているときは通知が届きます。 |
+
+<details>
+<summary>ほかにできること</summary>
+
+| やりたいこと | Utazoraでは |
+| --- | --- |
 | 作りかけのページを試す | 開発サーバーをチャットの横に開いて、そのまま使えます。AIがどこをクリックしているかが見え、自分のマウスで操作を代わることも、場所を指して直してほしい点を伝えることもできます。 |
 | 自分でコマンドを動かす | チャットの横にフル機能のターミナルを開けます。ページを閉じても動き続け、ボタンひとつで出力についてAIに聞けます。 |
-| プルリクエストを仕上げる | チェックとコメントをルームで読み、失敗したチェックはAIに任せて、最後は自分でマージします。GitHubとGitLabで使えます。 |
 | 前の作業の続きをする | Claude CodeやCodexで始めた作業を探して、ほかのAIと一緒にここで続けられます。 |
 | 仕事と個人を分ける | Claude CodeやCodexに2つのアカウントでサインインできます。どちらも別々の名前でルームに入ります。 |
 | 上限で一晩を無駄にしない | ClaudeとCodexのプランの残りがわかります。1日以内にリセットされる場合は、作業の続きが自動で始まります。 |
@@ -67,19 +74,21 @@ npx github:utazora/utazora start --open
 | あとから見つける | [すべてのスレッドを検索](../../docs/screenshots/threads.png)し、必要なものを保存して、ルームを書き出せます。 |
 | 経過をほかの人に見せる | ルームをリプレイとして保存します。1つのファイルになり、どのブラウザでも、オフラインでも再生できます。 |
 | いつもの場所から聞く | SlackやDiscordでAIの名前を呼ぶか、GitHubのIssueに`/ask claude`と書きます。使えるのは、許可した人と場所だけです。 |
-| 日本語で使う | アプリ全体が日本語で使えます。ほかに11の言語があり、ブラウザの言語に合わせて表示されます。 |
-| 席を離れる | スマホでルームを開けます。AIが返事を待っているときは通知が届きます。 |
+
+</details>
 
 <p align="center">
-  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="作りかけのページを試す" width="49%" /></a>
-  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="複数のルームを同時に追う" width="49%" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/screenshots/decide-light.webp" />
+    <img src="../../docs/screenshots/decide-dark.webp" alt="Claudeがプルリクエストを作ってよいか確認しています。チャットの横に変更箇所が並んでいます" width="100%" />
+  </picture>
 </p>
 
 ふだんのチャットは**シンプル**で足ります。差分、プルリクエスト、ターミナル、worktree、ボード、レーダーを使うときは**フル**に切り替えます。
 
 ## インストール
 
-**デスクトップアプリ：** Windows、macOS、Linux版を[ダウンロード](https://utazora.com/#download)できます。
+**デスクトップアプリ：** Windows、macOS、Linux版を[ダウンロード](https://utazora.com/#download)できます。最初の起動が止められたときは、Windowsでは**詳細情報**、次に**実行**を押します。Macでは「システム設定」の「プライバシーとセキュリティ」で**このまま開く**を押します。LinuxのAppImageは、先に`chmod +x`で実行できるようにします。
 
 **コマンド1行：** `npx github:utazora/utazora start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。デスクトップアプリには本物のターミナルが入っています。それ以外では、Rustで一度だけビルドします：`node scripts/build-terminal.mjs`。
 

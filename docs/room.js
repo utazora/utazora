@@ -30,12 +30,16 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const wait = ms => new Promise(done => setTimeout(done, ms));
   const says = document.createElement('span');
-  let busy = false;
+  let busy = false, next = null;
 
   function ringOut(sun) {
     sun.classList.remove('is-calling');
     void sun.offsetWidth;
     sun.classList.add('is-calling');
+  }
+
+  function showLast() {
+    talk.scrollTo({ top: talk.scrollHeight, behavior: calm.matches ? 'auto' : 'smooth' });
   }
 
   function add(who, text) {
@@ -60,7 +64,7 @@
     }
     row.append(name, body);
     talk.append(row);
-    talk.scrollTo({ top: talk.scrollHeight, behavior: calm.matches ? 'auto' : 'smooth' });
+    showLast();
   }
 
   function ring(who, state) {
@@ -81,7 +85,7 @@
     for (const [at, step] of [
       [0, () => { ring('claude', 'waiting'); ringOut($('sun')); }],
       [1200, () => { ring('claude', 'answered'); ring('codex', 'waiting'); ringOut($('sun')); }],
-      [2900, () => ring('codex', 'answered')],
+      [2900, () => { ring('codex', 'answered'); showLast(); }],
     ]) opening.push(setTimeout(step, at));
   }
   if (calm.matches || !('IntersectionObserver' in window)) open();
@@ -91,31 +95,41 @@
     opening.push(setTimeout(open, Math.max(0, 1700 - performance.now())));
   }, { threshold: .4 }).observe($('room'));
 
-  async function play(ai, button) {
-    if (busy) return;
+  async function play(button) {
+    if (busy) {
+      // One call can wait for its turn; the last one you press counts.
+      next?.classList.remove('is-next');
+      next = button;
+      next.classList.add('is-next');
+      return;
+    }
     busy = true;
     opening.forEach(clearTimeout);
     talk.classList.add('is-open', 'is-live');
-    call.setAttribute('aria-disabled', 'true');
+    call.setAttribute('aria-busy', 'true');
     rings.replaceChildren(says);
-    for (const [who, text] of SCRIPT[ai]) {
+    for (const [who, text] of SCRIPT[button.dataset.ai]) {
       if (who !== 'you') {
         await wait(calm.matches ? 300 : 700 + text.length * 7);
         ring(who, 'answered');
       }
       add(who, text);
-      const next = text.match(/@(\w+)/)?.[1];
-      if (NAMES[next]) { ring(next, 'waiting'); ringOut($('sun')); }
+      const called = text.match(/@(\w+)/)?.[1];
+      if (NAMES[called]) { ring(called, 'waiting'); ringOut($('sun')); }
     }
     button.classList.add('is-done');
     button.disabled = true;
-    call.removeAttribute('aria-disabled');
+    call.removeAttribute('aria-busy');
     busy = false;
     if ([...call.children].every(b => b.disabled)) for (const b of call.children) { b.disabled = false; b.classList.remove('is-done'); }
+    const waiting = next;
+    next = null;
+    waiting?.classList.remove('is-next');
+    if (waiting && waiting !== button) play(waiting);
   }
   call.addEventListener('click', event => {
     const button = event.target.closest('button');
-    if (button) play(button.dataset.ai, button);
+    if (button) play(button);
   });
 
   // The hall in Kyoto: one clap, then the sound running between floor and ceiling.
@@ -158,6 +172,7 @@
     for (const other of ways.children) other.setAttribute('aria-pressed', other === button);
     command.textContent = commands[button.dataset.way];
     copy.firstElementChild.textContent = 'Copy';
+    $('needs').hidden = ['brew', 'docker'].includes(button.dataset.way);
   });
   copy.addEventListener('click', async () => {
     const label = copy.firstElementChild;
@@ -171,10 +186,18 @@
     setTimeout(() => { label.textContent = 'Copy'; }, 1800);
   });
 
-  // Put the visitor's own system first.
+  // Put the visitor's own system first. The first button fetches that file, and the line below it then says how to start it.
+  // An iPad calls itself a Macintosh.
   const system = navigator.userAgent;
-  const os = /Windows/.test(system) ? 'windows' : /Macintosh/.test(system) ? 'macos' : /Linux/.test(system) && !/Android/.test(system) ? 'linux' : '';
-  document.querySelector(`[data-os="${os}"] .btn`)?.classList.add('primary');
+  const os = /Windows/.test(system) ? 'windows' : /Macintosh/.test(system) && navigator.maxTouchPoints < 2 ? 'macos' : /Linux/.test(system) && !/Android/.test(system) ? 'linux' : '';
+  const file = document.querySelector(`[data-os="${os}"] .btn`), get = $('get-app');
+  if (file) {
+    file.classList.add('primary');
+    get.href = file.href;
+    get.textContent = file.textContent;
+    const start = file.parentElement.querySelector('.start');
+    get.addEventListener('click', () => $('fact').replaceChildren(...start.cloneNode(true).childNodes));
+  }
 
   // Headings are written, once, when you reach them.
   if (!calm.matches && 'IntersectionObserver' in window) {

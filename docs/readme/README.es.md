@@ -5,7 +5,7 @@
   </picture></a>
 </p>
 
-**Utazora es una sala de chat para todas tus IA.** Reúne a Claude, Codex, Gemini y Cursor en el mismo chat y llama por su nombre a quien quieras: te responden a ti y se responden entre ellas. Funciona en tu equipo, y para empezar no necesitas cuenta, proyecto ni worktree.
+**Reúne a Claude, Codex, Gemini y Cursor en el mismo chat.** Llama por su nombre a quien quieras: te responden a ti y también entre sí. Utazora funciona en tu equipo y no necesita cuenta.
 
 ```bash
 npx github:utazora/utazora start --open
@@ -13,7 +13,7 @@ npx github:utazora/utazora start --open
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">Descargar para Windows, macOS o Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Probar en el navegador</a>
+  <a href="https://utazora.com/#sandbox">Probar la sala de demostración</a>
 </p>
 
 <p align="center">
@@ -55,9 +55,16 @@ npx github:utazora/utazora start --open
 | Hablar en vez de escribir | Pulsa **Hablar** y di a quién quieres. La respuesta se lee en voz alta y luego la sala vuelve a escuchar. |
 | Tener la última palabra | Haz que una IA te pregunte antes de abrir un pull request. Apruébalo, pide cambios o di que no. |
 | Ver qué cambió | Abre cualquier archivo o [el diff](../../docs/screenshots/diff-drawer.png) junto al chat, comenta una línea o vuelve a un punto de control. |
+| Terminar un pull request | Lee sus checks y comentarios en la sala, pásale a una IA el check que falló y fusiónalo tú. En GitHub y en GitLab. |
+| Levantarte del escritorio | Abre la sala en tu teléfono y recibe una alerta cuando una IA te necesite. |
+
+<details>
+<summary>Todo lo demás</summary>
+
+| Quieres | En Utazora |
+| --- | --- |
 | Probar la página mientras se hace | Abre tu servidor de desarrollo junto al chat y usa la página ahí mismo. Mira dónde hace clic una IA, toma el control con tu propio ratón, o señala algo y di qué debería cambiar. |
 | Ejecutar algo por tu cuenta | Abre una terminal de verdad junto al chat. Sigue en marcha aunque cierres la página, y con un botón le preguntas a una IA por lo que muestra. |
-| Terminar un pull request | Lee sus checks y comentarios en la sala, pásale a una IA el check que falló y fusiónalo tú. En GitHub y en GitLab. |
 | Retomar un trabajo anterior | Busca lo que empezaste en Claude Code o en Codex y continúalo aquí, junto con las demás IA. |
 | Separar el trabajo de lo personal | Inicia sesión dos veces en Claude Code o en Codex. Las dos cuentas están en la sala, cada una con su nombre. |
 | No perder una noche por un límite | Mira cuánto te queda de tu plan de Claude y de Codex. Si el límite se renueva en menos de un día, el trabajo sigue solo. |
@@ -67,19 +74,21 @@ npx github:utazora/utazora start --open
 | Volver a encontrar algo | [Busca en todos los hilos](../../docs/screenshots/threads.png), guarda los que necesites y exporta una sala. |
 | Enseñar a otros cómo fue | Guarda una sala como repetición: un solo archivo que se reproduce en cualquier navegador, también sin conexión. |
 | Preguntar desde donde ya estás | Nombra a una IA en Slack o Discord, o escribe `/ask claude` en un issue de GitHub. Solo cuentan las personas y los lugares que tú permitas. |
-| Usarla en tu idioma | Toda la app está en español y en otros once idiomas. Se abre en el de tu navegador. |
-| Levantarte del escritorio | Abre la sala en tu teléfono y recibe una alerta cuando una IA te necesite. |
+
+</details>
 
 <p align="center">
-  <a href="../../docs/screenshots/browser.png"><img src="../../docs/screenshots/browser.png" alt="Probar la página mientras se hace" width="49%" /></a>
-  <a href="../../docs/screenshots/rooms.png"><img src="../../docs/screenshots/rooms.png" alt="Seguir varias salas a la vez" width="49%" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="../../docs/screenshots/decide-light.webp" />
+    <img src="../../docs/screenshots/decide-dark.webp" alt="Claude pide permiso para abrir un pull request, con las líneas cambiadas junto al chat" width="100%" />
+  </picture>
 </p>
 
 Para el chat de cada día basta la vista **Simple**. Cambia a **Completa** para los diffs, los pull requests, las terminales, los worktrees, el tablero y el radar.
 
 ## Instalación
 
-**App de escritorio.** [Descárgala](https://utazora.com/#download) para Windows, macOS o Linux.
+**App de escritorio.** [Descárgala](https://utazora.com/#download) para Windows, macOS o Linux. Si el primer arranque se bloquea, en Windows pulsa **Más información** y luego **Ejecutar de todas formas**; en un Mac, abre Ajustes del Sistema, entra en Privacidad y seguridad y pulsa **Abrir igualmente**. En Linux, el AppImage necesita antes `chmod +x`.
 
 **Una sola línea.** `npx github:utazora/utazora start --open` necesita Git y [Node.js 22.13 o posterior](https://nodejs.org/en/download). La app de escritorio ya trae terminales de verdad. En los demás casos, compílalas una vez con Rust: `node scripts/build-terminal.mjs`.
 

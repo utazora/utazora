@@ -5,7 +5,7 @@
   </picture></a>
 </p>
 
-**Utazora 是一个聊天室，你的所有 AI 都在里面。** 把 Claude、Codex、Gemini 和 Cursor 放进同一个聊天，想找谁就叫谁的名字，它们会回答你，也会互相回答。它在你自己的电脑上运行，开始用它不需要注册账号，不需要先建项目，也不需要 Worktree。
+**把 Claude、Codex、Gemini 和 Cursor 放进同一个聊天。** 想找谁就叫谁的名字，它们会回答你，也会互相回答。Utazora 在你自己的电脑上运行，不需要注册账号。
 
 ```bash
 npx github:utazora/utazora start --open
@@ -13,7 +13,7 @@ npx github:utazora/utazora start --open
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">下载 Windows、macOS 或 Linux 版</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">在浏览器里试试</a>
+  <a href="https://utazora.com/#sandbox">试试演示房间</a>
 </p>
 
 <p align="center">
@@ -55,9 +55,16 @@ npx github:utazora/utazora start --open
 | 不打字，直接说 | 点**通话**，说出你想找谁。回答会读给你听，读完房间接着听你说。 |
 | 自己拿主意 | 让 AI 在创建 Pull Request 之前先问你。你可以批准、要求修改，也可以拒绝。 |
 | 看清改了什么 | 在聊天旁边打开任意文件或 [Diff](./docs/screenshots/diff-drawer.png)，给某一行写评论，或者回到之前的检查点。 |
+| 把 Pull Request 收尾 | 在房间里看它的检查和评论，把失败的检查交给 AI，最后由你自己合并。GitHub 和 GitLab 都可以。 |
+| 离开电脑 | 在手机上打开房间，AI 需要你时会提醒你。 |
+
+<details>
+<summary>其他功能</summary>
+
+| 你想 | 在 Utazora 里 |
+| --- | --- |
 | 边开发边试页面 | 在聊天旁边打开你的开发服务器，直接在那里使用页面。你能看到 AI 点了哪里，可以用自己的鼠标接手，也可以选取一处，说说要改什么。 |
 | 自己动手运行 | 在聊天旁边打开真正的终端。关掉页面，它也会继续运行。点一个按钮，就能拿它的输出去问 AI。 |
-| 把 Pull Request 收尾 | 在房间里看它的检查和评论，把失败的检查交给 AI，最后由你自己合并。GitHub 和 GitLab 都可以。 |
 | 接着做以前的事 | 找到你在 Claude Code 或 Codex 里开始的对话，在这里继续，其他 AI 也一起参与。 |
 | 把工作和个人分开 | 用两个账号登录 Claude Code 或 Codex。两个账号都在房间里，各用各的名字。 |
 | 不因为额度白等一晚 | 看得到 Claude 和 Codex 的套餐额度还剩多少。如果一天之内就重置，工作会自动继续。 |
@@ -67,19 +74,21 @@ npx github:utazora/utazora start --open
 | 以后还找得到 | [搜索所有话题](./docs/screenshots/threads.png)，收藏需要的，也可以导出整个房间。 |
 | 给别人看过程 | 把房间存成回放：只有一个文件，任何浏览器都能播放，离线也行。 |
 | 在你常用的地方提问 | 在 Slack 或 Discord 里叫 AI 的名字，或者在 GitHub Issue 里写 `/ask claude`。只有你允许的人和地方才算数。 |
-| 用自己的语言 | 整个应用都有简体中文，另外还有十一种语言，会跟随你的浏览器。 |
-| 离开电脑 | 在手机上打开房间，AI 需要你时会提醒你。 |
+
+</details>
 
 <p align="center">
-  <a href="./docs/screenshots/browser.png"><img src="./docs/screenshots/browser.png" alt="边开发边试页面" width="49%" /></a>
-  <a href="./docs/screenshots/rooms.png"><img src="./docs/screenshots/rooms.png" alt="同时看几个房间" width="49%" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="./docs/screenshots/decide-light.webp" />
+    <img src="./docs/screenshots/decide-dark.webp" alt="Claude 请求创建 Pull Request，改动的代码就在聊天旁边" width="100%" />
+  </picture>
 </p>
 
 日常聊天用**简洁**就够了。要看 Diff、Pull Request、终端、Worktree、看板和雷达，就切换到**完整**。
 
 ## 安装
 
-**桌面应用。** [下载](https://utazora.com/#download) Windows、macOS 或 Linux 版。
+**桌面应用。** [下载](https://utazora.com/#download) Windows、macOS 或 Linux 版。第一次打开如果被拦住：在 Windows 上点**更多信息**，再点**仍要运行**；在 Mac 上打开“系统设置”里的“隐私与安全性”，点**仍要打开**。Linux 的 AppImage 要先用 `chmod +x` 设为可执行。
 
 **一行命令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新的版本](https://nodejs.org/en/download)。桌面应用自带真正的终端。用其他方式运行时，需要 Rust，并先构建一次：`node scripts/build-terminal.mjs`。
 
