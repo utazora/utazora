@@ -5,7 +5,7 @@
 //      live `turn/diff/updated`, `turn/interrupt`, and session resume.
 //   3. `codex exec --json [resume <id>] -` -> legacy per-turn JSONL mode.
 // Prompt triggers in app-server mode:
-//   SLOW                  -> streams delta and waits 700 ms (or cancels on turn/interrupt)
+//   SLOW                  -> streams delta and waits 700 ms, and on while the file FAKE_HOLD_FILE exists (or cancels on turn/interrupt)
 //   NEED_APPROVAL: <cmd>  -> sends item/commandExecution/requestApproval
 //   EDIT_FILE: <path>     -> sends item/fileChange/requestApproval + turn/diff/updated
 // FAKE_LOST_SESSION=<id> makes `thread/resume` fail for that thread.
@@ -279,10 +279,12 @@ if (argv[0] === 'app-server') {
 
       if (inputText.includes('SLOW')) {
         out({ method: 'item/agentMessage/delta', params: { threadId, turnId, itemId: `msg_${turnId}`, delta: 'working... ' } });
-        turnState.timer = setTimeout(() => {
+        const end = () => {
+          if (fs.existsSync(process.env.FAKE_HOLD_FILE || '')) { turnState.timer = setTimeout(end, 15); return; }
           const text = `codex-app-server resumed=${effectiveResumed} instructions=${effectiveInstructions} me=${me} off=${off.join(',') || '-'} hub=${hub} window=${startedAt}-${Date.now()}`;
           finish('completed', text);
-        }, 700);
+        };
+        turnState.timer = setTimeout(end, 700);
         return;
       }
 

@@ -12,6 +12,7 @@
 //   STEPS: <n>             -> n tool calls of 150 ms, then "Done. Heard: <what came in between>"
 //   HOOK_DROP              -> in a message during a turn: dropped without a word, as a UserPromptSubmit hook can do
 //   CRASH_NOW              -> in a message during a turn: the process ends before anyone reads it
+// While the file FAKE_HOLD_FILE exists, a STEPS or SLOW turn goes on, so that a test never races its end.
 // While the file FAKE_SIGNED_OUT_FILE names `claude`, `auth status` and every turn say it is signed out.
 // FAKE_LIMITS_FILE is JSON, read again on every turn: { claude: { <account folder or 'default'>: { events: [rate_limit_info…],
 //   refuse: rate_limit_info (the turn ends at the limit), partial: text written before that, usage: the get_usage answer } } }
@@ -35,6 +36,7 @@ const account = process.env.CLAUDE_CONFIG_DIR ? path.basename(process.env.CLAUDE
 const limits = () => {
   try { return JSON.parse(fs.readFileSync(process.env.FAKE_LIMITS_FILE, 'utf8')).claude?.[account] || {}; } catch { return {}; }
 };
+const held = () => fs.existsSync(process.env.FAKE_HOLD_FILE || '');
 const flag = (name) => {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : null;
@@ -86,6 +88,10 @@ async function streamText(text, delayMs = 0) {
     out({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: w } }, session_id: sessionId });
     if (delayMs) await sleep(delayMs);
   }
+  while (delayMs && held()) {
+    if (interrupted) return false;
+    await sleep(15);
+  }
   out({ type: 'stream_event', event: { type: 'content_block_stop', index: 0 }, session_id: sessionId });
   out({ type: 'assistant', message: { id, role: 'assistant', content: [{ type: 'text', text }] }, session_id: sessionId });
   return true;
@@ -118,7 +124,7 @@ async function handleTurn(fullText) {
   const steps = Number(/STEPS:\s*(\d+)/.exec(text)?.[1] || 0);
   if (steps) {
     const heard = [];
-    for (let i = 0; i < steps; i++) {
+    for (let i = 0; i < steps || held(); i++) {
       n += 1;
       const toolId = `toolu_step_${n}`;
       out({ type: 'assistant', message: { id: `msg_fake_${n}`, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command: `step ${i + 1}` } }] }, session_id: sessionId });

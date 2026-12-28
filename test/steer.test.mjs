@@ -29,14 +29,24 @@ async function until(check, label = 'condition', timeoutMs = 12_000) {
   throw new Error(`timed out waiting for ${label}`);
 }
 
-async function room(t, { env = {}, dataDir: given, ...extra } = {}) {
+/** Only Node to find and an empty home: searching this computer's own programs and AI settings holds up all rooms here. */
+const bare = (home) => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|appdata|localappdata|claude_config_dir|codex_home)$/i.test(k))),
+  PATH: path.dirname(process.execPath), HOME: home, USERPROFILE: home,
+});
+
+async function room(t, { env = {}, base, dataDir: given, ...extra } = {}) {
   const dataDir = given || fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-steer-'));
   const rootDir = path.join(dataDir, 'project');
   fs.mkdirSync(rootDir, { recursive: true });
   const promptsFile = path.join(dataDir, 'prompts.jsonl');
+  const holdFile = path.join(dataDir, 'hold');
+  const hold = () => fs.writeFileSync(holdFile, '');
+  const release = () => fs.rmSync(holdFile, { force: true, maxRetries: 10 });
+  release();
   const hub = createHubServer({
     host: '127.0.0.1', port: 0, dataDir, rootDir, token: TOKEN, seed: true, bridgeEnabled: false,
-    runnerEnv: { ...process.env, FAKE_CLAUDE_PROMPTS_FILE: promptsFile, ...env }, ...extra,
+    runnerEnv: { ...(base || bare(dataDir)), FAKE_CLAUDE_PROMPTS_FILE: promptsFile, FAKE_HOLD_FILE: holdFile, ...env }, ...extra,
   });
   const { url } = await hub.listen();
   const request = async (method, route, body, headers) => {
@@ -46,16 +56,26 @@ async function room(t, { env = {}, dataDir: given, ...extra } = {}) {
   const { cookie } = await request('POST', '/api/auth/login', { token: TOKEN });
   const owner = (method, route, body) => request(method, route, body, { Cookie: cookie });
   const { runner } = hub.runtime;
-  const say = async (body, more = {}) => (await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body, ...more })).json.message.seq;
+  /** A STEPS or SLOW turn goes on until the test waits for its end, however long this process is held up. */
+  const say = async (body, more = {}) => {
+    if (/STEPS|SLOW/.test(body)) hold();
+    return (await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body, ...more })).json.message.seq;
+  };
   const row = (seq) => runner.store.listRuns({ limit: 100 }).find((r) => r.trigger_seq === seq);
   const r = {
-    hub, url, dataDir, runner, request, owner, say, row,
+    hub, url, dataDir, runner, request, owner, say, row, hold, release,
     agent: (config) => owner('POST', '/api/runner/agents', { provider: 'claude', command: [process.execPath, FAKE_CLAUDE], hubTools: false, contextMessages: 0, ...config }),
     /** Waits until the turn on this message is under way and its tool can say whether it takes more. */
     working: (seq, id = 'cc') => until(() => row(seq)?.status === 'running' && runner.agents.get(id).current?.turnSent && runner.agents.get(id).current.session.canSteer !== null, `the turn on #${seq}`),
     state: (seq, wanted) => until(() => row(seq)?.followup === wanted, `#${seq} ${wanted}`),
-    ended: (seq, status = 'done') => until(() => row(seq)?.status === status, `#${seq} ${status}`),
-    idle: (id = 'cc') => until(() => { const st = runner.agents.get(id); return !st.current && !st.finalizing && !st.queue.length; }, `${id} idle`),
+    ended: (seq, status = 'done') => {
+      if (status === 'done') release();
+      return until(() => row(seq)?.status === status, `#${seq} ${status}`);
+    },
+    idle: (id = 'cc') => {
+      release();
+      return until(() => { const st = runner.agents.get(id); return !st.current && !st.finalizing && !st.queue.length; }, `${id} idle`);
+    },
     replies: (id = 'cc') => hub.db.readMessages({ channel: 'general', sender: id, limit: 50 }).map((m) => m.body),
     prompts: () => (fs.existsSync(promptsFile) ? fs.readFileSync(promptsFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []),
     given: (text) => r.prompts().filter((p) => p.text.includes(text)).length,
@@ -115,7 +135,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
   test('Claude Code reads a message between two tool calls and answers it in the same reply', async (t) => {
     const r = await room(t, { env: NEW_CLAUDE });
     await r.agent({ id: 'cc' });
-    const first = await r.say('@cc STEPS: 8');
+    const first = await r.say('@cc STEPS: 3');
     await r.working(first);
     assert.equal(r.runner.liveRuns()[0].hears, 'owner');
     const second = await r.say('@cc use the blue one');
@@ -138,7 +158,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     for (const [env, more] of [[NEW_CLAUDE, { delivery_mode: 'queue' }], [{ FAKE_CLAUDE_VERSION: '2.1.207' }, {}], [{}, {}]]) {
       const r = await room(t, { env });
       await r.agent({ id: 'cc' });
-      const first = await r.say('@cc STEPS: 12');
+      const first = await r.say('@cc STEPS: 3');
       await r.working(first);
       if (!more.delivery_mode) assert.equal(r.runner.liveRuns()[0].hears, '');
       const second = await r.say('@cc and then the red one', more);
@@ -155,7 +175,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
   test('"Send now" lets a waiting message join after all', async (t) => {
     const r = await room(t, { env: NEW_CLAUDE });
     await r.agent({ id: 'cc' });
-    await r.working(await r.say('@cc STEPS: 10'));
+    await r.working(await r.say('@cc STEPS: 3'));
     const second = await r.say('@cc changed my mind', { delivery_mode: 'queue' });
     const [item] = (await r.owner('GET', '/api/runner/agents/cc/queue')).json.queue;
     assert.equal((await r.owner('PATCH', `/api/runner/agents/cc/queue/${item.id}`, { mode: 'steer' })).status, 200);
@@ -172,6 +192,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const second = await r.say('@cc also the footer');
     const third = await r.say('@cc and the header');
     await r.state(third, 'handed');
+    r.release();
     await r.state(second, 'late');
     await r.ended(first);
     await r.ended(second);
@@ -207,7 +228,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
   test('When Claude Code crashes, an unread message is asked again in a new session', async (t) => {
     const r = await room(t, { env: NEW_CLAUDE });
     await r.agent({ id: 'cc' });
-    const first = await r.say('@cc STEPS: 6');
+    const first = await r.say('@cc STEPS: 3');
     await r.working(first);
     const second = await r.say('@cc CRASH_NOW');
     await r.ended(first, 'error');
@@ -263,7 +284,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const dataDir = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-steer-restart-'));
     const before = await room(t, { env: NEW_CLAUDE, dataDir });
     await before.agent({ id: 'cc' });
-    const first = await before.say('@cc STEPS: 40');
+    const first = await before.say('@cc STEPS: 3');
     await before.working(first);
     const read = await before.say('@cc read before the restart');
     await before.state(read, 'read');
@@ -286,7 +307,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const given = r.given('read before the restart');
     assert.equal((await r.owner('POST', `/api/runner/runs/${r.row(first).id}/retry`, { confirm: true })).status, 200);
     await until(() => r.given('read before the restart') === given + 1, 'the retry with both messages');
-    assert.match(r.prompts().at(-1).text, /STEPS: 40[\s\S]*read before the restart/);
+    assert.match(r.prompts().at(-1).text, /STEPS: 3[\s\S]*read before the restart/);
     assert.equal((await r.owner('POST', `/api/runner/runs/${r.row(unread).id}/retry`, {})).status, 200);
     await until(() => r.replies('dd').some((b) => /not read yet/.test(b)), 'the unread message');
   });
@@ -309,15 +330,19 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
   });
 
   test('A message Claude Code drops without a word is reported instead of waiting for ever', async (t) => {
+    const dir = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-steer-drop-'));
+    const holdFile = path.join(dir, 'hold');
+    fs.writeFileSync(holdFile, '');
     const session = new ClaudeSession({
-      config: { approvalMode: 'ask' }, command: { file: process.execPath, prefixArgs: [FAKE_CLAUDE] }, env: { ...process.env, ...NEW_CLAUDE }, steerStartMs: 300,
+      config: { approvalMode: 'ask' }, command: { file: process.execPath, prefixArgs: [FAKE_CLAUDE] }, env: { ...process.env, ...NEW_CLAUDE, FAKE_HOLD_FILE: holdFile }, steerStartMs: 300,
     });
     t.after(() => session.stop());
     const ends = [];
     session.on('turn_end', (end) => ends.push(end));
-    session.sendTurn('STEPS: 12');
+    session.sendTurn('STEPS: 3');
     await until(() => session.canSteer, 'the version');
     assert.equal(await session.steer('m1', 'HOOK_DROP this'), true);
+    fs.rmSync(dir, { recursive: true, maxRetries: 10 });
     await until(() => ends.length === 1, 'the end of the turn');
     assert.deepEqual(ends[0].carried, ['m1']);
     assert.equal(session.adoptTurn('m1'), true);
@@ -330,7 +355,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const r = await room(t, { env: NEW_CLAUDE });
     await r.agent({ id: 'cc' });
     const waits = async (label, body, more, prepare = () => {}) => {
-      const first = await r.say('@cc STEPS: 12');
+      const first = await r.say('@cc STEPS: 3');
       await r.working(first);
       const undo = await prepare(first);
       const seq = await r.say(`@cc ${body}`, more);
@@ -380,7 +405,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const r = await room(t, { env: NEW_CLAUDE });
     await r.agent({ id: 'cc' });
     await r.agent({ id: 'dd' });
-    const first = await r.say('@cc STEPS: 8');
+    const first = await r.say('@cc STEPS: 3');
     await r.working(first);
     await r.say('@dd MENTION: cc');
     await until(() => r.replies('dd').length, 'the hand-over');
@@ -393,7 +418,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     await r.ended(relayed);
 
     await r.owner('PATCH', '/api/channels/general/relay-mode', { relay_mode: 'review' });
-    const next = await r.say('@cc STEPS: 6');
+    const next = await r.say('@cc STEPS: 3');
     await r.working(next);
     await r.say('@dd MENTION: cc');
     await until(() => r.hub.db.listPendingRelays({ status: 'pending' }).length, 'the held relay');
@@ -405,7 +430,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const r = await room(t, { env: NEW_CLAUDE });
     await r.agent({ id: 'cc' });
     await r.agent({ id: 'dd' });
-    const round = await r.say('@cc @dd STEPS: 6', { to: ['cc', 'dd'], require_blind_round: true });
+    const round = await r.say('@cc @dd STEPS: 3', { to: ['cc', 'dd'], require_blind_round: true });
     await r.working(round, 'cc');
     assert.equal(r.runner.liveRuns()[0].hears, '');
     const during = await r.say('@cc a hint for you alone');
@@ -422,7 +447,7 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     const { raw_token } = (await r.owner('POST', '/api/invites', { handle: 'sam' })).json;
     const sam = async (body) => (await r.request('POST', '/api/messages', { channel: 'general', body }, { 'X-Invite-Token': raw_token })).json.message.seq;
 
-    const first = await r.say('@cc STEPS: 12');
+    const first = await r.say('@cc STEPS: 3');
     await r.working(first);
     const waits = await sam('@cc delete the folder');
     await sleep(200);
@@ -431,7 +456,8 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
     assert.match(r.replies()[0], /Heard: nothing/);
     await r.ended(waits);
 
-    const own = await sam('@cc STEPS: 12');
+    r.hold();
+    const own = await sam('@cc STEPS: 3');
     await r.working(own);
     assert.equal(r.runner.liveRuns()[0].hears, 'all');
     const joins = await sam('@cc the small one');
@@ -583,7 +609,7 @@ test('REAL claude CLI: a message sent while a command runs is read in the same t
   t.after(() => mock.close());
   const configDir = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-real-config-'));
   t.after(() => fs.rmSync(configDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
-  const r = await room(t, { env: { MOCK_ANTHROPIC_KEY: 'mock-key-not-real', CLAUDE_CONFIG_DIR: configDir, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_TELEMETRY: '1' } });
+  const r = await room(t, { base: process.env, env: { MOCK_ANTHROPIC_KEY: 'mock-key-not-real', CLAUDE_CONFIG_DIR: configDir, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_TELEMETRY: '1' } });
   await r.agent({ id: 'cc', command: undefined, model: 'haiku', approvalMode: 'ask', baseUrl: mock.url, apiKeyEnv: 'MOCK_ANTHROPIC_KEY' });
   const first = await r.say('@cc RUN: node -e "setTimeout(() => console.log(1), 8000)"');
   const approval = await until(() => r.runner.liveRuns()[0]?.approvals.find((a) => a.status === 'pending'), 'the approval', 90_000);
