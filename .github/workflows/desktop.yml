@@ -53,10 +53,10 @@ jobs:
         name: Start the Node.js and a terminal inside the finished packages
         shell: bash
         run: |
-          shopt -s globstar
           check="require('node:sqlite'); console.log(process.version, process.arch)"
           terminal() { sleep 3 | "$1" 80 24 / /bin/sh -c 'echo "a terminal opened"; sleep 1' | grep -a 'a terminal opened'; }
           if [ "$RUNNER_OS" = Linux ]; then
+            shopt -s globstar # The Bash of a Mac does not know it.
             mkdir packaged && cd packaged
             dpkg-deb -x ../desktop/target/release/bundle/deb/*.deb deb
             ../desktop/target/release/bundle/appimage/*.AppImage --appimage-extract > /dev/null

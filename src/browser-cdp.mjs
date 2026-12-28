@@ -54,8 +54,14 @@ const CHROME_LAUNCH_FLAGS = [
 ];
 
 const isRegularFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
-/** Chrome lets go of its files a moment after it is gone. */
-const dropProfile = async (dir) => { if (dir) await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }).catch(() => {}); };
+/** Chrome lets go of its files a moment after it is gone, and its helpers can still write some. So it tries until nothing comes back. */
+const dropProfile = async (dir) => {
+  for (let tries = 0, gone = 0; dir && gone < 2 && tries < 60; tries++) {
+    if (tries) await new Promise((r) => { setTimeout(r, 250).unref?.(); });
+    await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
+    gone = fs.existsSync(dir) ? 0 : gone + 1;
+  }
+};
 const isAlive = (pid) => { try { return process.kill(pid, 0); } catch (err) { return err.code === 'EPERM'; } };
 /** Profiles hold sign-ins. What a room left behind that was cut off goes with the next one. */
 const dropOldProfiles = async () => {
