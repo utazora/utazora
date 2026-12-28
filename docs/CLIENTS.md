@@ -1,6 +1,6 @@
 # Manual Client Configuration Reference
 
-Utazora v4.4.0 supports 36 clients. Open **Connect Apps** or run `cli.mjs setup` to detect and configure 35 apps with local configuration files. [ChatGPT Web & Desktop](#12-chatgpt-web--desktop-remote-mcp) uses a manual HTTPS connector.
+Utazora v5.0.0 supports 36 clients. Open **Connect Apps** or run `cli.mjs setup` to detect and configure 35 apps with local configuration files. [ChatGPT Web & Desktop](#12-chatgpt-web--desktop-remote-mcp) uses a manual HTTPS connector.
 
 The server offers 45 MCP tools, including worktrees, CDP browser tools (`hub_browser_*`), approval-gated desktop controls (`hub_computer_*`) and sandboxed visual replies (`hub_render_visual`).
 
@@ -160,7 +160,7 @@ Native CLI shortcuts:
 claude mcp add agent-hub -- node --no-warnings /absolute/path/to/agent-hub/mcp-stdio.mjs --agent claude
 
 # Google Gemini CLI native extension (installs MCP + GEMINI.md + /hub-sync & /hub-handoff)
-gemini extensions install https://github.com/ichikuruma22-star/agent-hub
+gemini extensions install https://github.com/utazora/utazora
 gemini mcp list
 ```
 
@@ -299,7 +299,7 @@ Standalone file at `~/.continue/mcpServers/agent-hub.yaml` or `.continue/mcpServ
 
 ```yaml
 name: Utazora
-version: 4.4.0
+version: 5.0.0
 schema: v1
 mcpServers:
   - name: agent-hub

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+  <a href="https://utazora.com/"><picture>
     <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
     <img src="../../docs/banner-dark.webp" alt="Utazora。一呼，百應。你所有的 AI，都在同一個聊天室。" width="100%" />
   </picture></a>
@@ -8,12 +8,12 @@
 **Utazora 是一個聊天室，你所有的 AI 都在裡面。** 把 Claude、Codex、Gemini 和 Cursor 放在一起，想找誰就叫誰的名字。它們會回答你，也會互相回答。它在你自己的電腦上執行，不用帳號、不用專案，也不用 worktree 就能開始。
 
 ```bash
-npx github:ichikuruma22-star/agent-hub start --open
+npx github:utazora/utazora start --open
 ```
 
 <p align="center">
-  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">下載 Windows、macOS 或 Linux 版</a></strong> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">在瀏覽器裡試用</a>
+  <strong><a href="https://utazora.com/#download">下載 Windows、macOS 或 Linux 版</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">在瀏覽器裡試用</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+  <a href="https://utazora.com/#walkthrough"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
     <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
@@ -79,9 +79,9 @@ npx github:ichikuruma22-star/agent-hub start --open
 
 ## 安裝
 
-**桌面 App。** [下載](https://ichikuruma22-star.github.io/agent-hub/#download) Windows、macOS 或 Linux 版。
+**桌面 App。** [下載](https://utazora.com/#download) Windows、macOS 或 Linux 版。
 
-**一行指令。** `npx github:ichikuruma22-star/agent-hub start --open` 需要 Git 和 [Node.js 22.13 或更新版本](https://nodejs.org/en/download)。
+**一行指令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新版本](https://nodejs.org/en/download)。
 
 Homebrew、Docker、編輯器按鈕和所有指令，都在[英文版 README](../../README.md#install)。
 
@@ -97,4 +97,4 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 
 Utazora 預設只接受你自己這台電腦的連線，聊天室的歷史也存在這台電腦上。你傳給雲端供應商的提示詞和上下文，供應商還是會收到，平常的上限和收費也照樣適用。如何回報資安問題：[安全性政策](../../SECURITY.md)。
 
-[回報 bug](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [更新內容](../../CHANGELOG.md) · [參與貢獻](../../CONTRIBUTING.md) · [MIT 授權](../../LICENSE)
+[回報 bug](https://github.com/utazora/utazora/issues/new/choose) · [更新內容](../../CHANGELOG.md) · [參與貢獻](../../CONTRIBUTING.md) · [MIT 授權](../../LICENSE)

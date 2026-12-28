@@ -27,7 +27,7 @@ import { createPairingCodeStore, createRemoteTunnelManager } from './remote-tunn
 import { createWebPushManager } from './web-push.mjs';
 import { createComputerUseManager, verifyComputerAuditChain } from './computer-use.mjs';
 import {
-  VERSION, compareSemver, ensureDataDir, loadConfig, loadOrCreateToken, normalizeAgent,
+  REPO_URL, SITE_URL, VERSION, compareSemver, ensureDataDir, loadConfig, loadOrCreateToken, normalizeAgent,
   normalizeChannel, nowIso, parseAllowedOrigins, resolveDefaultDataDir, roomInstanceId, timingSafeTokenEqual,
 } from './config.mjs';
 import { createRoomStop, removeOwnedPidFile } from './room-stop.mjs';
@@ -93,11 +93,11 @@ const CHATGPT_ORIGINS = Object.freeze(['https://chatgpt.com', 'https://chat.open
 const AUDIT_GENESIS_HASH = '0'.repeat(64);
 const AUDIT_SHA256_RE = /^[0-9a-f]{64}$/;
 const ABOUT_LINKS = Object.freeze({
-  repo: 'https://github.com/ichikuruma22-star/agent-hub',
-  releases: 'https://github.com/ichikuruma22-star/agent-hub/releases',
-  docs: 'https://ichikuruma22-star.github.io/agent-hub/',
+  repo: REPO_URL,
+  releases: `${REPO_URL}/releases`,
+  docs: SITE_URL,
 });
-const GITHUB_RELEASES_LATEST_API = 'https://api.github.com/repos/ichikuruma22-star/agent-hub/releases/latest';
+const GITHUB_RELEASES_LATEST_API = `${REPO_URL.replace('//github.com/', '//api.github.com/repos/')}/releases/latest`;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MCP_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const PATH_DIR_CACHE_TTL_MS = 30_000;
@@ -4117,7 +4117,7 @@ function createOwnedHubServer(options, config, roomLock) {
           ok: true, current: VERSION, latest,
           update_available: releaseAvailable || gitUpdateAvailable,
           release_update_available: releaseAvailable,
-          release_url: /^https:\/\/github\.com\/ichikuruma22-star\/agent-hub\//i.test(rawUrl) ? rawUrl : ABOUT_LINKS.releases,
+          release_url: rawUrl.startsWith(`${REPO_URL}/`) ? rawUrl : ABOUT_LINKS.releases,
           published_at: typeof data?.published_at === 'string' ? data.published_at : null,
           ...extra,
         };

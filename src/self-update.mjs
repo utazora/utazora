@@ -17,8 +17,9 @@
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { REPO_URL } from './config.mjs';
 
-export const RELEASE_DOWNLOAD_BASE = 'https://github.com/ichikuruma22-star/agent-hub/releases/download';
+export const RELEASE_DOWNLOAD_BASE = `${REPO_URL}/releases/download`;
 const VALID_BRANCH_RE = /^[A-Za-z0-9._][A-Za-z0-9._/-]{0,119}$/;
 const VALID_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const SHA256_LINE_RE = /^([0-9a-f]{64})\s+\*?(\S+)$/i;

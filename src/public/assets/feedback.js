@@ -1,7 +1,7 @@
 import { t } from './i18n.js';
 import { redactSecrets } from './redact.js';
 
-const ISSUE_URL = 'https://github.com/ichikuruma22-star/agent-hub/issues/new';
+const ISSUE_URL = 'https://github.com/utazora/utazora/issues/new';
 const KIND_COPY = {
   bug: [t('What went wrong?'), t('What happened?'), t('Which steps led to the problem? What did you see?'), t('What did you expect? (optional)')],
   idea: [t('What would help?'), t('What slows you down?'), t('Describe a task that is hard to complete today.'), t('How could it work? (optional)')],

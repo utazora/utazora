@@ -117,7 +117,7 @@ function checkLinksAndAnchors() {
 }
 
 function checkHtmlStrictCsp() {
-  const htmlFiles = ['src/public/index.html', 'src/public/notice.html', 'mobile/welcome/index.html', 'desktop/welcome/index.html', 'docs/index.html'];
+  const htmlFiles = ['src/public/index.html', 'src/public/notice.html', 'mobile/welcome/index.html', 'desktop/welcome/index.html', 'docs/index.html', 'docs/404.html'];
   for (const rel of htmlFiles) {
     const full = path.join(ROOT, rel);
     if (!fs.existsSync(full)) continue;
@@ -188,7 +188,7 @@ function checkVersionParity() {
 // Keep normal CI offline. After publishing, --published also checks GitHub's actual assets.
 async function checkDownloads() {
   const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
-  const repo = 'ichikuruma22-star/agent-hub';
+  const repo = 'utazora/utazora';
   const releases = `https://github.com/${repo}/releases`;
   const home = read('docs/index.html');
   const tag = home.match(/\/releases\/tag\/(v\d+\.\d+\.\d+)"/)?.[1];
@@ -197,11 +197,9 @@ async function checkDownloads() {
     return;
   }
   const version = tag.slice(1);
-  // Installers were called Agent.Hub up to 4.4.0.
-  const product = version === '4.4.0' ? 'Agent.Hub' : 'Utazora';
   const links = [...home.matchAll(/href="([^"]+\/releases\/download\/[^"]+)"/g)].map(m => m[1]);
   const files = ['x64-setup.exe', 'x64_en-US.msi', 'universal.dmg', 'amd64.deb', 'amd64.AppImage']
-    .map(suffix => `${product}_${version}_${suffix}`).concat('SHA256SUMS.txt');
+    .map(suffix => `Utazora_${version}_${suffix}`).concat('SHA256SUMS.txt');
   const expected = files.map(file => `${releases}/download/${tag}/${file}`);
   if (links.length !== expected.length || expected.some(url => !links.includes(url))) {
     errors.push(`docs/index.html: expected all five ${tag} installers and their checksums exactly once`);

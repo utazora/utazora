@@ -1595,7 +1595,7 @@
  "Leave Model on \"Tool's default\" to always get its newest default.": "Оставьте в поле «Модель» значение «Как в инструменте», и у вас всегда будет самая новая модель.",
  "Leave blank for all agents, or e.g. claude, codex": "Пусто — для всех агентов. Или, например, claude, codex",
  "Leave empty to post a digest of the latest messages": "Оставьте пустым, и в комнату уйдёт выжимка последних сообщений",
- "Leave out private details. For security issues, follow the <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "Не пишите личных данных. О проблемах безопасности сообщайте <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">по закрытому каналу</a>.",
+ "Leave out private details. For security issues, follow the <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "Не пишите личных данных. О проблемах безопасности сообщайте <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">по закрытому каналу</a>.",
  "Leave unchecked if unsure. Other windows keep their names.": "Не уверены — не ставьте галочку. У других окон имена останутся.",
  "Ledger": "Журнал",
  "Ledger (Ctrl+4)": "Журнал (Ctrl+4)",

@@ -1,17 +1,17 @@
 {
   "name": "agent-hub",
-  "mcpName": "io.github.ichikuruma22-star/agent-hub",
-  "version": "4.4.0",
+  "mcpName": "io.github.utazora/utazora",
+  "version": "5.0.0",
   "description": "One private, zero-dependency local room, MCP 2026-07-28 + MCP Apps server, A2A v1.0 streaming card, multi-repo worktrees, CDP browser Design Mode, opt-in approval-gated Computer Use, sandboxed visual replies, voice dictation, and live Web UI connecting 36 AI coding apps and 28 models.",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ichikuruma22-star/agent-hub.git"
+    "url": "https://github.com/utazora/utazora.git"
   },
-  "homepage": "https://github.com/ichikuruma22-star/agent-hub#readme",
+  "homepage": "https://github.com/utazora/utazora#readme",
   "bugs": {
-    "url": "https://github.com/ichikuruma22-star/agent-hub/issues"
+    "url": "https://github.com/utazora/utazora/issues"
   },
   "bin": {
     "utazora": "./cli.mjs",

@@ -3027,7 +3027,7 @@ test('feedback is local Markdown with a fixed GitHub destination, optional runti
   };
   const draft = buildFeedbackDraft(fields, info);
   const url = new URL(draft.url);
-  assert.equal(url.origin + url.pathname, 'https://github.com/ichikuruma22-star/agent-hub/issues/new');
+  assert.equal(url.origin + url.pathname, 'https://github.com/utazora/utazora/issues/new');
   assert.equal(url.hash, '');
   assert.deepEqual([...url.searchParams.keys()], ['title', 'body']);
   assert.equal(url.searchParams.get('title'), '[Bug] ' + fields.summary);

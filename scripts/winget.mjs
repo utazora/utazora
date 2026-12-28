@@ -17,7 +17,7 @@ if (!hash) {
 }
 
 const ID = 'Utazora.Utazora';
-const REPO = 'https://github.com/ichikuruma22-star/agent-hub';
+const REPO = 'https://github.com/utazora/utazora';
 const manifest = (type, body) => `# yaml-language-server: $schema=https://aka.ms/winget-manifest.${type}.1.10.0.schema.json
 
 PackageIdentifier: ${ID}

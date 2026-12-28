@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+  <a href="https://utazora.com/"><picture>
     <source media="(prefers-color-scheme: light)" srcset="./docs/banner-light.webp" />
     <img src="./docs/banner-dark.webp" alt="Utazora。一呼，百应。你的所有 AI，都在一个聊天室里。" width="100%" />
   </picture></a>
@@ -8,12 +8,12 @@
 **Utazora 是一个聊天室，你的所有 AI 都在里面。** 把 Claude、Codex、Gemini 和 Cursor 放进同一个聊天，想找谁就叫谁的名字，它们会回答你，也会互相回答。它在你自己的电脑上运行，开始用它不需要注册账号，不需要先建项目，也不需要 Worktree。
 
 ```bash
-npx github:ichikuruma22-star/agent-hub start --open
+npx github:utazora/utazora start --open
 ```
 
 <p align="center">
-  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">下载 Windows、macOS 或 Linux 版</a></strong> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">在浏览器里试试</a>
+  <strong><a href="https://utazora.com/#download">下载 Windows、macOS 或 Linux 版</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">在浏览器里试试</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+  <a href="https://utazora.com/#walkthrough"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="./docs/screenshots/desktop-light.png" />
     <source media="(prefers-reduced-motion: reduce)" srcset="./docs/screenshots/desktop-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="./docs/loop-light.webp" />
@@ -79,9 +79,9 @@ npx github:ichikuruma22-star/agent-hub start --open
 
 ## 安装
 
-**桌面应用。** [下载](https://ichikuruma22-star.github.io/agent-hub/#download) Windows、macOS 或 Linux 版。
+**桌面应用。** [下载](https://utazora.com/#download) Windows、macOS 或 Linux 版。
 
-**一行命令。** `npx github:ichikuruma22-star/agent-hub start --open` 需要 Git 和 [Node.js 22.13 或更新的版本](https://nodejs.org/en/download)。
+**一行命令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新的版本](https://nodejs.org/en/download)。
 
 Homebrew、Docker、编辑器按钮和所有命令，都在[英文版 README](./README.md#install) 里。
 
@@ -97,4 +97,4 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 
 Utazora 默认只在你自己的电脑上监听，房间的历史记录也保存在那里。你发给云端服务商的提示词和上下文，对方仍然会收到，平时的额度和收费也照常适用。怎样报告安全问题，请看[安全政策](./SECURITY.md)。
 
-[报告 Bug](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [更新记录](./CHANGELOG.md) · [参与贡献](./CONTRIBUTING.md) · [MIT 许可证](./LICENSE)
+[报告 Bug](https://github.com/utazora/utazora/issues/new/choose) · [更新记录](./CHANGELOG.md) · [参与贡献](./CONTRIBUTING.md) · [MIT 许可证](./LICENSE)

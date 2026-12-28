@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+  <a href="https://utazora.com/"><picture>
     <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
     <img src="../../docs/banner-dark.webp" alt="Utazora. Позовите — отзовутся. Один чат для всех ваших ИИ." width="100%" />
   </picture></a>
@@ -8,12 +8,12 @@
 **Utazora — один чат для всех ваших ИИ.** Соберите в нём Claude, Codex, Gemini и Cursor, обратитесь к нужному по имени, и они ответят вам и друг другу. Utazora работает на вашем компьютере. Чтобы начать, не нужны ни аккаунт, ни проект, ни worktree.
 
 ```bash
-npx github:ichikuruma22-star/agent-hub start --open
+npx github:utazora/utazora start --open
 ```
 
 <p align="center">
-  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Скачать для Windows, macOS или Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">Попробовать в браузере</a>
+  <strong><a href="https://utazora.com/#download">Скачать для Windows, macOS или Linux</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">Попробовать в браузере</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+  <a href="https://utazora.com/#walkthrough"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
     <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
@@ -79,9 +79,9 @@ npx github:ichikuruma22-star/agent-hub start --open
 
 ## Установка
 
-**Приложение для компьютера.** [Скачайте его](https://ichikuruma22-star.github.io/agent-hub/#download) для Windows, macOS или Linux.
+**Приложение для компьютера.** [Скачайте его](https://utazora.com/#download) для Windows, macOS или Linux.
 
-**Одной строкой.** Для `npx github:ichikuruma22-star/agent-hub start --open` нужны Git и [Node.js 22.13 или новее](https://nodejs.org/en/download).
+**Одной строкой.** Для `npx github:utazora/utazora start --open` нужны Git и [Node.js 22.13 или новее](https://nodejs.org/en/download).
 
 Homebrew, Docker, кнопки для редакторов и все команды описаны в [английском README](../../README.md#install).
 
@@ -97,4 +97,4 @@ Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, 
 
 По умолчанию Utazora доступна только на вашем компьютере и там же хранит историю комнат. Облачные провайдеры по-прежнему получают промпты и контекст, которые вы им отправляете, и у них действуют их обычные лимиты и цены. Как сообщить о проблеме с безопасностью: [политика безопасности](../../SECURITY.md).
 
-[Сообщить об ошибке](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [Что изменилось](../../CHANGELOG.md) · [Как помочь проекту](../../CONTRIBUTING.md) · [Лицензия MIT](../../LICENSE)
+[Сообщить об ошибке](https://github.com/utazora/utazora/issues/new/choose) · [Что изменилось](../../CHANGELOG.md) · [Как помочь проекту](../../CONTRIBUTING.md) · [Лицензия MIT](../../LICENSE)

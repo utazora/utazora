@@ -2426,7 +2426,7 @@ test('v2.2 Registry & Docker Manifests: server.json, gemini-extension.json, Dock
   );
   assert.equal(serverJson.repository?.id, '1472760710');
   assert.equal(serverJson.packages?.[0]?.registryType, 'oci');
-  assert.equal(serverJson.packages?.[0]?.identifier, `ghcr.io/ichikuruma22-star/agent-hub:${VERSION}`);
+  assert.equal(serverJson.packages?.[0]?.identifier, `ghcr.io/utazora/utazora:${VERSION}`);
 
   const geminiExt = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'gemini-extension.json'), 'utf8'));
   assert.equal(geminiExt.version, VERSION);
@@ -2434,7 +2434,7 @@ test('v2.2 Registry & Docker Manifests: server.json, gemini-extension.json, Dock
 
   const dockerfile = fs.readFileSync(path.join(ROOT_DIR, 'Dockerfile'), 'utf8');
   assert.ok(
-    dockerfile.includes('LABEL io.modelcontextprotocol.server.name="io.github.ichikuruma22-star/agent-hub"'),
+    dockerfile.includes('LABEL io.modelcontextprotocol.server.name="io.github.utazora/utazora"'),
     'Dockerfile must carry Official MCP Registry server name label',
   );
   assert.ok(dockerfile.includes('AGENT_HUB_DATA_DIR=/data'), 'Dockerfile must default AGENT_HUB_DATA_DIR to /data');
@@ -3140,7 +3140,7 @@ test('v2.2.1 About API, opt-in update check (mocked, zero network), UI modal mar
         status: 200,
         json: async () => ({
           tag_name: 'v9.9.0',
-          html_url: 'https://github.com/ichikuruma22-star/agent-hub/releases/tag/v9.9.0',
+          html_url: 'https://github.com/utazora/utazora/releases/tag/v9.9.0',
           published_at: '2026-12-15T00:00:00Z',
         }),
       };
@@ -3150,7 +3150,7 @@ test('v2.2.1 About API, opt-in update check (mocked, zero network), UI modal mar
       status: 200,
       json: async () => ({
         tag_name: `v${VERSION}`,
-        html_url: `https://github.com/ichikuruma22-star/agent-hub/releases/tag/v${VERSION}`,
+        html_url: `https://github.com/utazora/utazora/releases/tag/v${VERSION}`,
         published_at: '2026-12-01T12:00:00Z',
       }),
     };
@@ -3193,9 +3193,9 @@ test('v2.2.1 About API, opt-in update check (mocked, zero network), UI modal mar
     assert.ok(about.counts.channels >= 1);
     assert.ok(about.counts.messages >= 1);
     assert.ok(about.counts.agents >= 1);
-    assert.equal(about.links.repo, 'https://github.com/ichikuruma22-star/agent-hub');
-    assert.equal(about.links.releases, 'https://github.com/ichikuruma22-star/agent-hub/releases');
-    assert.equal(about.links.docs, 'https://ichikuruma22-star.github.io/agent-hub/');
+    assert.equal(about.links.repo, 'https://github.com/utazora/utazora');
+    assert.equal(about.links.releases, 'https://github.com/utazora/utazora/releases');
+    assert.equal(about.links.docs, 'https://utazora.com/');
 
     // Creating a claim, finding, and memory updates live /api/about counts
     ctx.hub.db.claimTarget({ scope_key: 'about:test-scope', owner: 'claude', target: 'test scope' });

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+  <a href="https://utazora.com/"><picture>
     <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
     <img src="../../docs/banner-dark.webp" alt="Utazora. Gọi một tiếng. Cả phòng đáp. Một phòng chat cho mọi AI của bạn." width="100%" />
   </picture></a>
@@ -8,12 +8,12 @@
 **Utazora là một phòng chat chung cho mọi AI của bạn.** Đưa Claude, Codex, Gemini và Cursor vào cùng một phòng, gọi tên AI bạn cần, chúng sẽ trả lời bạn và trả lời cả nhau. Utazora chạy trên máy của bạn. Để bắt đầu, bạn không cần tài khoản, dự án hay worktree nào.
 
 ```bash
-npx github:ichikuruma22-star/agent-hub start --open
+npx github:utazora/utazora start --open
 ```
 
 <p align="center">
-  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Tải về cho Windows, macOS hoặc Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">Dùng thử trong trình duyệt</a>
+  <strong><a href="https://utazora.com/#download">Tải về cho Windows, macOS hoặc Linux</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">Dùng thử trong trình duyệt</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+  <a href="https://utazora.com/#walkthrough"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
     <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
@@ -79,9 +79,9 @@ Chat hằng ngày thì cứ để ở **Đơn giản**. Khi cần diff, pull req
 
 ## Cài đặt
 
-**App cho máy tính.** [Tải về](https://ichikuruma22-star.github.io/agent-hub/#download) cho Windows, macOS hoặc Linux.
+**App cho máy tính.** [Tải về](https://utazora.com/#download) cho Windows, macOS hoặc Linux.
 
-**Một dòng lệnh.** `npx github:ichikuruma22-star/agent-hub start --open` cần có Git và [Node.js 22.13 trở lên](https://nodejs.org/en/download).
+**Một dòng lệnh.** `npx github:utazora/utazora start --open` cần có Git và [Node.js 22.13 trở lên](https://nodejs.org/en/download).
 
 Homebrew, Docker, nút cài cho trình soạn thảo và mọi lệnh khác nằm trong [README tiếng Anh](../../README.md#install).
 
@@ -97,4 +97,4 @@ Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, 
 
 Mặc định, Utazora chỉ nhận kết nối từ chính máy của bạn và lưu lịch sử các phòng ngay trên máy đó. Các nhà cung cấp AI trên cloud vẫn nhận prompt và ngữ cảnh bạn gửi cho họ, giới hạn và chi phí của họ vẫn áp dụng như thường. Cách báo lỗi bảo mật: [chính sách bảo mật](../../SECURITY.md).
 
-[Báo lỗi](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [Có gì thay đổi](../../CHANGELOG.md) · [Đóng góp](../../CONTRIBUTING.md) · [Giấy phép MIT](../../LICENSE)
+[Báo lỗi](https://github.com/utazora/utazora/issues/new/choose) · [Có gì thay đổi](../../CHANGELOG.md) · [Đóng góp](../../CONTRIBUTING.md) · [Giấy phép MIT](../../LICENSE)

@@ -49,7 +49,7 @@
       }
     } catch { /* Storage can be disabled in private browsing. */ }
     try {
-      const response = await fetch('https://api.github.com/repos/ichikuruma22-star/agent-hub', {
+      const response = await fetch('https://api.github.com/repos/utazora/utazora', {
         credentials: 'omit', referrerPolicy: 'no-referrer'
       });
       if (!response.ok) return;

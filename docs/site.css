@@ -146,6 +146,11 @@ nav a:hover, footer a:not(.brand):hover, .extras a:hover, nav [aria-current] { c
 @property --stroke { syntax: "<angle>"; inherits: false; initial-value: 400deg; }
 @keyframes paint { from { --stroke: 0deg; } to { --stroke: 400deg; } }
 @keyframes sun-rise { from { opacity: 0; transform: scale(.4); } }
+/* 404: the dragon without its sun */
+.lost { min-height: 100vh; display: grid; place-content: center; justify-items: center; text-align: center; padding-block: 40px; }
+.lost .painting { position: relative; width: min(440px, 80vw); height: auto; }
+.lost h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 640; letter-spacing: -.03em; line-height: 1.15; margin-top: 28px; }
+.lost p { color: var(--body); margin: 12px 0 28px; }
 @media (prefers-reduced-motion: no-preference) {
   .painting::before { content: ""; position: absolute; inset: 0; background: inherit; }
   .enhanced .painting { background-size: 0 0; }

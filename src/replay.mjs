@@ -2,11 +2,12 @@
 // network and without JavaScript, and it can play the conversation back from the first call to the last answer.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { REPO_URL } from './config.mjs';
 import { emblemFor, iconSvg } from './public/assets/icons.js';
 import { renderMarkdown } from './public/assets/markdown.js';
 import { agentHueClass } from './public/assets/mentions.js';
 
-const HOME = 'https://github.com/ichikuruma22-star/agent-hub';
+const HOME = REPO_URL;
 const asset = (name) => new URL(`./public/assets/${name}`, import.meta.url);
 // A browser reads \r\n as \n before it checks the hash of the style.
 const read = (name) => fs.readFileSync(asset(name), 'utf8').replaceAll('\r\n', '\n');

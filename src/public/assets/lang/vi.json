@@ -1517,7 +1517,7 @@
  "Leave Model on \"Tool's default\" to always get its newest default.": "Để Model ở “Mặc định của công cụ” để luôn dùng model mặc định mới nhất.",
  "Leave blank for all agents, or e.g. claude, codex": "Để trống nếu cho mọi agent, hoặc VD: claude, codex",
  "Leave empty to post a digest of the latest messages": "Để trống để đăng bản tóm lược các tin nhắn mới nhất",
- "Leave out private details. For security issues, follow the <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "Đừng ghi thông tin riêng tư. Với lỗi bảo mật, hãy làm theo <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">hướng dẫn báo cáo riêng</a>.",
+ "Leave out private details. For security issues, follow the <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "Đừng ghi thông tin riêng tư. Với lỗi bảo mật, hãy làm theo <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">hướng dẫn báo cáo riêng</a>.",
  "Leave unchecked if unsure. Other windows keep their names.": "Nếu không chắc thì đừng chọn. Các cửa sổ khác vẫn giữ tên của mình.",
  "Ledger": "Sổ chung",
  "Ledger (Ctrl+4)": "Sổ chung (Ctrl+4)",

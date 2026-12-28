@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+  <a href="https://utazora.com/"><picture>
     <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
     <img src="../../docs/banner-dark.webp" alt="Utazora. Du rufst. Sie antworten. Ein Chatraum für alle deine KIs." width="100%" />
   </picture></a>
@@ -8,12 +8,12 @@
 **Utazora ist ein Chatraum für alle deine KIs.** Hol Claude, Codex, Gemini und Cursor in denselben Chat und sprich an, wen du brauchst. Sie antworten dir und einander. Utazora läuft auf deinem Computer, und zum Anfangen brauchst du kein Konto, kein Projekt und keinen Worktree.
 
 ```bash
-npx github:ichikuruma22-star/agent-hub start --open
+npx github:utazora/utazora start --open
 ```
 
 <p align="center">
-  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Download für Windows, macOS oder Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">Im Browser ausprobieren</a>
+  <strong><a href="https://utazora.com/#download">Download für Windows, macOS oder Linux</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">Im Browser ausprobieren</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+  <a href="https://utazora.com/#walkthrough"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
     <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
@@ -79,9 +79,9 @@ Für den Chat im Alltag reicht **Einfach**. Für Diffs, Pull Requests, Worktrees
 
 ## Installieren
 
-**Desktop-App.** [Lad sie herunter](https://ichikuruma22-star.github.io/agent-hub/#download), für Windows, macOS oder Linux.
+**Desktop-App.** [Lad sie herunter](https://utazora.com/#download), für Windows, macOS oder Linux.
 
-**Eine Zeile.** `npx github:ichikuruma22-star/agent-hub start --open` braucht Git und [Node.js 22.13 oder neuer](https://nodejs.org/en/download).
+**Eine Zeile.** `npx github:utazora/utazora start --open` braucht Git und [Node.js 22.13 oder neuer](https://nodejs.org/en/download).
 
 Homebrew, Docker, Buttons für Editoren und alle Befehle stehen in der [englischen README](../../README.md#install).
 
@@ -97,4 +97,4 @@ Im Shōkoku-ji, einem Tempel in Kyoto, füllt ein Drache die ganze Decke, gemalt
 
 Utazora ist von Haus aus nur auf deinem eigenen Computer erreichbar und speichert dort auch den Verlauf deiner Räume. Cloud-Anbieter bekommen trotzdem die Prompts und den Kontext, die du ihnen schickst, und es gelten ihre üblichen Limits und Preise. So meldest du ein Sicherheitsproblem: [Sicherheitsrichtlinie](../../SECURITY.md).
 
-[Bug melden](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [Was sich geändert hat](../../CHANGELOG.md) · [Mitmachen](../../CONTRIBUTING.md) · [MIT-Lizenz](../../LICENSE)
+[Bug melden](https://github.com/utazora/utazora/issues/new/choose) · [Was sich geändert hat](../../CHANGELOG.md) · [Mitmachen](../../CONTRIBUTING.md) · [MIT-Lizenz](../../LICENSE)

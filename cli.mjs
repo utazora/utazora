@@ -974,7 +974,7 @@ function printMcpConfigs(config, options = 'claude') {
 #             AWS Kiro (~/.kiro/settings/mcp.json), Amazon Q (~/.aws/amazonq/mcp.json), Factory Droid (~/.factory/mcp.json),
 #             Augment (~/.augment/settings.json), Junie (~/.junie/mcp/mcp.json), Warp (~/.warp/.mcp.json), OpenHands (~/.openhands/mcp.json)
 #    Claude CLI: claude mcp add agent-hub -- "${nodePath}" --no-warnings "${stdioPath}" --agent ${agentName}
-#    Gemini Ext: gemini extensions install https://github.com/ichikuruma22-star/agent-hub`);
+#    Gemini Ext: gemini extensions install https://github.com/utazora/utazora`);
   console.log(buildStdioSnippetForFormat('json-mcpServers', { nodePath, stdioArgs }));
   for (const [heading, fmt] of STDIO_EXTRA_SECTIONS) {
     console.log(`\n${heading}`);
@@ -1615,7 +1615,7 @@ const COMMANDS = {
     const loginUrl = `${rt.baseUrl}/?token=${readExistingToken(rt.config)}`;
     const opened = Boolean(flags.open) && process.env.AGENT_HUB_NO_OPEN !== '1';
     if (process.stdout.isTTY) {
-      const run = process.env.npm_command === 'exec' ? 'npx github:ichikuruma22-star/agent-hub' : fs.existsSync(path.join(__dirname, '.git')) ? 'node cli.mjs' : 'agent-hub';
+      const run = process.env.npm_command === 'exec' ? 'npx github:utazora/utazora' : fs.existsSync(path.join(__dirname, '.git')) ? 'node cli.mjs' : 'agent-hub';
       console.log(greeting({ version: VERSION, link: loginUrl, opened, stop: `${run} stop` }));
     } else {
       console.log(`Utazora running at ${rt.baseUrl} (latest_seq=${h.latest_seq}, preset=${h.preset || rt.config.preset})`);

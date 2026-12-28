@@ -1569,7 +1569,7 @@
  "Leave Model on \"Tool's default\" to always get its newest default.": "Deixe Modelo em “Padrão da ferramenta” para usar sempre o padrão mais novo dela.",
  "Leave blank for all agents, or e.g. claude, codex": "Deixe vazio para todos os agentes, ou ex.: claude, codex",
  "Leave empty to post a digest of the latest messages": "Deixe vazio para postar um resumo das últimas mensagens",
- "Leave out private details. For security issues, follow the <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "Não inclua dados pessoais. Para problemas de segurança, siga as <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">orientações para relato privado</a>.",
+ "Leave out private details. For security issues, follow the <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "Não inclua dados pessoais. Para problemas de segurança, siga as <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">orientações para relato privado</a>.",
  "Leave unchecked if unsure. Other windows keep their names.": "Na dúvida, deixe desmarcado. As outras janelas mantêm os nomes.",
  "Ledger": "Registro",
  "Ledger (Ctrl+4)": "Registro (Ctrl+4)",

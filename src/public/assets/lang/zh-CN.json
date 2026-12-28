@@ -1517,7 +1517,7 @@
  "Leave Model on \"Tool's default\" to always get its newest default.": "把“模型”留在“工具默认”，就会一直用它最新的默认模型。",
  "Leave blank for all agents, or e.g. claude, codex": "留空则所有智能体可用，或填写 claude, codex",
  "Leave empty to post a digest of the latest messages": "留空则发送最近消息的摘要",
- "Leave out private details. For security issues, follow the <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "不要写入隐私信息。安全问题请按照<a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">私密报告指引</a>提交。",
+ "Leave out private details. For security issues, follow the <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "不要写入隐私信息。安全问题请按照<a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">私密报告指引</a>提交。",
  "Leave unchecked if unsure. Other windows keep their names.": "不确定就别勾选。其他窗口会保留自己的名字。",
  "Ledger": "档案",
  "Ledger (Ctrl+4)": "档案（Ctrl+4）",

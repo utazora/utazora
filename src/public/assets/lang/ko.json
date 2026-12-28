@@ -1517,7 +1517,7 @@
  "Leave Model on \"Tool's default\" to always get its newest default.": "모델을 “도구 기본값”으로 두면 항상 최신 기본 모델을 써요.",
  "Leave blank for all agents, or e.g. claude, codex": "모든 에이전트가 쓰게 하려면 비워 두세요. 예: claude, codex",
  "Leave empty to post a digest of the latest messages": "비워 두면 최근 메시지를 요약해 올려요",
- "Leave out private details. For security issues, follow the <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "개인 정보는 빼 주세요. 보안 문제는 <a href=\"https://github.com/ichikuruma22-star/agent-hub/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">비공개 신고 안내</a>를 따라 주세요.",
+ "Leave out private details. For security issues, follow the <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">private reporting guidance</a>.": "개인 정보는 빼 주세요. 보안 문제는 <a href=\"https://github.com/utazora/utazora/security/policy\" target=\"_blank\" rel=\"noopener noreferrer\">비공개 신고 안내</a>를 따라 주세요.",
  "Leave unchecked if unsure. Other windows keep their names.": "잘 모르겠으면 체크하지 마세요. 다른 창의 이름은 그대로예요.",
  "Ledger": "기록장",
  "Ledger (Ctrl+4)": "기록장(Ctrl+4)",

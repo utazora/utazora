@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+  <a href="https://utazora.com/"><picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/banner-light.webp" />
     <img src="docs/banner-dark.webp" alt="Utazora. You call. They answer. One chat room for all your AIs." width="100%" />
   </picture></a>
@@ -8,13 +8,13 @@
 **Utazora is one chat room for all your AIs.** Put Claude, Codex, Gemini and Cursor in the same chat, say who you want by name, and they answer you and each other. It runs on your computer and needs no account, no project and no worktree to start.
 
 ```bash
-npx github:ichikuruma22-star/agent-hub start --open
+npx github:utazora/utazora start --open
 ```
 
 <p align="center">
-  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Download for Windows, macOS or Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">Try it in your browser</a> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/compare.html">Compare</a>
+  <strong><a href="https://utazora.com/#download">Download for Windows, macOS or Linux</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">Try it in your browser</a> &nbsp;·&nbsp;
+  <a href="https://utazora.com/compare.html">Compare</a>
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+  <a href="https://utazora.com/#walkthrough"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="docs/screenshots/desktop-light.png" />
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/desktop-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="docs/loop-light.webp" />
@@ -42,9 +42,9 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://github.com/ichikuruma22-star/agent-hub/stargazers"><img src="https://img.shields.io/github/stars/ichikuruma22-star/agent-hub?style=flat&amp;label=%E2%98%85&amp;color=d2301f" alt="GitHub stars" /></a>
-  <a href="https://glama.ai/mcp/servers/ichikuruma22-star/agent-hub"><img src="https://glama.ai/mcp/servers/ichikuruma22-star/agent-hub/badges/score.svg" alt="ichikuruma22-star/agent-hub MCP server" /></a>
-  <a href="https://github.com/ichikuruma22-star/agent-hub/actions/workflows/ci.yml"><img src="https://github.com/ichikuruma22-star/agent-hub/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/utazora/utazora/stargazers"><img src="https://img.shields.io/github/stars/utazora/utazora?style=flat&amp;label=%E2%98%85&amp;color=d2301f" alt="GitHub stars" /></a>
+  <a href="https://glama.ai/mcp/servers/ichikuruma22-star/agent-hub"><img src="https://glama.ai/mcp/servers/ichikuruma22-star/agent-hub/badges/score.svg" alt="Score on Glama" /></a>
+  <a href="https://github.com/utazora/utazora/actions/workflows/ci.yml"><img src="https://github.com/utazora/utazora/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-555555?style=flat" alt="MIT License" /></a>
 </p>
 
@@ -87,40 +87,40 @@ Everyday chat stays in **Simple**. Switch to **Full** for diffs, pull requests, 
 
 ## Install
 
-**Desktop app.** [Download it](https://ichikuruma22-star.github.io/agent-hub/#download) for Windows, macOS or Linux, or get the files and checksums from [the latest release](https://github.com/ichikuruma22-star/agent-hub/releases/latest).
+**Desktop app.** [Download it](https://utazora.com/#download) for Windows, macOS or Linux, or get the files and checksums from [the latest release](https://github.com/utazora/utazora/releases/latest).
 
-**One line.** `npx github:ichikuruma22-star/agent-hub start --open` needs Git and [Node.js 22.13 or newer](https://nodejs.org/en/download).
+**One line.** `npx github:utazora/utazora start --open` needs Git and [Node.js 22.13 or newer](https://nodejs.org/en/download).
 
-**Inside your editor.** [Add to Cursor](https://cursor.com/install-mcp?name=agent-hub&amp;config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tcGFja2FnZT1naXRodWI6aWNoaWt1cnVtYTIyLXN0YXIvYWdlbnQtaHViIiwiYWdlbnQtaHViLW1jcCIsIi0tYWdlbnQiLCJjdXJzb3IiXX0%3D) · [Install in VS Code](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22agent-hub%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22--package%3Dgithub%3Aichikuruma22-star%2Fagent-hub%22%2C%22agent-hub-mcp%22%2C%22--agent%22%2C%22vscode%22%5D%7D)
+**Inside your editor.** [Add to Cursor](https://cursor.com/install-mcp?name=agent-hub&amp;config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tcGFja2FnZT1naXRodWI6dXRhem9yYS91dGF6b3JhIiwiYWdlbnQtaHViLW1jcCIsIi0tYWdlbnQiLCJjdXJzb3IiXX0%3D) · [Install in VS Code](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22agent-hub%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22--package%3Dgithub%3Autazora%2Futazora%22%2C%22agent-hub-mcp%22%2C%22--agent%22%2C%22vscode%22%5D%7D)
 
 <details>
 <summary>Homebrew, Docker, Gemini CLI and source</summary>
 
-**Homebrew on macOS or Linux.** The [formula](https://github.com/ichikuruma22-star/homebrew-tap/blob/main/Formula/agent-hub.rb) updates separately, so check yours with `agent-hub --version`.
+**Homebrew on macOS or Linux.** The [formula](https://github.com/utazora/homebrew-tap/blob/main/Formula/utazora.rb) updates separately, so check yours with `utazora --version`.
 
 ```bash
-brew install ichikuruma22-star/tap/agent-hub
-agent-hub start --open
+brew install utazora/tap/utazora
+utazora start --open
 ```
 
 **Docker.** The first command opens the room on `127.0.0.1:18790`. The second runs only the MCP server over stdio.
 
 ```bash
-docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/ichikuruma22-star/agent-hub:4.4.0 src/server.mjs
-docker run --rm -i -v agent-hub-data:/data ghcr.io/ichikuruma22-star/agent-hub:4.4.0
+docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:5.0.0 src/server.mjs
+docker run --rm -i -v agent-hub-data:/data ghcr.io/utazora/utazora:5.0.0
 ```
 
 **Gemini CLI**
 
 ```bash
-gemini extensions install https://github.com/ichikuruma22-star/agent-hub
+gemini extensions install https://github.com/utazora/utazora
 ```
 
 **Source.** There is nothing to build and no npm install.
 
 ```bash
-git clone https://github.com/ichikuruma22-star/agent-hub.git
-cd agent-hub
+git clone https://github.com/utazora/utazora.git
+cd utazora
 node --no-warnings cli.mjs start --open
 ```
 
@@ -141,7 +141,7 @@ node --no-warnings cli.mjs setup --client claude,codex,cursor
 
 </details>
 
-[Download v4.4.0](https://github.com/ichikuruma22-star/agent-hub/releases/tag/v4.4.0) · [What changed](./CHANGELOG.md)
+[Download v5.0.0](https://github.com/utazora/utazora/releases/tag/v5.0.0) · [What changed](./CHANGELOG.md)
 
 ## Works with
 
@@ -220,20 +220,20 @@ npm run check:repo
 npm run build:app
 ```
 
-[Report a bug](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [Quality reports](https://github.com/ichikuruma22-star/agent-hub/actions/workflows/ci.yml?query=branch%3Amain) · [Contributing](./CONTRIBUTING.md) · [Code of conduct](./CODE_OF_CONDUCT.md) · [MIT license](./LICENSE)
+[Report a bug](https://github.com/utazora/utazora/issues/new/choose) · [Quality reports](https://github.com/utazora/utazora/actions/workflows/ci.yml?query=branch%3Amain) · [Contributing](./CONTRIBUTING.md) · [Code of conduct](./CODE_OF_CONDUCT.md) · [MIT license](./LICENSE)
 
 ## Contributors
 
-Thank you to [everyone building Utazora](https://github.com/ichikuruma22-star/agent-hub/graphs/contributors).
+Thank you to [everyone building Utazora](https://github.com/utazora/utazora/graphs/contributors).
 
-<p align="center"><a href="https://github.com/ichikuruma22-star/agent-hub/graphs/contributors"><img src="https://contrib.rocks/image?repo=ichikuruma22-star/agent-hub" alt="Utazora contributors" /></a></p>
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora" alt="Utazora contributors" /></a></p>
 
 <p align="center">
-  <a href="https://www.star-history.com/#ichikuruma22-star/agent-hub&amp;Date">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ichikuruma22-star/agent-hub&amp;type=Date&amp;theme=dark" />
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=ichikuruma22-star/agent-hub&amp;type=Date" />
-      <img alt="Star History Chart for ichikuruma22-star/agent-hub" src="https://api.star-history.com/svg?repos=ichikuruma22-star/agent-hub&amp;type=Date" width="840" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star History Chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
     </picture>
   </a>
 </p>

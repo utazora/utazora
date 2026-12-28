@@ -2167,9 +2167,9 @@ function renderAboutDialog(info) {
   ].join(', '));
   const safeHref = (u, fb) => (typeof u === 'string' && /^https:\/\//i.test(u) ? u : fb);
   for (const [id, u, fb] of [
-    ['aboutLinkRepo', links.repo, 'https://github.com/ichikuruma22-star/agent-hub'],
-    ['aboutLinkReleases', links.releases, 'https://github.com/ichikuruma22-star/agent-hub/releases'],
-    ['aboutLinkDocs', links.docs, 'https://ichikuruma22-star.github.io/agent-hub/'],
+    ['aboutLinkRepo', links.repo, 'https://github.com/utazora/utazora'],
+    ['aboutLinkReleases', links.releases, 'https://github.com/utazora/utazora/releases'],
+    ['aboutLinkDocs', links.docs, 'https://utazora.com/'],
   ]) if ($(id)) $(id).href = safeHref(u, fb);
 }
 
@@ -2508,7 +2508,7 @@ async function checkForAboutUpdates() {
         : t('New commits available on {branch} ({from} → {to})', commits);
       setHubUpdateUi('is-update', msg, metaPatch);
       if (linkEl && res.latest) {
-        linkEl.href = typeof res.release_url === 'string' && /^https:\/\/github\.com\//i.test(res.release_url) ? res.release_url : 'https://github.com/ichikuruma22-star/agent-hub/releases';
+        linkEl.href = typeof res.release_url === 'string' && /^https:\/\/github\.com\//i.test(res.release_url) ? res.release_url : 'https://github.com/utazora/utazora/releases';
         linkEl.textContent = t('What’s new');
         linkEl.classList.remove('hidden');
       }
@@ -2565,9 +2565,9 @@ async function applyHubSelfUpdate() {
       return;
     }
     if (res?.mode === 'installer' && res.ready_to_download && typeof res.download_url === 'string') {
-      const safeDl = /^https:\/\/github\.com\/ichikuruma22-star\/agent-hub\/releases\/download\/v[0-9]+\.[0-9]+\.[0-9]+/i.test(res.download_url)
+      const safeDl = /^https:\/\/github\.com\/utazora\/utazora\/releases\/download\/v[0-9]+\.[0-9]+\.[0-9]+/i.test(res.download_url)
         ? res.download_url
-        : 'https://github.com/ichikuruma22-star/agent-hub/releases/latest';
+        : 'https://github.com/utazora/utazora/releases/latest';
       const msg = res.asset_name ? t("Your rooms are backed up. Install {file} from your browser's downloads.", { file: res.asset_name })
         : t("Your rooms are backed up. Install version {version} from your browser's downloads.", { version: res.to_version });
       setHubUpdateUi('is-ok', msg, { updating: false });

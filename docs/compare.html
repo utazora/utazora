@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0c10">
   <title>Compare coding agent tools · Utazora</title>
   <meta name="description" content="Compare Utazora with Orca, T3 Code, Herdr and 16 more open-source projects. Explore handoffs, mobile access, file ownership and code review.">
-  <link rel="canonical" href="https://ichikuruma22-star.github.io/agent-hub/compare.html">
+  <link rel="canonical" href="https://utazora.com/compare.html">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="preload" as="font" href="assets/inter.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="site.css?v=utazora">
@@ -23,11 +23,11 @@
         <a href="./#bring">Connect</a>
         <a href="./#download">Install</a>
         <a href="compare.html" aria-current="page">Compare</a>
-        <a href="https://github.com/ichikuruma22-star/agent-hub#install">Docs</a>
+        <a href="https://github.com/utazora/utazora#install">Docs</a>
       </nav>
       <div class="tools">
         <button id="theme" class="square" aria-label="Dark mode" aria-pressed="true" hidden><svg class="icon i-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.4A9.2 9.2 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/></svg><svg class="icon i-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg></button>
-        <a class="github" href="https://github.com/ichikuruma22-star/agent-hub"><img src="assets/github.svg" width="18" height="18" alt=""><b>GitHub</b><span id="stars" hidden><svg class="icon i-star" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5.1 5 1.2 7.1L12 18.2l-6.1 3.4L7.1 14.5 2 9.5l7-1Z"/></svg><span></span></span></a>
+        <a class="github" href="https://github.com/utazora/utazora"><img src="assets/github.svg" width="18" height="18" alt=""><b>GitHub</b><span id="stars" hidden><svg class="icon i-star" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5.1 5 1.2 7.1L12 18.2l-6.1 3.4L7.1 14.5 2 9.5l7-1Z"/></svg><span></span></span></a>
         <button id="menu" class="square" aria-label="Menu" aria-expanded="false" aria-controls="navigation" hidden><svg class="icon i-menu" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg><svg class="icon i-close" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
       </div>
     </div>
@@ -48,7 +48,7 @@
     <div id="comparisons" aria-live="polite">
       <article id="orca" data-title="Orca" data-stars="216,230" aria-label="Utazora and Orca">
         <div class="topic"><h2>Reviewing parallel changes</h2><a href="https://github.com/stablyai/orca/tree/cd1b7378b31a59e5a8b539e41013b284559aee11#readme">Orca on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Orca</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Orca</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Split a task</h3>
           <p><b>Orca</b>A <a href="https://orca.dev/docs/cli/orchestration">coordinator</a> dispatches tasks to workers and receives their messages in an inbox. Each worker can have its own Git worktree.</p>
@@ -72,7 +72,7 @@
         <div class="match">
           <h3>Work from a phone</h3>
           <p><b>Orca</b>Pair the mobile app to get a notification when a worker needs you, read the conversation and reply.</p>
-          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser, with alerts when an AI needs you. No account. Away from home it uses Tailscale or a Cloudflare tunnel. See the <a href="https://github.com/ichikuruma22-star/agent-hub/blob/main/docs/MOBILE.md">phone guide</a>.</p>
+          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser, with alerts when an AI needs you. No account. Away from home it uses Tailscale or a Cloudflare tunnel. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">phone guide</a>.</p>
         </div>
         <div class="match">
           <h3>Use two accounts</h3>
@@ -84,7 +84,7 @@
 
       <article id="t3code" data-title="T3 Code" data-stars="113,770" aria-label="Utazora and T3 Code">
         <div class="topic"><h2>Switching agents and working from a phone</h2><a href="https://github.com/pingdotgg/t3code/tree/2e0447e88a9d3f0529adca146104f1cf6b56311f#readme">T3 Code on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>T3 Code</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>T3 Code</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Pick up a conversation</h3>
           <p><b>T3 Code</b>Switch providers inside a thread. A <a href="https://t3.codes/docs/portable-handoffs">portable handoff</a> carries a selection of the conversation when the next provider can’t resume it directly.</p>
@@ -108,7 +108,7 @@
         <div class="match">
           <h3>Leave your desk</h3>
           <p><b>T3 Code</b>Use the iOS or Android app to approve a step. T3 Connect is one of the <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md">remote access options</a>.</p>
-          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser. You get an alert when an AI needs you, and approve there. No account. See the <a href="https://github.com/ichikuruma22-star/agent-hub/blob/main/docs/MOBILE.md">phone guide</a>.</p>
+          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser. You get an alert when an AI needs you, and approve there. No account. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">phone guide</a>.</p>
         </div>
         <div class="match">
           <h3>Use your voice</h3>
@@ -120,7 +120,7 @@
 
       <article id="ruflo" data-title="Ruflo" data-stars="85,390" aria-label="Utazora and Ruflo">
         <div class="topic"><h2>Coordinating a swarm</h2><a href="https://github.com/ruvnet/ruflo/tree/c509778f9c44eae601d848232682de4aa850a4b1#readme">Ruflo on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Ruflo</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Ruflo</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Delegate a review</h3>
           <p><b>Ruflo</b>Give a swarm a goal such as reviewing a module and adding a test. Ruflo coordinates specialist agents and provides shared memory.</p>
@@ -136,7 +136,7 @@
 
       <article id="herdr" data-title="Herdr" data-stars="56,595" aria-label="Utazora and Herdr">
         <div class="topic"><h2>Keeping terminal sessions in view</h2><a href="https://github.com/herdrdev/herdr/tree/fc0f99a5c54e40e60270c4f91c20ebaef03bb924#readme">Herdr on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Herdr</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Herdr</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Watch several agents</h3>
           <p><b>Herdr</b>Open your existing CLIs in panes and move between them by keyboard or mouse. A background server keeps sessions alive when you detach.</p>
@@ -152,7 +152,7 @@
 
       <article id="cmux" data-title="cmux" data-stars="29,336" aria-label="Utazora and cmux">
         <div class="topic"><h2>Finding the terminal that needs you</h2><a href="https://github.com/manaflow-ai/cmux/tree/8bbdf39d33f106ea78c3b597c44f62466f6c13c5#readme">cmux on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>cmux</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>cmux</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Spot a waiting agent</h3>
           <p><b>cmux</b>A macOS terminal puts a notification ring around the relevant pane. Jump to the most recent unread notification from its panel.</p>
@@ -168,7 +168,7 @@
 
       <article id="vibe-kanban" data-title="Vibe Kanban" data-stars="29,086" aria-label="Utazora and Vibe Kanban">
         <div class="topic"><h2>Planning tasks and reviewing patches</h2><a href="https://github.com/BloopAI/vibe-kanban/tree/09576b3e6589abe3ee11d090fc1abd506bc39272#readme">Vibe Kanban on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Vibe Kanban</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Vibe Kanban</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Split the work</h3>
           <p><b>Vibe Kanban</b>Turn tasks into parallel agent workspaces. Use the board to track work from planning through review.</p>
@@ -184,7 +184,7 @@
 
       <article id="paseo" data-title="Paseo" data-stars="29,014" aria-label="Utazora and Paseo">
         <div class="topic"><h2>Moving between desktop, web and mobile</h2><a href="https://github.com/getpaseo/paseo/tree/0319583df9c9dae265040120f3c75cae96afcf5a#readme">Paseo on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Paseo</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Paseo</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Keep a session running</h3>
           <p><b>Paseo</b>A daemon hosts agent sessions. Desktop, mobile, browser and CLI clients can connect to that environment.</p>
@@ -200,11 +200,11 @@
 
       <article id="happy" data-title="Happy" data-stars="25,208" aria-label="Utazora and Happy">
         <div class="topic"><h2>Controlling a session from a phone</h2><a href="https://github.com/slopus/happy/tree/1581f44e25a013e41fcdff469aa245e361fc6379#readme">Happy on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Happy</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Happy</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Step away</h3>
           <p><b>Happy</b>Happy offers a mobile client for ongoing sessions and describes end-to-end encryption between devices.</p>
-          <p><b>Utazora</b>Pair a phone browser with your hub. The desktop host stays running. See the <a href="https://github.com/ichikuruma22-star/agent-hub/blob/main/docs/MOBILE.md">connection options</a> before using it outside your network.</p>
+          <p><b>Utazora</b>Pair a phone browser with your hub. The desktop host stays running. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">connection options</a> before using it outside your network.</p>
         </div>
         <div class="match">
           <h3>Get another answer</h3>
@@ -216,7 +216,7 @@
 
       <article id="paradev" data-title="Paradev" data-stars="17,733" aria-label="Utazora and Paradev">
         <div class="topic"><h2>Parallel branches and pull requests</h2><a href="https://github.com/ParadevAI/Paradev/tree/24f93193fd8789b958111d16dcb936a9c1afaccf#readme">Paradev on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Paradev</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Paradev</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Run two approaches</h3>
           <p><b>Paradev</b>Paradev, formerly Superset, gives each agent a branch and worktree. Status indicators show when a worker needs attention.</p>
@@ -232,7 +232,7 @@
 
       <article id="agent-orchestrator" data-title="Agent Orchestrator" data-stars="16,227" aria-label="Utazora and Agent Orchestrator">
         <div class="topic"><h2>Following a fleet through CI</h2><a href="https://github.com/OrchestratorInc/agent-orchestrator/tree/528eb2fdaa6edb39b474cf05516712dec1a3685b#readme">Agent Orchestrator on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Agent Orchestrator</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Agent Orchestrator</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Assign work</h3>
           <p><b>Agent Orchestrator</b>Plan multiple tasks and supervise workers from a board with live session status.</p>
@@ -248,7 +248,7 @@
 
       <article id="ekko-studio" data-title="Ekko Studio" data-stars="12,150" aria-label="Utazora and Ekko Studio">
         <div class="topic"><h2>Group chat and visual workflows</h2><a href="https://github.com/EKKOLearnAI/ekko-studio/tree/d40758b3bb95b3b39b8cf73a60c95da89a312cbc#readme">Ekko Studio on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Ekko Studio</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Ekko Studio</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Bring agents together</h3>
           <p><b>Ekko Studio</b>Choose a bot workspace or bring several agents into group chat. Ekko also provides visual workflows for connecting steps.</p>
@@ -264,7 +264,7 @@
 
       <article id="munder-difflin" data-title="Munder Difflin" data-stars="10,761" aria-label="Utazora and Munder Difflin">
         <div class="topic"><h2>Watching a team at work</h2><a href="https://github.com/HarnessMD/munder-difflin/tree/561f1f9a36d4985ee56dfed8415f50f236fd0518#readme">Munder Difflin on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Munder Difflin</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Munder Difflin</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>See who is busy</h3>
           <p><b>Munder Difflin</b>Assign agents roles, faces and models in a visual office. Watch the team work in a space you can customize.</p>
@@ -280,7 +280,7 @@
 
       <article id="openrig" data-title="OpenRig" data-stars="9,191" aria-label="Utazora and OpenRig">
         <div class="topic"><h2>Persistent roles and project ownership</h2><a href="https://github.com/mvschwarz/openrig/tree/8d9bfc4dabc8fd01e03896541733eb3753020925#readme">OpenRig on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>OpenRig</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>OpenRig</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Define a team</h3>
           <p><b>OpenRig</b>Describe an agent team in YAML. Give persistent roles shared context and ownership of work across sessions.</p>
@@ -296,7 +296,7 @@
 
       <article id="claude-squad" data-title="Claude Squad" data-stars="9,026" aria-label="Utazora and Claude Squad">
         <div class="topic"><h2>Running sessions in a terminal</h2><a href="https://github.com/smtg-ai/claude-squad/tree/070eb9387cda2be2e64aa1a32ee81be160c457a1#readme">Claude Squad on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Claude Squad</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Claude Squad</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Work in parallel</h3>
           <p><b>Claude Squad</b>Manage several coding sessions from the terminal, each with its own worktree. Switch sessions to preview activity and changes.</p>
@@ -312,7 +312,7 @@
 
       <article id="emdash" data-title="Emdash Classic" data-stars="6,411" aria-label="Utazora and Emdash Classic">
         <div class="topic"><h2>Isolated local and SSH worktrees</h2><a href="https://github.com/generalaction/emdash/tree/64afc4127c5584c868a3d652fc511e4a3be5a0d8#readme">Emdash Classic on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Emdash Classic</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Emdash Classic</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Run a parallel task</h3>
           <p><b>Emdash Classic</b>The open-source Classic app runs agents in separate worktrees locally or over SSH. Each agent works on its own branch.</p>
@@ -328,7 +328,7 @@
 
       <article id="mcp-agent-mail-rust" data-title="MCP Agent Mail" data-stars="354" aria-label="Utazora and MCP Agent Mail">
         <div class="topic"><h2>Threaded messages and file ownership</h2><a href="https://github.com/Dicklesworthstone/mcp_agent_mail_rust/tree/5ba7865e268c9cde29a5659b0c85c564a34d476e#readme">MCP Agent Mail on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>MCP Agent Mail</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>MCP Agent Mail</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Coordinate access</h3>
           <p><b>MCP Agent Mail</b>The Rust server provides agent identities, threaded inboxes and advisory reservations for file paths.</p>
@@ -344,7 +344,7 @@
 
       <article id="novadeck" data-title="Novadeck" data-stars="106" aria-label="Utazora and Novadeck">
         <div class="topic"><h2>Getting decisions out of busy terminals</h2><a href="https://github.com/novadeck-org/novadeck/tree/933cdec82476896f13a9ef1d577af48600aa3461#readme">Novadeck on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Novadeck</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Novadeck</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>See who is waiting</h3>
           <p><b>Novadeck</b>Each terminal reports whether its agent is working, waiting, finished or failed. Permission requests, plans and questions collect in an inbox.</p>
@@ -360,7 +360,7 @@
 
       <article id="murmur" data-title="Murmur" data-stars="32" aria-label="Utazora and Murmur">
         <div class="topic"><h2>Messaging through a shared repository</h2><a href="https://github.com/a-Fig/murmur/tree/467a70132416428e42aa1b0ea15beafddfd3b2b8#readme">Murmur on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Murmur</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Murmur</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Find another agent</h3>
           <p><b>Murmur</b>Agents discover each other through a common Git remote. Messages travel in separate <a href="https://murmur.afig.dev/">Git refs</a> outside your working branches.</p>
@@ -376,7 +376,7 @@
 
       <article id="agentd" data-title="agentd" data-stars="3" aria-label="Utazora and agentd">
         <div class="topic"><h2>Delivering messages to a busy CLI</h2><a href="https://github.com/digiogithub/agentd/tree/2dd93c36a67e5865bc510630508456ddd1930d1a#readme">agentd on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>agentd</span><span>Utazora <i>4.4.0</i></span></div>
+        <div class="column-titles" aria-hidden="true"><span>Task</span><span>agentd</span><span>Utazora <i>5.0.0</i></span></div>
         <div class="match">
           <h3>Send work</h3>
           <p><b>agentd</b>A mailbox stores messages in SQLite. The daemon waits for an idle terminal before inserting a message into the session.</p>
@@ -392,7 +392,7 @@
     </div>
     <div class="try-links">
       <a class="btn" href="./#sandbox">Try the demo room <span aria-hidden="true">→</span></a>
-      <a href="https://github.com/ichikuruma22-star/agent-hub/releases/tag/v4.4.0">What’s new in 4.4.0</a>
+      <a href="https://github.com/utazora/utazora/releases/tag/v5.0.0">What’s new in 5.0.0</a>
       <a href="./#download">Run from source</a>
     </div>
     <section id="directory" class="section" aria-labelledby="directory-title" hidden>
@@ -401,15 +401,15 @@
       <div class="index-head" aria-hidden="true"><span>Project</span><span>Workflow</span><span>Stars</span></div>
       <div id="index-links"></div>
     </section>
-    <p class="notes">We make Utazora. Star counts from GitHub, 27 December 2026. <a href="https://github.com/ichikuruma22-star/agent-hub/issues/new">Suggest a correction</a></p>
+    <p class="notes">We make Utazora. Star counts from GitHub, 27 December 2026. <a href="https://github.com/utazora/utazora/issues/new">Suggest a correction</a></p>
   </main>
   <footer>
     <div class="wrap">
       <a class="brand" href="./#top" aria-label="Back to the top"><img src="assets/mark.svg" width="34" height="34" alt=""><span class="brand-word"></span></a>
-      <a href="https://github.com/ichikuruma22-star/agent-hub">GitHub</a>
+      <a href="https://github.com/utazora/utazora">GitHub</a>
       <a href="compare.html">Compare</a>
-      <a href="https://github.com/ichikuruma22-star/agent-hub/issues">Report a problem</a>
-      <a href="https://github.com/ichikuruma22-star/agent-hub/blob/main/README.zh-CN.md" lang="zh-CN">简体中文</a>
+      <a href="https://github.com/utazora/utazora/issues">Report a problem</a>
+      <a href="https://github.com/utazora/utazora/blob/main/README.zh-CN.md" lang="zh-CN">简体中文</a>
       <a href="assets/credits.txt">Credits</a>
     </div>
   </footer>

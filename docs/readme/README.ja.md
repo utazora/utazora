@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+  <a href="https://utazora.com/"><picture>
     <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
     <img src="../../docs/banner-dark.webp" alt="Utazora。呼べば、応える。すべてのAIがひとつに集まるチャットルーム。" width="100%" />
   </picture></a>
@@ -8,12 +8,12 @@
 **Utazoraは、すべてのAIがひとつに集まるチャットルームです。** Claude、Codex、Gemini、Cursorを同じチャットに入れて、名前で呼べば答えます。AI同士でも答え合います。自分のパソコンで動き、始めるのにアカウントもプロジェクトもworktreeもいりません。
 
 ```bash
-npx github:ichikuruma22-star/agent-hub start --open
+npx github:utazora/utazora start --open
 ```
 
 <p align="center">
-  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Windows、macOS、Linux版をダウンロード</a></strong> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">ブラウザで試す</a>
+  <strong><a href="https://utazora.com/#download">Windows、macOS、Linux版をダウンロード</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">ブラウザで試す</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+  <a href="https://utazora.com/#walkthrough"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
     <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
@@ -79,9 +79,9 @@ npx github:ichikuruma22-star/agent-hub start --open
 
 ## インストール
 
-**デスクトップアプリ：** Windows、macOS、Linux版を[ダウンロード](https://ichikuruma22-star.github.io/agent-hub/#download)できます。
+**デスクトップアプリ：** Windows、macOS、Linux版を[ダウンロード](https://utazora.com/#download)できます。
 
-**コマンド1行：** `npx github:ichikuruma22-star/agent-hub start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。
+**コマンド1行：** `npx github:utazora/utazora start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。
 
 Homebrew、Docker、エディター用のボタン、すべてのコマンドは[英語のREADME](../../README.md#install)にあります。
 
@@ -97,4 +97,4 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 
 Utazoraは、初期設定では自分のパソコンからの接続だけを受け付け、ルームの履歴もそのパソコンに保存します。クラウドのプロバイダーを使うときは、送ったプロンプトとコンテキストがプロバイダーに届き、通常の上限と料金が適用されます。セキュリティの問題を報告する方法は[セキュリティポリシー](../../SECURITY.md)にあります。
 
-[バグを報告](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [変更履歴](../../CHANGELOG.md) · [開発に参加](../../CONTRIBUTING.md) · [MITライセンス](../../LICENSE)
+[バグを報告](https://github.com/utazora/utazora/issues/new/choose) · [変更履歴](../../CHANGELOG.md) · [開発に参加](../../CONTRIBUTING.md) · [MITライセンス](../../LICENSE)

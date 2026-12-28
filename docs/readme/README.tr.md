@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/"><picture>
+  <a href="https://utazora.com/"><picture>
     <source media="(prefers-color-scheme: light)" srcset="../../docs/banner-light.webp" />
     <img src="../../docs/banner-dark.webp" alt="Utazora. Seslen. Ses verirler. Bütün AI’ların için tek sohbet odası." width="100%" />
   </picture></a>
@@ -8,12 +8,12 @@
 **Utazora, bütün AI’ların için tek sohbet odası.** Claude, Codex, Gemini ve Cursor’ı aynı sohbete al, kimi istiyorsan adıyla çağır. Hem sana hem birbirlerine yanıt verirler. Kendi bilgisayarında çalışır; başlamak için hesap, proje ya da worktree gerekmez.
 
 ```bash
-npx github:ichikuruma22-star/agent-hub start --open
+npx github:utazora/utazora start --open
 ```
 
 <p align="center">
-  <strong><a href="https://ichikuruma22-star.github.io/agent-hub/#download">Windows, macOS veya Linux için indir</a></strong> &nbsp;·&nbsp;
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#sandbox">Tarayıcında dene</a>
+  <strong><a href="https://utazora.com/#download">Windows, macOS veya Linux için indir</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/#sandbox">Tarayıcında dene</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ npx github:ichikuruma22-star/agent-hub start --open
 </p>
 
 <p align="center">
-  <a href="https://ichikuruma22-star.github.io/agent-hub/#walkthrough"><picture>
+  <a href="https://utazora.com/#walkthrough"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../docs/screenshots/desktop-light.png" />
     <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/screenshots/desktop-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="../../docs/loop-light.webp" />
@@ -79,9 +79,9 @@ Gündelik sohbet **Sade** görünümde kalır. Diff, pull request, worktree ve p
 
 ## Kurulum
 
-**Masaüstü uygulaması.** Windows, macOS veya Linux için [indir](https://ichikuruma22-star.github.io/agent-hub/#download).
+**Masaüstü uygulaması.** Windows, macOS veya Linux için [indir](https://utazora.com/#download).
 
-**Tek satır.** `npx github:ichikuruma22-star/agent-hub start --open` için Git ve [Node.js 22.13 veya daha yenisi](https://nodejs.org/en/download) gerekir.
+**Tek satır.** `npx github:utazora/utazora start --open` için Git ve [Node.js 22.13 veya daha yenisi](https://nodejs.org/en/download) gerekir.
 
 Homebrew, Docker, editör düğmeleri ve bütün komutlar [İngilizce README](../../README.md#install) dosyasında.
 
@@ -97,4 +97,4 @@ Kyoto’daki Shōkoku-ji tapınağının tavanını 1605’te boyanmış bir ejd
 
 Utazora’ya varsayılan olarak yalnızca kendi bilgisayarından ulaşılır, odalarının geçmişi de orada saklanır. Bulut sağlayıcılarına gönderdiğin prompt’lar ve bağlam ise onlara gider; olağan limitleri ve ücretleri geçerlidir. Güvenlik sorunu nasıl bildirilir: [güvenlik politikası](../../SECURITY.md).
 
-[Hata bildir](https://github.com/ichikuruma22-star/agent-hub/issues/new/choose) · [Neler değişti](../../CHANGELOG.md) · [Katkıda bulun](../../CONTRIBUTING.md) · [MIT lisansı](../../LICENSE)
+[Hata bildir](https://github.com/utazora/utazora/issues/new/choose) · [Neler değişti](../../CHANGELOG.md) · [Katkıda bulun](../../CONTRIBUTING.md) · [MIT lisansı](../../LICENSE)

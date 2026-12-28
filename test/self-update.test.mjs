@@ -95,7 +95,7 @@ test('POST /api/about/update in Git mode backs up SQLite, fast-forwards safely, 
     status: 200,
     json: async () => ({
       tag_name: 'v4.3.0',
-      html_url: 'https://github.com/ichikuruma22-star/agent-hub/releases/tag/v4.3.0',
+      html_url: 'https://github.com/utazora/utazora/releases/tag/v4.3.0',
       published_at: '2026-12-13T00:00:00Z',
     }),
   });
@@ -249,7 +249,7 @@ test('a copy that cannot replace itself gets the release link after a backup', a
         status: 200,
         json: async () => ({
           tag_name: 'v9.9.9',
-          html_url: 'https://github.com/ichikuruma22-star/agent-hub/releases/tag/v9.9.9',
+          html_url: 'https://github.com/utazora/utazora/releases/tag/v9.9.9',
           published_at: '2026-12-13T00:00:00Z',
         }),
       };
@@ -314,7 +314,7 @@ test('a copy that cannot replace itself gets the release link after a backup', a
     assert.equal(body.ready_to_download, true);
     assert.equal(body.to_version, '9.9.9');
     assert.equal(body.asset_name, 'Utazora_9.9.9_x64-setup.exe');
-    assert.equal(body.download_url, 'https://github.com/ichikuruma22-star/agent-hub/releases/download/v9.9.9/Utazora_9.9.9_x64-setup.exe');
+    assert.equal(body.download_url, 'https://github.com/utazora/utazora/releases/download/v9.9.9/Utazora_9.9.9_x64-setup.exe');
     assert.equal(body.expected_sha256, goodSha);
     assert.equal(body.backup?.integrity, 'ok');
   } finally {

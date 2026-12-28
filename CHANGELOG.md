@@ -2,10 +2,14 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0.
 
-## [Unreleased]
+## [5.0.0] - 2026-12-29
+
+Agent Hub is now called Utazora. Your rooms, settings, sign-ins and connected apps are still there after the update.
 
 ### Changed
-- **Agent Hub is now Utazora**: New name, mark, colours and lettering in the app, on the website and in the installers. Your rooms, settings and connected apps stay as they are. The `agent-hub` command, the MCP server name, the `AGENT_HUB_*` settings and the data folder keep working, and `utazora` starts the same program.
+- **A new name**: The app, the website and the installers have the new name, mark, colours and lettering. The `agent-hub` command, the MCP server name, the `AGENT_HUB_*` settings and the data folder keep working, and `utazora` starts the same program.
+- **A new address**: The project is at `github.com/utazora/utazora` and the website at `utazora.com`. Old links, `npx github:ichikuruma22-star/agent-hub` and `git pull` lead there by themselves.
+- **Docker and Homebrew**: New images are at `ghcr.io/utazora/utazora`. With Homebrew, install `utazora/tap/utazora`.
 - **One app after the update**: The Windows installer removes the installed Agent Hub before it puts Utazora in place.
 
 ### Added
