@@ -2113,7 +2113,9 @@ test('A signed-out agent says once how to sign in, is not started again, and ans
     const oneMessage = ['**Codex CLI is not signed in.** Sign in from a terminal, and the answer comes here by itself:\n\n```terminal\ncodex login\n```'];
     await new Promise((r) => setTimeout(r, 400));
     assert.deepEqual(said('codex'), oneMessage);
-    assert.equal(hub.runtime.runner.store.listRuns({ agent: 'codex' }).length, 1, 'Claude\'s mention starts no second run');
+    // When Claude is quicker than Codex, its mention waits behind the first run and is cancelled with it.
+    const started = hub.runtime.runner.store.listRuns({ agent: 'codex' }).filter((r) => r.status !== 'cancelled');
+    assert.equal(started.length, 1, 'Claude\'s mention starts no second run');
     const paused = (await owner('GET', '/api/runner/agents/codex')).json.agent.state;
     assert.equal(paused.status, 'auth_paused');
     assert.match(paused.auth_paused_reason, /refresh token was revoked/, 'the text of the provider stays available');
