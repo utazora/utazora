@@ -16,6 +16,8 @@
   ExecWait '$R7 /S _?=$R8'
   Delete "$R8\uninstall.exe"
   RMDir "$R8"
+  ; Its shortcuts went with it. An update leaves shortcuts out, so this one counts as a first install.
+  StrCpy $UpdateMode 0
   utazora_no_old_app:
 
   ; An AI app that is open keeps this Node file in use, and Windows then refuses to replace it.

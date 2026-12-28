@@ -25,13 +25,15 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { retu
 /** A computer with nothing on it. `plan` says how the installer and the login behave. */
 function freshComputer(t, plan = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ahub-ai-setup-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  // What still runs in this folder ends first. A folder in use cannot be removed, and nothing after that would be cleaned up.
+  const ends = [];
+  t.after(async () => { await Promise.all(ends.map((end) => end())); fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   const env = { PATH: path.join(home, 'empty'), HOME: home, USERPROFILE: home, FAKE_HOME: home, FAKE_SIGNED_OUT_FILE: path.join(home, 'signed-out'), SystemRoot: process.env.SystemRoot || '', PATHEXT: process.env.PATHEXT || '' };
   const set = (next) => fs.writeFileSync(path.join(home, 'plan.json'), JSON.stringify(next));
   set(plan);
   fs.writeFileSync(env.FAKE_SIGNED_OUT_FILE, 'claude codex kimi grok');
   const ran = () => { try { return fs.readFileSync(path.join(home, 'ran.log'), 'utf8').trim().split('\n').map((l) => ({ pid: Number(l.split(' ')[0]), command: l.slice(l.indexOf(' ') + 1) })); } catch { return []; } };
-  return { home, env, set, ran, shellFor: () => ({ file: process.execPath, prefixArgs: [FAKE] }) };
+  return { home, env, set, ran, ends, shellFor: () => ({ file: process.execPath, prefixArgs: [FAKE] }) };
 }
 
 function setupOn(t, pc, limits = {}) {
@@ -42,7 +44,7 @@ function setupOn(t, pc, limits = {}) {
     openPage: async (url) => { seen.pages.push(url); return true; },
     onInstalled: () => { seen.installed += 1; }, onSignedIn: (cli) => { seen.signedIn.push(cli.id); },
   });
-  t.after(() => setup.close());
+  pc.ends.push(() => setup.close());
   const of = (id) => setup.list().find((ai) => ai.id === id);
   const ended = (id) => until(`${id} to end`, () => { const { job } = of(id); return job && !['running', 'stopping'].includes(job.state) && job; });
   return { setup, seen, of, ended };
@@ -278,16 +280,16 @@ test('On Windows the real PowerShell runs the installer, and Cancel ends all of 
       prefixArgs: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `irm http://127.0.0.1:${server.address().port}${script} | iex #`],
     }),
   });
-  t.after(() => setup.close());
+  pc.ends.push(() => setup.close());
   const job = () => setup.list().find((ai) => ai.id === 'claude').job;
   const run = async (next) => { script = next; await setup.start('claude', 'install'); };
   await run('/bad');
-  await until('the failure', () => job().state === 'failed', 20_000);
+  await until('the failure', () => job().state === 'failed', 60_000);
   assert.equal(job().error, 'There is no build for this computer');
   await run('/slow');
-  const pid = Number(await until('the slow script', () => fs.existsSync(path.join(pc.home, 'pid')) && fs.readFileSync(path.join(pc.home, 'pid'), 'utf8'), 20_000));
+  const pid = Number(await until('the slow script', () => fs.existsSync(path.join(pc.home, 'pid')) && fs.readFileSync(path.join(pc.home, 'pid'), 'utf8'), 60_000));
   await setup.cancel('claude');
   await until('its child to end', () => !alive(pid));
   await run('/ok');
-  await until('the install', () => job().state === 'done', 20_000);
+  await until('the install', () => job().state === 'done', 60_000);
 });

@@ -598,6 +598,9 @@ fn main() {
                         f64::from(DEFAULT_WINDOW_HEIGHT),
                     )
                     .min_inner_size(f64::from(MIN_WINDOW_WIDTH), f64::from(MIN_WINDOW_HEIGHT))
+                    // On a small screen the message box would otherwise be under the taskbar.
+                    .prevent_overflow()
+                    .center()
                     .visible(false)
                     .background_color(OBSIDIAN_BG)
                     .user_agent(&desktop_user_agent())

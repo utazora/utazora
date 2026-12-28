@@ -254,6 +254,7 @@ impl ConnectError {
 struct HealthResponse {
     proof: Option<String>,
     pid: Option<u32>,
+    version: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -908,7 +909,18 @@ where
     let nonce = generate_nonce_hex().map_err(ConnectError::fatal)?;
     let builtin_data_dir = runtime_paths.builtin_data_dir();
 
-    match probe_health(settings.port, Some(&nonce)) {
+    let mut found = probe_health(settings.port, Some(&nonce));
+    if let (Ok(health), Some(data_dir)) = (&found, builtin_data_dir.as_deref()) {
+        if is_our_older_room(health, data_dir, &nonce)
+            && replace_older_room(settings, runtime_paths, data_dir, || {
+                on_status(ConnectStatus::restarting(attempt))
+            })
+        {
+            found = Err(ProbeError::NotRunning);
+        }
+    }
+
+    match found {
         Ok(health) => {
             if let (Some(data_dir), Some(proof)) =
                 (builtin_data_dir.as_deref(), health.proof.as_deref())
@@ -1153,6 +1165,83 @@ fn launch_and_wait_for_health(
     }
 }
 
+/// True for a version from before this app. Anything that is not plain numbers counts as current.
+fn is_older_version(version: &str) -> bool {
+    let numbers = |text: &str| {
+        text.split('.')
+            .map(|part| part.parse::<u32>().ok())
+            .collect::<Option<Vec<_>>>()
+    };
+    match (numbers(version), numbers(env!("CARGO_PKG_VERSION"))) {
+        (Some(room), Some(app)) => room < app,
+        _ => false,
+    }
+}
+
+/// The room outlives the app window, so after an update the one from before may still run without its files.
+/// Only a room that proves it has this app's own token counts.
+fn is_our_older_room(health: &HealthResponse, data_dir: &Path, nonce: &str) -> bool {
+    health.version.as_deref().is_some_and(is_older_version)
+        && match (try_read_room_token(data_dir), health.proof.as_deref()) {
+            (Some(token), Some(proof)) => verify_health_proof(&token, nonce, proof),
+            _ => false,
+        }
+}
+
+/// Ends the room from before the update, so that this app can start its own. False when it has to stay.
+fn replace_older_room(
+    settings: &Settings,
+    runtime_paths: &RuntimePaths,
+    data_dir: &Path,
+    on_restart: impl FnOnce(),
+) -> bool {
+    let Some((runtime_root, _)) = resolve_bundled_runtime(runtime_paths) else {
+        return false;
+    };
+    let Some(node) = find_node_binary(node_candidate_paths(), runtime_paths) else {
+        return false;
+    };
+    on_restart();
+
+    // Lets the room finish what it is writing and end its AIs. It gives up by itself after some seconds.
+    let runtime_root = strip_windows_verbatim_prefix(&runtime_root);
+    let mut stop = Command::new(strip_windows_verbatim_prefix(&node));
+    stop.arg("--no-warnings")
+        .arg(runtime_root.join("cli.mjs"))
+        .arg("stop")
+        .current_dir(&runtime_root)
+        .env("AGENT_HUB_DATA_DIR", strip_windows_verbatim_prefix(data_dir))
+        .env("AGENT_HUB_HOST", "127.0.0.1")
+        .env("AGENT_HUB_PORT", settings.port.to_string())
+        .env_remove("AGENT_HUB_TOKEN")
+        .env_remove("AGENT_HUB_CONFIG")
+        .env_remove("AGENT_HUB_URL")
+        .env_remove("NODE_OPTIONS")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        stop.creation_flags(CREATE_NO_WINDOW);
+    }
+    let _ = stop.status();
+    stop_verified_local_hub(settings, runtime_paths);
+
+    // Windows could not remove the folder of the old app while its room ran in it. Only empty folders go.
+    #[cfg(windows)]
+    if let Some(programs) = runtime_root.parent().and_then(Path::parent) {
+        let old = programs.join("Agent Hub");
+        let _ = fs::remove_dir(old.join("runtime"));
+        let _ = fs::remove_dir(old);
+    }
+
+    matches!(
+        probe_health_with_timeout(settings.port, None, STARTUP_POLL_CONNECT_TIMEOUT),
+        Err(ProbeError::NotRunning)
+    )
+}
+
 fn stop_verified_local_hub(settings: &Settings, runtime_paths: &RuntimePaths) {
     let data_dir = match &settings.directory {
         Some(dir) => strip_windows_verbatim_prefix(dir).join("data"),
@@ -1308,7 +1397,15 @@ fn probe_health_with_timeout(
         .get("pid")
         .and_then(|v| v.as_u64())
         .and_then(|n| u32::try_from(n).ok());
-    Ok(HealthResponse { proof, pid })
+    let version = health
+        .get("version")
+        .and_then(|v| v.as_str())
+        .map(str::to_owned);
+    Ok(HealthResponse {
+        proof,
+        pid,
+        version,
+    })
 }
 
 fn login_with_token(
@@ -2444,6 +2541,138 @@ mod tests {
             first_pid, second_pid,
             "Restart Local Hub must replace the running hub with a fresh process"
         );
+
+        drop(guard);
+        assert!(matches!(
+            probe_health_with_timeout(port, None, Duration::from_millis(300)),
+            Err(ProbeError::NotRunning)
+        ));
+    }
+
+    #[test]
+    fn only_plain_older_versions_count_as_older() {
+        for (version, older) in [
+            ("4.4.0", true),
+            ("4.10.2", true),
+            (env!("CARGO_PKG_VERSION"), false),
+            ("999.0.0", false),
+            ("4.4.0-beta.1", false),
+            ("", false),
+        ] {
+            assert_eq!(is_older_version(version), older, "{version}");
+        }
+    }
+
+    #[test]
+    fn a_room_from_before_an_update_gives_way_to_the_new_one() {
+        let probe = fixture_listener();
+        let port = probe.local_addr().unwrap().port();
+        drop(probe);
+
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("desktop crate lives under repo root")
+            .to_path_buf();
+        fn copy_tree(from: &Path, to: &Path) {
+            fs::create_dir_all(to).unwrap();
+            for entry in fs::read_dir(from).unwrap().flatten() {
+                let target = to.join(entry.file_name());
+                if entry.file_type().unwrap().is_dir() {
+                    copy_tree(&entry.path(), &target);
+                } else {
+                    fs::copy(entry.path(), target).unwrap();
+                }
+            }
+        }
+
+        // The same room, only with an older version number.
+        let old_app = tempfile::tempdir().unwrap();
+        copy_tree(&repo_root.join("src"), &old_app.path().join("src"));
+        for file in ["cli.mjs", "mcp-stdio.mjs"] {
+            fs::copy(repo_root.join(file), old_app.path().join(file)).unwrap();
+        }
+        fs::copy(
+            repo_root.join("package.json"),
+            old_app.path().join("package.json"),
+        )
+        .unwrap();
+        let config = old_app.path().join("src").join("config.mjs");
+        let text = fs::read_to_string(&config).unwrap();
+        let version = format!("VERSION = '{}'", env!("CARGO_PKG_VERSION"));
+        assert!(text.contains(&version));
+        fs::write(&config, text.replace(&version, "VERSION = '4.4.0'")).unwrap();
+
+        let config_dir = tempfile::tempdir().unwrap();
+        let local_data_dir = tempfile::tempdir().unwrap();
+        let settings = Settings {
+            port,
+            directory: None,
+            close_to_tray: true,
+        };
+        settings.save(config_dir.path(), false).unwrap();
+        let paths = |root: &Path| RuntimePaths {
+            resource_dir: Some(root.to_path_buf()),
+            local_data_dir: Some(local_data_dir.path().to_path_buf()),
+        };
+        let (old_paths, new_paths) = (paths(old_app.path()), paths(&repo_root));
+
+        struct HubGuard(Settings, RuntimePaths);
+        impl Drop for HubGuard {
+            fn drop(&mut self) {
+                stop_verified_local_hub(&self.0, &self.1);
+            }
+        }
+        let guard = HubGuard(settings, new_paths.clone());
+
+        let open = |runtime_paths: &RuntimePaths| {
+            let mut messages = Vec::new();
+            let room = connect_with_retry_budget(
+                config_dir.path(),
+                false,
+                runtime_paths,
+                Duration::from_secs(12),
+                || true,
+                |s| messages.push(s.message),
+            )
+            .expect("the room should open");
+            assert!(room.cookie.is_some());
+            let health = probe_health(port, None).ok().unwrap();
+            (health.version.unwrap(), health.pid.unwrap(), messages)
+        };
+        let data_dir = new_paths.builtin_data_dir().unwrap();
+
+        // The app before the update starts its room, and 4.4.0 did not look at versions.
+        let launched = launch_and_wait_for_health(
+            &LaunchSpec {
+                runtime_paths: &old_paths,
+                runtime_root: old_app.path(),
+                server_script: &old_app.path().join("src").join("server.mjs"),
+                data_dir: &data_dir,
+                port,
+            },
+            &generate_nonce_hex().unwrap(),
+        )
+        .ok()
+        .unwrap();
+        assert_eq!(launched.version.as_deref(), Some("4.4.0"));
+        let token = try_read_room_token(&data_dir).unwrap();
+
+        let (version, pid, messages) = open(&new_paths);
+        assert_eq!(version, env!("CARGO_PKG_VERSION"));
+        assert_ne!(Some(pid), launched.pid);
+        assert!(messages.iter().any(|m| m == "Restarting your local room…"));
+        assert_eq!(try_read_room_token(&data_dir).unwrap(), token);
+
+        // A room of the same version stays, and so does one that cannot prove it is ours.
+        let (_, same_pid, messages) = open(&new_paths);
+        assert_eq!(same_pid, pid);
+        assert!(!messages.iter().any(|m| m == "Restarting your local room…"));
+        let stranger = HealthResponse {
+            proof: Some("0".repeat(64)),
+            pid: Some(1),
+            version: Some("4.4.0".to_owned()),
+        };
+        assert!(!is_our_older_room(&stranger, &data_dir, "00"));
 
         drop(guard);
         assert!(matches!(

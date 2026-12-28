@@ -1086,6 +1086,39 @@ export function setupClients(options = {}) {
   return { ok: results.every((r) => r.status !== 'error'), action: uninstall ? 'uninstall' : 'install', scope, dry_run: dryRun, results };
 }
 
+// The programs AI apps start from the desktop app's own folder, as written into their settings. Up to 4.4 it was called Agent Hub.
+const APP_FOLDER = String.raw`[\\/]+(?:Agent Hub|Utazora)(?:\.app[\\/]+Contents[\\/]+Resources)?[\\/]+runtime`;
+const APP_PROGRAM_RE = new RegExp(
+  String.raw`(?<=")(?:[A-Za-z]:)?[\\/][^"\r\n]*?${APP_FOLDER}[\\/]+((?:mcp-stdio|cli)\.mjs|node[\\/][^"\r\n]*?node(?:\.exe)?)(?=\\?")`, 'g');
+
+/**
+ * An update or a move of the desktop app can leave nothing in the folder that AI apps were connected with.
+ * Those are pointed to this app's folder. Everything else in their settings stays.
+ */
+export function repairAppPaths({ rootDir, homeDir = os.homedir(), appDataDir, env = process.env, platform = process.platform }) {
+  if (!new RegExp(`${APP_FOLDER}$`).test(rootDir)) return [];
+  const defs = buildClientDefinitions({ homeDir, cwd: homeDir, platform, appDataDir, env });
+  const files = new Set([...defs.flatMap((def) => def.userPaths().map((t) => t.path)), ...Object.values(resolveHooksPaths({ homeDir }))]);
+  const repaired = [];
+  for (const file of files) {
+    try {
+      if (!fs.existsSync(file)) continue;
+      const before = fs.readFileSync(file, 'utf8');
+      const after = before.replace(APP_PROGRAM_RE, (written, program) => {
+        const escaped = written.includes('\\\\');
+        const now = path.join(rootDir, ...program.split(/[\\/]+/));
+        if (fs.existsSync(escaped ? written.replaceAll('\\\\', '\\') : written) || !fs.existsSync(now)) return written;
+        return escaped ? now.replaceAll('\\', '\\\\') : normalizePosixPath(now);
+      });
+      if (after === before) continue;
+      backupFile(file);
+      writeFileAtomically(file, after);
+      repaired.push(file);
+    } catch { /* Settings that cannot be read or written stay as they are. */ }
+  }
+  return repaired;
+}
+
 // ---------------------------------------------------------------------------
 // Auto-Push Open-Session Hooks Installer (Claude Code, Antigravity & Cursor)
 // ---------------------------------------------------------------------------

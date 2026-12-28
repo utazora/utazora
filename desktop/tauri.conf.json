@@ -23,8 +23,20 @@
     "homepage": "https://github.com/utazora/utazora",
     "shortDescription": "A private window for your Utazora rooms",
     "windows": {
-      "nsis": { "installerHooks": "windows/hooks.nsh" },
-      "wix": { "upgradeCode": "ceacb8b6-0213-552d-b334-35e1f785328c" }
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "windows/header.bmp",
+        "sidebarImage": "windows/sidebar.bmp"
+      },
+      "wix": {
+        "upgradeCode": "ceacb8b6-0213-552d-b334-35e1f785328c",
+        "fragmentPaths": ["windows/old-name.wxs"],
+        "componentRefs": ["OldNameShortcuts", "OldNameDesktopKept"],
+        "bannerPath": "windows/banner.bmp",
+        "dialogImagePath": "windows/dialog.bmp"
+      }
     },
     "linux": {
       "deb": { "provides": ["agent-hub"], "conflicts": ["agent-hub"], "replaces": ["agent-hub"] }

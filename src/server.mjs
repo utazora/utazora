@@ -52,7 +52,7 @@ import { downloadInstaller, installedAs, startHandover } from './installer-updat
 import {
   SUPPORTED_HOOK_CLIENTS, SUPPORTED_SETUP_CLIENTS, applyHooksConfig, buildClientDefinitions,
   getClientRestartHint, getHooksStatus, isClientConfigured, listSetupClients,
-  resolveHooksClientId, resolveSetupClientId, setupClients,
+  repairAppPaths, resolveHooksClientId, resolveSetupClientId, setupClients,
 } from './setup-clients.mjs';
 import {
   LATEST_MCP_VERSION, MCP_TOOLS, SUPPORTED_MCP_VERSIONS, createMcpTraceBuffer,
@@ -6531,6 +6531,7 @@ if (isMainModule()) {
       `[agent-hub] ${nowIso()} listening on ${url} (pid=${process.pid}, preset=${hub.config.preset}, bridge=${hub.bridge.enabled ? 'on' : 'off'})`,
     );
     console.log('[agent-hub] Open the desktop shortcut to sign in, or choose secret.token on the sign-in screen.');
+    for (const file of repairAppPaths({ rootDir: hub.config.rootDir })) console.log(`[agent-hub] ${file} now points to ${hub.config.rootDir}`);
   }).catch(async (err) => {
     await hub.close().catch(() => {});
     if (err.code === 'EADDRINUSE') {

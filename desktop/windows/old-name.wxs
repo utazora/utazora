@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Utazora was called Agent Hub up to 4.4. That MSI leaves its shortcuts behind in an update, for the next one to
+     write over. The new ones have another name, so the old ones have to be taken away here. Whoever had the app on
+     the desktop keeps it there. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <Property Id="OLDNAMEDESKTOP" Secure="yes">
+      <DirectorySearch Id="OldNameDesktopSearch" Path="[DesktopFolder]" Depth="0">
+        <FileSearch Id="OldNameDesktopFile" Name="Agent Hub.lnk" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="OLDNAMEDIR" Secure="yes">
+      <RegistrySearch Id="OldNameDirSearch" Root="HKCU" Key="Software\agenthub\Agent Hub" Name="InstallDir" Type="raw" />
+    </Property>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Directory Id="OldNamePrograms" Name="Agent Hub" />
+    </DirectoryRef>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="OldNameShortcuts" Guid="*">
+        <RemoveFile Id="OldNameDesktopLink" Directory="DesktopFolder" Name="Agent Hub.lnk" On="install" />
+        <RemoveFile Id="OldNameMenuLink" Directory="OldNamePrograms" Name="Agent Hub.lnk" On="install" />
+        <RemoveFolder Id="OldNameMenuFolder" Directory="OldNamePrograms" On="install" />
+        <RemoveFile Id="OldNameUninstallLink" Property="OLDNAMEDIR" Name="Uninstall Agent Hub.lnk" On="install" />
+        <RemoveFolder Id="OldNameFolder" Property="OLDNAMEDIR" On="install" />
+        <RegistryValue Root="HKCU" Key="Software\Utazora\Utazora" Name="Old Name Removed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="OldNameDesktopKept" Guid="*">
+        <Condition>OLDNAMEDESKTOP AND NOT DESKTOPSHORTCUTEXISTS</Condition>
+        <Shortcut Id="OldNameDesktopShortcut" Name="Utazora" Description="Runs Utazora" Target="[!Path]" WorkingDirectory="INSTALLDIR" />
+        <RemoveFolder Id="OldNameDesktopFolder" Directory="DesktopFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Utazora\Utazora" Name="Desktop Shortcut Kept" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

@@ -10,7 +10,9 @@ Agent Hub is now called Utazora. Your rooms, settings, sign-ins and connected ap
 - **A new name**: The app, the website and the installers have the new name, mark, colours and lettering. The `agent-hub` command, the MCP server name, the `AGENT_HUB_*` settings and the data folder keep working, and `utazora` starts the same program.
 - **A new address**: The project is at `github.com/utazora/utazora` and the website at `utazora.com`. Old GitHub links, `npx github:ichikuruma22-star/agent-hub`, `git pull` and the old website lead there by themselves.
 - **Docker and Homebrew**: New images are at `ghcr.io/utazora/utazora`. With Homebrew, install `utazora/tap/utazora`.
-- **One app after the update**: The Windows installer removes the installed Agent Hub before it puts Utazora in place.
+- **One app after the update**: The Windows and Linux installers remove the installed Agent Hub. On a Mac, delete the old app from Applications yourself.
+- **Your AI apps stay connected**: They started the room's program from the folder of Agent Hub. Utazora points them to its own folder and keeps a copy of their settings from before.
+- **The new version runs at once**: A room still running from before the update ends its work and starts again as the new version when you open the app.
 
 ### Added
 - **Talk with your AIs**: Press **Talk** in the message box (Alt+T) and speak. Say a name and that AI gets it, its answer is read aloud, and then it listens again. Space or a press on the red sun interrupts, and what waits for your decision you still decide on the screen. Before the first time it says where your voice is turned into text. Where a window cannot do that, it opens the room in your browser.
