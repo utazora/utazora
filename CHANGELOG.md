@@ -58,6 +58,7 @@ Agent Hub is now called Utazora. Your rooms, settings, sign-ins and connected ap
 
 ### Fixed
 - The Android app and the iPhone build have their own icon. Until now they showed the logo of the tool they are built with.
+- On a small screen the desktop window stays above the taskbar, so you see the whole message box. Until now it could reach under it.
 - Deleting a room while an AI works in it also ends that AI's session.
 - An agent that is not signed in says so once, with the command to sign in, instead of failing twice and adding a red card. It is not started again until it is signed in, and then answers the question that was waiting. Claude Code and Codex are checked without using a turn.
 

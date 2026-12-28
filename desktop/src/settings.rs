@@ -173,6 +173,31 @@ impl WindowState {
             maximized: self.maximized,
         })
     }
+
+    /// Shrinks a window that is larger than the free part of its screen, so nothing hides under the taskbar.
+    /// `frame` is what the title bar and borders add. A window that fits stays exactly where it was.
+    pub fn fit_into(mut self, areas: &[MonitorBounds], frame: (u32, u32)) -> Self {
+        // Windows counts some invisible pixels around a window that is snapped to an edge.
+        const INVISIBLE: u32 = 16;
+        let middle = i64::from(self.x) + i64::from(self.width / 2);
+        let on = |a: &&MonitorBounds| {
+            (i64::from(a.x)..i64::from(a.x) + i64::from(a.width)).contains(&middle)
+                && (i64::from(a.y) - 48..i64::from(a.y) + i64::from(a.height))
+                    .contains(&i64::from(self.y))
+        };
+        let Some(area) = areas.iter().find(on).or(areas.first()) else {
+            return self;
+        };
+        if self.width + frame.0 > area.width + INVISIBLE {
+            self.width = area.width.saturating_sub(frame.0);
+            self.x = area.x;
+        }
+        if self.height + frame.1 > area.height + INVISIBLE {
+            self.height = area.height.saturating_sub(frame.1);
+            self.y = area.y;
+        }
+        self
+    }
 }
 
 enum PersistCommand {
@@ -303,6 +328,45 @@ mod tests {
         )
         .unwrap();
         assert!(Settings::load(dir.path(), false).is_err());
+    }
+
+    #[test]
+    fn a_saved_window_that_is_too_large_is_shrunk_above_the_taskbar() {
+        let area = |x, width, height| MonitorBounds {
+            x,
+            y: 0,
+            width,
+            height,
+        };
+        let saved = |x, y, width, height| WindowState {
+            x,
+            y,
+            width,
+            height,
+            maximized: false,
+        };
+        let (laptop, large) = (area(0, 1366, 720), area(1366, 2560, 1392));
+        let frame = (16, 39);
+        assert_eq!(
+            saved(93, -11, 1180, 790).fit_into(&[laptop], frame),
+            saved(93, 0, 1180, 681)
+        );
+        assert_eq!(
+            saved(8, 0, 1180, 790).fit_into(&[area(0, 1024, 720)], frame),
+            saved(0, 0, 1008, 681)
+        );
+        // On the larger screen beside it, half outside, or snapped to an edge, it stays as it was.
+        for kept in [
+            saved(1500, 200, 1180, 790),
+            saved(700, 300, 900, 600),
+            saved(-7, 0, 684, 689),
+        ] {
+            assert_eq!(kept.fit_into(&[laptop, large], frame), kept);
+        }
+        assert_eq!(
+            saved(0, 0, 900, 900).fit_into(&[], frame),
+            saved(0, 0, 900, 900)
+        );
     }
 
     #[test]

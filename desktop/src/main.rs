@@ -700,10 +700,28 @@ fn main() {
             } else {
                 // Restore persisted window geometry while hidden so the window never jumps on screen.
                 if let Some(saved) = WindowState::load(&config) {
-                    let monitors: Vec<MonitorBounds> = window
-                        .available_monitors()
-                        .unwrap_or_default()
-                        .into_iter()
+                    let screens = window.available_monitors().unwrap_or_default();
+                    let areas: Vec<MonitorBounds> = screens
+                        .iter()
+                        .map(|m| {
+                            let area = m.work_area();
+                            MonitorBounds {
+                                x: area.position.x,
+                                y: area.position.y,
+                                width: area.size.width,
+                                height: area.size.height,
+                            }
+                        })
+                        .collect();
+                    let frame = match (window.outer_size(), window.inner_size()) {
+                        (Ok(outer), Ok(inner)) => (
+                            outer.width.saturating_sub(inner.width),
+                            outer.height.saturating_sub(inner.height),
+                        ),
+                        _ => (0, 0),
+                    };
+                    let monitors: Vec<MonitorBounds> = screens
+                        .iter()
                         .map(|m| {
                             let pos = m.position();
                             let size = m.size();
@@ -715,7 +733,10 @@ fn main() {
                             }
                         })
                         .collect();
-                    if let Some(resolved) = saved.resolve_for_monitors(&monitors) {
+                    if let Some(resolved) = saved
+                        .resolve_for_monitors(&monitors)
+                        .map(|w| w.fit_into(&areas, frame))
+                    {
                         let _ =
                             window.set_size(PhysicalSize::new(resolved.width, resolved.height));
                         let _ =
