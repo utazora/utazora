@@ -493,6 +493,7 @@ async function contextMeter({ page, url, db, broadcast }) {
   await page.addInitScript(() => localStorage.setItem('ahub_theme', innerWidth < 600 ? 'dark' : 'light'));
   await page.goto(url);
   const meter = page.locator('[data-context-agent="writer"]');
+  await page.locator('#composerOptionsBtn').click(); // on a phone the model and the meter are behind the sliders
   await meter.filter({ hasText: 'tokens' }).waitFor();
   assert.doesNotMatch(await meter.getAttribute('title'), /%/);
   const update = sample => broadcast('run_event', { run_id: run.run_id, agent: run.agent, channel: run.channel, type: 'usage_live', ...sample });
@@ -1709,6 +1710,7 @@ async function sideRoomWork({ page, post, db, url, broadcast }) {
   broadcast('approval_requested', { approval: { id: 'a1', run_id: 'r1', agent_id: 'claude', tool_name: 'Bash', status: 'pending', summary: 'npm test', input: {} } });
   await pane.locator('.room-status').getByText('Claude needs your yes').waitFor();
   const note = pane.locator('[data-deny-note="a1"]');
+  await pane.locator('.run-card').getByText('More', { exact: true }).click();
   await note.fill('Use the short test');
   // The room moves to the first place, with the card and what is typed in it.
   await pane.locator('[data-room-pick]').click();
