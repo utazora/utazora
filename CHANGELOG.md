@@ -10,6 +10,9 @@ New name, new numbering: 5.1.0 is now 0.5.1, and 0.5.2 comes next. It is the sam
 - **Updating from an older version**: Every installed copy up to 5.1.0 is offered 5.1.1. That is this version, under a number the older ones understand.
 - **Where the app looks for a new version**: In a small file of the project on GitHub, only when you ask or once a day if you switched that on, as before.
 
+### Fixed
+- **Updating the AppImage on Linux**: The new version opens by itself. The old window stayed open without a room until you started the app again, also when you updated from 5.1.0.
+
 ## [5.1.0] - 2026-12-29
 
 Calling an AI is quicker, and the app asks you for less.
