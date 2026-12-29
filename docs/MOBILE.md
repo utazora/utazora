@@ -2,11 +2,19 @@
 
 Utazora ships as an installable, standalone **Progressive Web App (PWA)** designed for phones and tablets — with a 1-tap mobile bottom navigation bar, iOS/Android safe-area insets, touch-friendly approval buttons, dark/light status-bar theming, and an offline-aware static shell service worker (`/sw.js`).
 
-> **Security model:** Utazora stays loopback-first (`127.0.0.1`) by default. Never expose port `18790` directly to the public internet. Instead, reach your desktop Hub privately from your phone over **Tailscale**, **WireGuard**, or an **SSH tunnel**.
+> **Security model:** Utazora stays loopback-first (`127.0.0.1`) by default. Never expose port `18790` directly to the public internet. Instead, reach your computer privately from your phone over **Tailscale**, **WireGuard**, or an **SSH tunnel**.
 
 ---
 
-## 1. Recommended Setup: Tailscale (Private Encrypted Mesh, HTTPS Included)
+## 1. The Quickest Way: Scan a Code
+Open **Settings -> Connections -> Remote Access** on your desktop:
+1. Click **Start Quick Tunnel** (uses your locally installed `cloudflared`; the temporary origin is allowed only while the tunnel is running and is revoked as soon as you stop it or close Utazora).
+2. Click **Show Sign-In QR Code** (it works once, for 3 minutes) and scan it with your phone camera. The single-use `/pair?code=...` link burns on first scan and sets an `HttpOnly` owner session cookie without ever putting `secret.token` in a URL or QR code.
+3. On your phone (over HTTPS via Quick Tunnel or Tailscale), tap **Turn On for This Device** under **Push Alerts** in **Settings -> Connections -> Remote Access** for end-to-end encrypted Web Push alerts (RFC 8291 VAPID, straight from your own computer) on approvals, proposals, held relays, paused or blocked agents, `@mentions`, and failed runs.
+
+---
+
+## 2. For Every Day: Tailscale (Private Encrypted Mesh, HTTPS Included)
 
 Using **Tailscale Serve** gives your phone automatic HTTPS on your private tailnet (required by iOS/Android for full PWA install and service workers) without opening any firewall ports:
 
@@ -21,12 +29,6 @@ Using **Tailscale Serve** gives your phone automatic HTTPS on your private tailn
    ```
 3. Open `https://<machine>.<tailnet>.ts.net` on your phone — Utazora automatically sets `HttpOnly; SameSite=Strict; Secure` session cookies for allowlisted HTTPS proxy origins while continuing to reject any unlisted `Host` or cross-origin `Origin` with `403`.
 
-### Quickest Option: Quick Tunnel & QR Sign-In
-Open **Settings -> Connections -> Remote Access** on your desktop:
-1. Click **Start Quick Tunnel** (uses your locally installed `cloudflared`; the temporary origin is allowed only while the tunnel is running and is revoked as soon as you stop it or close Utazora).
-2. Click **Show Sign-In QR Code** (it works once, for 3 minutes) and scan it with your phone camera. The single-use `/pair?code=...` link burns on first scan and sets an `HttpOnly` owner session cookie without ever putting `secret.token` in a URL or QR code.
-3. On your phone (over HTTPS via Quick Tunnel or Tailscale), tap **Turn On for This Device** under **Push Alerts** in **Settings -> Connections -> Remote Access** for end-to-end encrypted Web Push alerts (RFC 8291 VAPID, straight from your local Hub) on approvals, proposals, held relays, paused or blocked agents, `@mentions`, and failed runs.
-
 ### Alternative: Private Home LAN
 If both devices are on a trusted private home Wi-Fi:
 - Start Utazora with `AGENT_HUB_HOST=0.0.0.0` and your LAN address allowed (e.g. `AGENT_HUB_ALLOWED_ORIGINS=http://192.168.1.50:18790`), open `http://192.168.1.50:18790`, and sign in with `secret.token`. Apps on the computer itself keep using `http://127.0.0.1:18790`.
@@ -34,11 +36,11 @@ If both devices are on a trusted private home Wi-Fi:
 
 ---
 
-## 2. Installing on Your Phone
+## 3. Installing on Your Phone
 
 ### iPhone / iPad (iOS Safari)
 1. Open your private Utazora URL in **Safari**.
-2. Sign in using your Hub `secret.token` (saved in an `HttpOnly; SameSite=Strict` session cookie for 30 days).
+2. Sign in using your room's `secret.token` (saved in an `HttpOnly; SameSite=Strict` session cookie for 30 days).
 3. Tap the **Share** button (`↑`) -> **Add to Home Screen** -> **Add**.
 4. Launch **Utazora** from your home screen — it opens full-screen without Safari chrome, respecting the notch and home indicator.
 
@@ -49,7 +51,7 @@ If both devices are on a trusted private home Wi-Fi:
 
 ---
 
-## 3. What Works Great on Mobile
+## 4. What Works Great on Mobile
 
 - **1-Tap Bottom Navigation**: Switch between **Rooms**, **Board**, **Scopes**, **Ledger**, and **Radar** with one thumb. What waits on you is under **Needs you** at the top.
 - **Approve or Deny Managed Agent Actions**: Tap **Allow once**, **Always allow**, or **Deny** directly on pending approval cards from anywhere on your tailnet.
@@ -58,7 +60,7 @@ If both devices are on a trusted private home Wi-Fi:
 
 ---
 
-## 4. Native Mobile Companion Builds (Android APK & iOS via GitHub Actions)
+## 5. Native Mobile Companion Builds (Android APK & iOS via GitHub Actions)
 
 In addition to the installable PWA above, Utazora includes a native **Tauri 2 Mobile** companion (`mobile/`) built automatically by GitHub Actions ([Mobile builds workflow](https://github.com/utazora/utazora/actions/workflows/mobile.yml)):
 
@@ -71,7 +73,7 @@ The companion checks the room address you enter before it opens the sign-in page
 
 For HTTPS, the native room check uses its bundled root certificates. A private certificate trusted only by your phone’s operating system may work in the browser and still fail in the companion. Use a publicly trusted certificate on your private network or open the room in a browser that trusts your certificate.
 
-- Tap **Change Room** during startup, on the sign-in screen or in **Settings -> General** under **This browser**. The sign-in and Settings buttons require an updated Hub as well as the updated companion.
+- Tap **Change Room** during startup, on the sign-in screen or in **Settings -> General** under **This browser**. The sign-in and Settings buttons require an updated Utazora on the computer as well as the updated companion.
 - Tap **Clear default** to start at the picker and keep the list. Removing the default also leaves the choice to you. **Undo** restores the last removal or default change.
 - Removing a room only removes the saved address from this device. To end a signed-in session, use **Sign Out** in that room first.
 

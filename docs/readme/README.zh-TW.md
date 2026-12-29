@@ -7,14 +7,13 @@
 
 **把 Claude、Codex、Gemini 和 Cursor 放進同一個聊天室。** 想找誰就叫誰的名字，它們會回答你，也會互相回答。Utazora 在你自己的電腦上執行，不用註冊帳號。
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">下載 Windows、macOS 或 Linux 版</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">下載 Windows、macOS 或 Linux 版</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">試用示範聊天室</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·

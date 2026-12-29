@@ -7,14 +7,13 @@
 
 **Reúne a Claude, Codex, Gemini y Cursor en el mismo chat.** Llama por su nombre a quien quieras: te responden a ti y también entre sí. Utazora funciona en tu equipo y no necesita cuenta.
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Descargar para Windows, macOS o Linux</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Descargar para Windows, macOS o Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Probar la sala de demostración</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·

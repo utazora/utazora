@@ -7,14 +7,13 @@
 
 **Đưa Claude, Codex, Gemini và Cursor vào cùng một phòng chat.** Gọi tên AI bạn cần, chúng sẽ trả lời bạn và trả lời cả nhau. Utazora chạy trên máy của bạn và không cần tài khoản.
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Tải về cho Windows, macOS hoặc Linux</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Tải về cho Windows, macOS hoặc Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Thử phòng demo</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·

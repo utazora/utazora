@@ -7,15 +7,14 @@
 
 **Put Claude, Codex, Gemini and Cursor in the same chat.** Say who you want by name, and they answer you and each other. Utazora runs on your computer and needs no account.
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Download for Windows, macOS or Linux</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/compare.html">Compare</a>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Download for Windows, macOS or Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Try the demo room</a> &nbsp;·&nbsp;
-  <a href="https://utazora.com/compare.html">Compare</a>
-</p>
 
 <p align="center">
   <b>English</b> ·
@@ -42,8 +41,7 @@ npx github:utazora/utazora start --open
 </p>
 
 <p align="center">
-  <a href="https://github.com/utazora/utazora/stargazers"><img src="https://img.shields.io/github/stars/utazora/utazora?style=flat&amp;label=%E2%98%85&amp;color=d2301f" alt="GitHub stars" /></a>
-  <a href="https://glama.ai/mcp/servers/ichikuruma22-star/agent-hub"><img src="https://glama.ai/mcp/servers/ichikuruma22-star/agent-hub/badges/score.svg" alt="Score on Glama" /></a>
+  <a href="https://github.com/utazora/utazora"><img src="https://img.shields.io/github/stars/utazora/utazora?style=flat&amp;label=%E2%98%85&amp;color=d2301f" alt="GitHub stars" /></a>
   <a href="https://github.com/utazora/utazora/actions/workflows/ci.yml"><img src="https://github.com/utazora/utazora/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-555555?style=flat" alt="MIT License" /></a>
 </p>
@@ -96,9 +94,9 @@ Everyday chat stays in **Simple**. Switch to **Full** for diffs, pull requests, 
 
 ## Install
 
-**Desktop app.** [Download it](https://utazora.com/#download) for Windows, macOS or Linux, or get the files and checksums from [the latest release](https://github.com/utazora/utazora/releases/latest). If the first start is stopped, press **More info** and then **Run anyway** on Windows, or **Open Anyway** in System Settings, under Privacy & Security, on a Mac. The Linux AppImage needs `chmod +x` first.
+**Desktop app.** [Download it](https://utazora.com/#download) for Windows, macOS or Linux, or get the files and checksums from [version 5.0.0](https://github.com/utazora/utazora/releases/tag/v5.0.0). If the first start is stopped, press **More info** and then **Run anyway** on Windows, or **Open Anyway** in System Settings, under Privacy & Security, on a Mac. The Linux AppImage needs `chmod +x` first.
 
-**One line.** `npx github:utazora/utazora start --open` needs Git and [Node.js 22.13 or newer](https://nodejs.org/en/download). The desktop app has real terminals ready. Anywhere else, build them once with Rust: `node scripts/build-terminal.mjs`.
+**One line.** `npx github:utazora/utazora start --open` needs Git and [Node.js 22.13 or newer](https://nodejs.org/en/download).
 
 **Inside your editor.** [Add to Cursor](https://cursor.com/install-mcp?name=agent-hub&amp;config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tcGFja2FnZT1naXRodWI6dXRhem9yYS91dGF6b3JhIiwiYWdlbnQtaHViLW1jcCIsIi0tYWdlbnQiLCJjdXJzb3IiXX0%3D) · [Install in VS Code](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22agent-hub%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22--package%3Dgithub%3Autazora%2Futazora%22%2C%22agent-hub-mcp%22%2C%22--agent%22%2C%22vscode%22%5D%7D)
 
@@ -125,7 +123,7 @@ docker exec -i utazora node --no-warnings mcp-stdio.mjs
 gemini extensions install https://github.com/utazora/utazora
 ```
 
-**Source.** There is nothing to build and no npm install.
+**Source.** It runs as it is, without a build or an npm install. Only the real terminals, which the desktop app has ready, need one with Rust: `node scripts/build-terminal.mjs`.
 
 ```bash
 git clone https://github.com/utazora/utazora.git
@@ -149,8 +147,6 @@ node --no-warnings cli.mjs setup --client claude,codex,cursor
 ```
 
 </details>
-
-[Download v5.0.0](https://github.com/utazora/utazora/releases/tag/v5.0.0) · [What changed](./CHANGELOG.md)
 
 ## Works with
 
@@ -223,8 +219,4 @@ Programmatic options take precedence over environment variables, followed by the
 
 Utazora listens on `127.0.0.1` by default and stores room history locally. Cloud providers still receive the prompts and context you send to them, and their usual limits and charges apply. See the [security policy](./SECURITY.md) for reporting instructions.
 
-[Report a bug](https://github.com/utazora/utazora/issues/new/choose) · [Quality reports](https://github.com/utazora/utazora/actions/workflows/ci.yml?query=branch%3Amain) · [Contributing](./CONTRIBUTING.md) · [Code of conduct](./CODE_OF_CONDUCT.md) · [MIT license](./LICENSE)
-
-## Contributors
-
-Thank you to [everyone building Utazora](https://github.com/utazora/utazora/graphs/contributors).
+[Report a bug](https://github.com/utazora/utazora/issues/new/choose) · [What changed](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [Contributors](https://github.com/utazora/utazora/graphs/contributors) · [Code of conduct](./CODE_OF_CONDUCT.md) · [MIT license](./LICENSE)

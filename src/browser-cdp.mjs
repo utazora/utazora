@@ -600,7 +600,8 @@ export function createBrowserCdpManager({
     });
   }
 
-  async function waitForDevToolsWsUrl(debugPort, proc, stderrChunks, timeoutMs = 10_000) {
+  // The first start after a restart can take a slow computer far longer than ten seconds. A browser that ends is noticed at once.
+  async function waitForDevToolsWsUrl(debugPort, proc, stderrChunks, timeoutMs = 40_000) {
     const deadline = Date.now() + timeoutMs;
     const listUrl = `http://127.0.0.1:${debugPort}/json/list`;
     while (Date.now() < deadline) {

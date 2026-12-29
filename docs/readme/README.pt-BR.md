@@ -7,14 +7,13 @@
 
 **Ponha o Claude, o Codex, o Gemini e o Cursor na mesma conversa.** Chame pelo nome quem você quer, e eles respondem a você e uns aos outros. O Utazora roda no seu computador e não precisa de conta.
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Baixar para Windows, macOS ou Linux</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Baixar para Windows, macOS ou Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Testar a sala de demonstração</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·

@@ -346,8 +346,12 @@ footer a:not(.brand) { padding-block: 10px; }
   .extras > * { padding-block: 10px; }
   footer .brand { width: 100%; }
 }
+@media (max-width: 430px) {
+  .navbar .brand { gap: 8px; }
+  .navbar .brand-word { width: calc(40vw - 56px); }
+}
+
 @media (max-width: 350px) {
-  .brand-word { width: 94px; }
   .github { padding: 0 2px; }
 }
 @media (prefers-reduced-motion: reduce) {

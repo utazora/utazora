@@ -7,14 +7,13 @@
 
 **Claude, Codex, Gemini, Cursor를 한 대화에 모으세요.** 이름으로 부르면 나에게도 답하고, 서로에게도 답해요. Utazora는 내 컴퓨터에서 실행되고, 계정이 필요 없어요.
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Windows, macOS, Linux용 다운로드</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Windows, macOS, Linux용 다운로드</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">데모 대화방 써 보기</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·

@@ -7,14 +7,13 @@
 
 **Claude, Codex, Gemini ve Cursor’ı aynı sohbete al.** Kimi istiyorsan adıyla çağır, hem sana hem birbirlerine yanıt versinler. Utazora kendi bilgisayarında çalışır, hesap gerekmez.
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Windows, macOS veya Linux için indir</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Windows, macOS veya Linux için indir</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Demo odasını dene</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·

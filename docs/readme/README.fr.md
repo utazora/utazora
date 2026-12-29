@@ -7,14 +7,13 @@
 
 **Réunissez Claude, Codex, Gemini et Cursor dans la même discussion.** Appelez qui vous voulez par son nom : les IA vous répondent, et se répondent entre elles. Utazora tourne sur votre ordinateur, sans compte à créer.
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Télécharger pour Windows, macOS ou Linux</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Télécharger pour Windows, macOS ou Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Essayer le salon de démonstration</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·

@@ -7,14 +7,13 @@
 
 **Соберите Claude, Codex, Gemini и Cursor в одном чате.** Обратитесь к нужному по имени, и они ответят вам и друг другу. Utazora работает на вашем компьютере, аккаунт не нужен.
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Скачать для Windows, macOS или Linux</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Скачать для Windows, macOS или Linux</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">Попробовать демо-комнату</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·

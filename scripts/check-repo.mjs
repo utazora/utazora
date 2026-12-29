@@ -208,7 +208,7 @@ async function checkDownloads() {
     const content = read(file);
     // Only the current announcement and download links matter in the README.
     const current = file.endsWith('.md')
-      ? content.split(/\r?\n/).filter(line => /\[(?:New in |Download v)/.test(line)).join('\n')
+      ? content.split(/\r?\n/).filter(line => /\[(?:New in |Download v|version \d)/.test(line)).join('\n')
       : content;
     const tags = [...current.matchAll(/(?:href="|\]\()([^"\s)]+\/releases\/tag\/[^"\s)]+)/g)]
       .map(m => m[1]).filter(url => url.includes(`/${repo}/releases/tag/`));

@@ -7,14 +7,13 @@
 
 **Claude、Codex、Gemini、Cursorを同じチャットに入れられます。** 名前で呼べば答え、AI同士でも答え合います。Utazoraは自分のパソコンで動き、アカウントはいりません。
 
+<p align="center">
+  <strong><a href="https://utazora.com/#download">Windows、macOS、Linux版をダウンロード</a></strong>
+</p>
+
 ```bash
 npx github:utazora/utazora start --open
 ```
-
-<p align="center">
-  <strong><a href="https://utazora.com/#download">Windows、macOS、Linux版をダウンロード</a></strong> &nbsp;·&nbsp;
-  <a href="https://utazora.com/#sandbox">デモのルームを試す</a>
-</p>
 
 <p align="center">
   <a href="../../README.md">English</a> ·
