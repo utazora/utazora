@@ -44,6 +44,7 @@ npx github:utazora/utazora start --open
   <a href="https://github.com/utazora/utazora"><img src="https://img.shields.io/github/stars/utazora/utazora?style=flat&amp;label=%E2%98%85&amp;color=d2301f" alt="GitHub stars" /></a>
   <a href="https://github.com/utazora/utazora/actions/workflows/ci.yml"><img src="https://github.com/utazora/utazora/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-555555?style=flat" alt="MIT License" /></a>
+  <a href="https://www.tensorblock.co/mcp/servers/github-utazora-utazora-ba4676c9"><img src="https://mcp-index.tensorblock.co/v1/servers/github-utazora-utazora-ba4676c9/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
 ## Start a room

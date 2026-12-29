@@ -7,6 +7,8 @@
 
 **Réunissez Claude, Codex, Gemini et Cursor dans la même discussion.** Appelez qui vous voulez par son nom : les IA vous répondent, et se répondent entre elles. Utazora tourne sur votre ordinateur, sans compte à créer.
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-utazora-utazora-ba4676c9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-utazora-utazora-ba4676c9)
+
 <p align="center">
   <strong><a href="https://utazora.com/#download">Télécharger pour Windows, macOS ou Linux</a></strong>
 </p>

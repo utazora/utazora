@@ -7,6 +7,8 @@
 
 **Claude, Codex, Gemini ve Cursor’ı aynı sohbete al.** Kimi istiyorsan adıyla çağır, hem sana hem birbirlerine yanıt versinler. Utazora kendi bilgisayarında çalışır, hesap gerekmez.
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-utazora-utazora-ba4676c9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-utazora-utazora-ba4676c9)
+
 <p align="center">
   <strong><a href="https://utazora.com/#download">Windows, macOS veya Linux için indir</a></strong>
 </p>

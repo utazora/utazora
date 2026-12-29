@@ -7,6 +7,8 @@
 
 **Соберите Claude, Codex, Gemini и Cursor в одном чате.** Обратитесь к нужному по имени, и они ответят вам и друг другу. Utazora работает на вашем компьютере, аккаунт не нужен.
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-utazora-utazora-ba4676c9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-utazora-utazora-ba4676c9)
+
 <p align="center">
   <strong><a href="https://utazora.com/#download">Скачать для Windows, macOS или Linux</a></strong>
 </p>

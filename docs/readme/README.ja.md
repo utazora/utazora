@@ -7,6 +7,8 @@
 
 **Claude、Codex、Gemini、Cursorを同じチャットに入れられます。** 名前で呼べば答え、AI同士でも答え合います。Utazoraは自分のパソコンで動き、アカウントはいりません。
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-utazora-utazora-ba4676c9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-utazora-utazora-ba4676c9)
+
 <p align="center">
   <strong><a href="https://utazora.com/#download">Windows、macOS、Linux版をダウンロード</a></strong>
 </p>

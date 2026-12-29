@@ -7,6 +7,8 @@
 
 **Ponha o Claude, o Codex, o Gemini e o Cursor na mesma conversa.** Chame pelo nome quem você quer, e eles respondem a você e uns aos outros. O Utazora roda no seu computador e não precisa de conta.
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-utazora-utazora-ba4676c9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-utazora-utazora-ba4676c9)
+
 <p align="center">
   <strong><a href="https://utazora.com/#download">Baixar para Windows, macOS ou Linux</a></strong>
 </p>

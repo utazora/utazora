@@ -7,6 +7,8 @@
 
 **Claude, Codex, Gemini, Cursor를 한 대화에 모으세요.** 이름으로 부르면 나에게도 답하고, 서로에게도 답해요. Utazora는 내 컴퓨터에서 실행되고, 계정이 필요 없어요.
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-utazora-utazora-ba4676c9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-utazora-utazora-ba4676c9)
+
 <p align="center">
   <strong><a href="https://utazora.com/#download">Windows, macOS, Linux용 다운로드</a></strong>
 </p>

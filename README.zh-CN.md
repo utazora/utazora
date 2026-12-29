@@ -7,6 +7,8 @@
 
 **把 Claude、Codex、Gemini 和 Cursor 放进同一个聊天。** 想找谁就叫谁的名字，它们会回答你，也会互相回答。Utazora 在你自己的电脑上运行，不需要注册账号。
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-utazora-utazora-ba4676c9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-utazora-utazora-ba4676c9)
+
 <p align="center">
   <strong><a href="https://utazora.com/#download">下载 Windows、macOS 或 Linux 版</a></strong>
 </p>
