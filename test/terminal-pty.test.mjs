@@ -434,7 +434,8 @@ for (const how of ['the person closes it', 'the room stops', 'the room is killed
     assert.deepEqual(ids.map(alive), [true, true]);
     if (how === 'the person closes it') assert.equal((await r.call('DELETE', `/api/terminals/${id}`)).status, 200);
     else await r.hub.close();
-    assert.deepEqual(ids.map(alive), [false, false]);
+    // Linux lists a program that has ended for a few milliseconds more, until it is collected.
+    await until(() => !ids.some(alive), 'the programs to end', 1_000);
   });
 }
 
