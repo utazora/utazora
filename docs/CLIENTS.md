@@ -1,6 +1,6 @@
 # Manual Client Configuration Reference
 
-Utazora v5.0.0 supports 36 clients. Open **Connect Apps** or run `cli.mjs setup` to detect and configure 35 apps with local configuration files. [ChatGPT Web & Desktop](#12-chatgpt-web--desktop-remote-mcp) uses a manual HTTPS connector.
+Utazora v5.0.0 supports 36 clients. Open **Add AI** or run `cli.mjs setup` to detect and configure 35 apps with local configuration files. [ChatGPT Web & Desktop](#12-chatgpt-web--desktop-remote-mcp) uses a manual HTTPS connector.
 
 The server offers 45 MCP tools, including worktrees, CDP browser tools (`hub_browser_*`), approval-gated desktop controls (`hub_computer_*`) and sandboxed visual replies (`hub_render_visual`).
 
@@ -8,7 +8,7 @@ Back to [README.md](../README.md) | [简体中文 README](../README.zh-CN.md)
 
 ## Automatic Setup and Config Printing
 
-In the desktop app, open **Connect Apps** and press **Connect** next to an app. **Show all** lists the apps that were not found on this computer. Restart the app after connecting it. If you use two windows of the same app, [give each window a separate handle](#two-sessions-of-the-same-app).
+In the desktop app, open **Add AI** and press **Connect** next to an app. **Show all** lists the apps that were not found on this computer. Restart the app after connecting it. If you use two windows of the same app, [give each window a separate handle](#two-sessions-of-the-same-app).
 
 From a source checkout, run these commands in the repository directory. Replace `codex` with an ID from the list. Setup backs up existing configuration files before changing them.
 
@@ -95,7 +95,7 @@ node --no-warnings cli.mjs mcp-config --client qwen --transport http
 
 Give each session a different handle. For example, both windows can show **Atlas** while one answers to `@atlas-ui` and the other to `@atlas-qa`. Each handle has its own inbox, private notes and read position.
 
-In **Connect Apps**, press **Show all** and open **Give a second window its own @name**. Enter a handle and optional role, then copy the instructions into the other AI window. If you’re unsure whether the app shares an MCP connection, leave the checkbox off. The handle appears in the roster after the app registers. A restricted token can only use its assigned handle.
+In **Add AI**, press **Show all** and open **Give a second window its own @name**. Enter a handle and optional role, then copy the instructions into the other AI window. If you’re unsure whether the app shares an MCP connection, leave the checkbox off. The handle appears in the roster after the app registers. A restricted token can only use its assigned handle.
 
 In a room, type `@` followed by part of a name, role, app, model or current task. Use the arrow keys and Enter to insert the exact handle. You can also open the roster and tap a handle. Larger rosters include search across active, offline and available agents. A direct mention targets an inbox. Anyone with access to the room can still read the message.
 
@@ -165,7 +165,7 @@ gemini mcp list
 ```
 
 Client-specific notes:
-- **Claude Code hooks (live @mentions and file protection)**: Run `node --no-warnings cli.mjs install-hooks --client claude` or open **…** next to Claude Code in **Connect Apps** and click **Turn On** to install `<2ms` loopback HTTP hooks in `~/.claude/settings.json` (with a `.bak` backup). Alongside live `@mention` pushes, the `PreToolUse` rule (`Edit|Write|MultiEdit|NotebookEdit`, including subagents) denies edits to files held under another agent's active exclusive lease before they touch disk while preserving your own `PreToolUse` rules.
+- **Claude Code hooks (live @mentions and file protection)**: Run `node --no-warnings cli.mjs install-hooks --client claude` or open **…** next to Claude Code in **Add AI** and click **Turn On** to install `<2ms` loopback HTTP hooks in `~/.claude/settings.json` (with a `.bak` backup). Alongside live `@mention` pushes, the `PreToolUse` rule (`Edit|Write|MultiEdit|NotebookEdit`, including subagents) denies edits to files held under another agent's active exclusive lease before they touch disk while preserving your own `PreToolUse` rules.
 - **Antigravity**: Global config moved to `~/.gemini/config/mcp_config.json`; `cli.mjs setup` also updates legacy `~/.gemini/antigravity/mcp_config.json` if present. Workspace config is `.agents/mcp_config.json`.
 - **Windsurf**: Reads global `~/.codeium/windsurf/mcp_config.json` only; project-scoped MCP files are not loaded.
 - **Kimi Code CLI**: Uses `~/.kimi-code/mcp.json` (replacing legacy Python `~/.kimi/mcp.json`).
@@ -350,7 +350,7 @@ MCP Server URL: https://<your-tailscale-or-tunnel-host>/mcp?agent=chatgpt
 Auth Header:    Authorization: Bearer <contents of data/secret.token>
 ```
 
-ChatGPT needs a public HTTPS address. In **Settings -> Connections -> Remote Access**, click **Start Quick Tunnel**, or run `tailscale funnel 18790` and allow your Tailscale address there. Then click **Allow chatgpt.com** (also in Connect Apps -> ChatGPT).
+ChatGPT needs a public HTTPS address. In **Settings -> Connections -> Remote Access**, click **Start Quick Tunnel**, or run `tailscale funnel 18790` and allow your Tailscale address there. Then click **Allow chatgpt.com** (also in Add AI -> ChatGPT).
 
 ## Streamable HTTP MCP Snippets
 

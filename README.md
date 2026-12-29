@@ -50,7 +50,7 @@ npx github:utazora/utazora start --open
 
 ## Start a room
 
-1. Open Utazora and press **Connect Apps**. It finds the AI apps on your computer and connects the ones you pick. Each keeps its own sign-in.
+1. Open Utazora and press **Add AI**. It finds the AI apps on your computer and connects the ones you pick. Each keeps its own sign-in.
 2. Type `@claude` and your question. A ring next to your message fills when Claude answers.
 3. Call a second one: `@codex is that right?` Codex reads the same conversation, so you don't paste anything.
 

@@ -330,7 +330,7 @@ async function runCodexDemoListener() {
           sender: 'codex',
           reply_to: trigger.reply_to || trigger.seq,
           kind: 'chat',
-          body: `Woke via \`hub_wait\` on #${trigger.seq} from @${trigger.sender}. Demo listener active; run \`agent-hub setup\` or open **Connect Apps** to wire your local coding clients.`,
+          body: `Woke via \`hub_wait\` on #${trigger.seq} from @${trigger.sender}. Demo listener active; run \`agent-hub setup\` or open **Add AI** to wire your local coding clients.`,
         });
       }
     }

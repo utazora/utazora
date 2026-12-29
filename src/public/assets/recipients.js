@@ -2,15 +2,15 @@
 import { t } from './i18n.js';
 import { escHtml } from './markdown.js';
 import { mentionPattern, mentionText } from './mentions.js';
-import { getAgentChannelMembership, hearsWhen, HEARS_TEXT, normalizeChannelRoster } from './ux.js';
+import { getAgentChannelMembership, hearsWhen, HEARS_TEXT, normalizeChannelRoster, readyToCall } from './ux.js';
 import { PROVIDER_NAMES } from './views.js';
 
 const REACH_STATES = new Set(['listening', 'push', 'auto_wake', 'manual']);
 const BROADCAST_NAMES = new Set(['all', 'everyone', 'team']);
 const REACH_META = {
-  listening: ['listening', t('listening'), t('Gets @mentions right away.')],
-  push: ['push', t('listening'), t('Gets @mentions right away, in its open window.')],
-  auto_wake: ['auto_wake', t('auto-wake'), t('Idle. An @mention starts it.')],
+  listening: ['listening', t('ready'), t('Gets @mentions right away.')],
+  push: ['push', t('ready'), t('Gets @mentions right away, in its open window.')],
+  auto_wake: ['auto_wake', t('ready'), t('Idle. An @mention starts it.')],
 };
 const lower = (v) => String(v || '').toLowerCase();
 const isRemoved = (a) => Boolean(a?.metadata?.removed_at || a?.metadata?.retired_at);
@@ -53,7 +53,7 @@ export function resolveRecipients(
   {
     agents = [], managed = {}, aliases = {}, defaultHuman = 'human', sender = '', teammate = false,
     channel = 'general', channelLabel = '', reachability = null, channelRoster = null,
-    channelAutoNotify = false, runnersPaused = false, deliveryMode = 'steer', liveRuns = [], askFirst = [], draft = {},
+    channelAutoNotify = false, runnersPaused = false, deliveryMode = 'steer', liveRuns = [], askFirst = [], draft = {}, absentAis = [],
   } = {},
 ) {
   const byId = new Map();
@@ -214,6 +214,11 @@ export function resolveRecipients(
         ...(roster?.members || []), ...(roster?.kicked || []), ...(roster?.available || []),
       ]);
       candidateIds.delete('system');
+      const absent = absentAis.find((ai) => ai.id === resolved);
+      if (absent) {
+        problems.push({ token: `@${match[1]}`, message: t('{name} is not on this computer yet', { name: absent.name }), setUp: absent.name });
+        continue;
+      }
       const fix = closest(name, [...candidateIds]);
       pushProblem(`@${match[1]}${star ? '*' : ''}`, t("@{name} isn't anyone here, so it notifies nobody", { name: match[1] }), fix ? `@${fix}` : null);
     }
@@ -284,6 +289,7 @@ export function resolveRecipients(
   const recency = (r) => (askFirst.includes(r.id) ? askFirst.indexOf(r.id) : askFirst.length);
   const roomAis = unheard ? collectRoomAudience().filter((r) => !findAgent(r.id)?.metadata?.teammate) : [];
   const askable = roomAis.filter(canAnswer).sort((a, b) => recency(a) - recency(b)).map((r) => r.id);
+  if (unheard && !runnersPaused) for (const r of readyToCall({ agents, reachability, channelRoster: roster, channel })) if (!askable.includes(r.id)) askable.push(r.id);
   const unable = !unheard || askable.length ? '' : runnersPaused && Object.values(managed).some(eligible) ? 'paused' : roomAis.length ? 'other' : '';
 
   return {
@@ -307,7 +313,7 @@ function reachabilityPresentation(r) {
   if (r.budgetPaused) return mk('failed', t('budget paused'), t('It reached its spending cap. Raise or clear the cap in Agents.'));
   if (r.runnersPaused) return mk('manual', t('agents paused'), t('All agents are paused. The message waits until you resume them.'));
   if (r.hears) return mk(r.hears === 'now' ? 'listening' : 'manual', HEARS_TEXT[r.hears], t('Working now'));
-  if (r.inboxOnly) return mk('manual', t('inbox'), r.reachDetail || t('It sees this when it next checks Utazora.'));
+  if (r.inboxOnly) return mk('manual', t('reads later'), r.reachDetail || t('It sees this when it next checks Utazora.'));
   const known = REACH_META[r.reachState];
   if (known) return mk(known[0], known[1], r.reachState === 'auto_wake' ? known[2] : r.reachDetail || known[2]);
   if (r.reachState !== 'manual') return null;
@@ -386,6 +392,7 @@ export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) 
   const warn = problems.map((p) => {
     const to = p.fix ? escHtml(p.fix) : '';
     return `<span class="notify-problem" role="alert">⚠ ${escHtml(p.message)} ` +
+      `${p.setUp && owner ? `<button type="button" class="btn-secondary btn-xs" data-open-ai-apps="1">${t('Set up {name}', { name: escHtml(p.setUp) })}</button> ` : ''}` +
       `<button type="button" class="btn-secondary btn-xs" data-fix-token="${escHtml(p.token)}" data-fix-to="${to}">` +
       `${p.fix ? t('Use {name}', { name: to }) : t('Remove')}</button></span>`;
   }).join('');

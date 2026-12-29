@@ -1740,6 +1740,7 @@ svg.icon {
 .call-ring.is-answered::before { background: var(--agent-hue); }
 .call-ring.is-answered:hover::before { inset: 2.5px; }
 .call-ring.is-working::after { animation: ring-out 1600ms cubic-bezier(0.16, 0.8, 0.3, 1) infinite; }
+.call-ring.is-calling::after { animation: ring-out 900ms cubic-bezier(0.16, 0.8, 0.3, 1) infinite; }
 .call-ring.just-answered::before { animation: sun-rise 320ms var(--ease); }
 .call-ring.just-answered::after { animation: ring-out 900ms cubic-bezier(0.16, 0.8, 0.3, 1); }
 @keyframes ring-out { from { opacity: 0.8; transform: none; } to { opacity: 0; transform: scale(2.4); } }
@@ -2299,7 +2300,7 @@ svg.icon {
   height: 13px;
 }
 .toast-error { border-color: var(--red-border); color: var(--text-primary); }
-.toast-success, .approval-card.approval-allowed, .notify-chip.notify-managed {
+.toast-success, .notify-chip.notify-managed {
   border-color: var(--green-border);
 }
 .toast-info, .notify-chip.notify-external { border-color: var(--blue-border); }
@@ -2339,17 +2340,16 @@ svg.icon {
   border: 1px solid transparent;
   background: transparent;
 }
-.run-card.needs-approval {
-  border-style: solid;
-  border-color: var(--amber-border);
-  box-shadow: 0 0 0 1px var(--amber-soft);
-}
 .run-card.run-card-failed {
   border-style: solid;
 }
+.error-detail { margin-top: 4px; color: var(--text-secondary); font-size: 12px; }
+.error-detail pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .run-card.run-card-failed:not(:has(> .msg-avatar-col)) {
   grid-template-columns: minmax(0, 1fr);
 }
+.run-card.run-card-failed.is-told { display: flex; align-items: center; gap: 8px; padding: 0 0 0 48px; border-color: transparent; background: none; }
+.is-told .failed-run-actions { margin: 0; }
 .run-main .msg-head .icon, .recovery-banner .icon { width: 12px; height: 12px; }
 .run-thinking {
   color: var(--text-muted);
@@ -2375,12 +2375,25 @@ svg.icon {
 .approval-card, .radar-mobile-hub-bar { border-radius: var(--radius-sm); padding: 8px 10px; }
 .approval-card.resolved {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
+  gap: 4px 8px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
 }
-.approval-card.approval-denied, .approval-card.approval-expired { border-color: var(--red-border); }
+.approval-card.resolved strong { color: var(--text-primary); }
+.approval-card:not(.resolved) { gap: 10px; padding: 14px; }
+.approval-head strong { font-size: 14.5px; }
 .approval-head .icon { color: var(--amber); }
+.approval-what { margin: 0; max-height: 40vh; padding: 10px 12px; overflow: auto; border-radius: var(--radius-sm); background: var(--bg-canvas); color: var(--text-primary); font: 13px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.approval-hint, .approval-reason { margin: 0; }
+.approval-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.approval-choice button { justify-content: center; min-height: 40px; }
+.approval-input[open] > .approval-actions { margin-top: 8px; }
+.approval-input summary .approval-deadline { float: right; }
+.onboarding-windows .onboarding-footer { margin-top: 12px; }
+.needs-you-pill::after { display: none; content: attr(data-n); }
 .approval-sum { padding: 1px 6px; overflow-wrap: anywhere; }
 .approval-tool { font-weight: 600; font-family: var(--font-mono); }
 .approval-deadline { margin-left: auto; white-space: nowrap; }
@@ -4103,6 +4116,7 @@ svg.icon {
   mask: url("you-call.svg") center / contain no-repeat;
 }
 .mission-sub { margin: 10px 0 0; }
+.mission-card.has-ideas .room-painting { display: none; }
 .call-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
 .call-chip {
   display: inline-flex;
@@ -4508,7 +4522,14 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
   border-top: 1px solid var(--border);
 }
 .mention-group-label:first-child { border-top: none; }
-.turn-thinking, .turn-tools, .run-output-disclosure { padding: 6px 10px; font-size: 12px; }
+.run-output-disclosure { padding: 6px 10px; font-size: 12px; }
+/* What it read and thought: two words under the answer, until you open them. */
+.turn-folds { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 12px; }
+.turn-thinking, .turn-tools { min-width: 0; border: 0; background: none; }
+.turn-folds > [open] { flex: 1 0 100%; }
+.turn-thinking > summary, .turn-tools > summary { min-height: 24px; list-style: none; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+:is(.turn-thinking, .turn-tools) > summary::-webkit-details-marker { display: none; }
+@media (max-width: 780px) { .turn-thinking > summary, .turn-tools > summary { min-height: 36px; } }
 .turn-thinking > summary, .turn-tools > summary, .run-output-disclosure > summary {
   color: var(--text-secondary);
   font-weight: 500;
@@ -5188,6 +5209,11 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
     border-radius: var(--radius-sm);
   }
   .approval-actions button { min-height: 40px; padding-inline: 12px; }
+  .approval-choice button { min-height: 46px; }
+  /* The room gets the screen. Model, mode and permission are behind the button with the sliders. */
+  .composer-context:not(.is-open) > .kitchen-bar-wrap { display: none; }
+  #needsYouText { display: none; }
+  .needs-you-pill::after { display: inline; }
   .toast-region { inset: 56px 12px calc(64px + env(safe-area-inset-bottom)); align-items: stretch; }
   .toast { max-width: 100%; }
   .settings-layout { grid-template-columns: 1fr; gap: 10px; }
@@ -7320,7 +7346,7 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
 @keyframes run-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes voice-pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
 
-/* === Install, sign in and connect: Your AI Apps and Connect Apps === */
+/* === Install, sign in and connect: Your AI Apps and Add AI === */
 .app-status { grid-template-columns: 20px minmax(0, 1fr) auto; min-height: 38px; }
 .app-logo { display: inline-grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; color: var(--text-secondary); font-size: 12px; font-weight: 650; line-height: 1; }
 .app-logo .icon { width: 18px; height: 18px; }
@@ -7335,6 +7361,8 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
 .app-status-fix > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .app-status-fix:has(.ai-runs) { justify-content: space-between; gap: 2px 12px; padding-top: 0; }
 .ai-pick-title { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+#onboardingDialog .onboarding-step > .ai-pick-title:first-child { display: none; } /* it is the window's title */
+#onboardingTitle:focus { outline: none; }
 .app-status-list + .ai-pick-title, .app-status-more + .ai-pick-title { margin-top: 14px; }
 .ai-line { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); }
 .ai-page, .ai-runs a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; }
@@ -8463,7 +8491,7 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
   .onboarding-card > .onboarding-body { flex: none; padding: 0 16px 16px; overflow: visible; }
 }
 
-/* === Connect Apps: logos first, then names === */
+/* === Add AI: logos first, then names === */
 .connect-app-group { grid-column: 1 / -1; margin: 14px 0 2px; color: var(--text-muted); font-size: 12px; font-weight: 500; }
 .connect-app-chip:not(.is-plain) { gap: 7px; padding: 10px 9px; }
 .connect-app-chip.is-plain { min-height: 24px; padding: 2px 0; border-color: transparent; background: transparent; color: var(--text-secondary); }

@@ -751,10 +751,12 @@ const UNDELIVERED_REASON_TEXT = Object.freeze({
   runners_paused: 'managed runners are paused',
   runner_disabled: 'managed runner is disabled',
   auto_wake_disabled: 'Auto-Wake is disabled',
+  not_installed: 'not installed on this computer',
   external_app_protected: 'registered as an external MCP app (click Wake to run CLI instead)',
   circuit_open: 'Auto-Wake circuit breaker is open after repeated failures',
   max_hops_reached: 'agent-to-agent hop limit reached',
   channel_not_configured: 'runner is not listening to this channel',
+  no_channels: 'runner is not listening in any channel',
   wake_disabled: 'posted with wake=false',
   rate_limited: 'rate-limited (too many runs per minute)',
   queue_full: 'queue is full',
@@ -1425,7 +1427,7 @@ function createOwnedHubServer(options, config, roomLock) {
       else {
         const row = db.getAgent(target);
         if (row && !row.metadata?.managed && db.computeEffectiveStatus(row, activeWaitersNow) !== 'offline') markDelivered(target, 'external_online');
-        else markUndelivered(target, 'offline_no_auto_wake');
+        else markUndelivered(target, autoWake?.isMissing?.(target) ? 'not_installed' : 'offline_no_auto_wake');
       }
     }
     for (const u of Array.isArray(message.meta?.unknown_mentions) ? message.meta.unknown_mentions : []) {
@@ -4028,6 +4030,7 @@ function createOwnedHubServer(options, config, roomLock) {
         baseUrl: `http://${localHost}:${serverPort}`, rootDir: process.env.AGENT_HUB_DISPLAY_ROOT || config.rootDir,
         defaultHuman: config.defaultHuman,
         thisComputer: c.actor === 'human' && isDirectLoopbackRequest(c.req),
+        ownFolder: c.actor === 'human' && isDirectLoopbackRequest(c.req) ? config.dataDir : '', // where AIs work until a project folder is chosen
         currentActor: c.auth.actor === 'teammate'
           ? { role: 'teammate', handle: c.auth.boundAgent, displayName: c.auth.displayName || c.auth.boundAgent }
           : { role: 'owner', handle: config.defaultHuman, displayName: config.defaultHuman },

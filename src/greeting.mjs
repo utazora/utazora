@@ -101,7 +101,7 @@ export function greeting({ version, link, opened = false, stop, out = process.st
   const words = [
     tint(1, `Utazora ${version}`), 'You call. They answer.', '',
     opened ? 'The room is open in your browser.' : 'Open the link below in your browser.',
-    'Press Connect Apps, then type @claude.', '',
+    'Press Add AI, then type @claude.', '',
     tint(2, 'The room stays on until you stop it:'), tint(2, stop),
   ];
   const fits = (dragon, columns) => depth >= 8 && (out.columns || 0) >= columns && (out.rows || 0) >= dragon.length / 2 + 4;

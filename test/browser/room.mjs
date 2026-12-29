@@ -1034,7 +1034,7 @@ async function redraws({ page, post, db, url, broadcast }) {
   broadcast('approval_requested', { approval: approval('a2', 'AskUserQuestion', { questions: [{ id: 'targets', question: 'Which targets?', multiSelect: true, options: ['web', 'ios', 'android'] }] }) });
   const card = page.locator('.run-card[data-run-id="r1"]');
   const option = (name) => card.getByRole('button', { name, exact: true });
-  await card.getByText('Full input').click();
+  await card.getByText('More', { exact: true }).click();
   await card.locator('.approval-input pre').evaluate((el) => { el.scrollTop = 200; });
   await option('web').click();
   await option('ios').press('Enter');

@@ -1750,7 +1750,7 @@ test('v2 Frontend modules: Swarm Radar, MCP Inspector, Attention Inbox, Scopes K
   assert.match(pbHtml, /data-run-playbook=/);
   assert.doesNotMatch(pbHtml, /\sstyle=/i);
 
-  // All 12 Connect Apps tabs render cleanly
+  // All 12 Add AI tabs render cleanly
   const tabs = ['claude', 'codex', 'antigravity', 'gemini-cli', 'cursor', 'windsurf', 'vscode', 'opencode', 'claude-desktop', 'http', 'cli', 'agents-md'];
   const pubCfg = { rootDir: '/path/to/agent-hub', baseUrl: 'http://127.0.0.1:18790' };
   for (const tab of tabs) {
@@ -2452,7 +2452,7 @@ test('v2.2 Registry & Docker Manifests: server.json, gemini-extension.json, Dock
     assert.equal(content.includes(':/app/data'), false, `${rel} must not use stale :/app/data mount`);
   }
 
-  // Regression: Connect Apps A2A v1.0 snippet targets POST /a2a/v1 (matching src/server.mjs)
+  // Regression: Add AI A2A v1.0 snippet targets POST /a2a/v1 (matching src/server.mjs)
   const a2aSnip = buildConnectSnippet('a2a', 'claude', {
     rootDir: '/path/to/agent-hub',
     baseUrl: 'http://127.0.0.1:18790',
@@ -4148,7 +4148,7 @@ test('v2.5.0 1-Click Auto-Connect Backend: setup-clients enrichment, /api/setup/
   // 25a. Warm default room copy (plain English, no low-level bridge jargon)
   assert.equal(PRESETS.general.channels[0].topic, 'Chat with your connected AIs in one place');
   const welcomeBody = PRESETS.general.welcomeMessage.body;
-  assert.match(welcomeBody, /Connect Apps/);
+  assert.match(welcomeBody, /Add AI/);
   assert.match(welcomeBody, /@/);
   assert.match(welcomeBody, /Simple/);
   assert.match(welcomeBody, /Full/);

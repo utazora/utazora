@@ -25,7 +25,7 @@ export const PRESETS = {
     agents: [
       {
         id: 'human',
-        display_name: 'You (Human)',
+        display_name: 'You',
         role: 'Workspace Coordinator',
         model: 'human',
         status: 'online',
@@ -42,7 +42,7 @@ export const PRESETS = {
       body: [
         'Your private room for chatting with your AI tools is ready. Keep **Claude**, **Codex**, **Gemini**, **Cursor**, or local models in their own apps and bring them together here.',
         '',
-        '- Click **Connect Apps** in the sidebar to link an installed AI app in one click (with automatic `.bak` backups).',
+        '- Click **Add AI** in the sidebar to link an installed AI app in one click (with automatic `.bak` backups).',
         '- Type `@` in the message box to ask a specific AI, or mention two AIs to compare their answers side by side.',
         '- Switch between **Simple** and **Full** view anytime in the sidebar when you want task boards, file locks, or developer tools.',
       ].join('\n'),

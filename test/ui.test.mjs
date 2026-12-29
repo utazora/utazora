@@ -698,7 +698,7 @@ test('inline Kitchen Bar targets mentioned chef, gates controls by native harnes
 
   // Empty state shows detected local CLIs
   const discovery = renderKitchenBar({ managedAgents: [], providerInfo, runnersEnabled: true });
-  assert.match(discovery, /Detected CLIs/);
+  assert.match(discovery, /On this computer/);
   assert.match(discovery, /data-quick-add-provider="claude"/);
   assert.match(discovery, /data-quick-add-provider="codex"/);
 
@@ -958,7 +958,7 @@ test('Board, Radar and the details give an agent the same status, and people are
   const board = renderBoardView(buildBoardModel({ agents, reachability }), {});
   const tile = (id) => board.slice(board.indexOf(`data-board-agent="${id}"`));
   const details = (a) => renderKitchenInspector({ agent: a, reach: reachability.agents.find((r) => r.id === a.id) });
-  for (const [a, label] of [[agents[1], 'Inbox'], [agents[2], 'Away']]) {
+  for (const [a, label] of [[agents[1], 'Reads later'], [agents[2], 'Away']]) {
     assert.equal(under(a.id), label);
     assert.equal(pill(tile(a.id)), label);
     assert.equal(pill(details(a)), label);
@@ -1036,7 +1036,7 @@ test('Command Board prioritizes approvals, tracks unacked human mentions, and fi
     reachability: { agents: [{ id: 'atlas', state: 'manual', inbox_only: true }] },
   }));
   assert.match(inbox, /<strong title="@atlas">@atlas<\/strong>/);
-  assert.match(inbox, /Inbox/);
+  assert.match(inbox, /Reads later/);
   assert.doesNotMatch(inbox, /\bReady\b/);
   assert.match(html, /data-board-jump-approval="ap1"/);
   assert.match(html, /data-board-pause="1"/);
@@ -1287,7 +1287,7 @@ test('Phase 3D: /compare slash command, side-by-side Compare Deck, ultra effort,
   assert.doesNotMatch(renderRunDiff({ ...diff, truncated: true }, { runId: 'run_r1' }), /data-revert-run-diff/, 'never offer automated revert on truncated patches');
 });
 
-test('Phase 4B: Connect Apps scoped token list escapes safely and buildConnectSnippet embeds scoped tokens cleanly', () => {
+test('Phase 4B: Add AI scoped token list escapes safely and buildConnectSnippet embeds scoped tokens cleanly', () => {
   const emptyHtml = renderScopedTokensList([]);
   assert.match(emptyHtml, /No per-app tokens/);
 
@@ -1967,15 +1967,15 @@ test('v2.5.0 Everyday Starters, Mission Card mode toggle, and renderPlaybookCard
   assert.doesNotMatch(fullCards, /\sstyle=/i);
   assert.doesNotMatch(fullCards, /\son[a-z]+=/i);
 
-  const missionSimple = renderMissionCard({ runnersEnabled: true, playbooksOpen: false, uiMode: 'simple' });
+  const missionSimple = renderMissionCard({ playbooksOpen: false, uiMode: 'simple' });
   assert.match(missionSimple, /You call\. They answer\./);
-  assert.match(missionSimple, /Connect your AIs/, 'with nobody to call, the one big button connects an AI');
+  assert.match(missionSimple, /class="btn-primary" data-mission-action="connect"[^>]*>Add AI</, 'with nobody to call, the one big button adds an AI');
   assert.match(missionSimple, /Show developer tools/);
   assert.match(missionSimple, /data-mission-action="toggle-ui-mode"/);
   assert.doesNotMatch(missionSimple, /\sstyle=/i);
   assert.doesNotMatch(missionSimple, /\son[a-z]+=/i);
 
-  const missionFull = renderMissionCard({ runnersEnabled: true, playbooksOpen: true, uiMode: 'full' });
+  const missionFull = renderMissionCard({ playbooksOpen: true, uiMode: 'full' });
   assert.match(missionFull, /Hide developer tools/);
   const missionCall = renderMissionCard({ agents: [agent('human'), agent('codex', { status: 'offline', display_name: 'Codex' }), agent('claude', { status: 'online', display_name: 'Claude <b>' })], human: 'human' });
   assert.deepEqual([...missionCall.matchAll(/data-insert-mention="([^"]+)"/g)].map((m) => m[1]), ['claude', 'codex'], 'you can call each AI, the ones that are here first, and never yourself');
@@ -1984,7 +1984,7 @@ test('v2.5.0 Everyday Starters, Mission Card mode toggle, and renderPlaybookCard
   // Warm empty state in Right Panel + plain status in Simple mode
   const emptyRoster = renderRosterList([], {}, 'human', { uiMode: 'simple' });
   assert.match(emptyRoster, /No AIs connected yet\./);
-  assert.match(emptyRoster, /Connect Apps/);
+  assert.match(emptyRoster, /Add AI/);
   assert.match(emptyRoster, /Add Built-in AI/);
   const simpleRoster = renderRosterList(
     [agent('claude', { status: 'waiting', client: 'Claude Desktop' }), agent('codex', { status: 'working', client: 'Codex' })],
@@ -2671,7 +2671,7 @@ test('v3.3.0 File-Lease TTL Countdown, 1-Click Renew +60m, Pre-Edit Lock Guard U
   assert.doesNotMatch(kanbanHtml, /\sstyle=/i);
   assert.doesNotMatch(kanbanHtml, /\son[a-z]+=/i);
 
-  // 3. Connect Apps -> Claude Code: its hooks are one switch, and their file is in the manual part
+  // 3. Add AI -> Claude Code: its hooks are one switch, and their file is in the manual part
   const pubCfg = { rootDir: '/path/to/agent-hub', baseUrl: 'http://127.0.0.1:18790' };
   const claudeSnip = buildConnectSnippet('claude', 'claude', pubCfg);
 
@@ -3569,7 +3569,7 @@ test('v3.5.0 API helpers, index.html markup, app.js wiring, strict CSP, CSS vars
   }
 });
 
-test('v3.6.0 Connect Apps: Cursor file protection can be turned on and off (XSS & strict CSP)', () => {
+test('v3.6.0 Add AI: Cursor file protection can be turned on and off (XSS & strict CSP)', () => {
   const pubCfg = { rootDir: '/path/to/agent-hub', baseUrl: 'http://127.0.0.1:18790' };
   const cursorSnip = buildConnectSnippet('cursor', 'cursor', pubCfg);
 
@@ -3638,7 +3638,7 @@ test('v3.6.0 Connect Apps: Cursor file protection can be turned on and off (XSS 
   assert.doesNotMatch(appliedHtml, /\sstyle=/i);
 });
 
-test('v3.6.0 Connect Apps: ChatGPT (Web & Desktop) connector card, snippet, origin toggle, XSS & strict CSP', () => {
+test('v3.6.0 Add AI: ChatGPT (Web & Desktop) connector card, snippet, origin toggle, XSS & strict CSP', () => {
   // 1. chatgpt is in CONNECT_APPS catalog while Claude Desktop remains first
   assert.equal(CONNECT_APPS[0].id, 'claude-desktop');
   const chatgptEntry = CONNECT_APPS.find((a) => a.id === 'chatgpt');
@@ -4259,7 +4259,7 @@ test('starter drafts use selected room participants, preserve exact handles and 
   assert.deepEqual(participants.map((a) => a.id), ['atlas', 'atlas-qa']);
   const html = renderStarterParticipants(participants);
   assert.match(html, /value="atlas-qa"/);
-  assert.match(html, /A&amp;B · inbox/);
+  assert.match(html, /A&amp;B · reads later/);
   assert.doesNotMatch(html, / checked/);
   assert.equal(renderStarterParticipants([]), '');
   // Apps on this computer that a mention starts can take a draft too; one that is signed out cannot, in the room or not.
@@ -4431,21 +4431,23 @@ test('Your AI Apps: each AI has one button, and one next step for the whole scre
   for (const html of [fresh, waiting, done, node]) assert.doesNotMatch(html, /\sstyle=|\son[a-z]+=/i);
 });
 
-test('Connect Apps starts with the apps on this computer, each with its logo and one action', () => {
+test('Add AI starts with the apps on this computer, each with its logo and one action', () => {
   const ai = (id, name, more = {}) => ({ id, name, call: name, account: 'Paid', found: true, signIn: true, command: `${id} login`, install: { command: 'x', source: 'https://a.example' }, job: null, ...more });
   const client = (id, label, state, more = {}) => ({ id, label, installed: true, configured: state !== 'connect', supportsAutoConnect: true, status: { state, ...more } });
   const found = [client('claude', 'Claude Code', 'ready', { handle: 'claude' }), client('codex', 'Codex', 'sign_in', { command: 'codex login' }), client('cursor', 'Cursor', 'connect'), client('zed', 'Zed', 'connect'), client('warp', 'Warp', 'manual')];
   const st = { aiSetup: [ai('claude', 'Claude'), ai('codex', 'Codex'), ai('grok', 'Grok', { found: false })], detectedClients: found };
   const row = (html, id) => html.match(new RegExp(`<li class="app-status[^"]*" data-ai-row="${id}">([^]*?)</li>`))[1];
   const html = renderFoundApps(st);
-  assert.equal(html.match(/class="app-logo"/g).length, 5);
+  const [here, more] = html.split('data-fold="moreAis"');
+  assert.equal(here.match(/class="app-logo"/g).length, 5);
   assert.match(row(html, 'claude'), /ai-claude\.svg/);
   assert.match(visibleText(row(html, 'claude')), /^Claude @claude Ready$/);
   assert.match(visibleText(row(html, 'codex')), /^Codex Needs sign-in Sign in$/);
   assert.match(visibleText(row(html, 'cursor')), /^Cursor Connect$/);
   assert.match(row(html, 'cursor'), /data-app-connect="cursor"/);
   assert.match(visibleText(row(html, 'warp')), /^W Warp Set up$/);
-  assert.doesNotMatch(html, /Grok|data-ai-install/, 'what is not here is behind Show all');
+  assert.doesNotMatch(here, /Grok|data-ai-install/, 'what is not here is folded');
+  assert.match(more, /Add another AI[^]*Grok[^]*data-ai-install="grok"/);
   assert.match(html, /data-connect-show-all="1" aria-expanded="false" aria-controls="connectAll">Show all</);
   assert.match(visibleText(html), /Connect all 2$/);
 
@@ -5520,9 +5522,8 @@ test('A teammate sees who will answer, and no button that only the owner can use
   assert.doesNotMatch(renderPromptQueueStrip({ claude: [{ id: 'q1', mode: 'queue', text: 'One' }, { id: 'q2', mode: 'queue', text: 'Two' }] }, { owner: false }), /<button/);
 
   const ownerOnly = (html, attr) => { const tag = html.match(new RegExp(`<[^>]*${attr}[^>]*>`))?.[0]; assert.match(tag || '', /data-owner-only="1"/, attr); };
-  const mission = renderMissionCard({ runnersEnabled: true, uiMode: 'full' });
+  const mission = renderMissionCard({ uiMode: 'full' });
   ownerOnly(mission, 'data-mission-action="connect"');
-  ownerOnly(mission, 'data-mission-action="agents"');
   const compare = [...EVERYDAY_STARTERS, ...PLAYBOOK_TEMPLATES].filter((pb) => pb.prompt.startsWith('/compare '));
   assert.ok(compare.length);
   for (const pb of compare) ownerOnly(renderPlaybookCards(), `data-playbook-id="${pb.id}"`);
@@ -5891,4 +5892,33 @@ test('A proposal shows three choices and a note, then a seal and who decided', (
   const no = renderMessageHtml({ ...m, proposal_status: 'rejected', proposal_decided_by: 'mia' }, state);
   assert.match(no, /Rejected[\s\S]*by @mia/);
   assert.doesNotMatch(no, /class="seal"/);
+});
+
+test('The first window asks for nothing once an AI is ready, and Tidy Rooms chooses nothing for you', async () => {
+  const { renderTidyChannelsBody } = await import('../src/public/assets/views.js');
+  const client = (id, label, state) => ({ id, label, installed: true, configured: state !== 'connect', supportsAutoConnect: true, status: { state, handle: id } });
+  const ai = (id, name) => ({ id, name, call: name, found: true, signIn: true, install: { command: 'x', source: 'https://a.example' }, job: null });
+  const st = { isFreshRoom: false, hooksAvailable: { claudeCode: true }, aiSetup: [ai('claude', 'Claude')], detectedClients: [client('claude', 'Claude Code', 'ready'), client('zed', 'Zed', 'connect')] };
+  const html = renderOnboardingWizard(st);
+  const [before, windows] = html.split('data-fold="windows"');
+  assert.doesNotMatch(before, /onboardingLockGuardsCheck|data-onboarding-connect-all/);
+  assert.match(windows, /Connect their own windows too[^]*onboardingLockGuardsCheck[^]*data-onboarding-connect-all/);
+  assert.deepEqual([...html.matchAll(/class="btn-primary[^>]*>([^<]*)</g)].map((m) => m[1]), ['Done'], 'one clear next step');
+  assert.doesNotMatch(renderOnboardingWizard({ ...st, detectedClients: [client('claude', 'Claude Code', 'connect')] }), /data-fold="windows"/);
+
+  const tidy = renderTidyChannelsBody([{ name: 'general', kind: 'main' }, { name: 'old', kind: 'main', message_count: 3 }], 'default');
+  assert.match(tidy, /class="tidy-ch-check" value="old" \/>/);
+  assert.equal(tidy.match(/id="tidy(?:MoveTemp|PullBack|ArchiveSel)Btn" disabled/g).length, 3);
+});
+
+test('An approval asks in one sentence, and an AI that failed does not count as one that answered', async () => {
+  const { calledAgents } = await import('../src/public/assets/views.js');
+  const { plainError } = await import('../src/runners/manager.mjs');
+  assert.equal(plainError('API Error: 500 {"type":"error","error":{"message":"The model is busy. Try again."}}'), 'The model is busy. Try again.');
+  assert.equal(plainError('spawn ENOENT {not json}'), 'spawn ENOENT {not json}');
+  assert.equal(plainError('{"error":{"message":"overloaded_error"}}'), '{"error":{"message":"overloaded_error"}}', 'a bare code says less than the whole text');
+  const ask = { seq: 5, channel: 'general', sender: 'human', body: '@codex go', mentions: ['codex'], to: [], created_at: new Date().toISOString(), meta: {} };
+  const reply = (status) => ({ seq: 6, channel: 'general', sender: 'codex', reply_to: 5, body: 'x', mentions: [], to: [], created_at: new Date().toISOString(), meta: { managed: true, status } });
+  const state = (status) => ({ defaultHuman: 'human', messages: [ask, reply(status)], agents: [agent('human'), agent('codex', { status: 'online' })], managed: {}, reachability: { agents: [{ id: 'codex', state: 'auto_wake', cli_id: 'codex' }] } });
+  assert.deepEqual(['done', 'error'].map((status) => calledAgents(ask, state(status))[0]?.status), ['answered', 'failed']);
 });

@@ -371,7 +371,7 @@ export function renderBoardView(model, {
       <div class="board-toolbar-copy">${paused ? `<span class="tag-pill sev-medium">${t('Agents paused')}</span>` : ''}</div>
       <div class="board-toolbar-actions">
         ${pauseToggleBtn}
-        ${runnersEnabled ? btn('btn-secondary btn-xs', 'data-owner-only="1" data-open-agents="1"', `${iconSvg('plus')} ${t('Add AI')}`) : ''}
+        ${runnersEnabled ? btn('btn-secondary btn-xs', 'data-owner-only="1" data-add-ai="1"', `${iconSvg('plus')} ${t('Add AI')}`) : ''}
         ${btn('btn-secondary btn-xs', 'data-board-action="claim"', `${iconSvg('lock')} ${t('Claim Scope')}`)}
         ${btn('btn-secondary btn-xs', 'data-board-action="memory"', t('Memory'))}
         ${btn('btn-secondary btn-xs', 'data-board-action="refresh"', `${iconSvg('refresh')} ${t('Refresh')}`)}

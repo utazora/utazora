@@ -26,6 +26,7 @@ export const DEFAULT_AUTO_WAKE_CONFIG = Object.freeze({
 const DEFAULT_COOLDOWN_MS = 5000;
 const MAX_WAKE_DELAY_MS = 30_000;
 const JUST_SPOKE_MS = 3 * 60_000;
+const ALONE_GRACE_MS = 300;
 const CIRCUIT_BREAKER_THRESHOLD = 3;
 const CLI_DETECT_CACHE_TTL_MS = 30_000;
 const MAX_STOP_CONTINUATIONS = 2;
@@ -550,6 +551,12 @@ export class AutoWakeEngine {
     return Boolean(mRole && mRole !== mId && kickedSet.has(mRole) && !memberSet.has(mId));
   }
 
+  /** An AI we know that is not installed here, and that no app of its own has joined for. */
+  isMissing(id) {
+    const r = resolveCliSpec(id) && this.resolveTarget(id);
+    return Boolean(r && !r.cliFound && !r.managed && (!r.dbAgent || r.dbAgent.metadata?.placeholder));
+  }
+
   resolveTarget(rawHandle, snapshot = null) {
     const clean = cleanHandle(rawHandle);
     if (!clean) return null;
@@ -1026,6 +1033,8 @@ export class AutoWakeEngine {
     if (checkDisabled && managed?.config?.enabled === false && !this.autoCreatedRunners.has(managed.config?.id)) {
       return 'runner_disabled';
     }
+    // Its only room was deleted. The owner lets it listen again, a mention does not.
+    if (checkDisabled && managed?.config?.noChannels) return 'no_channels';
     return null;
   }
 
@@ -1178,7 +1187,10 @@ export class AutoWakeEngine {
       const rawGrace = this.settings.grace_ms;
       // An app that just wrote here is probably still in its turn and may read this by itself, so it gets longer.
       const justSpoke = this.#hasExternalAgentFor(targetId, resolved.dbAgent) && Date.now() - (this.lastSpokeAt.get(targetId) || 0) < JUST_SPOKE_MS;
-      const delayMs = Math.max(justSpoke ? Math.min(MAX_WAKE_DELAY_MS, rawGrace * 8) : rawGrace, Math.min(MAX_WAKE_DELAY_MS, remaining));
+      // The wait is there so that an open window of this AI can answer first. Without one there is nothing to wait for.
+      const alone = rawGrace === DEFAULT_AUTO_WAKE_CONFIG.grace_ms && !this.hasActivePushSubscriber(targetId) &&
+        !(this.#hasExternalAgentFor(targetId, resolved.dbAgent) && resolved.dbAgent.status !== 'offline');
+      const delayMs = Math.max(justSpoke ? Math.min(MAX_WAKE_DELAY_MS, rawGrace * 8) : alone ? ALONE_GRACE_MS : rawGrace, Math.min(MAX_WAKE_DELAY_MS, remaining));
       // CE-13: reject invalid delay (including negative grace_ms) before mutating an active pending wake.
       if (!Number.isFinite(rawGrace) || rawGrace < 0 || delayMs > MAX_WAKE_DELAY_MS || delayMs < 0 || !Number.isFinite(delayMs)) {
         recordBlocked(targetId, 'invalid_wake_delay', viaBroadcastAll);
@@ -1347,6 +1359,7 @@ export class AutoWakeEngine {
         patch.enabled = true;
       }
       if (existing.config.noChannels) {
+        if (!manual) throw new Error(`Managed runner @${id} listens in no room`);
         patch.channels = [channel];
         patch.noChannels = false;
       } else if (manual && Array.isArray(existing.config.channels) && existing.config.channels.length > 0 && !existing.config.channels.includes(channel)) {

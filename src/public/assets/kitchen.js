@@ -120,12 +120,12 @@ export function renderKitchenBar({
     const detected = arr(providerInfo?.providers).filter((p) => p.command && p.detected?.found);
     if (!detected.length) {
       return `<div class="kitchen-bar kitchen-bar-empty"><span class="kitchen-label">${iconSvg('sliders')} <strong>${t('Agents')}</strong></span>` +
-        `${metaSpan(t('Utazora can run Claude Code, Codex, Ollama or an API model for you.'))}${secBtn({ 'data-open-agents': '1' }, `${iconSvg('plus')} ${t('Add AI')}`)}</div>`;
+        `${metaSpan(t('Utazora can run Claude Code, Codex, Ollama or an API model for you.'))}${secBtn({ 'data-add-ai': '1' }, `${iconSvg('plus')} ${t('Add AI')}`)}</div>`;
     }
     const chips = detected.slice(0, 3).map((p) =>
       btn('kitchen-detect-chip', { 'data-quick-add-provider': p.id, title: t('Add {name} to Utazora', { name: p.label }) }, `${iconSvg('plus')} <span>${escHtml(p.label)}</span>`),
     ).join('');
-    return `<div class="kitchen-bar kitchen-bar-empty"><span class="kitchen-label">${iconSvg('sliders')} <strong>${t('Detected CLIs')}</strong></span>` +
+    return `<div class="kitchen-bar kitchen-bar-empty"><span class="kitchen-label">${iconSvg('sliders')} <strong>${t('On this computer')}</strong></span>` +
       `<div class="kitchen-detect-list">${chips}${btn('kitchen-detect-chip kitchen-detect-more', { 'data-open-agents': '1', title: t('All tools found here, and API models') }, t('+ More'))}</div>` +
       btn('ghost-icon-btn kitchen-dismiss-btn', {
         'data-dismiss-kitchen-discovery': '1', 'aria-label': t('Dismiss detected tools banner'),

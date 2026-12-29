@@ -679,7 +679,7 @@ export function renderConnectionsSettingsTab({
       <dl class="settings-kv">${kvRows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
       <div class="settings-action-row">
         ${isOwner ? btn('btn-secondary btn-xs', t('Open Setup Wizard'), 'data-settings-open="onboarding"') : ''}
-        ${btn('btn-secondary btn-xs', t('Connect Apps'), 'data-settings-open="connect"')}
+        ${btn('btn-secondary btn-xs', t('Add AI'), 'data-settings-open="connect"')}
         ${effective.runnersEnabled ? btn('btn-secondary btn-xs', t('Agents'), 'data-settings-open="agents"') : ''}
         ${canInstallApp ? btn('btn-secondary btn-xs', t('Install App'), 'data-install-app="1"') : ''}
       </div>

@@ -21,6 +21,7 @@ import {
   isAgentInChannelRoom,
   isChannelMuted,
   normalizeChannelRoster,
+  shortName,
 } from './ux.js';
 
 // Shared local micro-helpers (strict CSP: zero inline styles or event handlers).
@@ -44,7 +45,7 @@ const CODES = new Map(Object.entries({
   approved: t('approved'), 'changes requested': t('changes requested'), rejected: t('rejected'),
   open: t('open'), draft: t('draft'), valid: t('valid'), submitted: t('submitted'), resolved: t('resolved'), held: t('held'),
   'known issue': t('known issue'), duplicate: t('duplicate'), closed: t('closed'), verified: t('verified'), filed: t('filed'),
-  online: t('online'), offline: t('offline'), idle: t('idle'), working: t('working'), waiting: t('waiting'), listening: t('listening'),
+  online: t('online'), offline: t('offline'), idle: t('idle'), working: t('working'), waiting: t('waiting'), listening: t('ready'),
 }));
 const codeText = (code) => CODES.get(String(code)) || String(code);
 const btn = (cls, attrs, html) => `<button type="button" class="${cls}"${attrs ? ` ${attrs}` : ''}>${html}</button>`;
@@ -362,9 +363,8 @@ export function renderTidyChannelsBody(channels = [], workspaceId = 'default') {
         const lbl = c.display_name || c.name;
         const n = Number(c.message_count || 0);
         const isTemp = c.kind === 'temp';
-        const preChecked = !isTemp && n > 0 && n <= 20;
         return `<label class="tidy-channel-item">
-          <input type="checkbox" class="tidy-ch-check" value="${escHtml(c.name)}"${preChecked ? ' checked' : ''} />
+          <input type="checkbox" class="tidy-ch-check" value="${escHtml(c.name)}" />
           <span class="tidy-ch-name">#${escHtml(lbl)}</span>
           <span class="tidy-ch-kind${isTemp ? ' is-temp' : ''}">${isTemp ? t('Sub-thread') : t('Main room')}</span>
           <span class="tidy-ch-count mono-meta">${plural(n, 'message')}</span>
@@ -388,9 +388,9 @@ export function renderTidyChannelsBody(channels = [], workspaceId = 'default') {
       <select id="tidyTargetParent" class="field-select compact">${targetOpts}</select>
     </div>
     <div class="tidy-actions">
-      <button type="button" class="btn-secondary btn-xs" id="tidyMoveTempBtn">${iconSvg('gitBranch')}<span>${t('Make sub-threads')}</span></button>
-      <button type="button" class="btn-primary btn-xs" id="tidyPullBackBtn">${iconSvg('gitMerge')}<span>${escHtml(t('Pull back & archive'))}</span></button>
-      <button type="button" class="btn-secondary btn-xs" id="tidyArchiveSelBtn">${iconSvg('archive')}<span>${t('Archive')}</span></button>
+      <button type="button" class="btn-secondary btn-xs" id="tidyMoveTempBtn" disabled>${iconSvg('gitBranch')}<span>${t('Make sub-threads')}</span></button>
+      <button type="button" class="btn-secondary btn-xs" id="tidyPullBackBtn" disabled>${iconSvg('gitMerge')}<span>${escHtml(t('Pull back & archive'))}</span></button>
+      <button type="button" class="btn-primary btn-xs" id="tidyArchiveSelBtn" disabled>${iconSvg('archive')}<span>${t('Archive')}</span></button>
     </div>` : listRows}
     <p class="modal-desc tight tidy-footnote">${t('Nothing is deleted. Archived rooms stay searchable.')}</p>`;
 }
@@ -446,7 +446,7 @@ export function rosterStatusLabel(status, uiMode = 'full') {
   if (status === 'working' || status === 'running') return t('Working');
   if (status === 'offline') return t('Offline');
   if (uiMode === 'simple' || status === 'online') return t('Ready');
-  if (status === 'listening' || status === 'waiting') return t('Listening');
+  if (status === 'listening' || status === 'waiting') return t('Ready');
   return status === 'idle' ? t('Idle') : statusText(status);
 }
 
@@ -559,21 +559,21 @@ export function renderRoomStage(state, managed, runs) {
     ? `<button type="button" class="participant-offline-badge" data-open-room-roster="offline" title="${tn(offlineCount, 'Show {n} offline agent', 'Show {n} offline agents')}">${t('+{n} offline', { n: offlineCount })}</button>`
     : '';
   const counts = ['awaiting_approval', 'working', 'listening']
-    .map((s) => { const n = members.filter((p) => p.status === s).length; return !n ? '' : s === 'awaiting_approval' ? t('{n} awaiting approval', { n }) : s === 'working' ? t('{n} working', { n }) : t('{n} listening', { n }); })
+    .map((s) => { const n = members.filter((p) => p.status === s).length; return !n ? '' : s === 'awaiting_approval' ? t('{n} awaiting approval', { n }) : s === 'working' ? t('{n} working', { n }) : t('{n} ready', { n }); })
     .filter(Boolean).join(' · ');
   return `<div class="participant-list">${chips}${offlinePill}</div><span class="room-counts">${counts}</span>`;
 }
 
 const REACH_BADGES = {
-  listening: ['listening', t('Listening'), t('Gets @mentions right away.')],
-  push: ['push', t('Listening'), t('Gets @mentions right away, in its open window.')],
-  auto_wake: ['auto_wake', t('Auto-Wake'), t('Idle. An @mention starts it.')],
+  listening: ['listening', t('Ready'), t('Gets @mentions right away.')],
+  push: ['push', t('Ready'), t('Gets @mentions right away, in its open window.')],
+  auto_wake: ['auto_wake', t('Ready'), t('Idle. An @mention starts it.')],
 };
 
 export function reachBadgeInfo(reach, { authPaused = false } = {}) {
   if (authPaused || reach?.auth_paused) return { cls: 'auth_paused', label: AUTH_PAUSED_LABEL, tip: AUTH_PAUSED_TIP };
   if (!reach?.state) return null;
-  if (reach.inbox_only) return { cls: 'manual', label: t('Inbox'), tip: reach.detail || t('This app checks its inbox when it connects.') };
+  if (reach.inbox_only) return { cls: 'manual', label: t('Reads later'), tip: reach.detail || t('This app checks its inbox when it connects.') };
   const std = REACH_BADGES[reach.state];
   if (std) return { cls: std[0], label: std[1], tip: reach.detail || std[2] };
   if (reach.state === 'manual') {
@@ -819,7 +819,7 @@ export function renderRosterList(
   } = {},
 ) {
   const ctaBtns = (primaryConnect) =>
-    btn(`${primaryConnect ? 'btn-primary' : 'btn-secondary'} btn-xs`, 'data-roster-action="connect"', `${iconSvg('plug')}<span>${t('Connect Apps')}</span>`) +
+    btn(`${primaryConnect ? 'btn-primary' : 'btn-secondary'} btn-xs`, 'data-roster-action="connect"', `${iconSvg('plug')}<span>${t('Add AI')}</span>`) +
     btn('btn-secondary btn-xs', 'data-roster-action="agents"', `${iconSvg('plus')}<span>${t('Add Built-in AI')}</span>`);
   const emptyCtaHtml = `<div class="roster-empty-cta"><p class="roster-empty-copy">${t('No AIs connected yet.')}</p>${owner ? `<div class="roster-empty-actions">${ctaBtns(true)}</div>` : ''}</div>`;
   const secondaryCtaHtml = owner ? `<div class="roster-empty-actions roster-ready-cta">${ctaBtns(false)}</div>` : '';
@@ -1028,6 +1028,7 @@ const NOT_WOKEN_REASONS = {
   channel_archived: t('this room is archived'),
   channel_excluded: t('it was removed from this room'),
   channel_not_configured: t('it does not listen in this room'),
+  no_channels: t('it does not listen in this room'),
   channel_roster_blocked: t('it was not added to this room'),
   circuit_open: t('its last wakes failed'),
   disabled: t('it is turned off'),
@@ -1036,6 +1037,7 @@ const NOT_WOKEN_REASONS = {
   max_hops_reached: t('too many agent-to-agent messages in a row'),
   non_waking_kind: t('this kind of message wakes nobody'),
   not_in_channel: t('it was not added to this room'),
+  not_installed: t('it is not on this computer yet'),
   offline_no_auto_wake: t('it is offline and Auto-Wake is off for it'),
   queue_full: t('its queue is full'),
   rate_limited: t('it ran too often in the last minute'),
@@ -1128,7 +1130,13 @@ const ownAppLine = (ids, seq, ch, state, owner) => {
     : t('{name} runs in its own app and answers when it checks this room.', { name: nameList(ids.map(nameOf)) })}</span>${actions}</div>`;
 };
 
-/** Who you called in a message, and who has answered: [{ id, name, status: 'waiting'|'working'|'answered', seq }]. */
+/** An AI on this computer that is being called for the first time. It has no entry of its own until it starts. */
+function firstCall(id, state, seq) {
+  const r = (state.reachability?.agents || []).find((one) => String(one?.id).toLowerCase() === id);
+  return r && wakeStatusEntriesForSeq(state, seq).some((e) => String(e.agent).toLowerCase() === id) ? { id: r.id, display_name: shortName(r.label) } : null;
+}
+
+/** Who you called in a message, and who has answered: [{ id, name, status: 'waiting'|'working'|'answered'|'failed', seq }]. */
 export function calledAgents(m, state) {
   const human = state.publicConfig?.defaultHuman || 'human';
   const me = state.currentSender || human;
@@ -1138,14 +1146,14 @@ export function calledAgents(m, state) {
   const live = new Set((state.liveRuns || []).filter((r) => r?.agent && (!r.channel || r.channel === m.channel)).map((r) => String(r.agent).toLowerCase()));
   const byId = new Map((state.agents || []).map((a) => [String(a.id).toLowerCase(), a]));
   return [...new Set([...(m.mentions || []), ...(m.to || [])].map((id) => String(id).toLowerCase()))]
-    .map((id) => byId.get(id))
+    .map((id) => byId.get(id) || firstCall(id, state, m.seq))
     .filter((a) => a && a.id !== human && a.id !== me && !isTeammateAgent(a))
     .map((a) => {
       const here = (state.reachability?.agents || []).find((r) => r.id === a.id)?.managed_id;
       const from = later.filter((o) => o.sender === a.id || (here && o.sender === here));
       // An answer to a later message of yours is not an answer to this one.
       const answer = from.find((o) => Number(o.reply_to) === seq) || from.find((o) => !o.reply_to || Number(o.reply_to) < seq || later.some((x) => x.seq === o.reply_to && x.sender !== me && x.sender !== human));
-      return { id: a.id, name: a.display_name || a.id, status: answer ? 'answered' : live.has(a.id.toLowerCase()) || live.has(String(here || '').toLowerCase()) ? 'working' : 'waiting', seq: answer?.seq || 0 };
+      return { id: a.id, name: shortName(a.display_name) || a.id, status: answer ? (answer.meta?.status === 'error' ? 'failed' : 'answered') : live.has(a.id.toLowerCase()) || live.has(String(here || '').toLowerCase()) ? 'working' : 'waiting', seq: answer?.seq || 0 };
     });
 }
 
@@ -1153,22 +1161,35 @@ export function calledAgents(m, state) {
 export function renderCallRings(m, state) {
   // What happened to a message sent while an AI works has a line of its own.
   const told = state.followups?.get(Number(m.seq));
-  const called = calledAgents(m, state).filter((c) => c.status === 'answered' || !told?.get(c.id)?.followup);
+  // An AI that failed has said so in the room.
+  const called = calledAgents(m, state).filter((c) => c.status !== 'failed' && (c.status === 'answered' || !told?.get(c.id)?.followup));
   const answered = called.filter((c) => c.status === 'answered').length;
-  if (!called.length || (called.length === 1 && answered)) return '';
+  const human = state.publicConfig?.defaultHuman || 'human';
+  // One answer needs its ring only until you write the next message.
+  const past = called.length === 1 && answered && (state.messages || []).some((o) => o && Number(o.seq) > Number(m.seq) && o.channel === m.channel && [m.sender, human].includes(o.sender));
+  if (!called.length || past) return '';
+  const calling = new Map(wakeStatusEntriesForSeq(state, m.seq).filter((e) => ['grace', 'waking'].includes(e.phase)).map((e) => [String(e.agent).toLowerCase(), e]));
   const rings = called.map((c) => {
     const name = escHtml(c.name);
     const text = c.status === 'answered' ? t('{name} answered', { name }) : c.status === 'working' ? t('{name} is working', { name }) : t('{name} has not answered yet', { name });
-    const cls = `call-ring is-${c.status} ${agentHueClass(c.id)}`;
+    const cls = `call-ring is-${c.status}${c.status === 'waiting' && calling.has(c.id.toLowerCase()) ? ' is-calling' : ''} ${agentHueClass(c.id)}`;
     return c.seq
       ? btn(cls, `data-jump-seq="${Number(c.seq)}" data-jump-ch="${escHtml(m.channel)}" title="${text}" aria-label="${joined([text, t('Show the answer')], '. ')}"`, '')
       : `<span class="${cls}" role="img" title="${text}" aria-label="${text}"></span>`;
   }).join('');
   const waiting = called.filter((c) => c.status !== 'answered');
   const names = joinNames(waiting.map((c) => escHtml(c.name)));
-  const line = waiting.length ? (waiting.every((c) => c.status === 'working') ? tn(waiting.length, '{names} is on it', '{names} are on it', { names }) : t('Waiting for {names}', { names })) : called.length === 2 ? t('Both answered') : t('All {n} answered', { n: called.length });
-  return `<div class="msg-calls" role="group" aria-label="${t('Who you called')}">${rings}<span class="msg-calls-text">${line}</span></div>`;
+  const line = !waiting.length ? called.length === 1 ? t('{name} answered', { name: escHtml(called[0].name) }) : called.length === 2 ? t('Both answered') : t('All {n} answered', { n: called.length })
+    : waiting.every((c) => c.status === 'working') ? tn(waiting.length, '{names} is on it', '{names} are on it', { names })
+    : waiting.every((c) => calling.has(c.id.toLowerCase())) ? t('Calling {name}…', { name: names }) : t('Waiting for {names}', { names });
+  // An AI with an open window of its own gets a few seconds to answer there.
+  const held = isTeammateView(state) ? null : waiting.map((c) => calling.get(c.id.toLowerCase())).find((e) => e?.phase === 'grace' && e.grace_ms > 1000);
+  const go = held ? btn('msg-own-app-btn', `data-wake-agent="${escHtml(held.agent)}" data-wake-seq="${Number(m.seq)}" data-wake-channel="${escHtml(held.channel || m.channel)}" title="${t('Its own window has a moment to answer first')}"`, t('Don’t wait')) : '';
+  return `<div class="msg-calls" role="group" aria-label="${t('Who you called')}">${rings}<span class="msg-calls-text">${line}</span>${go}</div>`;
 }
+
+/** An AI that Utazora knows and that is not installed. */
+export const absentAi = (state, id) => (state?.onboarding?.aiSetup || []).find((ai) => !ai.of && !ai.found && ai.id === String(id).toLowerCase()) || null;
 
 export function renderMessageWakeStrip(m, state) {
   const { entries, nudgeTargets } = computeMessageWakeState(m, state);
@@ -1182,8 +1203,9 @@ export function renderMessageWakeStrip(m, state) {
   const ownApp = [];
   // Once an AI has answered, why it was slow to start no longer matters.
   const called = calledAgents(m, state);
-  const answered = called.filter((c) => c.status === 'answered').map((c) => c.id.toLowerCase());
+  const answered = called.filter((c) => ['answered', 'failed'].includes(c.status)).map((c) => c.id.toLowerCase());
   const ringed = new Set(called.map((c) => c.id.toLowerCase()));
+  const busy = new Set(called.filter((c) => c.status !== 'waiting').map((c) => c.id.toLowerCase()));
   const handedOver = new Set();
   const shownAgents = new Set(answered);
   for (const f of followups) {
@@ -1200,8 +1222,9 @@ export function renderMessageWakeStrip(m, state) {
     const targetCh = entry.channel || ch;
     const baseAttr = ` data-wake-phase="${phase}" data-wake-chip-agent="${ea}"`;
     shownAgents.add(agentId.toLowerCase());
+    if (['grace', 'waking'].includes(phase) && ringed.has(agentId.toLowerCase())) continue; // its ring says so
     if (phase === 'grace') {
-      const wakeNow = owner ? btn('btn-secondary btn-xs msg-wake-btn', `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${escHtml(targetCh)}"`, t('Answer now')) : '';
+      const wakeNow = owner ? btn('btn-secondary btn-xs msg-wake-btn', `data-wake-agent="${ea}" data-wake-seq="${seq}" data-wake-channel="${escHtml(targetCh)}"`, t('Don’t wait')) : '';
       chips.push(wakeChip('is-grace', 'auto_wake', t('Calling {name}…', { name: `<strong>@${ea}</strong>` }), baseAttr, wakeNow));
     } else if (phase === 'waking') {
       chips.push(wakeChip('is-waking', 'auto_wake', t('Starting {name}…', { name: `<strong>@${ea}</strong>` }), baseAttr));
@@ -1226,7 +1249,9 @@ export function renderMessageWakeStrip(m, state) {
       shownAgents.add(aid.toLowerCase());
       const reason = String(u?.reason || '').trim();
       const attr = ` data-delivery-agent="${escHtml(aid)}"`;
+      const absent = reason === 'not_installed' && absentAi(state, aid);
       if (reason === 'external_app_protected') ownApp.push(aid);
+      else if (absent) chips.push(wakeChip('msg-delivery-chip', '', t('{name} is not on this computer yet', { name: `<strong>${escHtml(absent.name)}</strong>` }), attr, owner ? btn('btn-secondary btn-xs msg-wake-btn', 'data-open-ai-apps="1"', t('Set up {name}', { name: escHtml(absent.name) })) : ''));
       else chips.push(wakeChip('msg-delivery-chip is-warn', 'blocked', notWoken(aid, reason), attr));
     }
     const receipts = new Map();
@@ -1234,7 +1259,7 @@ export function renderMessageWakeStrip(m, state) {
       const arrived = ['waiter', 'push', 'bus'].includes(entry.via), id = String(entry.agent).toLowerCase();
       if (arrived) handedOver.add(id);
       // Its ring already says that this AI was called.
-      if (arrived && ringed.has(id)) continue;
+      if ((arrived || ['auto_wake', 'managed'].includes(entry.via)) && ringed.has(id)) continue;
       const how = ['external_inbox', 'human_inbox', 'external_online'].includes(entry.via) ? 'inbox' : arrived ? 'delivered' : 'queued';
       if (!receipts.has(how)) receipts.set(how, []);
       receipts.get(how).push(entry);
@@ -1254,7 +1279,7 @@ export function renderMessageWakeStrip(m, state) {
   // An AI that has the message gets time to answer before you are asked to call it again.
   const fresh = (state?._nowMs ?? Date.now()) - Date.parse(m.created_at) < 90_000;
   for (const agentId of owner ? nudgeTargets : []) {
-    if (fresh && handedOver.has(String(agentId).toLowerCase())) continue;
+    if ((fresh && handedOver.has(String(agentId).toLowerCase())) || busy.has(String(agentId).toLowerCase())) continue;
     const ea = escHtml(agentId);
     const nudgeBtn = btn(
       'btn-secondary btn-xs msg-wake-now-btn',
@@ -1375,7 +1400,8 @@ export function renderMessageHtml(
   const runMetaHtml = hasMeta
     ? renderRunMeta(m.meta, { uiMode: state.uiMode || 'full', seq: m.seq }) +
       (canRecover && m.meta.error_kind === 'auth' && state.onboarding?.aiSetup?.some((ai) => ai.signIn && String(m.body).includes(`\n${ai.command}\n`)) ? btn('btn-secondary btn-xs', 'data-open-ai-apps="1"', `${iconSvg('key')}${t('Sign in')}`) : '') +
-      (canRecover ? `<button type="button" class="btn-secondary btn-xs" data-recover-thread="${Number(m.seq)}">${iconSvg('send')}${t('Continue with another agent')}</button>` : '')
+      (canRecover ? `<button type="button" class="btn-secondary btn-xs" data-recover-thread="${Number(m.seq)}">${iconSvg('send')}${t('Continue with another agent')}</button>` : '') +
+      (m.meta.error_detail ? `<details class="error-detail"><summary>${t('Details')}</summary><pre>${escHtml(String(m.meta.error_detail))}</pre></details>` : '')
     : '';
   const blindFeedBarHtml = !inThread && blindRound && !m.deleted_at ? renderBlindRoundBar(blindRound, { inline: true, owner: !isTeammateView(state) }) : '';
   const sealedPlaceholder = isBlindSealedReply
@@ -1527,7 +1553,7 @@ export function renderMessageMenu(m, state = {}, { inThread = false } = {}) {
 
 const DECIDED = { approved: t('Approved'), changes_requested: t('Changes requested'), rejected: t('Rejected') };
 /** A paper is approved with a red seal, pressed on once. */
-const SEAL = '<svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="m7.2 12.4 3.2 3.2 6.4-6.8"/></svg>';
+export const SEAL = '<svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="m7.2 12.4 3.2 3.2 6.4-6.8"/></svg>';
 
 function renderProposalCard(m, owner, human, nowMs = Date.now()) {
   const raw = String(m.proposal_status || m.meta?.proposal?.status || 'pending').toLowerCase();
@@ -1744,9 +1770,24 @@ export function renderCompareDeck(root, replies = [], state = {}) {
 
 export const renderCompareGrid = renderCompareDeck;
 
+const STEP_WORDS = [
+  [/^(?:read|view|cat|open_file|notebookread|read_file)$/i, (x) => t('Reading {what}', { what: x })],
+  [/^(?:edit|write|multiedit|notebookedit|apply_patch|write_file|str_replace|file_change|replace)$/i, (x) => t('Changing {what}', { what: x })],
+  [/^(?:grep|glob|search|ls|find|list_dir|search_files|codebase_search)$/i, (x) => t('Looking for {what}', { what: x })],
+  [/^(?:websearch|webfetch|web_search|fetch|google_web_search)$/i, (x) => t('Looking on the web: {what}', { what: x })],
+  [/^(?:bash|shell|exec_command|run_shell_command|command_execution|powershell|local_shell|run_command)$/i, (x) => t('Running {what}', { what: x })],
+];
+/** The step an AI is at, in words: "Reading order.js". */
+export function stepLine(step) {
+  const name = String(step?.name || step?.tool || '').trim();
+  const what = previewText(String(step?.summary || step?.target || step?.path || step?.command || ''), 90);
+  const words = what && STEP_WORDS.find(([re]) => re.test(name))?.[1];
+  return words ? words(what) : t('Using {tool}', { tool: name.replace(/^mcp__/, '').replace(/__/g, ' · ') || t('tool') });
+}
+
 export function renderStructuredToolCards(items = [], { uiMode = 'full', open = false } = {}) {
   if (!Array.isArray(items) || !items.length) return '';
-  const summaryLabel = uiMode === 'simple' ? t('Show steps ({n})', { n: items.length }) : plural(items.length, 'tool call');
+  const summaryLabel = uiMode === 'simple' ? plural(items.length, 'step') : plural(items.length, 'tool call');
   const cards = items.slice(-40).map((c) => {
     const st = String(c.status || (c.ok === false ? 'error' : 'done')).toLowerCase();
     const isErr = st === 'error' || st === 'failed';
@@ -1767,37 +1808,39 @@ export function renderStructuredToolCards(items = [], { uiMode = 'full', open = 
       <div class="turn-tool-io">${inBlock}${outBlock}</div>
     </details>`;
   }).join('');
-  return `<details class="turn-tools"${open ? ' open' : ''}><summary>${iconSvg('wrench')}<span>${escHtml(summaryLabel)}</span></summary><div class="turn-tools-list">${cards}</div></details>`;
+  return `<details class="turn-tools"${open ? ' open' : ''}><summary><span>${escHtml(summaryLabel)}</span></summary><div class="turn-tools-list">${cards}</div></details>`;
 }
 
 const NON_TOOL_TIMELINE_TYPES = new Set(['thinking', 'thinking_delta', 'plan', 'usage_live', 'checkpoint', 'file_edit', 'status', 'text']);
 
 function renderRunMeta(meta, { uiMode = 'full' } = {}) {
-  const parts = [PROVIDER_NAMES[meta.provider] || meta.provider, meta.model].filter(Boolean);
+  // Simple says what you want to know: what it changed, how long it took and what it cost. The rest is in the tooltip.
+  const simple = uiMode === 'simple';
+  const parts = simple ? [] : [PROVIDER_NAMES[meta.provider] || meta.provider, meta.model].filter(Boolean);
   if (meta.fallback_from) parts.push(t('fallback from {model}', { model: meta.fallback_from }));
   const tools = Array.isArray(meta.tools) ? meta.tools : [];
   const timelineArr = Array.isArray(meta.timeline) ? meta.timeline : [];
   const timelineTools = timelineArr.filter((e) => e && (['tool', 'tool_start', 'tool_end'].includes(e.type) || (e.name && (!e.type || !NON_TOOL_TIMELINE_TYPES.has(String(e.type).toLowerCase())))));
   const structuredTools = timelineTools.length ? timelineTools : tools;
-  if (tools.length) parts.push(plural(tools.length, 'tool'));
-  if (meta.approvals) parts.push(plural(meta.approvals, 'approval'));
+  if (tools.length && !simple) parts.push(plural(tools.length, 'tool'));
+  if (meta.approvals && !simple) parts.push(plural(meta.approvals, 'approval'));
   if (meta.taint_guarded) parts.push(t('auto-approval off (not started by you)'));
   const diffLabel = meta.diff_files ? `${plural(meta.diff_files, 'file')} (+${Number(meta.diff_added || 0)} -${Number(meta.diff_deleted || 0)})` : '';
   if (diffLabel) parts.push(diffLabel);
-  if (meta.duration_ms) parts.push(formatDur(meta.duration_ms));
+  if (meta.duration_ms && !(simple && meta.status === 'error')) parts.push(formatDur(meta.duration_ms));
   if (meta.cost_usd >= 0.0001) parts.push(`$${Number(meta.cost_usd).toFixed(meta.cost_usd < 0.01 ? 4 : 2)}`);
   const context = contextReading(meta);
-  if (context) parts.push(`${context.kind} ${context.label}`);
-  if (meta.usage_live?.autoCompactedAt) parts.push(t('Automatically compacted'));
-  if (meta.memory_used) parts.push(plural(meta.memory_used, 'memory note'));
-  const title = tools.map((c) => `${c.status === 'error' ? 'x' : t('ok')} ${c.name} ${c.summary || ''}`).join('\n');
+  if (context && !simple) parts.push(`${context.kind} ${context.label}`);
+  if (meta.usage_live?.autoCompactedAt && !simple) parts.push(t('Automatically compacted'));
+  if (meta.memory_used && !simple) parts.push(plural(meta.memory_used, 'memory note'));
+  const title = [simple ? [PROVIDER_NAMES[meta.provider] || meta.provider, meta.model, context && `${context.kind} ${context.label}`].filter(Boolean).join(' · ') : '', ...tools.map((c) => `${c.status === 'error' ? 'x' : t('ok')} ${c.name} ${c.summary || ''}`)].filter(Boolean).join('\n');
 
   const timelineThinking = timelineArr
     .filter((e) => e && (e.type === 'thinking' || e.type === 'thinking_delta'))
     .map((e) => String(e.text || e.summary || e.content || '').trim()).filter(Boolean).join('\n');
   const thinkingText = String(meta.thinking || meta.thinking_summary || timelineThinking || '').trim();
   const thinkingHtml = thinkingText
-    ? `<details class="turn-thinking"><summary>${iconSvg('brain')}<span>${uiMode === 'simple' ? t('Show thinking') : t('Thinking')}</span></summary>` +
+    ? `<details class="turn-thinking"><summary><span>${t('Thoughts')}</span></summary>` +
       `<div class="turn-thinking-body">${escHtml(thinkingText.slice(0, 8000))}</div></details>`
     : '';
   const diffFiles = Array.isArray(meta.diff_file_list) ? meta.diff_file_list : [];
@@ -1821,7 +1864,7 @@ function renderRunMeta(meta, { uiMode = 'full' } = {}) {
       )}`
     : '';
   const toolsHtml = structuredTools.length ? renderStructuredToolCards(structuredTools, { uiMode }) : '';
-  return `<div class="turn-timeline-block">${thinkingHtml}${toolsHtml}${diffChipsHtml}` +
+  return `<div class="turn-timeline-block">${thinkingHtml || toolsHtml ? `<div class="turn-folds">${toolsHtml}${thinkingHtml}</div>` : ''}${diffChipsHtml}` +
     `<div class="run-meta mono-meta" title="${escHtml(title)}">${escHtml(parts.filter(Boolean).join(' · '))}${diffLink}</div></div>`;
 }
 
@@ -1986,7 +2029,7 @@ export function renderMessageFeed(messages, state) {
       inAll ? (filters ? t('No messages in any room {filters}', { filters }) : t('No messages in any room'))
         : filters ? t('No messages in {room} {filters}', { room, filters }) : t('No messages in {room}', { room }),
       hasFilters ? t('Try clearing one or more active filters to see the full stream.')
-        : t('Start a conversation below, or click <strong>Connect Apps</strong> to link Claude Code, Codex, Antigravity, or Cursor into this room.'),
+        : t('Start a conversation below, or press <strong>Add AI</strong> to bring Claude Code, Codex, Antigravity or Cursor into this room.'),
       { action: hasFilters ? `<button type="button" class="btn-secondary btn-xs" data-reset-filters="1">${t('Reset filters')}</button>` : '' },
     );
   }
@@ -2245,28 +2288,40 @@ export const EVERYDAY_STARTERS = [
   mkStarter('fix-bug-together', t('Fix a bug together'), plural(2, 'AI'), t('One AI finds the cause and suggests a fix, another checks edge cases and tests.'), ['coding', 'debug'], 'chat', '', '@claude @codex Help me track down and fix a bug:\n- @claude: identify the likely cause and propose the smallest clean fix.\n- @codex: double-check edge cases and suggest a quick test to verify it.\n\nIssue: '),
 ];
 
+const NAMED = /@(claude|codex|gemini)\b/g;
+/** An idea with the names of AIs that are here. null: it needs one more AI. */
+export function fitStarter(prompt, ids = []) {
+  const wanted = [...new Set([...prompt.matchAll(NAMED)].map((m) => m[1]))];
+  const free = ids.filter((id) => !wanted.includes(id));
+  const as = new Map(wanted.map((id) => [id, ids.includes(id) ? id : free.shift()]));
+  return [...as.values()].every(Boolean) ? prompt.replace(NAMED, (_, id) => `@${as.get(id)}`) : null;
+}
+
 /** /compare starts agents directly, which only the owner may do. */
 export const ownerStarter = (pb) => pb.prompt.startsWith('/compare ');
-const renderStarterCard = (pb) => `<article class="playbook-card" data-playbook-id="${escHtml(pb.id)}"${ownerStarter(pb) ? ' data-owner-only="1"' : ''}>
+const renderStarterCard = (pb, ids) => `<article class="playbook-card" data-playbook-id="${escHtml(pb.id)}"${ownerStarter(pb) ? ' data-owner-only="1"' : ''}>
   <div class="playbook-card-head"><strong class="playbook-title">${escHtml(pb.title)}</strong></div>
   <p class="playbook-desc">${escHtml(pb.description)}</p>
   <div class="playbook-card-foot">
     <span class="mono-meta">${escHtml(pb.badge)}</span>
-    <button type="button" class="btn-secondary btn-xs playbook-launch-btn" data-run-playbook="${escHtml(pb.id)}">${t('Use prompt')}</button>
+    ${ids && !fitStarter(pb.prompt, ids)
+      ? btn('btn-secondary btn-xs playbook-launch-btn', 'data-open-room-roster="add" data-mission-action="connect" data-owner-only="1"', ids.length ? t('Add a second AI') : t('Add AI'))
+      : `<button type="button" class="btn-secondary btn-xs playbook-launch-btn" data-run-playbook="${escHtml(pb.id)}">${t('Use prompt')}</button>`}
   </div>
 </article>`;
 
-export function renderPlaybookCards({ mode = 'full' } = {}) {
-  const everyday = EVERYDAY_STARTERS.map(renderStarterCard).join('');
+export function renderPlaybookCards({ mode = 'full', ids = null } = {}) {
+  const cards = (list) => list.map((pb) => renderStarterCard(pb, ids)).join('');
+  const everyday = cards(EVERYDAY_STARTERS);
   if (mode === 'simple') return `<div class="playbook-grid" role="region" aria-label="${t('Everyday starter prompts')}">${everyday}</div>`;
   return `<div class="playbook-sections">
     <div class="playbook-section"><h4 class="playbook-section-title">${t('Everyday Starters')}</h4><div class="playbook-grid" role="region" aria-label="${t('Everyday starter prompts')}">${everyday}</div></div>
-    <div class="playbook-section"><h4 class="playbook-section-title">${t('Coding Playbooks')}</h4><div class="playbook-grid" role="region" aria-label="${t('Multi-agent coding playbooks')}">${PLAYBOOK_TEMPLATES.map(renderStarterCard).join('')}</div></div>
+    <div class="playbook-section"><h4 class="playbook-section-title">${t('Coding Playbooks')}</h4><div class="playbook-grid" role="region" aria-label="${t('Multi-agent coding playbooks')}">${cards(PLAYBOOK_TEMPLATES)}</div></div>
   </div>`;
 }
 
 /** An empty room: the painting, the line it stands for, and the AIs you can call by name. */
-export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false, uiMode = 'simple', agents = [], human = 'human', pastApps = [] } = {}) {
+export function renderMissionCard({ playbooksOpen = false, uiMode = 'simple', agents = [], human = 'human', pastApps = [], folder = null } = {}) {
   const isSimple = uiMode !== 'full';
   const callable = agents.filter((a) => a?.id && a.id !== human && a.id !== 'system' && !isTeammateAgent(a));
   const rank = (a) => (String(a.status || '').toLowerCase() === 'offline' ? 1 : 0);
@@ -2276,15 +2331,15 @@ export function renderMissionCard({ runnersEnabled = true, playbooksOpen = false
     `${avatar(a, a.config, 'idle', human)}<span>${escHtml(a.display_name || a.id)}</span>`,
   )).join('');
   const link = (act, label, extra = '') => btn('mission-link', `data-mission-action="${act}"${extra}`, label);
-  return `<section class="mission-card" aria-label="${t('Start here')}">
+  return `<section class="mission-card${playbooksOpen ? ' has-ideas' : ''}" aria-label="${t('Start here')}">
     <div class="room-painting" aria-hidden="true"><span class="room-sun"></span></div>
     <h2 class="mission-title">${t('You call. They answer.')}</h2>
-    <p class="mission-sub">${chips ? t('Pick who you want, or type @ and a name.') : t('Connect an AI you already use, then call it by name.')}</p>
-    ${chips ? `<div class="call-chips">${chips}</div>` : `<div class="call-chips">${btn('btn-primary', 'data-mission-action="connect" data-owner-only="1"', t('Connect your AIs'))}</div>`}
+    <p class="mission-sub">${chips ? t('Pick who you want, or type @ and a name.') : t('Add an AI you already use, then call it by name.')}</p>
+    ${chips ? `<div class="call-chips">${chips}</div>` : `<div class="call-chips">${btn('btn-primary', 'data-mission-action="connect" data-owner-only="1"', t('Add AI'))}</div>`}
     <div class="mission-links">
       ${pastApps?.length ? link('past', t('Continue something you started in {apps}', { apps: escHtml(joinNames(pastApps, 'disjunction')) }), ' data-owner-only="1"') : ''}
-      ${chips ? link('connect', t('Connect another AI'), ' data-owner-only="1"') : ''}
-      ${runnersEnabled && !isSimple ? link('agents', t('Add a built-in AI'), ' data-owner-only="1"') : ''}
+      ${folder ? link('folder', folder.name ? t('Folder: {name}', { name: escHtml(folder.name) }) : t('Choose a project folder'), ` data-owner-only="1"${folder.name ? ` title="${escHtml(folder.path)}"` : ''}`) : ''}
+      ${chips ? link('connect', t('Add AI'), ' data-owner-only="1"') : ''}
       ${link('playbooks', playbooksOpen ? t('Hide ideas') : t('Ideas to start with'), ` aria-expanded="${playbooksOpen ? 'true' : 'false'}"`)}
       ${link('toggle-ui-mode', isSimple ? t('Show developer tools') : t('Hide developer tools'))}
     </div>
@@ -2763,7 +2818,7 @@ const connectCopyBar = (label, value, { copyLabel = '', title = '', btnText = t(
   )}
 </div>`;
 
-/** What the hooks of an app do. Connect Apps, its messages and the setup wizard all use these words. */
+/** What the hooks of an app do. The Add AI window, its messages and the setup wizard all use these words. */
 export const HOOK_APPS = {
   'claude-code': {
     app: 'Claude Code', feature: t('live @mentions and file protection'),
@@ -3558,7 +3613,7 @@ export function renderStarterParticipants(participants) {
     <legend>${t('Who should reply?')}</legend>
     <div class="starter-choices">${participants.map(({ id, role, inboxOnly }) =>
       `<label class="starter-agent"><input type="checkbox" name="starterRecipient" value="${escHtml(id)}" />` +
-      `<span><strong>@${escHtml(id)}</strong>${role ? ` ${escHtml(role)}` : ''}${inboxOnly ? ` · ${t('inbox')}` : ''}</span></label>`,
+      `<span><strong>@${escHtml(id)}</strong>${role ? ` ${escHtml(role)}` : ''}${inboxOnly ? ` · ${t('reads later')}` : ''}</span></label>`,
     ).join('')}</div>
     <p class="onboarding-step-sub" id="starterRecipientHint" role="status">${t('Select one AI to check your connection, or two to compare their answers.')}</p>
   </fieldset>`;
@@ -3684,11 +3739,11 @@ function appRows(st, pickAi, manage = null) {
   }
   // Accounts of an AI that has no row of its own at the moment.
   html += list([...new Set(accounts.map((a) => a.of))].filter((of) => !apps.some((c) => c.id === of)).map(accountRows), t('Accounts'));
-  if (!pick && !manage) html += more('moreAis', t('Add another AI'), ais.filter((ai) => !ai.found).map(absent));
-  return { apps, html, next: ais.some((ai) => ai.job?.state === 'running') || Boolean(next && (canAnswer(next.status) || aiOf.get(next.id)?.signIn)), offered: ais.length > 0, first: pick && !others.length };
+  if (!pick) html += more('moreAis', t('Add another AI'), ais.filter((ai) => !ai.found).map(absent));
+  return { apps, html, next: ais.some((ai) => ai.job?.state === 'running') || Boolean(next && (canAnswer(next.status) || aiOf.get(next.id)?.signIn)), offered: ais.length > 0, first: pick && !others.length, ready: apps.some((c) => aiOf.has(c.id) && ['ready', 'checking'].includes(c.status.state)) };
 }
 
-/** Connect Apps: what is on this computer, and one button for everything else. '' where nothing is known or found. */
+/** The Add AI window: what is on this computer, and one button for everything else. '' where nothing is known or found. */
 export function renderFoundApps(onboarding, { local = true, busy = '', open = '', showAll = false, adding = false } = {}) {
   const { apps, html } = appRows(onboarding || {}, undefined, { local, busy, open });
   if (!html) return '';
@@ -3704,7 +3759,7 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
   const connectResult = opts?.connectResult || null;
   const includeLockGuards = opts?.includeLockGuards !== false;
   // `first`: a computer without any AI or app. Until one answers, connecting apps and protecting files is not the topic.
-  const { apps: installed, html: listHtml, next, offered, first } = appRows(st, opts?.pickAi);
+  const { apps: installed, html: listHtml, next, offered, first, ready } = appRows(st, opts?.pickAi);
   const hooksAvail = st.hooksAvailable && typeof st.hooksAvailable === 'object' ? st.hooksAvailable : {};
   const unprotected = (key) => hooksAvail[key] && !st.hooksStatus?.[key]?.leaseGuardInstalled;
   const hookTargets = first ? [] : [unprotected('claudeCode') ? 'Claude Code' : '', unprotected('cursor') ? 'Cursor' : ''].filter(Boolean);
@@ -3753,6 +3808,10 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
     </button>`;
   }).join('');
 
+  const startersHtml = `<details class="onboarding-prompts hidden" data-fold="starters">
+      <summary>${t('Try a starter prompt')}</summary><div id="starterParticipants"></div>
+      <div class="onboarding-starter-grid">${starterCardsHtml}</div>
+    </details>`;
   const canConnect = !nothingLeft && (installed.some((c) => c.supportsAutoConnect !== false) || hookTargets.length > 0);
   const protectCopy = `<span class="onboarding-lock-copy">
           <strong>${t('Protect files in {names}', { names: escHtml(joinNames(hookTargets)) })}</strong>
@@ -3765,23 +3824,34 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
         ${protectCopy}
       </label>`;
   const connectAllText = connecting ? t('Connecting…') : hookTargets.length && includeLockGuards ? t('Connect all with file protection') : t('Connect all');
+  const connectSub = canConnect ? `<p class="onboarding-step-sub">${t('Connect all adds Utazora to the settings of these apps and backs up each file first.')}</p>` : '';
+  const connectBtn = canConnect || connecting ? btn(`${next || ready ? 'btn-secondary' : 'btn-primary'} btn-sm onboarding-connect-btn`, `data-onboarding-connect-all="1"${connecting ? ' disabled' : ''}`, `<span data-connect-label>${connectAllText}</span>`) : '';
+  const chooseBtn = btn(`${canConnect || nothingLeft || offered ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-open-connect="1"', t('Choose apps'));
+  // An AI that answers here is all it takes to start. Its own window and those of other apps can follow.
+  if (ready && !nothingLeft && !connectResult) return `<div class="onboarding-wizard">
+    <section class="onboarding-step" aria-label="${t('Apps on this computer')}">${appsHtml}</section>
+    <details class="app-status-more onboarding-windows" data-fold="windows"${connecting ? ' open' : ''}>
+      <summary>${t('Connect their own windows too')}</summary>
+      ${lockCheckHtml}${connectSub}${resultBoxHtml}
+      <div class="onboarding-footer">${chooseBtn}${connectBtn}</div>
+    </details>
+    ${startersHtml}
+    <footer class="onboarding-footer">${btn('btn-primary btn-sm', 'data-onboarding-dismiss="1"', t('Done'))}</footer>
+  </div>`;
   return `<div class="onboarding-wizard">
     <section class="onboarding-step" aria-label="${t('Apps on this computer')}">
       ${appsHtml}
       ${lockCheckHtml}
-      ${canConnect ? `<p class="onboarding-step-sub">${t('Connect all adds Utazora to the settings of these apps and backs up each file first.')}</p>` : ''}
+      ${connectSub}
       ${resultBoxHtml}
     </section>
     <footer class="onboarding-footer">
       ${nothingLeft ? '' : btn('btn-secondary btn-sm', 'data-onboarding-dismiss="1"', connectResult?.ok ? t('Done') : t('Skip for now'))}
-      ${btn(`${canConnect || nothingLeft || offered ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-open-connect="1"', t('Choose apps'))}
+      ${chooseBtn}
       ${nothingLeft ? btn(`${next ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-dismiss="1"', t('Done')) : ''}
-      ${canConnect || connecting ? btn(`${next ? 'btn-secondary' : 'btn-primary'} btn-sm onboarding-connect-btn`, `data-onboarding-connect-all="1"${connecting ? ' disabled' : ''}`, `<span data-connect-label>${connectAllText}</span>`) : ''}
+      ${connectBtn}
     </footer>
-    <details class="onboarding-prompts hidden" data-fold="starters">
-      <summary>${t('Try a starter prompt')}</summary><div id="starterParticipants"></div>
-      <div class="onboarding-starter-grid">${starterCardsHtml}</div>
-    </details>
+    ${startersHtml}
   </div>`;
 }
 

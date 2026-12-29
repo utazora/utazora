@@ -496,6 +496,17 @@ export function isAgentInChannelRoom(
   return effectiveRaw?.restricted || isColdCli ? mem === 'member' : true;
 }
 
+/** What you call it: "Codex", not "Codex CLI". */
+export const shortName = (label) => String(label || '').replace(/ (?:CLI|Code)$/, '');
+const ANSWERS = new Set(['auto_wake', 'listening', 'push']);
+/** AIs on this computer that would answer here when called, and have not said anything in Utazora yet. */
+export function readyToCall({ agents = [], reachability = null, channelRoster = null, channel = '' } = {}) {
+  const known = new Set(agents.map((a) => low(a?.id)));
+  return asArr(reachability?.agents)
+    .filter((r) => r?.id && ANSWERS.has(r.state) && !r.auth_paused && !r.budget_paused && !known.has(low(r.id)) && isAgentInChannelRoom(r.id, { channelRoster, reachability, channel }))
+    .map((r) => ({ id: r.id, display_name: shortName(r.label) || r.id, client: r.cli_id || r.id, status: 'idle' }));
+}
+
 export { SLASH_COMMANDS, matchSlashCommands, parseSlashCommand } from './slash.js';
 
 export function getBlindRound(msg) {

@@ -6,7 +6,8 @@ import { api, showToast } from './api.js';
 import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml as esc, renderMarkdown } from './markdown.js';
-import { agentHueClass, APPROVAL_LABELS, approvalDeadline, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, memoryAuthor, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel } from './views.js';
+import { agentHueClass, APPROVAL_LABELS, approvalDeadline, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, memoryAuthor, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
+import { shortName } from './ux.js';
 import { bindRecentFolders, refreshRecentFolders, rememberWorkingFolder } from './recent-folders.js';
 
 const $ = (id) => document.getElementById(id);
@@ -492,7 +493,7 @@ export function attachRunnerSSE(es) {
   };
   const syncApproval = (approval, added) => {
     if (added) rs.approvals.set(approval.id, approval);
-    else rs.approvals.delete(approval.id);
+    else { rs.approvals.delete(approval.id); approval.sealed_at = Date.now(); }
     const run = rs.live.get(approval.run_id);
     if (run) {
       run.approvals = added ? [...(run.approvals || []).filter((a) => a.id !== approval.id), approval] : (run.approvals || []).map((a) => (a.id === approval.id ? approval : a));
@@ -500,8 +501,8 @@ export function attachRunnerSSE(es) {
       patchCard(approval.run_id);
     }
     rs.ctx.updateDocumentTitle();
-    // With rooms side by side, the head of the room says it, and a toast would cover the head of another one.
-    const { sideRooms = [], channel } = rs.ctx.state, told = sideRooms.length && [channel, ...sideRooms].includes(rs.live.get(approval.run_id)?.channel);
+    // In an open room the card itself asks, and a notice would only cover it.
+    const { sideRooms = [], channel, view } = rs.ctx.state, told = run && ((view === 'chat' && ['all', run.channel].includes(channel)) || sideRooms.includes(run.channel));
     if (added && !told && !isTeammate() && document.visibilityState === 'visible') showToast(t('@{agent} needs approval: {tool}', { agent: approval.agent_id, tool: approval.tool_name }), 'info', 3200);
     notifyRunnerChange();
   };
@@ -693,15 +694,18 @@ function failedCardHtml(f) {
         ${modelSelect}${canRetry ? btnHtml('btn-primary btn-xs', `data-failed-retry="${runIdEsc}"`, `${iconSvg('zap')}<span>${retryLabel}</span>`) : ''}
         ${btnHtml('btn-secondary btn-xs', `data-config-agent="${esc(f.agent)}"`, t('Edit Agent'))}
       </div>`;
+  const dismiss = btnHtml('ghost-icon-btn', `data-failed-dismiss="${runIdEsc}" title="${t('Dismiss')}" aria-label="${t('Dismiss failure card')}"`, iconSvg('close'));
+  // The message right above says what happened. Only the ways to go on are left to say.
+  if (f.posted) return actions ? `<article class="run-card run-card-failed is-told ${agentHueClass(f.agent)}" data-failed-run-id="${runIdEsc}">${actions}${dismiss}</article>` : '';
   return `<article class="run-card run-card-failed ${agentHueClass(f.agent)}" data-failed-run-id="${runIdEsc}" role="alert">
     <div class="msg-avatar-col">${avatar({ id: f.agent }, { provider: provId, preset: agentObj?.config?.preset }, 'error', defaultHuman())}</div>
     <div class="run-main">
       <div class="msg-head">
         <span class="msg-sender">@${esc(f.agent)}</span>${pill(ERROR_KIND_LABEL[f.error_kind] || ERROR_KIND_LABEL.unknown, 'sev-high')}
         ${f.model ? metaSpan(f.model) : ''}${f.trigger_seq ? btnHtml('tag-pill clickable', `data-jump-seq="${Number(f.trigger_seq)}"`, `↳ #${Number(f.trigger_seq)}`) : ''}
-        <span class="flex-1"></span>${btnHtml('ghost-icon-btn', `data-failed-dismiss="${runIdEsc}" title="${t('Dismiss')}" aria-label="${t('Dismiss failure card')}"`, iconSvg('close'))}
+        <span class="flex-1"></span>${dismiss}
       </div>
-      ${f.posted ? '' : `<div class="failed-run-error">${esc(String(f.error || '').slice(0, 420))}</div>`}
+      <div class="failed-run-error">${esc(String(f.error || '').slice(0, 420))}</div>
       ${f.recovery?.summary ? `<div class="mono-meta failed-run-hint">${esc(f.recovery.summary)}</div>` : ''}
       ${actions}
     </div>
@@ -821,14 +825,24 @@ function qaQuestionHtml(idEsc, q, qi) {
 function approvalVerdict(a) {
   if (a.decided_by === 'timeout') return t('Denied · nobody answered in time');
   if (a.decided_by === 'system') return t('Cancelled');
-  const verdict = a.status === 'allowed' ? t('Allowed') : a.status === 'denied' ? t('Denied') : t('Expired');
-  return a.decided_by ? `${verdict} · @${a.decided_by}` : verdict;
+  return a.status === 'allowed' ? t('Allowed') : a.status === 'denied' ? t('Denied') : t('Expired');
+}
+
+/** What it wants to do, word for word: a command, a file, an address. */
+function approvalAsk(a) {
+  const input = a.input || {}, command = input.command ?? input.cmd;
+  const what = Array.isArray(command) ? command.join(' ') : typeof command === 'string' ? command : '';
+  const file = String(input.file_path || input.notebook_path || '');
+  return { command: Boolean(what), file: !what && Boolean(file) && /edit|write|patch/i.test(a.tool_name), what: what || file || String(input.url || a.summary || '') };
 }
 
 function approvalHtml(a) {
   const idEsc = esc(a.id);
   if (a.status !== 'pending') {
-    return `<div class="approval-card resolved approval-${esc(a.status)}"><span class="approval-tool">${esc(a.tool_name)}</span><span class="approval-sum">${esc(a.summary || '')}</span>${pill(approvalVerdict(a))}</div>`;
+    // The seal is yours: what a rule or a timeout decided gets none.
+    const mine = a.decided_by && a.decided_by === defaultHuman();
+    const by = mine ? (isTeammate() ? '' : t('by you')) : a.decided_by && !['timeout', 'system'].includes(a.decided_by) ? t('by {name}', { name: `@${esc(a.decided_by)}` }) : '';
+    return `<div class="approval-card resolved approval-${esc(a.status)}" data-decided-id="${idEsc}">${mine && a.status === 'allowed' ? SEAL : ''}<strong>${approvalVerdict(a)}</strong>${by ? `<span class="proposal-by">${by}</span>` : ''}<code class="approval-sum">${esc(approvalAsk(a).what || a.tool_name)}</code></div>`;
   }
   const isPlan = a.tool_name === 'ExitPlanMode';
   const isQuestion = a.tool_name === 'AskUserQuestion' || a.tool_name === 'requestUserInput';
@@ -837,23 +851,32 @@ function approvalHtml(a) {
     ? `<div class="approval-plan msg-body">${renderMarkdown(String(a.input.plan).slice(0, 12000), knownAgents())}</div>`
     : isQuestion
       ? (questions.length ? `<ul class="approval-questions qa-interactive-list">${questions.map((q, qi) => qaQuestionHtml(idEsc, q, qi)).join('')}</ul>` : isTeammate() ? '' : `<p class="approval-hint">${t('Type your answer below and press Submit.')}</p>`)
-      : detailsHtml('approval-input', '', false, t('Full input'), `<pre>${esc(JSON.stringify(a.input || {}, null, 2).slice(0, 6000))}</pre>`);
-  const title = isPlan ? t('Approve this plan?') : isQuestion ? t('The agent has a question') : a.protected ? t('Protected action: allow {tool} once?', { tool: esc(a.tool_name) }) : t('Allow {tool}?', { tool: esc(a.tool_name) });
+      : '';
+  const ask = approvalAsk(a), name = esc(shortName(rs.ctx.state.agents?.find((one) => one.id === a.agent_id)?.display_name) || `@${a.agent_id}`);
+  const title = isPlan ? t('Approve this plan?') : isQuestion ? t('The agent has a question') : a.protected ? t('Protected action: allow {tool} once?', { tool: esc(a.tool_name) }) : ask.command ? t('Let {name} run this command?', { name }) : ask.file ? t('Let {name} change this file?', { name }) : t('Let {name} use {tool}?', { name, tool: esc(a.tool_name) });
+  const about = !isPlan && !isQuestion && typeof a.input?.description === 'string' && a.input.description !== ask.what ? a.input.description.slice(0, 200) : '';
   const actionsHtml = isTeammate() ? `<p class="approval-hint">${t('Only the owner can answer this.')}</p>` : isQuestion
     ? `<div class="approval-actions">
         ${!questions.length ? `<input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Your answer…')}" maxlength="2000" />` : metaSpan(t('Select options or type answers above'), 'flex-1')}
         ${btnHtml('btn-primary btn-xs', `data-submit-qa="${idEsc}"`, t('Submit answer'))}${btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="deny"`, t('Dismiss'))}
       </div>`
-    : `<div class="approval-actions">
-        ${btnHtml('btn-primary btn-xs', `data-approve="${idEsc}" data-decision="allow"`, isPlan ? t('Approve plan') : t('Allow once'))}
-        ${a.can_always && !a.protected && !isPlan ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow_always" title="${t('Allow this until the agent starts a new session')}"`, t('Allow this session')) : ''}
-        ${!a.protected && !isPlan ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow" data-save-rule="1" title="${t('Allow this exact command in this folder from now on. You can revoke it in Settings.')}"`, t('Always allow')) : ''}
+    : isPlan ? `<div class="approval-actions">
+        ${btnHtml('btn-primary btn-xs', `data-approve="${idEsc}" data-decision="allow"`, t('Approve plan'))}
         <input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Optional: tell the agent what to do instead…')}" maxlength="2000" />
         ${btnHtml('btn-danger btn-xs', `data-approve="${idEsc}" data-decision="deny"`, t('Deny'))}
+      </div>`
+    : `<div class="approval-choice">
+        ${btnHtml('btn-primary', `data-approve="${idEsc}" data-decision="allow"`, t('Allow once'))}${btnHtml('btn-secondary', `data-approve="${idEsc}" data-decision="deny"`, t('Deny'))}
       </div>`;
+  const moreHtml = isPlan || isQuestion ? '' : detailsHtml('approval-input', '', false, `${t('More')}${approvalDeadline(a.expires_at)}`, `${isTeammate() ? '' : `<div class="approval-actions">
+        ${a.can_always && !a.protected ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow_always" title="${t('Allow this until the agent starts a new session')}"`, t('Allow this session')) : ''}
+        ${!a.protected ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow" data-save-rule="1" title="${t('Allow this exact command in this folder from now on. You can revoke it in Settings.')}"`, t('Always allow')) : ''}
+        <input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Deny, and say what to do instead')}" maxlength="2000" />
+      </div>`}<pre>${esc(JSON.stringify(a.input || {}, null, 2).slice(0, 6000))}</pre>`);
   return `<div class="approval-card ${a.protected ? 'approval-protected' : ''}" data-approval-id="${idEsc}">
-    <div class="approval-head">${iconSvg('shield')}<strong>${title}</strong>${isPlan || isQuestion ? '' : `<code class="approval-sum">${esc(a.summary || '')}</code>`}${approvalDeadline(a.expires_at)}</div>
-    ${a.reason && !isPlan && !isQuestion ? `<p class="approval-reason">${esc(a.reason)}</p>` : ''}${detail}${actionsHtml}
+    <div class="approval-head">${iconSvg('shield')}<strong>${title}</strong>${isPlan || isQuestion ? approvalDeadline(a.expires_at) : ''}</div>
+    ${!isPlan && !isQuestion && ask.what ? `<pre class="approval-what">${esc(ask.what)}</pre>` : ''}${about ? `<p class="approval-hint">${esc(about)}</p>` : ''}
+    ${a.reason && !isPlan && !isQuestion ? `<p class="approval-reason">${esc(a.reason)}</p>` : ''}${detail}${actionsHtml}${moreHtml}
   </div>`;
 }
 
@@ -876,15 +899,18 @@ function liveOutputHtml(run) {
 
 function cardHtml(run) {
   const [uiMode, runIdEsc] = [rs.ctx?.state?.uiMode || 'full', esc(run.run_id)];
-  const fullAuto = run.approvalMode === 'yolo';
-  const metaParts = [PROVIDER_NAMES[run.provider] || run.provider, run.model, fullAuto ? '' : APPROVAL_LABELS[run.approvalMode] || run.approvalMode];
-  const context = contextReading(run.usage_live);
+  const fullAuto = run.approvalMode === 'yolo', simple = uiMode === 'simple';
+  const metaParts = simple ? [] : [PROVIDER_NAMES[run.provider] || run.provider, run.model, fullAuto ? '' : APPROVAL_LABELS[run.approvalMode] || run.approvalMode];
+  const context = simple ? null : contextReading(run.usage_live);
   if (context) metaParts.push(`${context.kind} ${context.label}`);
-  if (run.usage_live?.autoCompactedAt) metaParts.push(t('Automatically compacted'));
+  if (run.usage_live?.autoCompactedAt && !simple) metaParts.push(t('Automatically compacted'));
   if (run.usage_live?.costUsd >= 0.0001) metaParts.push(`$${Number(run.usage_live.costUsd).toFixed(run.usage_live.costUsd < 0.01 ? 4 : 2)}`);
-  const text = run.text ? renderMarkdown(run.text, knownAgents()) : run.status === 'awaiting_approval' ? '' : `<span class="run-thinking">${t('Thinking…')}</span>`;
+  const text = run.text ? renderMarkdown(run.text, knownAgents()) : '';
+  const step = (run.activity || []).at(-1);
+  const now = run.status === 'awaiting_approval' || (run.text && step?.status !== 'running') ? '' : `<p class="run-thinking">${step ? esc(stepLine(step)) : t('Thinking…')}</p>`;
+  const approvals = run.approvals || [], shown = (list) => (list.length ? `<div class="run-approvals">${list.map(approvalHtml).join('')}</div>` : '');
   const thinkingBlock = run.thinking
-    ? detailsHtml('turn-thinking', `data-thinking-run="${runIdEsc}"`, rs.openThinking.has(run.run_id), `${iconSvg('brain')}<span>${uiMode === 'simple' ? t('Show thinking') : t('Thinking')}</span>`, `<div class="turn-thinking-body" data-thinking-body="${runIdEsc}">${esc(String(run.thinking).slice(0, 8000))}</div>`)
+    ? detailsHtml('turn-thinking', `data-thinking-run="${runIdEsc}"`, rs.openThinking.has(run.run_id), `<span>${t('Thoughts')}</span>`, `<div class="turn-thinking-body" data-thinking-body="${runIdEsc}">${esc(String(run.thinking).slice(0, 8000))}</div>`)
     : '';
   const toolsBlock = Array.isArray(run.timeline) && run.timeline.length ? renderStructuredToolCards(run.timeline, { uiMode, open: rs.openSteps.has(run.run_id) }) : activityHtml(run.activity, run.run_id);
   return `<article class="run-card ${agentHueClass(run.agent)} ${run.status === 'awaiting_approval' ? 'needs-approval' : ''}" data-run-id="${runIdEsc}">
@@ -894,14 +920,25 @@ function cardHtml(run) {
         <span class="msg-sender">@${esc(run.agent)}</span>${statusPill(run.status)}
         <span class="run-elapsed mono-meta" data-started="${esc(run.started_at)}" title="${t('Time since it started')}">${fmtElapsed(run.started_at)}</span>
         ${fullAuto ? pill(APPROVAL_LABELS.yolo, 'yolo-pill') : ''}${metaSpan(metaParts.filter(Boolean).join(' · '))}
-        ${run.reply_to ? btnHtml('tag-pill clickable', `data-jump-seq="${run.reply_to}"`, `↳ #${run.reply_to}`) : ''}
+        ${run.reply_to && !simple ? btnHtml('tag-pill clickable', `data-jump-seq="${run.reply_to}"`, `↳ #${run.reply_to}`) : ''}
         <span class="flex-1"></span>${isTeammate() ? '' : btnHtml('btn-secondary btn-xs', `data-stop-agent="${esc(run.agent)}" title="${t('Interrupt this agent')}"`, `${iconSvg('stop')}<span>${t('Stop')}</span>`)}
       </div>
-      ${thinkingBlock}${toolsBlock}${liveDiffChipsHtml(run.diff_summary)}${liveOutputHtml(run)}
-      <div class="msg-body run-text">${text}</div>
-      <div class="run-approvals">${(run.approvals || []).map(approvalHtml).join('')}</div>
+      ${shown(approvals.filter((a) => a.status !== 'pending'))}${thinkingBlock || toolsBlock ? `<div class="turn-folds">${toolsBlock}${thinkingBlock}</div>` : ''}${liveDiffChipsHtml(run.diff_summary)}${liveOutputHtml(run)}
+      <div class="msg-body run-text">${text}</div>${now}${shown(approvals.filter((a) => a.status === 'pending'))}
     </div>
   </article>`;
+}
+
+/** The seal goes on once. A card that is drawn again a moment later goes on from there. */
+function pressSeal(card, run) {
+  for (const a of run.approvals || []) {
+    const age = Date.now() - (a.sealed_at || 0);
+    const row = age < 420 && card?.querySelector(`[data-decided-id="${CSS.escape(a.id)}"]`);
+    if (!row) continue;
+    row.classList.add('is-fresh');
+    const seal = row.querySelector('.seal');
+    if (seal) seal.style.animationDelay = `${-age}ms`;
+  }
 }
 
 function patchCard(runId) {
@@ -910,6 +947,7 @@ function patchCard(runId) {
   renderRoomIndicators();
   for (const el of cards) {
     const next = replaceCardNode(el, cardHtml(run));
+    pressSeal(next, run);
     if (next) cardMeta.set(next, { run, uiMode: rs.ctx?.state?.uiMode || 'full' });
   }
 }
@@ -1286,7 +1324,7 @@ function renderProviderStrip() {
     const tip = [p.label, d.version ? d.version.replace(/\(.*\)/, '').trim() : '', p.notes].filter(Boolean).join(' · ');
     return btnHtml(`provider-pill provider-${state}`, `data-quick-provider="${esc(p.id)}" title="${esc(tip)}"`, `<span class="provider-pill-dot" aria-hidden="true"></span><span>${esc(PROVIDER_NAMES[p.id] || p.label)}</span>`);
   }).join('');
-  $('providerStrip').innerHTML = `${metaSpan(t('Quick add'), 'provider-strip-label')}${chips}${btnHtml('ghost-icon-btn', `data-refresh-providers="1" title="${t('Detect installed tools again')}" aria-label="${t('Detect installed tools again')}"`, iconSvg('refresh'))}`;
+  $('providerStrip').innerHTML = `${metaSpan(t('Add'), 'provider-strip-label')}${chips}${btnHtml('ghost-icon-btn', `data-refresh-providers="1" title="${t('Detect installed tools again')}" aria-label="${t('Detect installed tools again')}"`, iconSvg('refresh'))}`;
 }
 
 const EFFORT_IN_LIST = { minimal: t('minimal'), low: t('low'), medium: t('medium'), high: t('high'), xhigh: t('xhigh'), max: t('max'), ultra: t('ultra') };
@@ -1493,6 +1531,7 @@ function fillForm(cfg, quickProvider = null) {
   $('acChannels').placeholder = cfg?.noChannels ? t('No rooms') : t('All rooms');
   if ($('acPromptDrawer')) $('acPromptDrawer').open = Boolean(cfg?.systemPrompt?.trim());
   applyProviderToForm(pid, cfg || {});
+  $('acMore').open = Boolean(cfg?.maxBudgetUsd || cfg?.fallbackAgents?.length);
   $('acAdvanced').open = Boolean(
     pid === 'omp' || (cfg && (cfg.trigger !== 'mention' || cfg.hubTools === false || (cfg.role && cfg.role !== provider(cfg.provider)?.defaultRole) || cfg.env?.[provider(cfg.provider)?.accountFolderEnv] || ADV_KEYS.some((k) => (Array.isArray(cfg[k]) ? cfg[k].length : cfg[k])))),
   );
@@ -1577,7 +1616,7 @@ function bindDialog() {
     ['closeAgentsBtn', 'click', () => $('agentsDialog').close()],
     ['agentConfigForm', 'submit', saveForm],
     // The browser can only point at a wrong value in a section that is open.
-    ['acAdvanced', 'invalid', () => { $('acAdvanced').open = true; }, true],
+    ...['acAdvanced', 'acMore'].map((id) => [id, 'invalid', () => { $(id).open = true; }, true]),
     ['acProvider', 'change', () => { setVal('acModel', ''); applyProviderToForm(val('acProvider'), {}); }],
     ['acModelSelect', 'change', () => {
       const selected = val('acModelSelect');

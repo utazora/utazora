@@ -222,7 +222,14 @@ export function bindPulls({ scope, isOwner, agents, readInDrawer, openMessage })
     list.innerHTML = renderPullList(rows.map((r) => (tab === 'pulls' ? pullItem(r, data.site) : issueItem(r))), chosen);
     dialog.dataset.empty = String(!rows.length);
     if (chosen) return;
-    if (data.available === false) return say(data.reason || t('Sign in with gh auth login, then try again.'));
+    if (data.available === false && /^not a git repository/i.test(data.reason)) {
+      say(t('This session has no Git project yet.'));
+      foot.innerHTML = `<button type="button" class="btn-primary btn-sm" data-choose-folder="1" data-owner-only="1">${t('Choose a project folder')}</button>`;
+      return;
+    }
+    if (data.available === false) return say(/not installed or not on PATH/.test(data.reason) && data.site !== 'gitlab'
+      ? t('Pull requests need GitHub’s command line tool. Install it from cli.github.com, run "gh auth login" in a terminal, then open this window again.')
+      : data.reason || t('Sign in with gh auth login, then try again.'));
     if (!rows.length) return say(tab === 'pulls' ? t('Nothing is open.') : t('No open issues.'));
     say(tab === 'pulls' ? t('Choose one to see what it changes.') : t('Choose an issue to start work on it.'));
     if (window.innerWidth > 720) pick(rows[0].number);

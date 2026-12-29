@@ -365,7 +365,7 @@ export function renderSwarmGraph(state = {}) {
     : `<aside class="radar-popover hidden" data-radar-popover role="region" aria-label="${t('Details')}" aria-hidden="true"></aside>`;
   const emptyStateHtml = !nodes.length
     ? `<div class="radar-empty-cta" role="status"><p class="radar-empty-copy">${t('No agents yet. Connect an app and it shows up here.')}</p>` +
-      `${btn('btn-primary btn-sm', { 'data-radar-action': 'connect' }, t('Connect Apps'))}</div>`
+      `${btn('btn-primary btn-sm', { 'data-radar-action': 'connect' }, t('Add AI'))}</div>`
     : '';
 
   return `<div class="radar-shell" data-radar-root="1" data-radar-render-id="${renderId}" data-radar-active-filter="${escHtml(activeFilter)}">` +

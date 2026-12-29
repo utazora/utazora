@@ -137,7 +137,7 @@
         <div class="footer-actions">
           <button type="button" id="connectAppsBtn" data-owner-only="1" class="btn-secondary btn-sm flex-1">
             <span data-icon="plug"></span>
-            <span>Connect Apps</span>
+            <span>Add AI</span>
           </button>
           <button type="button" id="sidebarSettingsBtn" data-owner-only="1" class="ghost-icon-btn" title="Settings (Ctrl+,)" aria-label="Open settings">
             <span data-icon="settings"></span>
@@ -1224,7 +1224,7 @@
       <div class="modal-head">
         <div>
           <h2 id="wsDlgTitle">New Session</h2>
-          <p id="wsDlgDesc" class="modal-desc tight">Each session has its own rooms, scopes, ledger and agents, so projects stay apart.</p>
+          <p id="wsDlgDesc" class="modal-desc tight">Each session has its own rooms, notes and AIs, so projects stay apart.</p>
         </div>
         <button type="button" id="closeWorkspaceBtn" class="ghost-icon-btn" aria-label="Close session dialog">
           <span data-icon="close"></span>
@@ -1237,7 +1237,8 @@
         </label>
         <label class="field-label">
           <span>Project folder (optional)</span>
-          <input id="wsCwdInput" class="field-input mono-input" type="text" maxlength="500" placeholder="Full path to the project" />
+          <input id="wsCwdInput" class="field-input mono-input" type="text" maxlength="500" placeholder="Full path to the project" list="wsFolders" />
+          <datalist id="wsFolders"></datalist>
         </label>
       </div>
       <label class="field-label">
@@ -1414,7 +1415,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <h2 id="connectTitle">Connect Your AI Apps</h2>
+          <h2 id="connectTitle">Add AI</h2>
         </div>
         <button type="button" id="closeConnectBtn" class="ghost-icon-btn" aria-label="Close dialog">
           <span data-icon="close"></span>
@@ -1522,19 +1523,6 @@
         <form id="agentConfigForm" class="agent-config-form" autocomplete="off">
           <div class="form-grid two-col">
             <label class="field-label">
-              <span>Name</span>
-              <input id="acName" class="field-input" type="text" maxlength="80" placeholder="e.g. Code Reviewer" />
-            </label>
-            <div class="field-label">
-              <label for="acId">Handle (the @name you mention)</label>
-              <input id="acId" class="field-input mono-input" type="text" required maxlength="32" placeholder="claude-1" />
-              <span id="acIdHint" class="field-hint mono-meta" aria-live="polite"></span>
-              <span class="check-row hidden" id="acReclaimWrap">
-                <input id="acReclaim" type="checkbox" />
-                <label for="acReclaim">Reuse this name for a new agent. The old agent's notes, session, read position and claims are not carried over.</label>
-              </span>
-            </div>
-            <label class="field-label">
               <span>Tool</span>
               <select id="acProvider" class="field-select"></select>
             </label>
@@ -1550,18 +1538,19 @@
               <datalist id="acModelList"></datalist>
               <span id="acModelHint" class="field-hint"></span>
             </div>
-            <label class="field-label" id="acEffortWrap">
-              <span id="acEffortLabel">Reasoning effort</span>
-              <select id="acEffort" class="field-select" aria-labelledby="acEffortLabel"></select>
+            <label class="field-label">
+              <span>Name</span>
+              <input id="acName" class="field-input" type="text" maxlength="80" placeholder="e.g. Code Reviewer" />
             </label>
-            <label class="field-label" id="acSpeedWrap">
-              <span id="acSpeedLabel">Speed</span>
-              <select id="acSpeed" class="field-select" aria-labelledby="acSpeedLabel"></select>
-            </label>
-            <label class="field-label" id="acContextWrap">
-              <span id="acContextLabel">Context window</span>
-              <select id="acContext" class="field-select" aria-labelledby="acContextLabel"></select>
-            </label>
+            <div class="field-label">
+              <label for="acId">Handle (the @name you mention)</label>
+              <input id="acId" class="field-input mono-input" type="text" required maxlength="32" placeholder="claude-1" />
+              <span id="acIdHint" class="field-hint mono-meta" aria-live="polite"></span>
+              <span class="check-row hidden" id="acReclaimWrap">
+                <input id="acReclaim" type="checkbox" />
+                <label for="acReclaim">Reuse this name for a new agent. The old agent's notes, session, read position and claims are not carried over.</label>
+              </span>
+            </div>
             <div class="field-label" id="acCwdWrap">
               <label for="acCwd">Working folder</label>
               <div class="model-input-row">
@@ -1572,14 +1561,6 @@
                 <select id="acRecentFolders" class="field-select hidden" aria-label="Recent working folders"></select>
               </div>
             </div>
-            <label class="field-label" id="acMaxBudgetWrap">
-              <span>Spending cap (USD, optional)</span>
-              <input id="acMaxBudget" class="field-input mono-input" type="number" min="0.01" max="10000" step="0.01" placeholder="No cap" />
-            </label>
-            <label class="field-label" id="acTakeOverWrap">
-              <span>When its plan is used up</span>
-              <select id="acTakeOver" class="field-select"></select>
-            </label>
           </div>
 
           <div class="field-label hidden" id="acCommandWrap">
@@ -1664,6 +1645,32 @@
                 </select></span>
             </label>
           </fieldset>
+
+          <details class="advanced-drawer" id="acMore">
+            <summary>Effort, speed and spending</summary>
+            <div class="form-grid two-col">
+              <label class="field-label" id="acEffortWrap">
+                <span id="acEffortLabel">Reasoning effort</span>
+                <select id="acEffort" class="field-select" aria-labelledby="acEffortLabel"></select>
+              </label>
+              <label class="field-label" id="acSpeedWrap">
+                <span id="acSpeedLabel">Speed</span>
+                <select id="acSpeed" class="field-select" aria-labelledby="acSpeedLabel"></select>
+              </label>
+              <label class="field-label" id="acContextWrap">
+                <span id="acContextLabel">Context window</span>
+                <select id="acContext" class="field-select" aria-labelledby="acContextLabel"></select>
+              </label>
+              <label class="field-label" id="acMaxBudgetWrap">
+                <span>Spending cap (USD, optional)</span>
+                <input id="acMaxBudget" class="field-input mono-input" type="number" min="0.01" max="10000" step="0.01" placeholder="No cap" />
+              </label>
+              <label class="field-label" id="acTakeOverWrap">
+                <span>When its plan is used up</span>
+                <select id="acTakeOver" class="field-select"></select>
+              </label>
+            </div>
+          </details>
 
           <details class="advanced-drawer" id="acPromptDrawer">
             <summary>Instructions (optional)</summary>
@@ -2223,7 +2230,7 @@
       </div>
       <div class="modal-head">
         <div>
-          <h2 id="onboardingTitle">Your AI Apps</h2>
+          <h2 id="onboardingTitle" tabindex="-1">Your AI Apps</h2>
           <p id="onboardingDesc" class="modal-desc tight hidden">Mention a ready one with @, and it answers in the room.</p>
         </div>
         <button type="button" id="closeOnboardingBtn" class="ghost-icon-btn" aria-label="Close setup wizard">
