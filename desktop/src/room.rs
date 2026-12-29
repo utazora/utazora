@@ -255,6 +255,7 @@ struct HealthResponse {
     proof: Option<String>,
     pid: Option<u32>,
     version: Option<String>,
+    app_gone: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1184,10 +1185,10 @@ fn is_older_version(version: &str) -> bool {
     }
 }
 
-/// The room outlives the app window, so after an update the one from before may still run without its files.
-/// Only a room that proves it has this app's own token counts.
+/// The room outlives the app window, so after an update the one from before may still run without its files. So may one
+/// from before the app was moved, and it says so itself. Only a room that proves it has this app's own token counts.
 fn is_our_older_room(health: &HealthResponse, data_dir: &Path, nonce: &str) -> bool {
-    health.version.as_deref().is_some_and(is_older_version)
+    (health.app_gone || health.version.as_deref().is_some_and(is_older_version))
         && match (try_read_room_token(data_dir), health.proof.as_deref()) {
             (Some(token), Some(proof)) => verify_health_proof(&token, nonce, proof),
             _ => false,
@@ -1468,6 +1469,7 @@ fn probe_health_with_timeout(
         proof,
         pid,
         version,
+        app_gone: health["app_gone"] == true,
     })
 }
 
@@ -2783,8 +2785,20 @@ mod tests {
             proof: Some("0".repeat(64)),
             pid: Some(1),
             version: Some("4.4.0".to_owned()),
+            app_gone: true,
         };
         assert!(!is_our_older_room(&stranger, &data_dir, "00"));
+
+        // The app is moved: its room runs on without its files, until the app is opened where it is now.
+        stop_verified_local_hub(&guard.0, &guard.1);
+        fs::write(&config, text).unwrap();
+        let (_, moved_pid, _) = open(&old_paths);
+        assert_eq!(open(&new_paths).1, moved_pid);
+        let script = old_app.path().join("src").join("server.mjs");
+        fs::rename(&script, script.with_extension("moved")).unwrap();
+        let (_, pid, messages) = open(&new_paths);
+        assert_ne!(pid, moved_pid);
+        assert!(messages.iter().any(|m| m == "Restarting your local room…"));
 
         drop(guard);
         assert!(matches!(

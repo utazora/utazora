@@ -1897,20 +1897,25 @@ test('A2A keeps proposal decisions, channel names and scoped permissions separat
   assert.equal((await call('GetTask', 'run_notes')).result.contextId, 'run_notes');
 });
 
-test('The room of the desktop app ends when the app was thrown away, not while an update replaces it', async (t) => {
+test('The room of the desktop app ends when the app was thrown away, not while an update replaces it or its window is open', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-gone-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   t.mock.timers.enable({ apis: ['setInterval'] });
   const app = path.join(dir, 'app');
   let ended = 0;
   fs.writeFileSync(app, '');
-  onceGone(app, () => ended++, 1000);
+  let open = false;
+  onceGone(app, () => ended++, () => open, 1000);
   t.mock.timers.tick(3000);
   fs.rmSync(app);
   t.mock.timers.tick(2000);
   fs.writeFileSync(app, 'the new one');
   t.mock.timers.tick(1000);
   fs.rmSync(app);
+  t.mock.timers.tick(2000);
+  open = true;
+  t.mock.timers.tick(60_000);
+  open = false;
   t.mock.timers.tick(2000);
   assert.equal(ended, 0);
   t.mock.timers.tick(5000);
