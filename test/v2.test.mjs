@@ -2417,7 +2417,7 @@ test('v2.2 Presets: 28 MODEL_PRESETS pass checkTerms() with valid groups, 10 ACP
 // 14. v2.2 Registry, Docker & Bilingual Manifests
 // ---------------------------------------------------------------------------
 
-test('v2.2 Registry & Docker Manifests: server.json, gemini-extension.json, Dockerfile & README.md Glama + zh-CN links', () => {
+test('v2.2 Registry & Docker Manifests: server.json, gemini-extension.json, Dockerfile & README.md address + zh-CN links', () => {
   const serverJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'server.json'), 'utf8'));
   assert.equal(serverJson.version, VERSION);
   assert.ok(
@@ -2441,18 +2441,7 @@ test('v2.2 Registry & Docker Manifests: server.json, gemini-extension.json, Dock
 
   const readme = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf8');
   const readmeUrls = extractParsedUrls(readme);
-  assert.ok(
-    readmeUrls.some(
-      (u) => u.protocol === 'https:' && u.hostname === 'glama.ai' && u.pathname === '/mcp/servers/ichikuruma22-star/agent-hub/badges/score.svg',
-    ),
-    'README.md must contain Glama MCP Score badge',
-  );
-  assert.ok(
-    readmeUrls.some(
-      (u) => u.protocol === 'https:' && u.hostname === 'glama.ai' && u.pathname === '/mcp/servers/ichikuruma22-star/agent-hub',
-    ),
-    'README.md must link to Glama server page',
-  );
+  assert.deepEqual(readmeUrls.filter((u) => u.pathname.startsWith('/ichikuruma22-star/') || u.pathname.includes('/ichikuruma22-star/agent-hub')).map(String), [], 'README.md must not send anyone to the old address');
   assert.ok(readme.includes('./README.zh-CN.md'), 'README.md must link to ./README.zh-CN.md');
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'README.zh-CN.md')), true);
 
@@ -4113,13 +4102,6 @@ test('v2.4.0 Brand & Anti-Slop Integrity: one mark everywhere, concise README hy
       .replace(/`[^`\r\n]*`/g, ''),
   ).replace(/!\[[^\]]*\]\([^)]*\)/g, '');
   assert.equal(readmeProse.includes('!'), false, 'README.md prose must contain 0 exclamation marks');
-  const readmeUrls = extractParsedUrls(readme);
-  assert.ok(
-    readmeUrls.some(
-      (u) => u.protocol === 'https:' && u.hostname === 'glama.ai' && u.pathname === '/mcp/servers/ichikuruma22-star/agent-hub/badges/score.svg',
-    ),
-    'README.md must preserve Glama MCP Score badge',
-  );
   assert.ok(readme.includes('./README.zh-CN.md'), 'README.md must preserve ./README.zh-CN.md link');
   assert.ok(readme.includes('./docs/CLIENTS.md'), 'README.md must preserve ./docs/CLIENTS.md link');
   assert.ok(readme.includes('agent-hub-data:/data'), 'README.md must preserve agent-hub-data:/data Docker volume');

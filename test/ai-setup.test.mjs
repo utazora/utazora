@@ -32,7 +32,8 @@ function freshComputer(t, plan = {}) {
   const set = (next) => fs.writeFileSync(path.join(home, 'plan.json'), JSON.stringify(next));
   set(plan);
   fs.writeFileSync(env.FAKE_SIGNED_OUT_FILE, 'claude codex kimi grok');
-  const ran = () => { try { return fs.readFileSync(path.join(home, 'ran.log'), 'utf8').trim().split('\n').map((l) => ({ pid: Number(l.split(' ')[0]), command: l.slice(l.indexOf(' ') + 1) })); } catch { return []; } };
+  // Only whole lines: the file is there a moment before its first line is, and an empty one would be process 0, which always runs.
+  const ran = () => { try { return fs.readFileSync(path.join(home, 'ran.log'), 'utf8').split('\n').slice(0, -1).map((l) => ({ pid: Number(l.split(' ')[0]), command: l.slice(l.indexOf(' ') + 1) })); } catch { return []; } };
   return { home, env, set, ran, ends, shellFor: () => ({ file: process.execPath, prefixArgs: [FAKE] }) };
 }
 
@@ -118,17 +119,13 @@ test('An install that fails says why: an error, an installer that lies, rubbish,
 
 test('Cancel stops the program, and Install can be pressed again', async (t) => {
   const pc = freshComputer(t, { install: 'hang' });
-  let pid = 0;
-  const running = []; // whether the old one was there when the next one was started: afterwards Windows may give its number to the new one
-  const { shellFor } = pc;
-  pc.shellFor = (kind) => { if (pid && kind !== 'npm') running.push(alive(pid)); return shellFor(kind); };
   const { setup, of, ended } = setupOn(t, pc);
   await setup.start('codex', 'install');
-  ({ pid } = await until('the installer', () => pc.ran()[0]));
+  const { pid } = await until('the installer', () => pc.ran()[0]);
   const cancelled = setup.cancel('codex');
   pc.set({});
   await setup.start('codex', 'install'); // waits for the old one
-  assert.deepEqual(running, [false]);
+  assert.equal(alive(pid), false);
   await cancelled;
   assert.equal((await ended('codex')).state, 'done');
   await setup.cancel('codex');
