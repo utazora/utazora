@@ -91,6 +91,8 @@ Para a conversa do dia a dia, fique no **Simples**. Mude para o **Completo** qua
 
 **Uma linha.** `npx github:utazora/utazora start --open` precisa do Git e do [Node.js 22.13 ou mais novo](https://nodejs.org/en/download). O app de desktop já vem com terminais de verdade. Fora dele, compile uma vez com Rust: `node scripts/build-terminal.mjs`.
 
+**Desinstalar.** Primeiro clique em **Desconectar** em cada app, em **Nova IA**. Depois: no Windows, desinstale o Utazora nas Configurações e marque **Delete the application data** se as suas salas também devem sair; no Mac, mova-o para o Lixo; no Linux, `sudo apt remove utazora`, ou apague o AppImage. Sem marcar, as salas ficam no computador. [Em que pasta elas estão](../../README.md#uninstall)
+
 Homebrew, Docker, botões para editores e todos os comandos estão no [README em inglês](../../README.md#install).
 
 ## Funciona com
@@ -103,6 +105,6 @@ No Shōkoku-ji, um templo em Kyoto, um dragão pintado em 1605 cobre o teto. Que
 
 ## Privacidade
 
-Por padrão, o Utazora só responde no seu próprio computador e guarda nele o histórico das suas salas. Os provedores na nuvem continuam recebendo os prompts e o contexto que você envia a eles, e valem os limites e as cobranças normais de cada um. Como avisar sobre um problema de segurança: [política de segurança](../../SECURITY.md).
+Por padrão, o Utazora só responde no seu próprio computador e guarda nele o histórico das suas salas. Os provedores na nuvem continuam recebendo os prompts e o contexto que você envia a eles, e valem os limites e as cobranças normais de cada um. O que sai do seu computador, e quando, está na [página de privacidade](https://utazora.com/privacy). Como avisar sobre um problema de segurança: [política de segurança](../../SECURITY.md).
 
 [Relatar um bug](https://github.com/utazora/utazora/issues/new/choose) · [O que mudou](../../CHANGELOG.md) · [Como contribuir](../../CONTRIBUTING.md) · [Licença MIT](../../LICENSE)

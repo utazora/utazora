@@ -91,6 +91,8 @@ Pour discuter au quotidien, **Simple** suffit. Passez à **Complet** pour les di
 
 **En une ligne.** `npx github:utazora/utazora start --open` demande Git et [Node.js 22.13 ou plus récent](https://nodejs.org/en/download). L’app de bureau contient déjà de vrais terminaux. Ailleurs, compilez-les une fois avec Rust : `node scripts/build-terminal.mjs`.
 
+**Désinstaller.** Cliquez d’abord sur **Dissocier** pour chaque app, sous **Ajouter une IA**. Ensuite : sous Windows, désinstallez Utazora dans les Paramètres et cochez **Delete the application data** si vos salons doivent partir aussi ; sur Mac, mettez-la à la corbeille ; sous Linux, `sudo apt remove utazora`, ou supprimez l’AppImage. Sans la case cochée, vos salons restent sur l’ordinateur. [Dans quel dossier ils sont](../../README.md#uninstall)
+
 Homebrew, Docker, les boutons pour les éditeurs et toutes les commandes sont dans le [README en anglais](../../README.md#install).
 
 ## Compatible avec
@@ -103,6 +105,6 @@ Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, 
 
 ## Confidentialité
 
-Par défaut, Utazora n’écoute que sur votre ordinateur et y garde l’historique de vos salons. Les fournisseurs cloud reçoivent toujours les prompts et le contexte que vous leur envoyez, avec leurs limites et leurs tarifs habituels. Pour signaler un problème de sécurité : [règles de sécurité](../../SECURITY.md).
+Par défaut, Utazora n’écoute que sur votre ordinateur et y garde l’historique de vos salons. Les fournisseurs cloud reçoivent toujours les prompts et le contexte que vous leur envoyez, avec leurs limites et leurs tarifs habituels. Ce qui quitte votre ordinateur, et quand : [page de confidentialité](https://utazora.com/privacy). Pour signaler un problème de sécurité : [règles de sécurité](../../SECURITY.md).
 
 [Signaler un bug](https://github.com/utazora/utazora/issues/new/choose) · [Nouveautés](../../CHANGELOG.md) · [Contribuer](../../CONTRIBUTING.md) · [Licence MIT](../../LICENSE)

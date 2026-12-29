@@ -91,6 +91,8 @@ Für den Chat im Alltag reicht **Einfach**. Für Diffs, Pull Requests, Terminals
 
 **Eine Zeile.** `npx github:utazora/utazora start --open` braucht Git und [Node.js 22.13 oder neuer](https://nodejs.org/en/download). In der Desktop-App sind echte Terminals schon dabei. Sonst baust du sie einmal mit Rust: `node scripts/build-terminal.mjs`.
 
+**Deinstallieren.** Klick zuerst unter **KI holen** bei jeder App auf **Trennen**. Danach: Unter Windows deinstallierst du Utazora in den Einstellungen und setzt den Haken bei **Delete the application data**, wenn auch deine Räume wegsollen. Am Mac legst du es in den Papierkorb. Unter Linux: `sudo apt remove utazora`, oder das AppImage löschen. Ohne den Haken bleiben deine Räume auf dem Computer. [In welchem Ordner sie liegen](../../README.md#uninstall)
+
 Homebrew, Docker, Buttons für Editoren und alle Befehle stehen in der [englischen README](../../README.md#install).
 
 ## Läuft mit
@@ -103,6 +105,6 @@ Im Shōkoku-ji, einem Tempel in Kyoto, füllt ein Drache die ganze Decke, gemalt
 
 ## Datenschutz
 
-Utazora ist von Haus aus nur auf deinem eigenen Computer erreichbar und speichert dort auch den Verlauf deiner Räume. Cloud-Anbieter bekommen trotzdem die Prompts und den Kontext, die du ihnen schickst, und es gelten ihre üblichen Limits und Preise. So meldest du ein Sicherheitsproblem: [Sicherheitsrichtlinie](../../SECURITY.md).
+Utazora ist von Haus aus nur auf deinem eigenen Computer erreichbar und speichert dort auch den Verlauf deiner Räume. Cloud-Anbieter bekommen trotzdem die Prompts und den Kontext, die du ihnen schickst, und es gelten ihre üblichen Limits und Preise. Was deinen Computer verlässt und wann, steht auf der [Datenschutzseite](https://utazora.com/privacy). So meldest du ein Sicherheitsproblem: [Sicherheitsrichtlinie](../../SECURITY.md).
 
 [Bug melden](https://github.com/utazora/utazora/issues/new/choose) · [Was sich geändert hat](../../CHANGELOG.md) · [Mitmachen](../../CONTRIBUTING.md) · [MIT-Lizenz](../../LICENSE)

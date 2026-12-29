@@ -91,6 +91,8 @@ npx github:utazora/utazora start --open
 
 **一行命令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新的版本](https://nodejs.org/en/download)。桌面应用自带真正的终端。用其他方式运行时，需要 Rust，并先构建一次：`node scripts/build-terminal.mjs`。
 
+**卸载。** 先在**添加 AI** 里对每个应用点**断开**。然后：Windows 在系统设置里卸载，如果房间也要删掉，就勾选 **Delete the application data**；Mac 把 Utazora 移到废纸篓；Linux 用 `sudo apt remove utazora`，或者删掉 AppImage。不勾选的话，房间会留在电脑上。[它们在哪个文件夹](./README.md#uninstall)
+
 Homebrew、Docker、编辑器按钮和所有命令，都在[英文版 README](./README.md#install) 里。
 
 ## 支持哪些应用
@@ -103,6 +105,6 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 
 ## 隐私
 
-Utazora 默认只在你自己的电脑上监听，房间的历史记录也保存在那里。你发给云端服务商的提示词和上下文，对方仍然会收到，平时的额度和收费也照常适用。怎样报告安全问题，请看[安全政策](./SECURITY.md)。
+Utazora 默认只在你自己的电脑上监听，房间的历史记录也保存在那里。你发给云端服务商的提示词和上下文，对方仍然会收到，平时的额度和收费也照常适用。哪些内容会离开你的电脑、什么时候离开，都写在[隐私页面](https://utazora.com/privacy)上。怎样报告安全问题，请看[安全政策](./SECURITY.md)。
 
 [报告 Bug](https://github.com/utazora/utazora/issues/new/choose) · [更新记录](./CHANGELOG.md) · [参与贡献](./CONTRIBUTING.md) · [MIT 许可证](./LICENSE)

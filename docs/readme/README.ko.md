@@ -91,6 +91,8 @@ npx github:utazora/utazora start --open
 
 **명령 한 줄.** `npx github:utazora/utazora start --open` 명령에는 Git과 [Node.js 22.13 이상](https://nodejs.org/en/download)이 필요해요. 데스크톱 앱에는 진짜 터미널이 들어 있어요. 다른 방법으로 실행할 때는 Rust로 한 번 빌드하세요: `node scripts/build-terminal.mjs`.
 
+**제거하기.** 먼저 **AI 추가**에서 앱마다 **연결 끊기**를 누르세요. 그다음 Windows에서는 설정에서 제거하고, 대화방도 지우려면 **Delete the application data**에 체크하세요. Mac에서는 Utazora를 휴지통으로 옮기고, Linux에서는 `sudo apt remove utazora`를 실행하거나 AppImage를 지우세요. 체크하지 않으면 대화방은 컴퓨터에 남아요. [대화방이 있는 폴더](../../README.md#uninstall)
+
 Homebrew, Docker, 편집기 버튼, 모든 명령은 [영어 README](../../README.md#install)에 있어요.
 
 ## 함께 쓰는 앱
@@ -103,6 +105,6 @@ Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, 
 
 ## 개인 정보
 
-Utazora는 기본적으로 내 컴퓨터에서만 접속할 수 있고, 대화방 기록도 내 컴퓨터에 저장해요. 다만 클라우드 제공사에 보내는 프롬프트와 컨텍스트는 그 제공사가 받고, 평소와 같은 한도와 요금이 적용돼요. 보안 문제를 알리는 방법은 [보안 정책](../../SECURITY.md)에 있어요.
+Utazora는 기본적으로 내 컴퓨터에서만 접속할 수 있고, 대화방 기록도 내 컴퓨터에 저장해요. 다만 클라우드 제공사에 보내는 프롬프트와 컨텍스트는 그 제공사가 받고, 평소와 같은 한도와 요금이 적용돼요. 무엇이 언제 컴퓨터 밖으로 나가는지는 [개인정보 페이지](https://utazora.com/privacy)에 있어요. 보안 문제를 알리는 방법은 [보안 정책](../../SECURITY.md)에 있어요.
 
 [버그 신고](https://github.com/utazora/utazora/issues/new/choose) · [바뀐 점](../../CHANGELOG.md) · [기여하기](../../CONTRIBUTING.md) · [MIT 라이선스](../../LICENSE)

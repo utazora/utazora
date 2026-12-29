@@ -91,6 +91,8 @@ Para el chat de cada día basta la vista **Simple**. Cambia a **Completa** para 
 
 **Una sola línea.** `npx github:utazora/utazora start --open` necesita Git y [Node.js 22.13 o posterior](https://nodejs.org/en/download). La app de escritorio ya trae terminales de verdad. En los demás casos, compílalas una vez con Rust: `node scripts/build-terminal.mjs`.
 
+**Desinstalar.** Primero pulsa **Desconectar** en cada app, en **Añadir IA**. Después: en Windows, desinstala Utazora en Configuración y marca **Delete the application data** si también quieres borrar tus salas; en un Mac, muévela a la Papelera; en Linux, `sudo apt remove utazora` o borra el AppImage. Sin esa casilla, tus salas se quedan en el equipo. [En qué carpeta están](../../README.md#uninstall)
+
 Homebrew, Docker, los botones para editores y todos los comandos están en el [README en inglés](../../README.md#install).
 
 ## Funciona con
@@ -103,6 +105,6 @@ En Shōkoku-ji, un templo de Kioto, un dragón pintado en 1605 cubre el techo. S
 
 ## Privacidad
 
-Mientras no cambies nada, Utazora solo acepta conexiones de tu propio equipo y guarda ahí el historial de tus salas. Los proveedores en la nube sí reciben los prompts y el contexto que les envías, con sus límites y tarifas de siempre. Para avisar de un problema de seguridad: [política de seguridad](../../SECURITY.md).
+Mientras no cambies nada, Utazora solo acepta conexiones de tu propio equipo y guarda ahí el historial de tus salas. Los proveedores en la nube sí reciben los prompts y el contexto que les envías, con sus límites y tarifas de siempre. Qué sale de tu equipo y cuándo está en la [página de privacidad](https://utazora.com/privacy). Para avisar de un problema de seguridad: [política de seguridad](../../SECURITY.md).
 
 [Avisar de un bug](https://github.com/utazora/utazora/issues/new/choose) · [Novedades](../../CHANGELOG.md) · [Colaborar](../../CONTRIBUTING.md) · [Licencia MIT](../../LICENSE)

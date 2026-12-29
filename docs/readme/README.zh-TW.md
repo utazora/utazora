@@ -91,6 +91,8 @@ npx github:utazora/utazora start --open
 
 **一行指令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新版本](https://nodejs.org/en/download)。桌面應用程式內建真正的終端機。用其他方式執行時，需要 Rust，並先建置一次：`node scripts/build-terminal.mjs`。
 
+**解除安裝。** 先在**加入 AI** 裡對每個應用程式按**中斷連接**。接著：Windows 在系統設定裡解除安裝，如果聊天室也要刪掉，就勾選 **Delete the application data**；Mac 把 Utazora 移到垃圾桶；Linux 用 `sudo apt remove utazora`，或刪掉 AppImage。不勾選的話，聊天室會留在電腦上。[它們在哪個資料夾](../../README.md#uninstall)
+
 Homebrew、Docker、編輯器按鈕和所有指令，都在[英文版 README](../../README.md#install)。
 
 ## 可搭配的 App
@@ -103,6 +105,6 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 
 ## 隱私
 
-Utazora 預設只接受你自己這台電腦的連線，聊天室的歷史也存在這台電腦上。你傳給雲端供應商的提示詞和上下文，供應商還是會收到，平常的上限和收費也照樣適用。如何回報資安問題：[安全性政策](../../SECURITY.md)。
+Utazora 預設只接受你自己這台電腦的連線，聊天室的歷史也存在這台電腦上。你傳給雲端供應商的提示詞和上下文，供應商還是會收到，平常的上限和收費也照樣適用。哪些內容會離開你的電腦、什麼時候離開，都寫在[隱私頁面](https://utazora.com/privacy)上。如何回報資安問題：[安全性政策](../../SECURITY.md)。
 
 [回報 bug](https://github.com/utazora/utazora/issues/new/choose) · [更新內容](../../CHANGELOG.md) · [參與貢獻](../../CONTRIBUTING.md) · [MIT 授權](../../LICENSE)

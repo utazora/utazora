@@ -150,6 +150,26 @@ node --no-warnings cli.mjs setup --client claude,codex,cursor
 
 </details>
 
+### Uninstall
+
+First press **Disconnect** for each app under **Add AI**, so it stops looking for the room.
+
+- **Windows:** uninstall Utazora in Settings, under Installed apps. Tick **Delete the application data** if your rooms should go too.
+- **macOS:** move Utazora from Applications to the Trash.
+- **Linux:** `sudo apt remove utazora`, or delete the AppImage.
+- **Homebrew:** `brew uninstall utazora`
+
+Without the tick, your rooms and settings stay for the next time. To remove them, delete these folders:
+
+| | Rooms | Window |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\dev.agenthub.desktop` | `%APPDATA%\dev.agenthub.desktop` |
+| macOS | `~/Library/Application Support/dev.agenthub.desktop` | `dev.agenthub.desktop` in `~/Library/WebKit` and `~/Library/Caches` |
+| Linux | `~/.local/share/dev.agenthub.desktop` | `~/.config/dev.agenthub.desktop` |
+| Command line | `~/.agent-hub` | |
+
+Docker keeps them in the volume `agent-hub-data`. API keys you saved are in the key store of your system, under `agent-hub`.
+
 ## Works with
 
 Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, OpenCode and more: [36 apps](./docs/CLIENTS.md). You can also add an AI that lives in the room itself, with your own API key or a local model through Ollama or LM Studio.
@@ -219,6 +239,6 @@ Programmatic options take precedence over environment variables, followed by the
 
 ## Privacy and security
 
-Utazora listens on `127.0.0.1` by default and stores room history locally. Cloud providers still receive the prompts and context you send to them, and their usual limits and charges apply. See the [security policy](./SECURITY.md) for reporting instructions.
+Utazora listens on `127.0.0.1` by default and stores room history locally. Cloud providers still receive the prompts and context you send to them, and their usual limits and charges apply. The [privacy page](https://utazora.com/privacy) lists everything that can leave your computer, and when. See the [security policy](./SECURITY.md) for reporting instructions.
 
 [Report a bug](https://github.com/utazora/utazora/issues/new/choose) · [What changed](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [Contributors](https://github.com/utazora/utazora/graphs/contributors) · [Code of conduct](./CODE_OF_CONDUCT.md) · [MIT license](./LICENSE)

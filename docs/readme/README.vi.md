@@ -91,6 +91,8 @@ Chat hằng ngày thì cứ để ở **Đơn giản**. Khi cần diff, pull req
 
 **Một dòng lệnh.** `npx github:utazora/utazora start --open` cần có Git và [Node.js 22.13 trở lên](https://nodejs.org/en/download). Ứng dụng máy tính đã có sẵn terminal thật. Ở nơi khác, hãy dựng một lần bằng Rust: `node scripts/build-terminal.mjs`.
 
+**Gỡ cài đặt.** Trước hết, trong **Thêm AI**, bấm **Ngắt kết nối** ở từng app. Sau đó: trên Windows, gỡ Utazora trong Cài đặt và đánh dấu **Delete the application data** nếu muốn xóa cả các phòng; trên máy Mac, chuyển Utazora vào Thùng rác; trên Linux, chạy `sudo apt remove utazora` hoặc xóa file AppImage. Nếu không đánh dấu, các phòng vẫn ở lại trên máy. [Chúng nằm trong thư mục nào](../../README.md#uninstall)
+
 Homebrew, Docker, nút cài cho trình soạn thảo và mọi lệnh khác nằm trong [README tiếng Anh](../../README.md#install).
 
 ## Dùng được với
@@ -103,6 +105,6 @@ Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, 
 
 ## Quyền riêng tư
 
-Mặc định, Utazora chỉ nhận kết nối từ chính máy của bạn và lưu lịch sử các phòng ngay trên máy đó. Các nhà cung cấp AI trên cloud vẫn nhận prompt và ngữ cảnh bạn gửi cho họ, giới hạn và chi phí của họ vẫn áp dụng như thường. Cách báo lỗi bảo mật: [chính sách bảo mật](../../SECURITY.md).
+Mặc định, Utazora chỉ nhận kết nối từ chính máy của bạn và lưu lịch sử các phòng ngay trên máy đó. Các nhà cung cấp AI trên cloud vẫn nhận prompt và ngữ cảnh bạn gửi cho họ, giới hạn và chi phí của họ vẫn áp dụng như thường. Những gì rời khỏi máy của bạn và khi nào đều có ở [trang quyền riêng tư](https://utazora.com/privacy). Cách báo lỗi bảo mật: [chính sách bảo mật](../../SECURITY.md).
 
 [Báo lỗi](https://github.com/utazora/utazora/issues/new/choose) · [Có gì thay đổi](../../CHANGELOG.md) · [Đóng góp](../../CONTRIBUTING.md) · [Giấy phép MIT](../../LICENSE)

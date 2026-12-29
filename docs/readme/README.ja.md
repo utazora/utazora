@@ -91,6 +91,8 @@ npx github:utazora/utazora start --open
 
 **コマンド1行：** `npx github:utazora/utazora start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。デスクトップアプリには本物のターミナルが入っています。それ以外では、Rustで一度だけビルドします：`node scripts/build-terminal.mjs`。
 
+**アンインストール：** まず**AIを追加**で、アプリごとに**接続を解除**を押します。そのあと、Windowsでは「設定」からアンインストールします。ルームも消すときは**Delete the application data**にチェックを入れます。MacではUtazoraをゴミ箱に入れます。Linuxでは`sudo apt remove utazora`を実行するか、AppImageを削除します。チェックを入れなければ、ルームはパソコンに残ります。[ルームのあるフォルダー](../../README.md#uninstall)
+
 Homebrew、Docker、エディター用のボタン、すべてのコマンドは[英語のREADME](../../README.md#install)にあります。
 
 ## 対応アプリ
@@ -103,6 +105,6 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 
 ## プライバシー
 
-Utazoraは、初期設定では自分のパソコンからの接続だけを受け付け、ルームの履歴もそのパソコンに保存します。クラウドのプロバイダーを使うときは、送ったプロンプトとコンテキストがプロバイダーに届き、通常の上限と料金が適用されます。セキュリティの問題を報告する方法は[セキュリティポリシー](../../SECURITY.md)にあります。
+Utazoraは、初期設定では自分のパソコンからの接続だけを受け付け、ルームの履歴もそのパソコンに保存します。クラウドのプロバイダーを使うときは、送ったプロンプトとコンテキストがプロバイダーに届き、通常の上限と料金が適用されます。何がいつパソコンの外に出るかは、[プライバシーのページ](https://utazora.com/privacy)にあります。セキュリティの問題を報告する方法は[セキュリティポリシー](../../SECURITY.md)にあります。
 
 [バグを報告](https://github.com/utazora/utazora/issues/new/choose) · [変更履歴](../../CHANGELOG.md) · [開発に参加](../../CONTRIBUTING.md) · [MITライセンス](../../LICENSE)

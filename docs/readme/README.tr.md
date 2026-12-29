@@ -91,6 +91,8 @@ Gündelik sohbet **Sade** görünümde kalır. Diff, pull request, terminal, wor
 
 **Tek satır.** `npx github:utazora/utazora start --open` için Git ve [Node.js 22.13 veya daha yenisi](https://nodejs.org/en/download) gerekir. Masaüstü uygulamasında gerçek terminaller hazır gelir. Başka yerlerde Rust ile bir kez derle: `node scripts/build-terminal.mjs`.
 
+**Kaldırma.** Önce **AI ekle** altında her uygulama için **Bağlantıyı kes** düğmesine bas. Sonra Windows’ta Ayarlar’dan kaldır; odaların da silinsin istiyorsan **Delete the application data** kutusunu işaretle. Mac’te Utazora’yı Çöp Sepeti’ne taşı. Linux’ta `sudo apt remove utazora` komutunu çalıştır ya da AppImage’ı sil. Kutuyu işaretlemezsen odaların bilgisayarda kalır. [Hangi klasörde oldukları](../../README.md#uninstall)
+
 Homebrew, Docker, editör düğmeleri ve bütün komutlar [İngilizce README](../../README.md#install) dosyasında.
 
 ## Birlikte çalıştığı uygulamalar
@@ -103,6 +105,6 @@ Kyoto’daki Shōkoku-ji tapınağının tavanını 1605’te boyanmış bir ejd
 
 ## Gizlilik
 
-Utazora’ya varsayılan olarak yalnızca kendi bilgisayarından ulaşılır, odalarının geçmişi de orada saklanır. Bulut sağlayıcılarına gönderdiğin prompt’lar ve bağlam ise onlara gider; olağan limitleri ve ücretleri geçerlidir. Güvenlik sorunu nasıl bildirilir: [güvenlik politikası](../../SECURITY.md).
+Utazora’ya varsayılan olarak yalnızca kendi bilgisayarından ulaşılır, odalarının geçmişi de orada saklanır. Bulut sağlayıcılarına gönderdiğin prompt’lar ve bağlam ise onlara gider; olağan limitleri ve ücretleri geçerlidir. Bilgisayarından neyin ne zaman çıktığı [gizlilik sayfasında](https://utazora.com/privacy) yazıyor. Güvenlik sorunu nasıl bildirilir: [güvenlik politikası](../../SECURITY.md).
 
 [Hata bildir](https://github.com/utazora/utazora/issues/new/choose) · [Neler değişti](../../CHANGELOG.md) · [Katkıda bulun](../../CONTRIBUTING.md) · [MIT lisansı](../../LICENSE)

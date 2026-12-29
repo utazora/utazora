@@ -1,0 +1,150 @@
+<!doctype html>
+<!-- Written by scripts/build-site.mjs from site/. Change it there. -->
+<html lang="en" id="top">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0c10">
+  <title>Privacy · Utazora</title>
+  <meta name="description" content="What Utazora keeps on your computer, what leaves it, who gets it and how you stop it. No account, no statistics, no crash reports.">
+  <link rel="canonical" href="https://utazora.com/privacy">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Utazora">
+  <meta property="og:title" content="Privacy">
+  <meta property="og:description" content="What Utazora keeps on your computer, what leaves it, who gets it and how you stop it. No account, no statistics, no crash reports.">
+  <meta property="og:url" content="https://utazora.com/privacy">
+  <meta property="og:image" content="https://utazora.com/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="/assets/inter.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css?v=0.5.1">
+  <link rel="stylesheet" href="/guide.css?v=0.5.1">
+  <script src="/site.js?v=0.5.1" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Utazora","item":"https://utazora.com/"},{"@type":"ListItem","position":2,"name":"Privacy","item":"https://utazora.com/privacy"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#guide">Skip to the text</a>
+  <header>
+    <div class="wrap navbar">
+      <a href="/#top" class="brand" aria-label="Utazora home"><img src="/assets/mark.svg" alt="" width="34" height="34"><span class="brand-word"></span></a>
+      <nav id="navigation" aria-label="Main">
+        <a href="/#bring">Connect</a>
+        <a href="/#download">Install</a>
+        <a href="/compare.html">Compare</a>
+      </nav>
+      <div class="tools">
+        <button id="theme" class="square" aria-label="Dark mode" aria-pressed="true" hidden><svg class="icon i-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.4A9.2 9.2 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/></svg><svg class="icon i-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg></button>
+        <a class="github" href="https://github.com/utazora/utazora"><img src="/assets/github.svg" width="18" height="18" alt=""><b>GitHub</b><span id="stars" hidden><svg class="icon i-star" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5.1 5 1.2 7.1L12 18.2l-6.1 3.4L7.1 14.5 2 9.5l7-1Z"/></svg><span></span></span></a>
+        <button id="menu" class="square" aria-label="Menu" aria-expanded="false" aria-controls="navigation" hidden><svg class="icon i-menu" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg><svg class="icon i-close" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="guide" class="wrap">
+    <div class="guide-heading">
+      <div>
+        <h1><span class="sr">What leaves your computer.</span><svg class="drawn" viewBox="0 0 784.8 222.5" width="596" height="169" fill-rule="evenodd" aria-hidden="true"><path transform="translate(0 0.0)" d="M22.9 80.9C21.9 77.9 0 4.2 0.1 4.1C0.3 3.9 17.8 -0 18 0.1C18 0.2 20.2 11.6 22.7 25.6C25.3 39.5 27.4 51 27.5 51.1C27.6 51.1 30.7 42.6 34.4 32.1C38.1 21.5 41.2 12.8 41.4 12.6C41.6 12.3 54.9 10.1 55.1 10.3C55.1 10.3 58.1 18.9 61.6 29.4C65.1 39.8 68.1 48.5 68.2 48.5C68.3 48.6 73.8 38 80.4 24.9C92.3 1.3 92.4 1.1 93.1 1.1C93.7 1.1 93.9 1.2 93.8 1.6C93.7 2 73.6 80.1 73.4 80.8C72.9 82.2 72.3 81.2 59 56.4C51.7 42.7 45.6 31.6 45.5 31.7C45.3 31.8 25.5 77.9 24.3 80.9C24.3 81.1 23.9 81.2 23.6 81.2C23.3 81.2 22.9 81.1 22.9 80.9ZM173.5 81C167 79.8 164.1 76.7 164.2 70.9C164.3 61.8 168.2 58.1 186.1 49.8C198.1 44.3 199 43.6 198.7 39C198.4 34.1 196.7 33.3 188.1 34C181.5 34.6 172.2 35.9 168.5 36.9C163.6 38.1 165.9 35.2 172.8 31.3C188.9 22.3 208.5 20.1 212.5 27C214.3 30.2 214.5 33 214.5 51.8C214.5 66.8 214.6 69.7 215.3 70.8C216.1 72 218 72.2 222.1 71.6C223.5 71.4 223.3 72 221.2 73.8C210.8 83.1 205.9 83.6 202.3 75.8L201.5 74L200 75.1C196.7 77.5 191.2 79.8 186.2 80.6C183.6 81.1 175.3 81.3 173.5 81ZM240.8 80.8C238.1 79.9 235.8 76.3 234.6 71.5C233.8 67.9 233.6 64.8 233.1 49.5C232.9 42.3 232.7 36.2 232.6 36.1C232.5 35.8 231.2 35.7 227.3 35.8L222 35.8L222 35.2C222 34.3 247.1 6.8 247.9 6.8L248.6 6.8L248.4 9.6C248 16.5 247.7 25.8 247.8 25.9C247.9 25.9 250.3 25.2 253.1 24.2C256 23.3 258.5 22.5 258.7 22.5C258.9 22.5 259 23.9 259 29.1L259 35.7L253.1 35.8L247.1 35.9L246.4 49.9C246.1 57.6 245.8 64.7 245.9 65.6C246.4 72.3 249.5 73.3 257.7 69.7C260.4 68.5 260.7 68.5 260.7 69.5C260.8 70.1 253.7 76.9 251.5 78.3C247.4 81 243.6 81.9 240.8 80.8ZM369.8 81C340.7 79.3 330.9 72.4 331 53.6C331 32.9 345.4 19.7 363.6 23.8C377.7 26.9 386.1 36.8 387.4 51.8L387.5 53.6L366.7 56C355.2 57.2 345.7 58.3 345.5 58.4C344.6 58.6 345.9 62.3 347.7 64.9C351.7 70.8 361.5 75.1 380.1 79.1C384.9 80.1 384.6 80 384.4 80.7C384.2 81.3 377.3 81.4 369.8 81ZM401.4 81.1C398.8 80.6 397.9 80.4 396.8 79.8C392.2 77.8 390.4 72.9 392 66.7C393.6 60.2 397.6 57.1 413.1 50C425.5 44.2 426.5 43.4 426 38.8C425.8 36.4 425.2 35.1 424 34.4C421.8 33.1 405 34.6 395.4 37L393.5 37.4L393.2 36.9C392.2 35 405.5 27.8 415.5 25C421.2 23.4 422.8 23.1 428.1 23.1C437.3 23.2 439.7 24.6 441.2 30.8C441.5 32.4 441.6 35 441.7 50.8C441.9 63.9 442 69.1 442.2 69.8C442.9 72 444.3 72.4 449.2 71.6C450.7 71.4 450.6 71.9 448.8 73.5C443.1 78.7 438.9 81.2 436 81.2C433 81.2 431.6 79.8 428.8 74C428.8 74 428.1 74.5 427.2 75.1C423.1 78.2 417.4 80.2 410.8 81C408.7 81.2 402.4 81.3 401.4 81.1ZM478.9 80.6C475.8 80.3 473.1 80 473 79.8C472.7 79.6 451.5 28 451.4 27.5C451.4 27.2 466.4 23.3 467.9 23.3C468.3 23.3 468.8 25 473.4 42.8C476.1 53.6 478.4 62.5 478.5 62.7C478.6 62.9 483.2 55.7 490.9 43.2C502.6 24.3 503.2 23.4 503.9 23.4C504.8 23.4 505.8 20.1 495.7 52.6L486.8 81.1L485.7 81.2C485.1 81.2 482.1 80.9 478.9 80.6ZM547.8 81C518.7 79.3 508.9 72.4 509 53.6C509 32.9 523.4 19.7 541.6 23.8C555.7 26.9 564.1 36.8 565.4 51.8L565.5 53.6L544.7 56C533.2 57.2 523.7 58.3 523.5 58.4C522.6 58.6 523.9 62.3 525.7 64.9C529.7 70.8 539.5 75.1 558.1 79.1C562.9 80.1 562.6 80 562.4 80.7C562.2 81.3 555.3 81.4 547.8 81ZM594.8 81.1C594.4 81.1 593.3 80.9 592.4 80.7C584.4 79.5 575.4 73.4 569.8 65.7C567.2 62.1 567.9 61.6 572 64.4C583.8 72.4 600.2 75.2 604.6 70C607 67.1 603.8 63.7 591.4 56.4C571.8 44.8 566.2 38.1 570.4 31.1C573.7 25.5 579.5 23.1 589.1 23.1C600.3 23.2 614 26.5 618.6 30.3L619.2 30.9L616 36.7C612.1 43.8 612.5 43.3 611.2 42.1C606.5 37.7 597.3 32.7 591.6 31.2C584.7 29.5 578.5 32.7 581.2 36.5C582.1 37.7 584.8 39.3 593.3 43.6C612.5 53.3 618.8 58.2 620.7 65.2C623 73.4 617.8 78.9 606.4 80.6C604 81 596 81.3 594.8 81.1ZM102.2 43.4C101.5 23.3 100.9 5.8 100.8 4.4L100.7 2L109.5 2L118.2 2L118.2 3.8C118.2 4.8 118 12 117.8 19.9C117.5 27.7 117.3 34.4 117.3 34.7C117.3 35.3 117.5 35.1 119.4 33.2C126.1 26.7 134.4 23 142 23C150.2 23 153.9 26.9 154.6 36.2C154.8 38.1 153.6 70.7 153.1 77.7L153 80L146.7 80L140.5 80L140.5 79.1C140.5 76.9 139 45.5 138.8 43.1C138 34.9 135.2 33.4 125.8 36.2C123.6 36.8 117.8 39.5 117.3 40.1C117.1 40.3 115.7 75.4 115.7 79.7C115.7 79.9 114.3 80 109.6 80L103.4 80L102.2 43.4ZM305.8 79.6C305.8 78.5 303.3 6.6 303.1 4.4L303 2L312 2L321.1 2L320.9 5.6C320.8 7.5 320.3 24.5 319.6 43.2C319 62 318.4 78 318.3 78.7L318.2 80L312 80C306.3 80 305.8 80 305.8 79.6ZM190.8 72.3C194.4 71.1 198.6 69.1 199.6 68L200.3 67.3L200 60.1C199.9 56.1 199.7 52.2 199.7 51.4L199.8 50L198.6 50.9C197.9 51.3 196.1 52.6 194.5 53.5C184.9 59.5 182.3 62 181 66.2C179 72.5 182.8 74.9 190.8 72.3ZM418.3 72.2C422.1 70.9 425.3 69.4 426.6 68.2L427.6 67.4L427.4 62.4C427.3 59.6 427.2 55.7 427.1 53.7L426.9 50L425.7 51C425 51.5 422.6 53.1 420.5 54.4C413 59.1 410.6 61.2 409 64.4C407.5 67.6 407.4 70.3 408.8 71.9C410.6 73.8 413 73.9 418.3 72.2ZM358.1 51C365 48 370.6 45.4 370.7 45.4C370.9 45.2 369.9 41.4 369.3 39.8C366.3 32.6 360.5 29 354.4 30.6C347.9 32.3 345.3 38.2 344.8 51.7C344.7 56.7 344.7 56.8 345.1 56.7C345.4 56.6 351.2 54.1 358.1 51ZM536.1 51C543 48 548.6 45.4 548.7 45.4C548.9 45.2 547.9 41.4 547.3 39.8C544.3 32.6 538.5 29 532.4 30.6C525.9 32.3 523.3 38.2 522.8 51.7C522.7 56.7 522.7 56.8 523.1 56.7C523.4 56.6 529.2 54.1 536.1 51Z"/><path transform="translate(0 126.5)" d="M19 92.7C14.5 90.8 10.8 89.1 10.7 89C10.6 88.9 13.6 83.7 17.5 77.4L24.5 65.9L24.1 64.9C23.8 64.3 18.3 54.2 11.8 42.3C5.3 30.4 0 20.6 0.1 20.6C0.2 20.5 17.3 16.2 17.4 16.3C17.4 16.3 20.3 25.5 23.8 36.5C28.9 53 30.2 56.6 30.4 56.3C30.6 56.1 35.9 47.3 42.2 36.9C48.6 26.4 54 17.6 54.3 17.2C54.8 16.5 56 16.2 56 16.7C56 17.1 27.5 95.8 27.3 96C27.2 96.1 23.5 94.6 19 92.7ZM490 94.2C490 94 489.3 77.3 488.4 57.2C487.5 37.1 486.8 19.9 486.8 19.1L486.8 17.5L495.4 17.6L504.1 17.6L504 21.1C504 23 504 24.5 504.1 24.5C504.2 24.5 504.8 24.1 505.5 23.5C516.9 14.5 531.4 13.9 538.1 22C542.8 27.8 544.3 40 541.4 49.3C537.2 62.3 525 70.6 505.4 73.5C503.6 73.8 502.1 74 502.1 74.1C502 74.2 501.3 91 501.3 93.2L501.2 94.5L495.6 94.5C491 94.5 490 94.4 490 94.2ZM764.9 65.4C762.7 59.8 761 55.2 761 55.1C761.2 55 784.7 59.1 784.8 59.3C784.9 59.3 781.3 63 776.9 67.5L768.8 75.5L764.9 65.4ZM85.9 74.2C77.2 73 68 66.7 63.5 59C54.6 43.7 62.6 24.3 80.4 17.9C99.5 11.1 120.6 28.2 118.3 48.6C116.6 63.8 100.7 76.4 85.9 74.2ZM142.3 74.2C134.6 73.2 131 68.3 129.8 57.2C129.5 54.9 127 19.4 127 18.1L127 17.5L135.5 17.5L144 17.5L144 18.1C144 18.4 143.7 27.2 143.2 37.8C142.3 58.9 142.3 58.9 143.9 61.3C146.8 65.8 157.9 64.2 164.6 58.3C165.7 57.3 165.8 59.3 164.2 37.1C163.6 27.1 163 18.6 163 18.2L163 17.5L171.5 17.5L180.1 17.5L179.9 20.6C179.2 33.5 178.5 59.3 178.7 61.1C179.2 65.3 180.2 65.7 186.1 64.8C187.6 64.6 187.2 65.3 184.9 67.3C173.7 77 168 76.9 166.5 66.9C166 63.8 166.1 63.8 164.6 65.6C159.7 71.6 150.2 75.3 142.3 74.2ZM307.6 74.2C280.2 72.6 270.3 66.4 269 49.9C267.8 34.9 274.2 21.8 284.8 17.7C291 15.3 303.6 16.1 313.8 19.7C316.5 20.6 320.8 22.5 321.1 22.9C321.1 23 319.8 26 318.1 29.5C316.4 33 315 36 314.9 36.1C314.9 36.3 313.8 35.4 312.6 34.2C296.6 19 287 20 284.4 37C283.7 41.2 283.6 49.9 284.1 52.4C286.1 61.7 295.6 67.3 317.9 72.4C322.8 73.5 322.5 73.4 322.3 74C322.2 74.6 315.3 74.7 307.6 74.2ZM351.5 74.1C334 70.9 322.6 54.1 327 38C330.8 24.3 346.9 14 360.2 16.7C379.3 20.6 390.2 41.3 381.8 57.8C376.2 68.7 362.4 76.1 351.5 74.1ZM566.8 74.2C559.1 73.2 555.5 68.3 554.3 57.2C554 54.9 551.5 19.4 551.5 18.1L551.5 17.5L560 17.5L568.5 17.5L568.5 18.1C568.5 18.4 568.2 27.2 567.7 37.8C566.8 58.9 566.8 58.9 568.4 61.3C571.3 65.8 582.4 64.2 589.1 58.3C590.2 57.3 590.3 59.3 588.8 37.1C588.1 27.1 587.5 18.6 587.5 18.2L587.5 17.5L596 17.5L604.6 17.5L604.4 20.6C603.7 33.5 603 59.3 603.2 61.1C603.7 65.3 604.7 65.7 610.6 64.8C612.1 64.6 611.7 65.3 609.4 67.3C598.2 77 592.5 76.9 591 66.9C590.5 63.8 590.6 63.8 589.1 65.6C584.2 71.6 574.7 75.3 566.8 74.2ZM631.1 73.9C628.7 72.8 626.6 69.8 625.5 65.8C624.6 62.4 624.3 58.7 623.9 45.5C623.7 38.4 623.4 31.8 623.3 30.8L623.2 29L617.9 29C612.7 29 612.5 29 612.5 28.5C612.5 27.9 637.3 0.5 638.2 0.1C639.2 -0.3 639.2 0 638.7 9.7C638.5 14.9 638.3 19.2 638.4 19.2C638.4 19.3 641 18.5 644 17.4L649.5 15.5L649.5 22.3L649.5 29L643.7 29L637.8 29L637.7 31.7C636.4 54.4 636.3 60.8 637.5 63C638.9 65.7 642.6 65.6 649.6 62.4C652.8 60.9 651.4 63.5 646.5 68.1C640.6 73.6 634.9 75.7 631.1 73.9ZM695.6 74.2C666.2 72.5 656.4 65.2 657.1 45.5C657.3 39 658.4 34.7 660.8 30.2C667.4 18.1 679.3 13.6 693.1 17.9C704.9 21.6 712.3 31.4 713.4 44.8L713.6 46.9L692.7 49.2C681.3 50.5 671.7 51.6 671.5 51.7C671.1 51.8 671.1 51.9 671.4 53.1C673.8 62.3 683.4 67.5 706.7 72.5C710.8 73.4 710.6 73.3 710.4 74C710.2 74.6 703.4 74.7 695.6 74.2ZM197.9 72.4C197.8 72 197 59.9 196.1 45.6C195.2 31.3 194.4 19.1 194.4 18.6L194.3 17.5L203.1 17.5L212 17.5L211.9 22.3L211.7 27.1L213.7 25.1C218.7 20 224.6 16.9 230.4 16.3L232.2 16.2L232.2 23.4C232.2 27.4 232.2 30.7 232.1 30.8C232 30.9 231.5 30.8 231 30.5C226.6 28.3 218.5 28.3 213.6 30.6C212.6 31.1 211.7 31.6 211.6 31.8C211.6 32 211.3 40.1 211 49.8C210.7 59.4 210.4 68.7 210.3 70.3L210.2 73.2L204.1 73.2L198 73.2L197.9 72.4ZM396 72.9C396 72.8 395.4 60.6 394.8 46C394.1 31.4 393.5 19 393.5 18.4L393.5 17.5L401.8 17.5L410 17.5L409.9 21.2C409.8 23.2 409.7 25.3 409.6 25.9L409.5 26.9L411.4 24.9C421.1 15.1 435.4 13.2 439.4 21.1C440.1 22.4 441 25.7 441 26.8C441 27.8 441 27.8 443.6 25.2C449.3 19.4 456 16.2 462.5 16.3C469.5 16.3 472.6 19.6 473.6 27.8C473.8 30.3 472.6 68.2 472.1 72.2L472 73.2L466 73.2L460.1 73.2L459.3 55.6C458.2 31.9 458.1 31.5 455.2 29.2C452.5 27 446.7 28.5 442.1 32.7L441.3 33.4L440.5 52.9C440.1 63.6 439.7 72.6 439.7 72.8C439.7 73.2 439.3 73.2 434 73.2L428.3 73.2L428.1 71.2C428.1 70.1 427.7 61.8 427.2 52.8C426.3 33.5 426.2 32.4 424 30C421.2 27.1 415.9 27.8 410.7 31.8L409.4 32.9L408.6 53.1L407.9 73.2L402 73.2C397.3 73.2 396 73.2 396 72.9ZM724.8 72.7C724.8 72.3 724 59.9 723 45C722 30.1 721.2 17.8 721.2 17.7C721.2 17.6 725.2 17.5 730 17.5L738.8 17.5L738.7 22.3L738.6 27.2L740.3 25.3C744.9 20.5 751.7 16.9 757.3 16.3L759 16.2L759 23.6L759 31L758.5 30.7C753.4 28 743.1 28.4 738.8 31.4C738.5 31.6 737.3 65 737.3 71.9L737.2 73.2L731 73.2L724.8 73.2L724.8 72.7ZM504.9 68.5C519.8 62.7 527.2 53.7 527.7 40.6C528 33.2 526.5 29.4 522.8 27.6C520 26.2 512.1 26.7 506.3 28.5C505 29 503.8 29.3 503.8 29.4C503.6 29.6 502.1 69.5 502.3 69.5C502.4 69.5 503.5 69.1 504.9 68.5ZM96.4 66.5C100.8 64.8 102.7 60.4 102.9 51C103.2 41.6 102.1 37 98.3 31.3C92.4 22.4 81 21.2 77.3 29.1C74.6 34.7 74.5 46.3 77.1 53C81 63.5 89.2 69.2 96.4 66.5ZM362.2 66.6C366.9 65 368.9 60.6 369.2 51.1C369.5 41.6 368 35.8 363.9 30.4C357.6 22.1 347 21.6 343.4 29.3C341.8 32.8 341 41 341.7 46.5C343.5 59.9 353.5 69.7 362.2 66.6ZM684 44.3L696.8 38.7L696.6 37.5C695.4 29.7 689.6 23.5 683.4 23.5C676.5 23.5 672.7 28.1 671.4 38C670.9 41.5 670.6 50 670.9 50C671 50 676.9 47.5 684 44.3Z"/></svg></h1>
+        <p>Your rooms are stored on your own computer. There is no account, no statistics and no crash report, and nothing is sent to us. Utazora contacts nobody until you ask it to.</p>
+      </div>
+      <div class="painting" aria-hidden="true"><span class="sun"></span></div>
+    </div>
+    <section>
+      <h2>What stays</h2>
+      <div class="ask">
+        <h3>Rooms</h3>
+        <p>Messages, files and settings. Only your computer can open a room until you let another device in.</p>
+        <p>They are in <a href="#folder">one folder</a> that you can copy or delete.</p>
+      </div>
+      <div class="ask">
+        <h3>Keys</h3>
+        <p>API keys you save go into the key store of your system: Credential Manager, Keychain or Secret Service.</p>
+        <p>Your AI apps keep their own sign-ins. Utazora never opens those files.</p>
+      </div>
+    </section>
+    <section>
+      <h2>What leaves, and when</h2>
+      <div class="ask">
+        <h3>Your AIs</h3>
+        <p>An AI reads the messages in your rooms and the files it opens for you. They go to the company that runs it. With Ollama or LM Studio on your computer, they stay.</p>
+        <p>Only for AIs you connect, under the terms of their makers: <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>, <a href="https://policies.google.com/privacy">Google</a>, <a href="https://cursor.com/privacy">Cursor</a> and others. Utazora also asks their apps whether you are signed in, and they may contact their maker then.</p>
+      </div>
+      <div class="ask">
+        <h3>Updates</h3>
+        <p>Utazora reads the newest version number from <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a>, which sees your internet address and the version you have. AI apps come from their makers.</p>
+        <p>When you press <b>Check for Updates</b> or install an app. <b>Look for updates each day</b> is off until you switch it on.</p>
+      </div>
+      <div class="ask">
+        <h3>Your phone</h3>
+        <p>A Quick Tunnel runs through <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. Alerts are encrypted and travel through the push service of your browser’s maker.</p>
+        <p>From when you start the tunnel or turn on alerts until you stop them.</p>
+      </div>
+      <div class="ask">
+        <h3>Other chats</h3>
+        <p>Slack, Discord, Telegram, ntfy, GitHub or your own webhook get the messages and alerts you choose.</p>
+        <p>Once you link one in Settings, until you remove it.</p>
+      </div>
+      <div class="ask">
+        <h3>Your code</h3>
+        <p>Utazora uses <code>git</code> and GitHub’s <code>gh</code> on your computer. They contact the server your project is on.</p>
+        <p>When you open its changes, pull or push, and while a pull request is being watched for you.</p>
+      </div>
+      <div class="ask">
+        <h3>Talk</h3>
+        <p>Some browsers send your voice to their maker to turn it into text. An online voice gets the text it reads out.</p>
+        <p>When you start Talk. It tells you first where the sound goes.</p>
+      </div>
+      <div class="ask">
+        <h3>Web pages</h3>
+        <p>The built-in browser contacts the pages it opens. A picture from another website loads when you press it.</p>
+        <p>When you or an AI opens a page.</p>
+      </div>
+      <div class="ask">
+        <h3>Windows</h3>
+        <p>The app’s window uses WebView2, a part of Windows. <a href="https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy">Microsoft collects diagnostic data</a> about it.</p>
+        <p>You choose how much in Windows Settings, under Privacy &amp; security, Diagnostics &amp; feedback. If WebView2 is missing, the installer gets it from Microsoft.</p>
+      </div>
+    </section>
+    <section id="folder">
+      <h2>Where your rooms are</h2>
+      <div class="ask">
+        <h3>Windows</h3>
+        <p><code>%LOCALAPPDATA%\dev.agenthub.desktop</code></p>
+        <p>Window settings: <code>%APPDATA%\dev.agenthub.desktop</code></p>
+      </div>
+      <div class="ask">
+        <h3>Mac</h3>
+        <p><code>~/Library/Application Support/dev.agenthub.desktop</code></p>
+        <p>Window data: <code>dev.agenthub.desktop</code> in <code>~/Library/WebKit</code> and <code>~/Library/Caches</code></p>
+      </div>
+      <div class="ask">
+        <h3>Linux</h3>
+        <p><code>~/.local/share/dev.agenthub.desktop</code></p>
+        <p>Window settings: <code>~/.config/dev.agenthub.desktop</code></p>
+      </div>
+      <p class="plain">Started from the command line, Utazora uses <code>~/.agent-hub</code>. <a href="/#uninstall">How to uninstall it</a></p>
+    </section>
+    <section>
+      <h2>This website</h2>
+      <p class="plain">utazora.com sets no cookies and counts no visitors. It runs on GitHub Pages and asks GitHub for the number of stars, so GitHub sees your internet address. Light or dark is remembered in your browser.</p>
+      <p class="plain">A question or a mistake? <a href="https://github.com/utazora/utazora/issues/new">Tell us</a>. Security problems go through a <a href="https://github.com/utazora/utazora/security/advisories/new">private form</a>.</p>
+    </section>
+    <div class="try-links">
+      <a class="btn" href="/#download">Install Utazora <span aria-hidden="true">→</span></a>
+      <a href="https://github.com/utazora/utazora/releases/tag/v0.5.1">What’s new in 0.5.1</a>
+    </div>
+    <p class="notes">Checked on 29 December 2026 with Utazora 0.5.1.</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="/#top" aria-label="Back to the top"><img src="/assets/mark.svg" width="34" height="34" alt=""><span class="brand-word"></span></a>
+      <a href="https://github.com/utazora/utazora">GitHub</a>
+      <a href="/compare.html">Compare</a>
+      <a href="/claude-code-and-codex">Claude Code and Codex</a>
+      <a href="/phone">Phone</a>
+      <a href="/privacy">Privacy</a>
+      <a href="https://github.com/utazora/utazora/issues">Report a problem</a>
+      <a href="https://github.com/utazora/utazora/blob/main/README.zh-CN.md" lang="zh-CN">简体中文</a>
+      <a href="/assets/credits.txt">Credits</a>
+    </div>
+  </footer>
+</body>
+</html>

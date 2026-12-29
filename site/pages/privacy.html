@@ -1,0 +1,89 @@
+<!--
+{
+  "title": "Privacy",
+  "description": "What Utazora keeps on your computer, what leaves it, who gets it and how you stop it. No account, no statistics, no crash reports.",
+  "checked": "2026-12-29",
+  "lines": ["What leaves", "your computer."],
+  "lead": "Your rooms are stored on your own computer. There is no account, no statistics and no crash report, and nothing is sent to us. Utazora contacts nobody until you ask it to."
+}
+-->
+    <section>
+      <h2>What stays</h2>
+      <div class="ask">
+        <h3>Rooms</h3>
+        <p>Messages, files and settings. Only your computer can open a room until you let another device in.</p>
+        <p>They are in <a href="#folder">one folder</a> that you can copy or delete.</p>
+      </div>
+      <div class="ask">
+        <h3>Keys</h3>
+        <p>API keys you save go into the key store of your system: Credential Manager, Keychain or Secret Service.</p>
+        <p>Your AI apps keep their own sign-ins. Utazora never opens those files.</p>
+      </div>
+    </section>
+    <section>
+      <h2>What leaves, and when</h2>
+      <div class="ask">
+        <h3>Your AIs</h3>
+        <p>An AI reads the messages in your rooms and the files it opens for you. They go to the company that runs it. With Ollama or LM Studio on your computer, they stay.</p>
+        <p>Only for AIs you connect, under the terms of their makers: <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>, <a href="https://policies.google.com/privacy">Google</a>, <a href="https://cursor.com/privacy">Cursor</a> and others. Utazora also asks their apps whether you are signed in, and they may contact their maker then.</p>
+      </div>
+      <div class="ask">
+        <h3>Updates</h3>
+        <p>Utazora reads the newest version number from <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a>, which sees your internet address and the version you have. AI apps come from their makers.</p>
+        <p>When you press <b>Check for Updates</b> or install an app. <b>Look for updates each day</b> is off until you switch it on.</p>
+      </div>
+      <div class="ask">
+        <h3>Your phone</h3>
+        <p>A Quick Tunnel runs through <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. Alerts are encrypted and travel through the push service of your browser’s maker.</p>
+        <p>From when you start the tunnel or turn on alerts until you stop them.</p>
+      </div>
+      <div class="ask">
+        <h3>Other chats</h3>
+        <p>Slack, Discord, Telegram, ntfy, GitHub or your own webhook get the messages and alerts you choose.</p>
+        <p>Once you link one in Settings, until you remove it.</p>
+      </div>
+      <div class="ask">
+        <h3>Your code</h3>
+        <p>Utazora uses <code>git</code> and GitHub’s <code>gh</code> on your computer. They contact the server your project is on.</p>
+        <p>When you open its changes, pull or push, and while a pull request is being watched for you.</p>
+      </div>
+      <div class="ask">
+        <h3>Talk</h3>
+        <p>Some browsers send your voice to their maker to turn it into text. An online voice gets the text it reads out.</p>
+        <p>When you start Talk. It tells you first where the sound goes.</p>
+      </div>
+      <div class="ask">
+        <h3>Web pages</h3>
+        <p>The built-in browser contacts the pages it opens. A picture from another website loads when you press it.</p>
+        <p>When you or an AI opens a page.</p>
+      </div>
+      <div class="ask">
+        <h3>Windows</h3>
+        <p>The app’s window uses WebView2, a part of Windows. <a href="https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy">Microsoft collects diagnostic data</a> about it.</p>
+        <p>You choose how much in Windows Settings, under Privacy &amp; security, Diagnostics &amp; feedback. If WebView2 is missing, the installer gets it from Microsoft.</p>
+      </div>
+    </section>
+    <section id="folder">
+      <h2>Where your rooms are</h2>
+      <div class="ask">
+        <h3>Windows</h3>
+        <p><code>%LOCALAPPDATA%\dev.agenthub.desktop</code></p>
+        <p>Window settings: <code>%APPDATA%\dev.agenthub.desktop</code></p>
+      </div>
+      <div class="ask">
+        <h3>Mac</h3>
+        <p><code>~/Library/Application Support/dev.agenthub.desktop</code></p>
+        <p>Window data: <code>dev.agenthub.desktop</code> in <code>~/Library/WebKit</code> and <code>~/Library/Caches</code></p>
+      </div>
+      <div class="ask">
+        <h3>Linux</h3>
+        <p><code>~/.local/share/dev.agenthub.desktop</code></p>
+        <p>Window settings: <code>~/.config/dev.agenthub.desktop</code></p>
+      </div>
+      <p class="plain">Started from the command line, Utazora uses <code>~/.agent-hub</code>. <a href="/#uninstall">How to uninstall it</a></p>
+    </section>
+    <section>
+      <h2>This website</h2>
+      <p class="plain">utazora.com sets no cookies and counts no visitors. It runs on GitHub Pages and asks GitHub for the number of stars, so GitHub sees your internet address. Light or dark is remembered in your browser.</p>
+      <p class="plain">A question or a mistake? <a href="https://github.com/utazora/utazora/issues/new">Tell us</a>. Security problems go through a <a href="https://github.com/utazora/utazora/security/advisories/new">private form</a>.</p>
+    </section>
