@@ -50,6 +50,34 @@ jobs:
       - run: node scripts/stage-desktop-runtime.mjs
       - run: npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} ${{ matrix.target }}
         working-directory: desktop
+      - if: runner.os == 'Windows'
+        name: Every Windows program of ours names Utazora and its version
+        # Node.js and the helpers of the installer keep the names their makers gave them.
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $setup = Get-Item desktop/target/release/bundle/nsis/*-setup.exe
+          $msi = Get-Item desktop/target/release/bundle/msi/*.msi
+          $out = "$env:RUNNER_TEMP/details"
+          foreach ($package in $setup, $msi) { 7z x $package "-o$out/$($package.Extension)" > $null; if ($LASTEXITCODE) { throw "$package does not open" } }
+          # The files in an MSI have no names of their own, so a program is what starts like one.
+          $programs = Get-ChildItem $out -Recurse -File | Where-Object { $b = [byte[]]::new(2); $s = $_.OpenRead(); $null = $s.Read($b, 0, 2); $s.Dispose(); $b[0] -eq 77 -and $b[1] -eq 90 }
+          $ours = @($setup) + @($programs | Where-Object { $_.FullName -notlike '*$PLUGINSDIR*' -and $_.VersionInfo.ProductName -ne 'Node.js' })
+          $wrong = 0
+          foreach ($file in $ours) {
+            $name = "$($file.VersionInfo.ProductName)".Trim(); $number = "$($file.VersionInfo.ProductVersion)".Trim()
+            "$($file.Name): $name $number"
+            if ($name -ne 'Utazora' -or $number -ne $version) { $wrong++ }
+          }
+          $database = (New-Object -ComObject WindowsInstaller.Installer).OpenDatabase($msi.FullName, 0)
+          foreach ($pair in @('ProductName', 'Utazora'), @('ProductVersion', $version)) {
+            $view = $database.OpenView("SELECT Value FROM Property WHERE Property = '$($pair[0])'"); $view.Execute(); $value = $view.Fetch().StringData(1)
+            "$($msi.Name): $($pair[0]) $value"
+            if ($value -ne $pair[1]) { $wrong++ }
+          }
+          if ($wrong) { throw "$wrong of them do not say Utazora $version" }
+          # The setup, its uninstaller, and the app and its terminal program in both packages.
+          if ($ours.Count -ne 6) { throw "$($ours.Count) programs instead of 6" }
       - if: runner.os == 'Linux'
         name: Let apt take 0.5.1 for newer than 5.1.0
         # The numbers started again. Debian has the "1:" in front of the version for that, and it has to stay from now on.
