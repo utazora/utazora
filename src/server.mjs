@@ -1821,7 +1821,7 @@ function createOwnedHubServer(options, config, roomLock) {
         const { free, kind, suggestion } = runner.checkHandle(input.id);
         const id = free || kind === 'retired' ? input.id : suggestion;
         runner.createAgent({
-          ...input, id, role: id, trigger: 'mention', channels: [], approvalMode: pickApprovalModeForProvider(input.provider),
+          ...input, id, role: id, trigger: 'mention', channels: [], approvalMode: pickApprovalModeForProvider(input.provider, db.getHubSettings().defaultApprovalMode),
           cwd: db.getWorkspace(workspace)?.cwd || config.rootDir, ...(kind === 'retired' ? { reclaim: true } : {}),
         });
       },

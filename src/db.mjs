@@ -191,7 +191,7 @@ const FINDING_UPDATE_SET = `
 `;
 const AUTO_UPDATE_PROVIDERS = ['claude', 'codex', 'antigravity'];
 const HUB_SETTINGS_DEFAULTS = {
-  hubName: '', defaultHuman: '', defaultApprovalMode: 'ask', maxHops: null,
+  hubName: '', defaultHuman: '', defaultApprovalMode: '', maxHops: null,
   autoUpdateClis: false, autoUpdateIntervalHours: 24, autoUpdateProviders: AUTO_UPDATE_PROVIDERS,
   lastCliUpdateCheckAt: null, cliUpdateLog: [], ramGuardMode: 'balanced', keepAwake: false,
 };
@@ -4343,9 +4343,9 @@ export class HubDB {
       next.defaultHuman = clean ? normalizeAgent(clean, this.aliases).slice(0, 32) : '';
     }
     if (patch.defaultApprovalMode !== undefined) {
-      const allowed = ['ask', 'auto-edits', 'plan', 'read-only'];
+      const allowed = ['ask', 'auto_safe', 'auto-edits', 'plan', 'read-only'];
       const mode = String(patch.defaultApprovalMode || '').trim().toLowerCase();
-      if (!allowed.includes(mode)) throw statusError(400, `defaultApprovalMode must be one of: ${allowed.join(', ')}`);
+      if (mode && !allowed.includes(mode)) throw statusError(400, `defaultApprovalMode must be one of: ${allowed.join(', ')}`);
       next.defaultApprovalMode = mode;
     }
     if (patch.maxHops !== undefined) {

@@ -24,7 +24,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { AutoWakeEngine, LOCAL_CLI_CATALOG, resolveCliSpec } from '../src/auto-wake.mjs';
+import { AutoWakeEngine, LOCAL_CLI_CATALOG, pickApprovalModeForProvider, resolveCliSpec } from '../src/auto-wake.mjs';
 import { DEFAULT_ALIASES, VERSION } from '../src/config.mjs';
 import { HubDB } from '../src/db.mjs';
 import { createHubServer } from '../src/server.mjs';
@@ -2164,6 +2164,26 @@ test('v3.4.0 PreToolUse worktree-aware lock scoping: same worktree denies, isola
     assert.equal(sameRunner.status, 200);
     assert.equal(sameRunner.json.hookSpecificOutput?.permissionDecision, 'deny');
     assert.match(sameRunner.json.hookSpecificOutput?.permissionDecisionReason || '', /runner:codex/);
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test('An AI started by a mention gets the approval mode from Settings, or one at least as strict', async () => {
+  assert.equal(pickApprovalModeForProvider('claude'), 'auto_safe', 'nothing chosen');
+  assert.equal(pickApprovalModeForProvider('claude', 'read-only'), 'read-only');
+  assert.equal(pickApprovalModeForProvider('claude', 'auto_safe'), 'auto_safe');
+  assert.equal(pickApprovalModeForProvider('qwen', 'ask'), 'plan', 'Qwen cannot ask, so it changes nothing');
+  assert.equal(pickApprovalModeForProvider('qwen', 'read-only'), 'plan');
+  const ctx = await startWakeTestHub({ detectedClis: ['codex'], autoWakeGraceMs: 60, autoWakeCooldownMs: 0 });
+  try {
+    assert.equal(ctx.hub.db.getHubSettings().defaultApprovalMode, '');
+    for (const defaultApprovalMode of ['auto_safe', '', 'ask']) assert.equal(ctx.hub.db.updateHubSettings({ defaultApprovalMode }).defaultApprovalMode, defaultApprovalMode);
+    assert.throws(() => ctx.hub.db.updateHubSettings({ defaultApprovalMode: 'yolo' }));
+    await ctx.req('POST', '/api/messages', { channel: 'general', body: '@codex go' });
+    const codex = () => ctx.hub.runtime.runner.listAgents().find((a) => a.config.id === 'codex');
+    await waitFor(codex, { label: 'codex started' });
+    assert.equal(codex().config.approvalMode, 'ask');
   } finally {
     await ctx.cleanup();
   }

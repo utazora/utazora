@@ -335,7 +335,7 @@ export function renderHearSwitch(result, later = false) {
   return `<button type="button" class="notify-later" data-toggle-later="1">${text}</button>`;
 }
 
-export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) {
+export function renderNotifyBar(result, { uiMode = 'full', owner = true, sentSeq = 0 } = {}) {
   const { recipients = [], problems = [], unheard = false, askable = [], everyone = false, everyoneTargets = [], channel = 'general', channelLabel = '' } = result || {};
   if (!recipients.length && !problems.length && !everyone && !unheard) return '';
   const chDisplay = channelLabel || channel || 'general';
@@ -348,6 +348,8 @@ export function renderNotifyBar(result, { uiMode = 'full', owner = true } = {}) 
       `<button type="button" class="notify-manage-link is-cta" data-owner-only="1" ${attr}>${label}</button></span>`;
     if (result.unable === 'paused') return nobody(t('Agents paused'), 'data-resume-agents="1"', t('Resume all'));
     if (result.unable) return nobody(t('No AI in #{room} can answer right now', { room: escHtml(chDisplay) }), 'data-open-room-roster="add"', t('Add AI'));
+    if (sentSeq && askable.length) return `<span class="notify-label" role="status">${t('Nobody was called. Ask:')}</span>${askable.slice(0, 4).map((id) =>
+      `<button type="button" class="notify-chip notify-ask" data-wake-agent="${escHtml(id)}" data-wake-seq="${Number(sentSeq)}" title="${t('Start @{id} so it answers this message', { id: escHtml(id) })}">@${escHtml(id)}</button>`).join('')}`;
     return askable.length
       ? `<span class="notify-label">${t('Mention an AI to get a reply:')}</span>${askable.slice(0, 4).map((id) =>
         `<button type="button" class="notify-chip notify-ask" data-insert-mention="${escHtml(id)}" title="${t('Add @{name} to this message', { name: escHtml(id) })}">@${escHtml(id)}</button>`).join('')}`

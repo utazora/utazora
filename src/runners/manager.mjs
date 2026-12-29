@@ -1985,7 +1985,7 @@ export class RunnerManager {
       } else if (st.budgetPaused) {
         out.push(makeEntry(id, name, 'budget', st.budgetPausedReason || 'Budget cap reached', errMeta));
       } else if (!st.current && st.lastError && ['rate_limit', 'quota', 'process_crash'].includes(st.lastErrorKind)) {
-        out.push(makeEntry(id, name, st.lastErrorKind === 'process_crash' ? 'crash' : 'rate_limit', st.lastError, errMeta));
+        out.push(makeEntry(id, name, st.lastErrorKind === 'process_crash' ? 'crash' : 'rate_limit', plainError(st.lastError), errMeta));
       } else if ((st.recentRuns || []).filter((t) => now - t < LIMITS.rateWindowMs).length >= LIMITS.rateMaxRuns) {
         out.push(makeEntry(id, name, 'rate_limit', `Rate-limited (${LIMITS.rateMaxRuns} runs per minute)`, { paused_at: nowIso(), last_failed_run_id: st.lastFailedRunId || null }));
       }

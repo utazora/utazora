@@ -89,10 +89,10 @@
 
       <div id="newChannelForm" class="inline-popover hidden">
         <div id="newChHeading" class="inline-popover-title">New room</div>
-        <input id="newChName" class="field-input" type="text" placeholder="room-name" maxlength="64" autocomplete="off" />
+        <input id="newChName" class="field-input" type="text" placeholder="Name" aria-label="Name" maxlength="64" autocomplete="off" />
         <input id="newChTopic" class="field-input" type="text" placeholder="Optional topic…" maxlength="200" autocomplete="off" />
         <div class="new-ch-tier-row">
-          <select id="newChKind" class="field-select compact" aria-label="Room type">
+          <select id="newChKind" class="field-select compact" aria-label="Room type" data-dev-only="1">
             <option value="main">Main room</option>
             <option value="temp">Sub-thread</option>
           </select>

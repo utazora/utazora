@@ -561,6 +561,7 @@
  "CSS selector copied": "已複製 CSS 選擇器",
  "Call @{id} again": "再次呼叫 @{id}",
  "Call {name}": "呼叫 {name}",
+ "Called AIs: Auto-Safe, others: Ask first": "呼叫的 AI：安全自動，其他：先詢問",
  "Calling {name}…": "正在呼叫 {name}…",
  "Can be closed to free memory. It picks up where it left off.": "可以關閉來釋放記憶體。之後會從停下的地方接著做。",
  "Can only answer in chat. It cannot use scopes, the ledger or memory.": "只能在聊天裡回答，不能使用範圍、紀錄簿和記憶。",
@@ -1877,7 +1878,6 @@
  "No logs or errors yet.": "還沒有記錄或錯誤。",
  "No managed agent selected. Pass @handle or add an agent first.": "沒有選擇內建 agent。請加上 @代號，或先加入一個 agent。",
  "No matches. Try a handle or role.": "沒有符合的結果。試試代號或角色。",
- "No matching commands for \"{query}\"": "沒有符合「{query}」的指令",
  "No matching conversations. Try another word.": "沒有符合的對話。試試別的字。",
  "No matching notes.": "沒有符合的筆記。",
  "No matching session to restart. Reopen the context meter.": "沒有符合的工作階段可以重新開始。請重新開啟上下文用量。",
@@ -1938,6 +1938,7 @@
  "Nobody hands over to {names}.": "沒有人會交接給 {names}。",
  "Nobody has looked at it yet": "還沒有人看過",
  "Nobody is working right now": "現在沒有人在工作",
+ "Nobody was called. Ask:": "沒有叫到任何 AI。問問：",
  "Nobody was notified when it was sent.": "傳送時沒有通知任何人。",
  "None": "無",
  "None (chat only)": "無（只能聊天）",
@@ -2744,6 +2745,7 @@
  "Search memory notes": "搜尋記憶筆記",
  "Search messages": "搜尋訊息",
  "Search messages and ledger": "搜尋訊息和紀錄簿",
+ "Search messages for “{query}”": "在訊息中搜尋「{query}」",
  "Search messages, @agents or #rooms": "搜尋訊息、@agent 或 #聊天室",
  "Search notes…": "搜尋筆記…",
  "Search shortcuts": "搜尋快捷鍵",
@@ -3887,7 +3889,6 @@
  "revoked {when}": "{when}撤銷",
  "role @{name} → least busy of {n}": "角色 @{name} → {n} 個中最不忙的",
  "room": "聊天室",
- "room-name": "room-name",
  "running": "執行中",
  "scheduled": "已排程",
  "scope #{id}": "範圍 #{id}",
@@ -4017,6 +4018,9 @@
  "{names} is on it|{names} are on it": {
   "other": "{names} 處理中"
  },
+ "{names} is ready. Call it by name in a room and it is listed here.|{names} are ready. Call one by name in a room and it is listed here.": {
+  "other": "{names} 已就緒。在聊天室叫它的名字，它就會出現在這裡。"
+ },
  "{names} leaves the room. What it wrote stays.": "{names} 會離開聊天室，寫過的內容會保留。",
  "{names} listened only there and now listen nowhere.": "{names} 只收聽那個聊天室，現在沒有收聽任何聊天室。",
  "{names} run in their own apps and answer when they check this room.": "{names} 在各自的 App 裡執行，查看這個聊天室時就會回答。",
@@ -4090,7 +4094,6 @@
  "{name} waits for the owner": "{name} 在等擁有者",
  "{name} waits for your decision.": "{name} 在等你決定。",
  "{name} wants to use a tool": "{name} 想使用工具",
- "{name} wants to use {tool}": "{name} 想使用 {tool}",
  "{name} wants to {action}": "{name} 想執行 {action}",
  "{name} was not woken": "沒有喚醒 {name}",
  "{name} was not woken: {reason}": "沒有喚醒 {name}：{reason}",

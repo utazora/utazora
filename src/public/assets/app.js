@@ -190,6 +190,7 @@ import {
   renderPlaybookCards,
   renderPromptQueueStrip,
   renderRamGuardBody,
+  readyClis,
   renderRosterList,
   renderRosterMenu,
   renderScopedTokensList,
@@ -1903,7 +1904,8 @@ function bindMemoryDialog() {
 
 function openNewChannelForm({ kind = 'main', parentChannel = '' } = {}) {
   const isTemp = kind === 'temp';
-  setText('newChHeading', isTemp ? t('New sub-thread in {session}', { session: currentWorkspace().name }) : t('New room in {session}', { session: currentWorkspace().name }));
+  const session = state.workspaces.filter((w) => !w.archived).length > 1 && currentWorkspace().name;
+  setText('newChHeading', isTemp ? (session ? t('New sub-thread in {session}', { session }) : t('Sub-thread')) : session ? t('New room in {session}', { session }) : t('New room'));
   setHidden('newChannelForm', false);
   if ($('newChKind')) $('newChKind').value = isTemp ? 'temp' : 'main';
   setHidden('newChParent', !isTemp);
@@ -3267,7 +3269,7 @@ function renderRoster() {
   }
   setText('rosterPanelTitle', t('In #{room}', { room: chDisplay }));
   setText('rosterSummary', [
-    activeCount === 0 && offlineCount === 0 ? (buckets.notInRoomCount > 0 ? t('No AIs here yet') : t('No AIs connected yet'))
+    activeCount === 0 && offlineCount === 0 ? readyClis(buckets).length ? t('{n} ready', { n: readyClis(buckets).length }) : (buckets.notInRoomCount > 0 ? t('No AIs here yet') : t('No AIs connected yet'))
       : buckets.restricted ? tn(activeCount, '{n} invited', '{n} invited') : activeText,
     offlineText,
   ].filter(Boolean).join(' · '));
@@ -3363,6 +3365,8 @@ function appendMessageToFeed(msg, { stickToBottom = false } = {}) {
   }
   const pane = $('viewChat');
   const nearBottom = stickToBottom || shouldFollowChat(pane);
+  // It has answered since, so there is nothing left to retry.
+  if (msg.meta?.run_id) for (const m of state.messages) if (m.sender === msg.sender && m.meta?.recovery && m.seq !== msg.seq) listEl.querySelector(`[data-failed-retry="${CSS.escape(String(m.meta.run_id))}"]`)?.remove();
   listEl.insertAdjacentHTML('beforeend', renderMessageHtml(msg, messageRenderState(), { grouped: isGroupedMsg(prev, msg) }));
   if (msg.reply_to) {
     const parent = state.messages.find((m) => m.seq === msg.reply_to);
@@ -8019,8 +8023,12 @@ function updateNotifyBar() {
   const blindHint = missingForBlind ? `<span class="notify-blind-hint" role="status">${escHtml(plan.hint)}</span>` : '';
   // Your last message reached nobody. The line stays until there is an AI, so you know why it is quiet.
   const last = draftTrim ? null : (state.messages || []).findLast((m) => m && !m.deleted_at && m.sender !== 'system');
-  const alone = last?.sender === (state.publicConfig.defaultHuman || 'human') && !callableHere().length ? composerRecipients('.') : null;
-  const preview = missingForBlind && result.unheard ? '' : renderNotifyBar(alone || result, { uiMode: state.uiMode, owner: !isTeammateSession() });
+  const mine = last?.sender === (state.publicConfig.defaultHuman || 'human') && last.channel === composerChannel();
+  const alone = mine && !callableHere().length ? composerRecipients('.') : null;
+  // It named nobody although somebody could have answered: one press calls them for that message.
+  const unnamed = mine && !alone && !isTeammateSession() && !last.meta?.run_id && Date.now() - Date.parse(last.created_at) < 3_600_000 ? composerRecipients(String(last.body || '')) : null;
+  const sent = unnamed?.unheard && unnamed.askable.length && !wakeStatusOf(last.seq) ? unnamed : null;
+  const preview = missingForBlind && result.unheard ? '' : renderNotifyBar(alone || sent || result, { uiMode: state.uiMode, owner: !isTeammateSession(), sentSeq: sent ? last.seq : 0 });
   const targetIds = [...new Set([...result.recipients, ...result.everyoneTargets].map((r) => r.id))];
   const quotaWarnings = isTeammateSession()
     ? []
@@ -8045,6 +8053,9 @@ function updateNotifyBar() {
   const emptyAll = Boolean(result.everyone && (!result.everyoneTargets || result.everyoneTargets.length === 0));
   bar.classList.toggle('has-problem', missingForBlind || result.problems.length > 0 || hasBlocked || emptyAll || quotaWarnings.length > 0);
 }
+
+/** Whether an AI is already being called for this message. */
+const wakeStatusOf = (seq) => Boolean(state.wakeStatusBySeq?.get?.(Number(seq))) || runnerSnapshot()?.liveRuns?.some?.((r) => Number(r.trigger_seq) === Number(seq));
 
 function setComposerOptionsOpen(open) {
   setHidden('composerOptions', !open);
@@ -8230,7 +8241,7 @@ function updateMentionAutocomplete() {
         metadata: a.metadata, aliases: reach?.cli_aliases, presence: a.status,
         here: Boolean(recent?.get(a.id) >= cutoff || activeRoster.members?.includes(a.id) || managed?.config?.channels?.includes(activeChannel)),
         blocked: Boolean(notInRoom || elsewhere || paused || managed?.config?.enabled === false),
-        waiting, offline, fallback: reach?.state === 'auto_wake',
+        waiting, offline, fallback: reach?.state === 'auto_wake', later: Boolean(reach?.inbox_only),
       };
     }),
     ...autoWakeExtras,
@@ -8817,11 +8828,12 @@ function paintAppRows(box, html) {
 function renderOnboardingWizardUI() {
   const body = $('onboardingBody');
   if (!body) return;
-  const selected = selectedStarterIds();
+  const selected = selectedStarterIds(), hello = () => body.querySelector('.btn-primary[data-ai-hello]'), hadHello = hello();
   paintAppRows(body, renderOnboardingWizard(state.onboarding || {}, { connecting: Boolean(state.onboardingConnecting), connectResult: state.onboardingResult, includeLockGuards: state.onboardingIncludeLockGuards !== false, pickAi: state.onboardingPickAi }));
   syncStarterParticipants(null, selected);
   setText('onboardingTitle', body.querySelector('.onboarding-step > .ai-pick-title:first-child')?.textContent || t('Your AI Apps'));
-  if (document.activeElement === document.body && $('onboardingDialog').open) focusNextStep();
+  // The first hello is a better next step than Done, so it takes over when it appears.
+  if ($('onboardingDialog').open && (document.activeElement === document.body || (!hadHello && hello() && document.activeElement?.matches('[data-onboarding-dismiss]')))) focusNextStep();
 }
 
 /** Enter goes on. Without one clear next step it does nothing, and it never closes this by accident. */
@@ -8997,6 +9009,8 @@ async function handleOnboardingDismiss() {
 
 function bindOnboardingWizardEvents() {
   bindDialog('onboardingDialog', 'closeOnboardingBtn');
+  // However it is closed, it does not come back by itself.
+  on('onboardingDialog', 'close', () => { if (state.onboarding && !state.onboarding.dismissed) handleOnboardingDismiss(); });
   on('onboardingBody', 'toggle', (e) => {
     if (e.target.matches('.onboarding-prompts') && e.target.open && window.innerWidth <= 600 && e.target.querySelector('summary') === document.activeElement) e.target.scrollIntoView({ block: 'start' });
   }, true);
@@ -9901,9 +9915,19 @@ function buildPaletteItems(query) {
   return rankPaletteItems(rawItems, query);
 }
 
+function searchMessagesFor(text) {
+  switchView('chat');
+  if ($('searchShell').classList.contains('is-folded') && $('mobileSearchToggle').getAttribute('aria-expanded') !== 'true') $('mobileSearchToggle').click();
+  $('searchBox').value = text;
+  $('searchBox').dispatchEvent(new Event('input', { bubbles: true }));
+  $('searchBox').focus();
+}
+
 function renderPalette({ scrollSelected = false } = {}) {
-  const query = $('paletteInput').value;
+  const query = $('paletteInput').value, sought = query.trim();
   const items = buildPaletteItems(query);
+  // No command is called that, so it is probably something somebody said.
+  if (sought && !items.length) items.push({ group: 'Tools', icon: 'search', label: t('Search messages for “{query}”', { query: sought }), matchIndices: [], run: () => searchMessagesFor(sought) });
   const ordered = [];
   const sections = [];
   if (!query.trim()) {
@@ -9919,8 +9943,7 @@ function renderPalette({ scrollSelected = false } = {}) {
   state.paletteItems = ordered;
   state.paletteIdx = Math.min(state.paletteIdx, Math.max(0, ordered.length - 1));
   looks.tryOn(ordered[state.paletteIdx]?.preview || null);
-  $('paletteList').innerHTML = ordered.length
-    ? sections.map(({ group, entries }) => `<div class="palette-group" role="group" aria-label="${escHtml(PALETTE_GROUP_NAMES[group] || group)}">
+  $('paletteList').innerHTML = sections.map(({ group, entries }) => `<div class="palette-group" role="group" aria-label="${escHtml(PALETTE_GROUP_NAMES[group] || group)}">
         <div class="palette-group-label">${escHtml(PALETTE_GROUP_NAMES[group] || group)}</div>
         ${entries.map(({ it, idx }) => `<button type="button" class="palette-item ${idx === state.paletteIdx ? 'selected' : ''}" data-palette-idx="${idx}" role="option" aria-selected="${idx === state.paletteIdx}">
           <span class="palette-item-left">
@@ -9932,8 +9955,7 @@ function renderPalette({ scrollSelected = false } = {}) {
             ${it.shortcut ? `<kbd class="palette-kbd">${escHtml(it.shortcut)}</kbd>` : ''}
           </span>
         </button>`).join('')}
-      </div>`).join('')
-    : `<div class="palette-empty"><span class="mono-meta">${t('No matching commands for "{query}"', { query: escHtml(query.trim()) })}</span></div>`;
+      </div>`).join('');
   if (scrollSelected) $('paletteList').querySelector('.palette-item.selected')?.scrollIntoView?.({ block: 'nearest' });
 }
 
@@ -10313,9 +10335,9 @@ function bindSettingsDialog() {
     if (safetyForm) {
       e.preventDefault();
       await withToast(async () => {
-        const res = await patchJson('/api/settings', { defaultApprovalMode: safetyForm.querySelector('[name="defaultApprovalMode"]')?.value || 'ask', maxHops: Number(safetyForm.querySelector('[name="maxHops"]')?.value || 4) });
+        const res = await patchJson('/api/settings', { defaultApprovalMode: safetyForm.querySelector('[name="defaultApprovalMode"]')?.value ?? 'ask', maxHops: Number(safetyForm.querySelector('[name="maxHops"]')?.value || 4) });
         if (state.settingsData) Object.assign(state.settingsData, { settings: res.settings, effective: res.effective });
-        state.publicConfig.defaultApprovalMode = res.settings.defaultApprovalMode;
+        state.publicConfig.defaultApprovalMode = res.settings.defaultApprovalMode || 'ask';
         settingsCardSaved('[data-settings-safety-form]');
         renderSettingsModal();
         showToast(t('Saved'), 'success');
@@ -10523,6 +10545,7 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-followup-now]': (b) => withBtnBusy(b, null, () => withToast(() => updateQueuedTurn(b.dataset.followupAgent, b.dataset.followupNow, { mode: 'steer' }))),
     '[data-followup-remove]': (b) => withBtnBusy(b, null, () => withToast(() => removeQueuedTurn(b.dataset.followupAgent, b.dataset.followupRemove))),
     '[data-wake-agent]': (b) => wakeAgentNow(b.dataset.wakeAgent, { channel: b.dataset.wakeChannel || getChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b }),
+    '[data-failed-retry]': (b) => withBtnBusy(b, () => withToast(() => retryFailedRun(b.dataset.failedRetry))),
     '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', t('Code block copied')),
     '[data-copy-msg]': (b) => copyMsg(Number(b.dataset.copyMsg)),
     // Someone who unfolds code at the end of the chat wants to read on from there, not from the new end.
@@ -10754,6 +10777,10 @@ function bindEvents() {
   on('newChKind', 'change', () => setHidden('newChParent', $('newChKind')?.value !== 'temp'));
   onClick('newChannelBtn', () => $('newChannelForm').classList.contains('hidden') ? openNewChannelForm() : setHidden('newChannelForm', true));
   onClick('cancelChBtn', () => setHidden('newChannelForm', true));
+  for (const id of ['newChName', 'newChTopic']) on(id, 'keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); setHidden('newChannelForm', true); $('newChannelBtn').focus(); }
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('saveChBtn').click(); }
+  });
   onClick('saveChBtn', async () => {
     const name = $('newChName').value.trim();
     if (!name) return;
@@ -11501,6 +11528,7 @@ function bindEvents() {
     '[data-resume-agents]': () => withToast(async () => { await togglePauseRunners(false); showToast(t('Agents resumed'), 'success'); await loadChannelMembers(); refresh(); $(boxId)?.focus(); }),
     '[data-add-agent]': async (b) => { await setChannelMember(b.dataset.addAgent, 'add', b.dataset.addChannel || composerChannel(), { triggerBtn: b }); refresh(); $(boxId)?.focus(); },
     '[data-open-room-roster]': (b) => openRoomRoster({ expandAdd: b.dataset.openRoomRoster === 'add' }),
+    '[data-wake-agent]': async (b) => { await wakeAgentNow(b.dataset.wakeAgent, { channel: composerChannel(), seq: Number(b.dataset.wakeSeq || 0), triggerBtn: b, silentToast: true }); refresh(); },
     '[data-toggle-later]': () => {
       const at = { msgInput: 'room', threadReplyInput: 'thread' }[boxId] || boxId;
       state.sendLater[at] = !state.sendLater[at];

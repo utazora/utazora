@@ -1527,7 +1527,7 @@ svg.icon {
 /* fitTopbar() in app.js folds what does not fit. */
 .topbar-right {
   flex: 1 1 0;
-  min-width: 176px;
+  min-width: 0;
   justify-content: safe flex-end;
 }
 .topbar-right > .is-folded { display: none; }
@@ -2529,6 +2529,7 @@ svg.icon {
   font-size: 12.5px;
 }
 .recovery-head { margin-bottom: 4px; }
+.msg-ways-on { display: flex; flex-wrap: wrap; gap: 6px; }
 .recovery-banner ul {
   margin: 0;
   padding: 0;
@@ -3050,7 +3051,7 @@ svg.icon {
   color: var(--text-secondary);
   font-size: 14px;
 }
-.thread-empty svg { width: 28px; height: 28px; }
+.thread-empty svg { width: 28px; height: 28px; margin: 0 auto; }
 .thread-library-foot {
   line-height: 1.4;
   justify-content: space-between;
@@ -5653,16 +5654,11 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
   font-size: 13px;
 }
 .ny-item-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.ny-item-title, .ny-item-desc, .ny-item-code { min-width: 0; overflow-wrap: anywhere; }
+.ny-item-title, .ny-item-desc { min-width: 0; overflow-wrap: anywhere; }
+.ny-item .approval-what { margin-top: 6px; max-height: 220px; }
+.ny-item.is-protected .ny-item-title .icon { display: inline-block; margin-right: 6px; color: var(--red); vertical-align: -2px; }
+#pinnedToggleBtn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .ny-item-desc { margin-top: 2px; color: var(--text-secondary); }
-.ny-item-code {
-  display: block;
-  margin-top: 6px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  font: 12px var(--font-mono);
-}
 .ny-item .btn-ghost-xs { margin: 4px 0 0 -7px; }
 .ny-item-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .ny-list .relay-gate-card { border-width: 0; border-radius: 0; background: none; }

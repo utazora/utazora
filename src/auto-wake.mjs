@@ -199,9 +199,11 @@ function extractRawMentionTokens(text) {
   return out;
 }
 
-export function pickApprovalModeForProvider(providerId) {
+/** `chosen` is the owner's own setting for new agents. An app without that mode gets one that asks or changes nothing. */
+export function pickApprovalModeForProvider(providerId, chosen = '') {
   const allowed = PROVIDERS[providerId]?.approvalModes || [];
-  return ['auto_safe', 'auto-edits', 'ask'].find((m) => allowed.includes(m)) || allowed[0] || 'ask';
+  const order = chosen ? [chosen, ...(['ask', 'plan', 'read-only'].includes(chosen) ? ['ask', 'read-only', 'plan'] : [])] : [];
+  return [...order, 'auto_safe', 'auto-edits', 'ask'].find((m) => allowed.includes(m)) || allowed[0] || 'ask';
 }
 
 function writeJsonAtomic(filePath, data) {
@@ -1394,7 +1396,7 @@ export class AutoWakeEngine {
       cwd: workspaceCwd,
       channels: [],
       trigger: 'mention',
-      approvalMode: pickApprovalModeForProvider(cli.provider),
+      approvalMode: pickApprovalModeForProvider(cli.provider, this.db?.getHubSettings?.().defaultApprovalMode),
       enabled: true,
       ...(cli.preset ? { preset: cli.preset } : {}),
       ...(cli.acpCommand ? { command: [...cli.acpCommand] } : {}),

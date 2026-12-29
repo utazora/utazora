@@ -561,6 +561,7 @@
  "CSS selector copied": "CSS 선택자를 복사했어요",
  "Call @{id} again": "@{id} 다시 부르기",
  "Call {name}": "{name} 부르기",
+ "Called AIs: Auto-Safe, others: Ask first": "부른 AI: 안전하면 자동, 그 외: 먼저 묻기",
  "Calling {name}…": "{name} 부르는 중…",
  "Can be closed to free memory. It picks up where it left off.": "닫아서 메모리를 비울 수 있어요. 멈춘 곳부터 이어져요.",
  "Can only answer in chat. It cannot use scopes, the ledger or memory.": "대화에서 답만 할 수 있어요. 작업 범위, 기록장, 기억은 쓸 수 없어요.",
@@ -1877,7 +1878,6 @@
  "No logs or errors yet.": "아직 로그나 오류가 없어요.",
  "No managed agent selected. Pass @handle or add an agent first.": "고른 관리형 에이전트가 없어요. @핸들을 적거나 먼저 에이전트를 추가하세요.",
  "No matches. Try a handle or role.": "맞는 AI가 없어요. 핸들이나 역할로 찾아보세요.",
- "No matching commands for \"{query}\"": "“{query}”에 맞는 명령이 없어요",
  "No matching conversations. Try another word.": "맞는 대화가 없어요. 다른 단어로 찾아보세요.",
  "No matching notes.": "맞는 메모가 없어요.",
  "No matching session to restart. Reopen the context meter.": "다시 시작할 세션이 없어요. 컨텍스트 표시를 다시 여세요.",
@@ -1938,6 +1938,7 @@
  "Nobody hands over to {names}.": "{names}에게 인계하는 에이전트가 없어요.",
  "Nobody has looked at it yet": "아직 아무도 보지 않았어요",
  "Nobody is working right now": "지금 일하는 에이전트가 없어요",
+ "Nobody was called. Ask:": "아무도 부르지 않았어요. 물어보기:",
  "Nobody was notified when it was sent.": "보낼 때 알림을 받은 대상이 없어요.",
  "None": "없음",
  "None (chat only)": "없음(대화만)",
@@ -2744,6 +2745,7 @@
  "Search memory notes": "기억 메모 검색",
  "Search messages": "메시지 검색",
  "Search messages and ledger": "메시지와 기록장 검색",
+ "Search messages for “{query}”": "메시지에서 “{query}” 검색",
  "Search messages, @agents or #rooms": "메시지, @에이전트, #대화방 검색",
  "Search notes…": "메모 검색…",
  "Search shortcuts": "단축키 검색",
@@ -3887,7 +3889,6 @@
  "revoked {when}": "{when} 취소",
  "role @{name} → least busy of {n}": "@{name} 역할 → {n}개 중 가장 한가한 에이전트",
  "room": "대화방",
- "room-name": "대화방-이름",
  "running": "실행 중",
  "scheduled": "예약됨",
  "scope #{id}": "작업 범위 #{id}",
@@ -4017,6 +4018,9 @@
  "{names} is on it|{names} are on it": {
   "other": "{names} 작업 중"
  },
+ "{names} is ready. Call it by name in a room and it is listed here.|{names} are ready. Call one by name in a room and it is listed here.": {
+  "other": "{names} 준비됨. 대화방에서 이름을 부르면 여기에 표시됩니다."
+ },
  "{names} leaves the room. What it wrote stays.": "{names}: 대화방에서 빠져요. 쓴 글은 남아요.",
  "{names} listened only there and now listen nowhere.": "{names}: 그 대화방만 듣고 있어서 이제 듣는 대화방이 없어요.",
  "{names} run in their own apps and answer when they check this room.": "{names}: 각자 앱에서 실행되고, 이 대화방을 확인할 때 답해요.",
@@ -4090,7 +4094,6 @@
  "{name} waits for the owner": "{name}님이 소유자를 기다려요",
  "{name} waits for your decision.": "{name}님이 결정을 기다려요.",
  "{name} wants to use a tool": "{name}님이 도구를 쓰려고 해요",
- "{name} wants to use {tool}": "{name}님이 쓰려는 도구: {tool}",
  "{name} wants to {action}": "{name}님이 하려는 동작: {action}",
  "{name} was not woken": "{name}님을 깨우지 못했어요",
  "{name} was not woken: {reason}": "{name}님을 깨우지 못했어요: {reason}",

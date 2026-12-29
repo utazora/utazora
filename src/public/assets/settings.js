@@ -333,7 +333,7 @@ export function renderSafetySettingsTab({
     <form class="settings-card" data-settings-safety-form="1">
       <h3>${escHtml(t('Defaults & Limits'))}</h3>
       <div class="form-grid two-col">
-        <label class="field-label"><span>${t('Default approval mode for new agents')}</span><select class="field-select" name="defaultApprovalMode">${optTags(APPROVAL_MODES, settings.defaultApprovalMode || 'ask')}</select></label>
+        <label class="field-label"><span>${t('Default approval mode for new agents')}</span><select class="field-select" name="defaultApprovalMode">${optTags(settings.defaultApprovalMode ? APPROVAL_MODES : [['', t('Called AIs: Auto-Safe, others: Ask first')], ...APPROVAL_MODES], settings.defaultApprovalMode || '')}</select></label>
         <label class="field-label"><span>${t('Agent-to-agent messages in a row before a pause (1–20)')}</span><input class="field-input mono-input" type="number" name="maxHops" min="1" max="20" value="${Number(settings.maxHops || 4)}" /></label>
       </div>
       <div class="form-actions"><button type="submit" class="btn-primary btn-xs">${t('Save')}</button></div>

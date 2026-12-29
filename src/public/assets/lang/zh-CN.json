@@ -561,6 +561,7 @@
  "CSS selector copied": "CSS 选择器已复制",
  "Call @{id} again": "再次呼叫 @{id}",
  "Call {name}": "呼叫 {name}",
+ "Called AIs: Auto-Safe, others: Ask first": "呼叫的 AI：安全操作自动，其他：先问我",
  "Calling {name}…": "正在呼叫 {name}…",
  "Can be closed to free memory. It picks up where it left off.": "可以关闭以释放内存。之后它会从停下的地方继续。",
  "Can only answer in chat. It cannot use scopes, the ledger or memory.": "只能在聊天里回答，不能使用认领、档案和记忆。",
@@ -1877,7 +1878,6 @@
  "No logs or errors yet.": "还没有日志或错误。",
  "No managed agent selected. Pass @handle or add an agent first.": "没有选中内置智能体。请写上 @名字，或先添加一个智能体。",
  "No matches. Try a handle or role.": "没有找到。试试 @名字或角色。",
- "No matching commands for \"{query}\"": "没有符合“{query}”的命令",
  "No matching conversations. Try another word.": "没有匹配的对话。换个词试试。",
  "No matching notes.": "没有符合的笔记。",
  "No matching session to restart. Reopen the context meter.": "没有可重启的对应会话。请重新打开上下文用量。",
@@ -1938,6 +1938,7 @@
  "Nobody hands over to {names}.": "没有谁会交接给 {names}。",
  "Nobody has looked at it yet": "还没有人看过",
  "Nobody is working right now": "现在没有谁在工作",
+ "Nobody was called. Ask:": "没有叫到任何 AI。问问：",
  "Nobody was notified when it was sent.": "发送时没有通知任何人。",
  "None": "无",
  "None (chat only)": "无（仅聊天）",
@@ -2744,6 +2745,7 @@
  "Search memory notes": "搜索记忆笔记",
  "Search messages": "搜索消息",
  "Search messages and ledger": "搜索消息和档案",
+ "Search messages for “{query}”": "在消息中搜索“{query}”",
  "Search messages, @agents or #rooms": "搜索消息、@智能体或 #房间",
  "Search notes…": "搜索笔记…",
  "Search shortcuts": "搜索快捷键",
@@ -3887,7 +3889,6 @@
  "revoked {when}": "收回于 {when}",
  "role @{name} → least busy of {n}": "角色 @{name} → {n} 个中最空闲的",
  "room": "房间",
- "room-name": "room-name",
  "running": "运行中",
  "scheduled": "已排期",
  "scope #{id}": "认领 #{id}",
@@ -4017,6 +4018,9 @@
  "{names} is on it|{names} are on it": {
   "other": "{names} 正在处理"
  },
+ "{names} is ready. Call it by name in a room and it is listed here.|{names} are ready. Call one by name in a room and it is listed here.": {
+  "other": "{names} 已就绪。在房间里叫它的名字，它就会出现在这里。"
+ },
  "{names} leaves the room. What it wrote stays.": "{names} 会离开房间，写过的内容会保留。",
  "{names} listened only there and now listen nowhere.": "{names} 只在那个房间待命，现在不在任何房间待命了。",
  "{names} run in their own apps and answer when they check this room.": "{names} 在各自的应用里运行，查看这个房间时才会回答。",
@@ -4090,7 +4094,6 @@
  "{name} waits for the owner": "{name} 正在等房主",
  "{name} waits for your decision.": "{name} 在等你做决定。",
  "{name} wants to use a tool": "{name} 想使用一个工具",
- "{name} wants to use {tool}": "{name} 想使用 {tool}",
  "{name} wants to {action}": "{name} 想执行 {action}",
  "{name} was not woken": "{name} 没有被唤醒",
  "{name} was not woken: {reason}": "{name} 没有被唤醒：{reason}",

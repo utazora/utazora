@@ -561,6 +561,7 @@
  "CSS selector copied": "Đã sao chép CSS selector",
  "Call @{id} again": "Gọi lại @{id}",
  "Call {name}": "Gọi {name}",
+ "Called AIs: Auto-Safe, others: Ask first": "AI được gọi: Tự duyệt an toàn, còn lại: Hỏi trước",
  "Calling {name}…": "Đang gọi {name}…",
  "Can be closed to free memory. It picks up where it left off.": "Có thể đóng để giải phóng RAM. Khi cần, nó chạy tiếp từ chỗ đang dở.",
  "Can only answer in chat. It cannot use scopes, the ledger or memory.": "Chỉ trả lời được trong chat. Không dùng được phạm vi, sổ chung hay bộ nhớ.",
@@ -1877,7 +1878,6 @@
  "No logs or errors yet.": "Chưa có nhật ký hay lỗi nào.",
  "No managed agent selected. Pass @handle or add an agent first.": "Chưa chọn agent nào trong Utazora. Hãy ghi @tên hoặc thêm một agent trước.",
  "No matches. Try a handle or role.": "Không có kết quả. Thử tìm theo tên @ hoặc vai trò.",
- "No matching commands for \"{query}\"": "Không có lệnh nào khớp với “{query}”",
  "No matching conversations. Try another word.": "Không có cuộc trò chuyện nào khớp. Thử từ khác.",
  "No matching notes.": "Không có ghi chú nào khớp.",
  "No matching session to restart. Reopen the context meter.": "Không có phiên nào khớp để khởi động lại. Hãy mở lại đồng hồ ngữ cảnh.",
@@ -1938,6 +1938,7 @@
  "Nobody hands over to {names}.": "Không ai bàn giao cho {names}.",
  "Nobody has looked at it yet": "Chưa ai xem",
  "Nobody is working right now": "Hiện chưa ai làm gì",
+ "Nobody was called. Ask:": "Chưa gọi ai. Hỏi:",
  "Nobody was notified when it was sent.": "Lúc gửi, tin này không báo cho ai.",
  "None": "Không có",
  "None (chat only)": "Không có (chỉ chat)",
@@ -2744,6 +2745,7 @@
  "Search memory notes": "Tìm ghi chú trong bộ nhớ",
  "Search messages": "Tìm tin nhắn",
  "Search messages and ledger": "Tìm trong tin nhắn và sổ chung",
+ "Search messages for “{query}”": "Tìm “{query}” trong tin nhắn",
  "Search messages, @agents or #rooms": "Tìm tin nhắn, @agent hoặc #phòng",
  "Search notes…": "Tìm ghi chú…",
  "Search shortcuts": "Tìm phím tắt",
@@ -3887,7 +3889,6 @@
  "revoked {when}": "thu hồi {when}",
  "role @{name} → least busy of {n}": "vai trò @{name} → agent rảnh nhất trong {n}",
  "room": "phòng",
- "room-name": "ten-phong",
  "running": "đang chạy",
  "scheduled": "đã lên lịch",
  "scope #{id}": "phạm vi #{id}",
@@ -4017,6 +4018,9 @@
  "{names} is on it|{names} are on it": {
   "other": "{names} đang làm"
  },
+ "{names} is ready. Call it by name in a room and it is listed here.|{names} are ready. Call one by name in a room and it is listed here.": {
+  "other": "{names} đã sẵn sàng. Gọi tên trong một phòng và nó sẽ hiện ở đây."
+ },
  "{names} leaves the room. What it wrote stays.": "{names} sẽ rời phòng. Những gì đã viết vẫn ở lại.",
  "{names} listened only there and now listen nowhere.": "{names} chỉ lắng nghe ở đó, giờ không lắng nghe ở đâu nữa.",
  "{names} run in their own apps and answer when they check this room.": "{names} chạy trong app riêng và trả lời khi xem phòng này.",
@@ -4090,7 +4094,6 @@
  "{name} waits for the owner": "{name} đang chờ chủ phòng",
  "{name} waits for your decision.": "{name} đang chờ bạn quyết định.",
  "{name} wants to use a tool": "{name} muốn dùng một công cụ",
- "{name} wants to use {tool}": "{name} muốn dùng {tool}",
  "{name} wants to {action}": "{name} muốn {action}",
  "{name} was not woken": "Chưa đánh thức {name}",
  "{name} was not woken: {reason}": "Chưa đánh thức {name}: {reason}",

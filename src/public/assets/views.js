@@ -941,6 +941,7 @@ export function renderRosterList(
     });
   };
 
+  const ready = readyClis(buckets), notHere = [...buckets.notInRoomAgents, ...buckets.notInRoomClis].filter((entry) => !ready.includes(entry));
   // Search reveals matches from collapsed groups without changing counts or actions.
   const words = query.trim().toLowerCase().replace(/^@/, '').split(/\s+/).filter(Boolean);
   if (words.length) {
@@ -956,9 +957,10 @@ export function renderRosterList(
     const active = sec(buckets.roomScoped ? t('Active in #{room}', { room: chDisplay }) : t('Connected'), [...buckets.activeInRoomAgents, ...buckets.inRoomClis],
       (r) => (r.agent ? card(r.agent) : cliCard(r.reach)));
     const offline = sec(t('Offline'), buckets.offlineInRoomAgents, (r) => card(r.agent, { isOfflineGroup: true }));
-    const outside = !owner && buckets.roomScoped ? '' : sec(buckets.roomScoped ? t('Not in #{room}', { room: chDisplay }) : t('Ready on @mention'), [...buckets.notInRoomAgents, ...buckets.notInRoomClis],
+    const callable = buckets.roomScoped ? sec(t('Ready on @mention'), ready, (r) => cliCard(r.reach)) : '';
+    const outside = !owner && buckets.roomScoped ? '' : sec(buckets.roomScoped ? t('Not in #{room}', { room: chDisplay }) : t('Ready on @mention'), notHere,
       (r) => (buckets.roomScoped ? outsideCard(r) : cliCard(r.reach)));
-    return active + offline + outside || `<p class="roster-room-empty" role="status">${t('No matches. Try a handle or role.')}</p>`;
+    return active + callable + offline + outside || `<p class="roster-room-empty" role="status">${t('No matches. Try a handle or role.')}</p>`;
   }
 
   const others = owner ? buckets.others : buckets.others.filter((a) => a.id === defaultHuman);
@@ -972,7 +974,8 @@ export function renderRosterList(
   if (buckets.roomScoped) {
     if (buckets.activeInRoomCount + buckets.offlineCount + buckets.notInRoomCount === 0) return emptyCtaHtml + othersBlock;
     const inRoom = buckets.activeInRoomAgents.map((item) => item.agent);
-    const activeHtml = `<h3 class="roster-group">${t('Active in #{room}', { room: escHtml(chDisplay) })} <span class="mono-meta">${buckets.activeInRoomCount}</span></h3>` +
+    const readyHtml = ready.length ? `<h3 class="roster-group">${t('Ready on @mention')} <span class="mono-meta">${ready.length}</span></h3>${ready.map((entry) => cliCard(entry.reach)).join('')}` : '';
+    const activeHtml = !buckets.activeInRoomCount && ready.length ? '' : `<h3 class="roster-group">${t('Active in #{room}', { room: escHtml(chDisplay) })} <span class="mono-meta">${buckets.activeInRoomCount}</span></h3>` +
       (buckets.activeInRoomCount > 0
         ? inRoom.filter((a) => !isTeammateAgent(a)).map((a) => card(a)).join('') + buckets.inRoomClis.map((item) => cliCard(item.reach)).join('') + inRoom.filter(isTeammateAgent).map((a) => card(a)).join('')
         : `<div class="roster-room-empty">${t('No active AIs in #{room} yet.', { room: escHtml(chDisplay) })}${owner ? ` ${t('Use <strong>Add AI</strong> to invite one.')}` : ''}</div>`);
@@ -997,14 +1000,14 @@ export function renderRosterList(
             : `<p class="roster-offline-empty mono-meta">${tn(buckets.offlineCount, '{n} agent used #{room} before and is offline now.', '{n} agents used #{room} before and are offline now.', { room: escHtml(chDisplay) })}</p>`}
         </details>`
       : '';
-    const openAdd = Boolean(addSectionOpen || (buckets.activeInRoomCount === 0 && buckets.offlineCount === 0 && buckets.notInRoomCount > 0));
-    const notInRoomHtml = owner && buckets.notInRoomCount > 0
+    const openAdd = Boolean(addSectionOpen || (buckets.activeInRoomCount === 0 && buckets.offlineCount === 0 && !ready.length && notHere.length > 0));
+    const notInRoomHtml = owner && notHere.length > 0
       ? `<details id="rosterAddSection" class="roster-collapsed roster-add-section"${openAdd ? ' open' : ''}>
-          <summary class="roster-group">${t('Not in #{room}', { room: escHtml(chDisplay) })} <span class="mono-meta">${buckets.notInRoomCount}</span></summary>
-          ${[...buckets.notInRoomAgents, ...buckets.notInRoomClis].map(outsideCard).join('')}
+          <summary class="roster-group">${t('Not in #{room}', { room: escHtml(chDisplay) })} <span class="mono-meta">${notHere.length}</span></summary>
+          ${notHere.map(outsideCard).join('')}
         </details>`
       : '';
-    const body = activeHtml + offlineHtml + notInRoomHtml + (!buckets.inApp.length && !buckets.external.length ? secondaryCtaHtml : '');
+    const body = activeHtml + readyHtml + offlineHtml + notInRoomHtml + (!buckets.inApp.length && !buckets.external.length ? secondaryCtaHtml : '');
     return owner ? body + othersBlock : othersBlock + body;
   }
 
@@ -1018,6 +1021,9 @@ export function renderRosterList(
   const secondaryCta = !buckets.inApp.length && !buckets.external.length && buckets.readyOnMention.length ? secondaryCtaHtml : '';
   return leadEmpty + group(t('In this app'), buckets.inApp) + group(t('Connected apps'), buckets.external, extStaleBar) + readyBlock + secondaryCta + othersBlock;
 }
+
+/** AIs on this computer that a mention starts in this room. */
+export const readyClis = (buckets) => (!buckets.roomScoped || buckets.restricted ? [] : buckets.notInRoomClis.filter(({ reach, reason }) => reason !== 'kicked' && reach?.state === 'auto_wake' && !reach.auth_paused && !reach.budget_paused));
 
 const NOT_WOKEN_REASONS = {
   agent_removed: t('it was removed from Utazora'),
@@ -1292,12 +1298,17 @@ export function renderMessageWakeStrip(m, state) {
   return chips.some(Boolean) ? `<div class="msg-wake-strip" data-wake-strip-seq="${seq}" role="status" aria-live="polite">${chips.join('')}</div>` : '';
 }
 
+const wrapWaysOn = (buttons) => (buttons ? `<div class="msg-ways-on">${buttons}</div>` : '');
+
+/** Also the AIs that a mention starts here for the first time. */
+const knownHandles = (state) => [...(state.agents || []), ...(state.reachability?.agents || []).filter((r) => r?.state === 'auto_wake')].map((a) => a.id);
+
 export function renderMessageHtml(
   m,
   state,
   { grouped = false, inThread = false, knownAgents: precomputedKnownAgents = null, agentsById = null, channelsByName = null } = {},
 ) {
-  const knownAgents = precomputedKnownAgents || state.agents.map((a) => a.id);
+  const knownAgents = precomputedKnownAgents || knownHandles(state);
   const hue = m.meta?.outside ? 'hue-system' : agentHueClass(m.sender);
   const author = m.meta?.outside ? { id: m.sender, metadata: { teammate: true } } : (agentsById ? agentsById.get(m.sender) : state.agents.find((a) => a.id === m.sender)) || { id: m.sender || 'system' };
   const card = ['handoff', 'decision', 'alert', 'proposal'].includes(m.kind);
@@ -1386,7 +1397,7 @@ export function renderMessageHtml(
           : replyCount > 0 ? plural(replyCount, 'reply', 'replies') : t('Open thread')
       }</button>`
     : '';
-  const quickAckBtn = card && m.kind !== 'proposal' && !m.ack_required && !m.reactions?.ack?.length
+  const quickAckBtn = card && state.uiMode !== 'simple' && m.kind !== 'proposal' && !m.ack_required && !m.reactions?.ack?.length
     ? btn('reaction-pill', `data-react-seq="${m.seq}" data-reaction="ack" title="${t('Acknowledge this message')}"`, t('Ack'))
     : '';
   const footerHtml = reactionsHtml || threadPill ? `<div class="msg-footer">${threadPill}${quickAckBtn}${reactionsHtml}</div>` : '';
@@ -1397,10 +1408,13 @@ export function renderMessageHtml(
     : '';
   const hasMeta = !isBlindSealedReply && hasRunMetaData(m.meta) && !(atLimit && !m.meta.tools?.length);
   const canRecover = hasMeta && !atLimit && m.meta.managed && !m.deleted_at && ['error', 'interrupted'].includes(m.meta.status) && state.publicConfig?.currentActor?.role !== 'teammate';
+  const canRetry = canRecover && m.meta.run_id && m.meta.recovery?.can_retry && !(state.liveRuns || []).some((r) => r?.agent === m.sender && r.run_id !== m.meta.run_id)
+    && !(state.messages || []).some((o) => o && Number(o.seq) > Number(m.seq) && o.sender === m.sender && o.channel === m.channel);
   const runMetaHtml = hasMeta
     ? renderRunMeta(m.meta, { uiMode: state.uiMode || 'full', seq: m.seq }) +
-      (canRecover && m.meta.error_kind === 'auth' && state.onboarding?.aiSetup?.some((ai) => ai.signIn && String(m.body).includes(`\n${ai.command}\n`)) ? btn('btn-secondary btn-xs', 'data-open-ai-apps="1"', `${iconSvg('key')}${t('Sign in')}`) : '') +
-      (canRecover ? `<button type="button" class="btn-secondary btn-xs" data-recover-thread="${Number(m.seq)}">${iconSvg('send')}${t('Continue with another agent')}</button>` : '') +
+      wrapWaysOn((canRecover && m.meta.error_kind === 'auth' && state.onboarding?.aiSetup?.some((ai) => ai.signIn && String(m.body).includes(`\n${ai.command}\n`)) ? btn('btn-secondary btn-xs', 'data-open-ai-apps="1"', `${iconSvg('key')}${t('Sign in')}`) : '') +
+      (canRetry ? btn('btn-secondary btn-xs', `data-failed-retry="${escHtml(String(m.meta.run_id))}"`, `${iconSvg('refresh')}${t('Retry')}`) : '') +
+      (canRecover ? `<button type="button" class="btn-secondary btn-xs" data-recover-thread="${Number(m.seq)}">${iconSvg('send')}${t('Continue with another agent')}</button>` : '')) +
       (m.meta.error_detail ? `<details class="error-detail"><summary>${t('Details')}</summary><pre>${escHtml(String(m.meta.error_detail))}</pre></details>` : '')
     : '';
   const blindFeedBarHtml = !inThread && blindRound && !m.deleted_at ? renderBlindRoundBar(blindRound, { inline: true, owner: !isTeammateView(state) }) : '';
@@ -1445,7 +1459,7 @@ export function renderMessageHtml(
     `msg-act-read-aloud${isSpeaking ? ' is-active' : ''}`,
   );
   const copyMsgBtn = actBtn(`data-copy-msg="${m.seq}"`, t('Copy message text'), iconSvg('copy'));
-  const ackActBtn = (inThread || !quickAckBtn) && m.kind !== 'proposal' && !m.ack_required && m.sender !== currentActor && !m.reactions?.ack?.includes(currentActor)
+  const ackActBtn = state.uiMode !== 'simple' && (inThread || !quickAckBtn) && m.kind !== 'proposal' && !m.ack_required && m.sender !== currentActor && !m.reactions?.ack?.includes(currentActor)
     ? actBtn(`data-react-seq="${m.seq}" data-reaction="ack"`, t('Acknowledge this message'), t('Ack')) : '';
   const moreBtn = actBtn(`data-msg-menu="${m.seq}" aria-label="${t('More actions for message #{n}', { n: m.seq })}" aria-haspopup="menu"`, t('More actions'), iconSvg('more'));
   const subjectHtml = m.subject ? `<div class="msg-subject">${escHtml(previewText(m.subject))}</div>` : '';
@@ -2037,7 +2051,7 @@ export function renderMessageFeed(messages, state) {
   const parts = [];
   let lastDate = '';
   let prev = null;
-  const knownAgents = state.agents.map((a) => a.id);
+  const knownAgents = knownHandles(state);
   const agentsById = new Map(state.agents.map((a) => [a.id, a]));
   const channelsByName = new Map((state.channels || []).map((c) => [c.name, c]));
   const hasFilters = Boolean(state.search?.trim() || state.pinnedOnly || state.mentionsOnly || (state.kindFilter && state.kindFilter !== 'all'));
@@ -3176,13 +3190,27 @@ export function renderInlineRelayCards(relays = [], { channel = '', channelLabel
 const nyMeta = (room, at) => [room && `#${escHtml(room)}`, at && escHtml(formatRelativeTime(at))].filter(Boolean).join(' · ');
 const nyHandle = (id) => `<strong>@${escHtml(String(id || 'agent').trim())}</strong>`;
 
+/** What it wants to do, word for word: a command, a file, an address. */
+export function approvalAsk(a) {
+  const input = a.input || {}, command = input.command ?? input.cmd;
+  const what = Array.isArray(command) ? command.join(' ') : typeof command === 'string' ? command : '';
+  const file = String(input.file_path || input.notebook_path || '');
+  return { command: Boolean(what), file: !what && Boolean(file) && /edit|write|patch/i.test(a.tool_name), what: what || file || String(input.url || a.summary || '') };
+}
+
+/** `name` is HTML. */
+export function approvalTitle(a, name) {
+  const ask = approvalAsk(a), tool = escHtml(String(a.tool_name || ''));
+  return a.protected ? t('Protected action: allow {tool} once?', { tool }) : ask.command ? t('Let {name} run this command?', { name }) : ask.file ? t('Let {name} change this file?', { name })
+    : tool ? t('Let {name} use {tool}?', { name, tool }) : t('{name} wants to use a tool', { name });
+}
+
 /** Inbox row: who wants what on the left, what you can do about it on the right. */
 const nyItem = (cls, attrs, { title, meta = '', body = '', actions = '' }) => `<article class="ny-item ${cls}" ${attrs}>
   <div class="ny-item-main"><div class="ny-item-top"><span class="ny-item-title">${title}</span>${meta && `<span class="mono-meta">${meta}</span>`}</div>${body}</div>
   ${actions && `<div class="ny-item-actions">${actions}</div>`}
 </article>`;
 const nyText = (text) => (text ? `<div class="ny-item-desc">${escHtml(String(text))}</div>` : '');
-const nyCode = (text) => (text ? `<code class="ny-item-code">${escHtml(String(text))}</code>` : '');
 
 const nyGroup = (title, items, extra = '') => (items.length
   ? `<section class="ny-group"><div class="ny-group-head"><h3>${title} <span class="mono-meta">${items.length}</span></h3>${extra}</div><div class="ny-list">${items.join('')}</div></section>` : '');
@@ -3272,10 +3300,11 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
         actions: act('btn-secondary', `data-ny-open-approval="${eid}"`, isPlan ? t('Open Plan') : t('Open Question')),
       });
     }
-    return nyItem('ny-approval-item', `data-ny-approval-id="${eid}"`, {
-      title: ap.tool_name ? t('{name} wants to use {tool}', { name, tool: escHtml(String(ap.tool_name)) }) : t('{name} wants to use a tool', { name }),
-      meta,
-      body: nyCode(ap.summary),
+    const { what } = approvalAsk(ap);
+    return nyItem(`ny-approval-item${ap.protected ? ' is-protected' : ''}`, `data-ny-approval-id="${eid}"`, {
+      title: `${ap.protected ? iconSvg('shield') : ''}${approvalTitle(ap, name)}`,
+      meta: ap.protected ? [name, meta].filter(Boolean).join(' · ') : meta,
+      body: `${what ? `<pre class="approval-what">${escHtml(what)}</pre>` : ''}${nyText(ap.reason)}`,
       actions: act('btn-danger', `data-ny-deny-tool="${eid}" data-decision="deny"`, t('Deny'), `approval:${ap.id}`) + act('btn-primary', `data-ny-approve-tool="${eid}" data-decision="allow"`, t('Allow once'), `approval:${ap.id}`),
     });
   });
@@ -3299,7 +3328,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
     const names = files.length > 3 ? t('{names} and {n} more', { names: first, n: files.length - 3 }) : first;
     const resume = why.capped
       ? act('btn-secondary', `data-config-agent="${eid}"`, t('Change Cap'))
-      : act('btn-secondary', `data-resume-hop="${eid}" data-resume-channel="${escHtml(String(p.channel || ''))}" data-resume-seq="${p.seq == null ? '' : Number(p.seq)}" data-resume-reason="${escHtml(String(p.reason || ''))}"`, t('Resume'), `resume:${id}`);
+      : act('btn-secondary', `data-resume-hop="${eid}" data-resume-channel="${escHtml(String(p.channel || ''))}" data-resume-seq="${p.seq == null ? '' : Number(p.seq)}" data-resume-reason="${escHtml(String(p.reason || ''))}"`, ['rate_limit', 'crash'].includes(p.reason) ? t('Retry') : t('Resume'), `resume:${id}`);
     return nyItem('ny-paused-item', `data-ny-paused-agent="${eid}"`, {
       title: why.title,
       meta: metaOf(p.channel, p.paused_at),
@@ -3836,7 +3865,7 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
       <div class="onboarding-footer">${chooseBtn}${connectBtn}</div>
     </details>
     ${startersHtml}
-    <footer class="onboarding-footer">${btn('btn-primary btn-sm', 'data-onboarding-dismiss="1"', t('Done'))}</footer>
+    <footer class="onboarding-footer">${btn(`${appsHtml.includes('class="btn-primary') ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-dismiss="1"', t('Done'))}</footer>
   </div>`;
   return `<div class="onboarding-wizard">
     <section class="onboarding-step" aria-label="${t('Apps on this computer')}">

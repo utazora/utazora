@@ -2871,8 +2871,8 @@ test('v3.4.0 Unified Needs You Drawer groups by what the owner has to do, with A
   assert.match(fullHtml, /data-drop-relay="rel_42"[^>]*>Drop<\/button>/);
 
   // Waiting on you: tool approval
-  assert.match(waiting, /<strong>@codex<\/strong> wants to use Bash/);
-  assert.match(waiting, /rm -rf &lt;tmp&gt;/);
+  assert.match(waiting, /Let <strong>@codex<\/strong> use Bash\?/);
+  assert.match(waiting, /<pre class="approval-what">rm -rf &lt;tmp&gt;<\/pre>/);
   assert.match(waiting, /data-ny-approve-tool="apr_9"[^>]*>Allow once<\/button>/);
   assert.match(waiting, /data-ny-deny-tool="apr_9"[^>]*>Deny<\/button>/);
 
@@ -5921,4 +5921,38 @@ test('An approval asks in one sentence, and an AI that failed does not count as 
   const reply = (status) => ({ seq: 6, channel: 'general', sender: 'codex', reply_to: 5, body: 'x', mentions: [], to: [], created_at: new Date().toISOString(), meta: { managed: true, status } });
   const state = (status) => ({ defaultHuman: 'human', messages: [ask, reply(status)], agents: [agent('human'), agent('codex', { status: 'online' })], managed: {}, reachability: { agents: [{ id: 'codex', state: 'auto_wake', cli_id: 'codex' }] } });
   assert.deepEqual(['done', 'error'].map((status) => calledAgents(ask, state(status))[0]?.status), ['answered', 'failed']);
+});
+
+test('Needs You shows the whole command, and says when it is a protected one', () => {
+  const command = `npm test -- order --reporter=spec && ${'node scripts/check.mjs && '.repeat(12)}git push --force origin main`;
+  const card = (more) => renderNeedsYouDrawer({ pending_approvals: [{ id: 'a1', agent_id: 'claude', channel: 'general', tool_name: 'Bash', input: { command }, summary: command.slice(0, 60), created_at: new Date().toISOString(), ...more }] }, {});
+  assert.ok(card().includes('git push --force origin main</pre>'), 'the end of a long command is what matters most');
+  assert.match(card(), /Let <strong>@claude<\/strong> run this command\?/);
+  assert.match(card({ protected: true, reason: 'Never auto-approved.' }), /is-protected[^]*Protected action: allow Bash once\?[^]*Never auto-approved\./);
+  assert.match(card({ tool_name: 'Edit', input: { file_path: 'src/order.js' } }), /change this file\?[^]*<pre class="approval-what">src\/order\.js</);
+});
+
+test('A message that named nobody offers the AIs that can answer it', () => {
+  const agents = [agent('human'), agent('claude', { status: 'online' })], reachability = { agents: [{ id: 'claude', state: 'auto_wake', cli_id: 'claude' }] };
+  const sent = { ...resolveRecipients('What now?', { agents, reachability, defaultHuman: 'human', channel: 'general' }), unheard: true, askable: ['claude'] };
+  assert.match(renderNotifyBar(sent, { sentSeq: 7 }), /Nobody was called\. Ask:[^]*data-wake-agent="claude" data-wake-seq="7"/);
+  assert.doesNotMatch(renderNotifyBar(sent), /data-wake-agent/, 'before it is sent, a name is added to the text instead');
+});
+
+test('A failed message has Retry until that AI writes again', () => {
+  const at = new Date().toISOString();
+  const failed = { seq: 6, channel: 'general', sender: 'codex', kind: 'alert', body: 'Run failed', mentions: [], to: [], created_at: at, meta: { managed: true, status: 'error', run_id: 'run_1', recovery: { can_retry: true } } };
+  const state = (more = [], liveRuns = []) => ({ defaultHuman: 'human', publicConfig: { defaultHuman: 'human' }, messages: [failed, ...more], agents: [agent('codex')], managed: {}, liveRuns });
+  const retry = (s) => renderMessageHtml(failed, s).includes('data-failed-retry="run_1"');
+  assert.equal(retry(state()), true);
+  assert.equal(retry(state([], [{ agent: 'codex', run_id: 'run_1' }])), true, 'its own run may still be listed for a moment');
+  assert.equal(retry(state([], [{ agent: 'codex', run_id: 'run_2' }])), false);
+  assert.equal(retry(state([{ ...failed, seq: 9, kind: 'chat', meta: {} }])), false);
+});
+
+test('A room lists the AIs that a mention starts as ready, not as missing', () => {
+  const reachability = { agents: [{ id: 'claude', state: 'auto_wake', cli_id: 'claude', label: 'Claude Code' }, { id: 'atlas', state: 'manual' }] };
+  const html = renderRosterList([agent('human')], {}, 'human', { reachability, channel: 'general', uiMode: 'simple' });
+  assert.match(html, /Ready on @mention[^]*data-[a-z-]+="claude"/);
+  assert.doesNotMatch(html, /data-add-agent="claude"|No active AIs/);
 });

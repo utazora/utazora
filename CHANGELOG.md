@@ -9,19 +9,25 @@ Calling an AI is quicker, and the app asks you for less.
 ### Changed
 - **An answer starts sooner**: An AI without a window of its own starts at once. Until now it waited 2.5 seconds, in case an open window wanted to answer.
 - **One name for bringing in an AI**: **Add AI** is what was called Connect Apps. It starts with what is on your computer, and **Add another AI** installs one that is not.
-- **The first window lets you go**: Once one AI is ready, there is one button, **Done**. Connecting the AI apps' own windows is folded away below it.
-- **Approvals in one sentence**: The card says who wants to do what, shows the whole command and has two buttons. Allowing it presses a red seal.
+- **The first window lets you go**: Once one AI is ready, say hello to it or press **Done**. However you close the window, it stays closed. Connecting the AI apps' own windows is folded away.
+- **Approvals in one sentence**: The card says who wants to do what, shows the whole command and has two buttons, in the room and in **Needs You**. Allowing it presses a red seal.
 - **Plain words while an AI works**: You read "Reading order.js" in place of the name of a tool. The steps and the thoughts are one press away.
 - **Tidy Rooms chooses nothing for you**: You tick the rooms, and the button says how many it archives.
 - **More room on a phone**: The model and the permission are behind the sliders, and the bell shows how many things wait for you.
 
 ### Improved
+- When you name nobody, the names of the AIs that can answer stand above the message box. One press asks that one.
+- **Retry** is in the message of the run that failed, and goes once that AI has answered.
+- AIs that a mention starts are listed as ready in the room and in the **Agents** window. Before, both said that there were none.
+- Enter creates a new room, and Ctrl+K looks for your words in the messages when no command has that name.
 - An AI that is not on this computer says so when you call it, with a button to set it up.
 - A failed run says what went wrong in one sentence. The raw text is under **Details**.
 - The form for a new agent begins with the tool and the model. Effort, speed and spending limits are folded.
 - **Pull Requests** says what is missing when `gh` is not installed or the session has no project folder.
 
 ### Fixed
+- An AI that you start by calling it follows the approval mode you saved in Settings. It always got **Auto-Safe**. **Auto-Safe** can now be saved there too, which gave an error.
+- The buttons at the top are no longer cut off when the browser stands beside the room.
 - An AI whose only room was deleted stays silent, also when somebody mentions it, until you let it listen again.
 - A ring no longer fills for an AI that failed.
 

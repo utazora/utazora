@@ -6,8 +6,8 @@ import { api, showToast } from './api.js';
 import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml as esc, renderMarkdown } from './markdown.js';
-import { agentHueClass, APPROVAL_LABELS, approvalDeadline, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, memoryAuthor, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
-import { shortName } from './ux.js';
+import { agentHueClass, APPROVAL_LABELS, approvalAsk, approvalDeadline, approvalTitle, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, joinNames, memoryAuthor, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
+import { readyToCall, shortName } from './ux.js';
 import { bindRecentFolders, refreshRecentFolders, rememberWorkingFolder } from './recent-folders.js';
 
 const $ = (id) => document.getElementById(id);
@@ -695,8 +695,8 @@ function failedCardHtml(f) {
         ${btnHtml('btn-secondary btn-xs', `data-config-agent="${esc(f.agent)}"`, t('Edit Agent'))}
       </div>`;
   const dismiss = btnHtml('ghost-icon-btn', `data-failed-dismiss="${runIdEsc}" title="${t('Dismiss')}" aria-label="${t('Dismiss failure card')}"`, iconSvg('close'));
-  // The message right above says what happened. Only the ways to go on are left to say.
-  if (f.posted) return actions ? `<article class="run-card run-card-failed is-told ${agentHueClass(f.agent)}" data-failed-run-id="${runIdEsc}">${actions}${dismiss}</article>` : '';
+  // The message in the room says what happened and has Retry. What is left is another model, where the model was the trouble.
+  if (f.posted) return actions && modelSelect && f.recovery?.switch_model_suggested ? `<article class="run-card run-card-failed is-told ${agentHueClass(f.agent)}" data-failed-run-id="${runIdEsc}">${metaSpan(`@${f.agent}`)}${actions}${dismiss}</article>` : '';
   return `<article class="run-card run-card-failed ${agentHueClass(f.agent)}" data-failed-run-id="${runIdEsc}" role="alert">
     <div class="msg-avatar-col">${avatar({ id: f.agent }, { provider: provId, preset: agentObj?.config?.preset }, 'error', defaultHuman())}</div>
     <div class="run-main">
@@ -828,14 +828,6 @@ function approvalVerdict(a) {
   return a.status === 'allowed' ? t('Allowed') : a.status === 'denied' ? t('Denied') : t('Expired');
 }
 
-/** What it wants to do, word for word: a command, a file, an address. */
-function approvalAsk(a) {
-  const input = a.input || {}, command = input.command ?? input.cmd;
-  const what = Array.isArray(command) ? command.join(' ') : typeof command === 'string' ? command : '';
-  const file = String(input.file_path || input.notebook_path || '');
-  return { command: Boolean(what), file: !what && Boolean(file) && /edit|write|patch/i.test(a.tool_name), what: what || file || String(input.url || a.summary || '') };
-}
-
 function approvalHtml(a) {
   const idEsc = esc(a.id);
   if (a.status !== 'pending') {
@@ -853,7 +845,7 @@ function approvalHtml(a) {
       ? (questions.length ? `<ul class="approval-questions qa-interactive-list">${questions.map((q, qi) => qaQuestionHtml(idEsc, q, qi)).join('')}</ul>` : isTeammate() ? '' : `<p class="approval-hint">${t('Type your answer below and press Submit.')}</p>`)
       : '';
   const ask = approvalAsk(a), name = esc(shortName(rs.ctx.state.agents?.find((one) => one.id === a.agent_id)?.display_name) || `@${a.agent_id}`);
-  const title = isPlan ? t('Approve this plan?') : isQuestion ? t('The agent has a question') : a.protected ? t('Protected action: allow {tool} once?', { tool: esc(a.tool_name) }) : ask.command ? t('Let {name} run this command?', { name }) : ask.file ? t('Let {name} change this file?', { name }) : t('Let {name} use {tool}?', { name, tool: esc(a.tool_name) });
+  const title = isPlan ? t('Approve this plan?') : isQuestion ? t('The agent has a question') : approvalTitle(a, name);
   const about = !isPlan && !isQuestion && typeof a.input?.description === 'string' && a.input.description !== ask.what ? a.input.description.slice(0, 200) : '';
   const actionsHtml = isTeammate() ? `<p class="approval-hint">${t('Only the owner can answer this.')}</p>` : isQuestion
     ? `<div class="approval-actions">
@@ -1332,7 +1324,12 @@ const yoloLeft = (c) => (c.approvalMode === 'yolo' && c.yoloExpiresAt ? ` (${t('
 
 function renderManagedList() {
   const list = $('managedAgentList');
-  if (!rs.agents.length) { list.innerHTML = `<div class="empty-state compact"><p>${t('No agents yet. Pick a detected tool above to add one in one click.')}</p></div>`; return; }
+  if (!rs.agents.length) {
+    const ready = readyToCall({ agents: rs.ctx.state.agents, reachability: rs.ctx.state.reachability }).map((a) => esc(a.display_name));
+    list.innerHTML = `<div class="empty-state compact"><p>${ready.length ? tn(ready.length, '{names} is ready. Call it by name in a room and it is listed here.', '{names} are ready. Call one by name in a room and it is listed here.', { names: joinNames(ready) })
+      : t('No agents yet. Pick a detected tool above to add one in one click.')}</p></div>`;
+    return;
+  }
   const human = defaultHuman();
   list.innerHTML = rs.agents.map(({ config: c, state: s }) => {
     const isBudgetPaused = s.status === 'budget_paused' || Boolean(s.budget_paused);

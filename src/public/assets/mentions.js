@@ -59,7 +59,7 @@ export function rankMentions(candidates, query, limit = 6) {
       : word(c.model) || word(c.client) || (Array.isArray(c.aliases) && c.aliases.some(word)) ? 3
       : word(c.focus) ? 4 : -1;
     if (match < 0) continue;
-    const availability = exact ? -1 : c.blocked ? 5 : c.group ? 4 : c.offline ? 3 : c.fallback ? 2 : c.here ? 0 : 1;
+    const availability = exact ? -1 : c.blocked ? 5 : c.group ? 4 : c.offline ? 3 : c.later ? 2.5 : c.fallback ? 2 : c.here ? 0 : 1;
     const detail = match === 3 ? [c.model, c.client, ...(c.aliases || [])].find(word) : '';
     ranked.push({ item: detail ? { ...c, matchedDetail: detail } : c, availability, match });
   }

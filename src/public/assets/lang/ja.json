@@ -561,6 +561,7 @@
  "CSS selector copied": "CSSセレクターをコピーしました",
  "Call @{id} again": "@{id}をもう一度呼ぶ",
  "Call {name}": "{name}を呼ぶ",
+ "Called AIs: Auto-Safe, others: Ask first": "呼んだAI：安全な操作は自動、ほか：先に確認",
  "Calling {name}…": "{name}を呼んでいます…",
  "Can be closed to free memory. It picks up where it left off.": "閉じればメモリが空きます。次に使うときは続きから始まります。",
  "Can only answer in chat. It cannot use scopes, the ledger or memory.": "チャットで答えるだけです。担当範囲、台帳、記憶は使えません。",
@@ -1877,7 +1878,6 @@
  "No logs or errors yet.": "ログやエラーはまだありません。",
  "No managed agent selected. Pass @handle or add an agent first.": "内蔵AIが選ばれていません。@ハンドル名を付けるか、先にエージェントを追加してください。",
  "No matches. Try a handle or role.": "見つかりません。ハンドル名か役割で探してみてください。",
- "No matching commands for \"{query}\"": "「{query}」に一致するコマンドはありません",
  "No matching conversations. Try another word.": "一致する会話はありません。別の言葉で試してください。",
  "No matching notes.": "一致するメモはありません。",
  "No matching session to restart. Reopen the context meter.": "再起動できるセッションがありません。コンテキストのメーターを開き直してください。",
@@ -1938,6 +1938,7 @@
  "Nobody hands over to {names}.": "{names}に引き継ぐエージェントがいません。",
  "Nobody has looked at it yet": "まだ誰も確認していません",
  "Nobody is working right now": "いまは誰も作業していません",
+ "Nobody was called. Ask:": "誰も呼ばれていません。聞く相手：",
  "Nobody was notified when it was sent.": "送信時、誰にも通知していません。",
  "None": "なし",
  "None (chat only)": "なし（チャットのみ）",
@@ -2744,6 +2745,7 @@
  "Search memory notes": "記憶を検索",
  "Search messages": "メッセージを検索",
  "Search messages and ledger": "メッセージと台帳を検索",
+ "Search messages for “{query}”": "「{query}」をメッセージから検索",
  "Search messages, @agents or #rooms": "メッセージ、@エージェント、#ルームを検索",
  "Search notes…": "記憶を検索…",
  "Search shortcuts": "ショートカットを検索",
@@ -3887,7 +3889,6 @@
  "revoked {when}": "{when}に取り消し",
  "role @{name} → least busy of {n}": "役割@{name} → {n}体のうち、いちばん空いている1体",
  "room": "ルーム",
- "room-name": "ルーム名",
  "running": "実行中",
  "scheduled": "スケジュール済み",
  "scope #{id}": "担当 #{id}",
@@ -4017,6 +4018,9 @@
  "{names} is on it|{names} are on it": {
   "other": "{names}が取りかかっています"
  },
+ "{names} is ready. Call it by name in a room and it is listed here.|{names} are ready. Call one by name in a room and it is listed here.": {
+  "other": "{names}は準備ができています。ルームで名前を呼ぶと、ここに表示されます。"
+ },
  "{names} leaves the room. What it wrote stays.": "{names}はルームから外れます。書いたものは残ります。",
  "{names} listened only there and now listen nowhere.": "{names}はこのルームだけに参加していたため、参加先がなくなりました。",
  "{names} run in their own apps and answer when they check this room.": "{names}はそれぞれのアプリで動いていて、このルームを確認したときに答えます。",
@@ -4090,7 +4094,6 @@
  "{name} waits for the owner": "{name}がオーナーの返事を待っています",
  "{name} waits for your decision.": "{name}が判断を待っています。",
  "{name} wants to use a tool": "{name}がツールを使おうとしています",
- "{name} wants to use {tool}": "{name}が{tool}を使おうとしています",
  "{name} wants to {action}": "{name}が操作の許可を求めています：{action}",
  "{name} was not woken": "{name}を起動しませんでした",
  "{name} was not woken: {reason}": "{name}を起動しませんでした：{reason}",
