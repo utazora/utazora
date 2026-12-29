@@ -108,3 +108,17 @@ Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, 
 По умолчанию Utazora доступна только на вашем компьютере и там же хранит историю комнат. Облачные провайдеры по-прежнему получают промпты и контекст, которые вы им отправляете, и у них действуют их обычные лимиты и цены. Что и когда уходит с вашего компьютера, написано на [странице о конфиденциальности](https://utazora.com/privacy). Как сообщить о проблеме с безопасностью: [политика безопасности](../../SECURITY.md).
 
 [Сообщить об ошибке](https://github.com/utazora/utazora/issues/new/choose) · [Что изменилось](../../CHANGELOG.md) · [Как помочь проекту](../../CONTRIBUTING.md) · [Лицензия MIT](../../LICENSE)
+
+## Участники и звёзды
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>

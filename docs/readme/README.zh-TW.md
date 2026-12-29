@@ -108,3 +108,17 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 Utazora 預設只接受你自己這台電腦的連線，聊天室的歷史也存在這台電腦上。你傳給雲端供應商的提示詞和上下文，供應商還是會收到，平常的上限和收費也照樣適用。哪些內容會離開你的電腦、什麼時候離開，都寫在[隱私頁面](https://utazora.com/privacy)上。如何回報資安問題：[安全性政策](../../SECURITY.md)。
 
 [回報 bug](https://github.com/utazora/utazora/issues/new/choose) · [更新內容](../../CHANGELOG.md) · [參與貢獻](../../CONTRIBUTING.md) · [MIT 授權](../../LICENSE)
+
+## 貢獻者與 Star 趨勢
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>

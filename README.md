@@ -10,7 +10,8 @@
 <p align="center">
   <strong><a href="https://utazora.com/#download">Download for Windows, macOS or Linux</a></strong> &nbsp;·&nbsp;
   <a href="https://utazora.com/claude-code-and-codex">Claude Code and Codex in one chat</a> &nbsp;·&nbsp;
-  <a href="https://utazora.com/compare.html">Compare</a>
+  <a href="https://utazora.com/compare.html">Compare</a> &nbsp;·&nbsp;
+  <a href="#contributors-and-star-history">Star history</a>
 </p>
 
 ```bash
@@ -242,3 +243,19 @@ Programmatic options take precedence over environment variables, followed by the
 Utazora listens on `127.0.0.1` by default and stores room history locally. Cloud providers still receive the prompts and context you send to them, and their usual limits and charges apply. The [privacy page](https://utazora.com/privacy) lists everything that can leave your computer, and when. See the [security policy](./SECURITY.md) for reporting instructions.
 
 [Report a bug](https://github.com/utazora/utazora/issues/new/choose) · [What changed](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [Contributors](https://github.com/utazora/utazora/graphs/contributors) · [Code of conduct](./CODE_OF_CONDUCT.md) · [MIT license](./LICENSE)
+
+## Contributors and star history
+
+Thank you to [everyone building Utazora](https://github.com/utazora/utazora/graphs/contributors).
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>

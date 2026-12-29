@@ -73,7 +73,17 @@ export const forgeState = () => ({
   },
 });
 
-export const seedForge = (file, state = forgeState()) => fs.writeFileSync(file, JSON.stringify(state));
+/** The test reads this file while the pretend program writes it, so it is replaced whole. Windows refuses that for a moment while somebody reads. */
+export function seedForge(file, state = forgeState()) {
+  const next = `${file}.${process.pid}.new`;
+  fs.writeFileSync(next, JSON.stringify(state));
+  for (let tries = 1; ; tries++) {
+    try { return fs.renameSync(next, file); } catch (err) {
+      if (tries === 200 || !['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+}
 export const readForge = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 export function editForge(file, change) {
   const state = readForge(file);

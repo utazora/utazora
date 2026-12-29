@@ -108,3 +108,17 @@ Kyoto’daki Shōkoku-ji tapınağının tavanını 1605’te boyanmış bir ejd
 Utazora’ya varsayılan olarak yalnızca kendi bilgisayarından ulaşılır, odalarının geçmişi de orada saklanır. Bulut sağlayıcılarına gönderdiğin prompt’lar ve bağlam ise onlara gider; olağan limitleri ve ücretleri geçerlidir. Bilgisayarından neyin ne zaman çıktığı [gizlilik sayfasında](https://utazora.com/privacy) yazıyor. Güvenlik sorunu nasıl bildirilir: [güvenlik politikası](../../SECURITY.md).
 
 [Hata bildir](https://github.com/utazora/utazora/issues/new/choose) · [Neler değişti](../../CHANGELOG.md) · [Katkıda bulun](../../CONTRIBUTING.md) · [MIT lisansı](../../LICENSE)
+
+## Katkıda bulunanlar ve yıldızlar
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>

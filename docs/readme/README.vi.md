@@ -108,3 +108,17 @@ Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, 
 Mặc định, Utazora chỉ nhận kết nối từ chính máy của bạn và lưu lịch sử các phòng ngay trên máy đó. Các nhà cung cấp AI trên cloud vẫn nhận prompt và ngữ cảnh bạn gửi cho họ, giới hạn và chi phí của họ vẫn áp dụng như thường. Những gì rời khỏi máy của bạn và khi nào đều có ở [trang quyền riêng tư](https://utazora.com/privacy). Cách báo lỗi bảo mật: [chính sách bảo mật](../../SECURITY.md).
 
 [Báo lỗi](https://github.com/utazora/utazora/issues/new/choose) · [Có gì thay đổi](../../CHANGELOG.md) · [Đóng góp](../../CONTRIBUTING.md) · [Giấy phép MIT](../../LICENSE)
+
+## Người đóng góp và lượt sao
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>
