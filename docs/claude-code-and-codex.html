@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- Written by scripts/build-site.mjs from site/. Change it there. -->
+<html lang="en" id="top">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0c10">
+  <title>Claude Code and Codex in one chat · Utazora</title>
+  <meta name="description" content="How to make Claude Code and Codex work together: put both in one room, call them by name, and each reads what the other said. With the plans you already have.">
+  <link rel="canonical" href="https://utazora.com/claude-code-and-codex">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Utazora">
+  <meta property="og:title" content="Claude Code and Codex in one chat">
+  <meta property="og:description" content="How to make Claude Code and Codex work together: put both in one room, call them by name, and each reads what the other said. With the plans you already have.">
+  <meta property="og:url" content="https://utazora.com/claude-code-and-codex">
+  <meta property="og:image" content="https://utazora.com/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="/assets/inter.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css?v=5.0.0">
+  <link rel="stylesheet" href="/guide.css?v=5.0.0">
+  <script src="/site.js?v=5.0.0" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Utazora","item":"https://utazora.com/"},{"@type":"ListItem","position":2,"name":"Claude Code and Codex in one chat","item":"https://utazora.com/claude-code-and-codex"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#guide">Skip to the text</a>
+  <header>
+    <div class="wrap navbar">
+      <a href="/#top" class="brand" aria-label="Utazora home"><img src="/assets/mark.svg" alt="" width="34" height="34"><span class="brand-word"></span></a>
+      <nav id="navigation" aria-label="Main">
+        <a href="/#bring">Connect</a>
+        <a href="/#download">Install</a>
+        <a href="/compare.html">Compare</a>
+      </nav>
+      <div class="tools">
+        <button id="theme" class="square" aria-label="Dark mode" aria-pressed="true" hidden><svg class="icon i-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.4A9.2 9.2 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/></svg><svg class="icon i-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg></button>
+        <a class="github" href="https://github.com/utazora/utazora"><img src="/assets/github.svg" width="18" height="18" alt=""><b>GitHub</b><span id="stars" hidden><svg class="icon i-star" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5.1 5 1.2 7.1L12 18.2l-6.1 3.4L7.1 14.5 2 9.5l7-1Z"/></svg><span></span></span></a>
+        <button id="menu" class="square" aria-label="Menu" aria-expanded="false" aria-controls="navigation" hidden><svg class="icon i-menu" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg><svg class="icon i-close" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="guide" class="wrap">
+    <div class="guide-heading">
+      <div>
+        <h1><span class="sr">Claude Code and Codex, in one chat.</span><svg class="drawn" viewBox="0 0 650.5 326.0" width="494" height="248" fill-rule="evenodd" aria-hidden="true"><path transform="translate(0 0.0)" d="M51.2 82C17.7 80 1.2 69.6 0.1 49.8C-0.7 34.6 4.6 19.1 13.9 9.9C23.4 0.3 35.1 -2 53.2 2.1C57.6 3.1 65.8 6.1 65.8 6.7C65.8 7 60.4 22.4 60.2 22.6C60.1 22.7 59.2 22 58.1 21.1C50.1 14 43.8 11 35.4 10.3C31.1 9.9 29.2 10.5 26.3 13.4C18.9 20.7 14.9 38 17.7 50.8C20.7 64.1 30.3 72.1 50.3 77.8C54.1 78.9 61.8 80.8 62.6 80.8C62.9 80.8 63 81 63 81.5L63 82.2L58.8 82.2C56.5 82.2 53.1 82.1 51.2 82ZM442.2 82C413.5 80.2 397.2 72.2 392.6 57.6C391.5 53.8 391.4 52.9 391.4 47C391.5 22.7 403.9 4.2 422.4 0.6C428.4 -0.5 440.8 0.7 449 3.3C451.7 4.2 456.4 6.1 456.9 6.6C457 6.7 451.6 22.5 451.4 22.7C451.3 22.8 450.5 22.2 449.6 21.3C441 13.7 433.5 10.3 424.8 10.2C419.9 10.1 416 13.5 412.6 20.6C405.9 34.9 406.6 52.6 414.2 62.5C420.5 70.5 435.1 77.4 452.6 80.5C454.2 80.8 454.3 80.9 454.2 81.5L454.1 82.1L449.9 82.2C447.5 82.2 444.1 82.1 442.2 82ZM110.8 81.1C104.9 80 102.1 76.8 102.2 71.2C102.2 62.2 106.2 58.2 123.1 50.5C135.2 45 136.7 43.8 136.7 40.4C136.8 36.7 135.8 34.9 133.5 34.2C130.7 33.5 115.1 35.1 106.6 37.1C99.8 38.7 106.6 33.1 117.1 28.5C130.9 22.4 146.4 21.4 150 26.5C152.2 29.6 152.3 30.9 152.5 51.8C152.6 71.6 152.6 71 154.3 71.9C155 72.2 155.5 72.3 157.2 72.1C160.6 71.9 160.8 71.9 160.9 72.1C161.1 72.8 153.3 79.1 150.6 80.4C146 82.7 143 81.5 140.5 76.4L139.5 74.3L137.1 75.9C133.5 78.3 129.2 79.9 124.1 80.9C121 81.4 113.2 81.6 110.8 81.1ZM179.9 81.1C172.8 79.9 169.6 75.9 168.1 66.2C167.9 64.8 167.2 55.6 166.5 45.7C165.8 35.7 165.2 26.9 165.1 26.1L165 24.5L173.5 24.5C178.1 24.5 182 24.6 182.1 24.7C182.1 24.8 181.8 33.4 181.3 43.8C180.5 63.7 180.5 65.1 181.5 67.3C183.9 72.8 195.7 71.7 202.8 65.2L203.7 64.4L202.5 46.1C201.8 36.1 201.2 27.1 201.1 26.2L201 24.5L209.5 24.5L218 24.5L218 25.8C218 26.5 217.7 34.9 217.4 44.4C216.6 64.5 216.6 69.4 217.4 70.7C218.3 72.3 219.7 72.6 223.2 72C226.2 71.4 225.8 72.1 220.5 76.4C210.9 84.1 205.8 83.1 204.4 73L204.2 70.8L203.2 72C198 78.6 187.9 82.5 179.9 81.1ZM243.9 81.1C235.4 79.3 230.7 72.5 230.1 61.1C229.1 42.7 241.3 30.3 265.6 25.1C267.4 24.7 269 24.4 269 24.3C269.1 24.2 269 19.5 268.7 13.9C268.5 8.2 268.3 3.3 268.3 2.9L268.2 2.2L277 2.2L285.8 2.2L285.7 3.4C285.7 4.1 285.5 16.4 285.1 30.8C284.5 58.5 284.4 68.3 284.7 69.9C285.2 72 286.9 72.6 290.7 72C293.3 71.6 293.4 71.9 291.3 73.7C280.6 83.6 274.1 84 272.1 75C271.9 73.9 271.6 73 271.6 72.8C271.5 72.6 271.2 72.8 270.4 73.4C263.7 79.6 252.4 82.9 243.9 81.1ZM334.1 81.2C304.7 79.5 294.9 72.2 295.6 52.5C295.8 46 296.9 41.7 299.3 37.2C305.9 25.1 317.8 20.6 331.6 24.9C343.4 28.6 350.8 38.4 351.9 51.8L352.1 53.9L331.2 56.2C319.8 57.5 310.2 58.6 310 58.7C309.6 58.8 309.6 58.9 309.9 60.1C312.3 69.3 321.9 74.5 345.2 79.5C349.3 80.4 349.1 80.3 348.9 81C348.7 81.6 341.9 81.7 334.1 81.2ZM488.3 81.1C472 78.3 460.7 63 463.4 47.6C466 32.8 482.2 21.1 496.5 23.6C513.8 26.7 525.2 44.1 520.5 60.3C516.7 73.4 501.2 83.4 488.3 81.1ZM542.8 81.1C534.8 79.5 530.2 73.6 529 63.4C526.7 43.8 538.6 30.9 564.1 25.2L567.9 24.3L567.8 22.3C567.8 21.3 567.6 16.8 567.4 12.4C567.2 8 567 4 567 3.3L567 2.2L575.8 2.3L584.6 2.3L584.4 7.2C583.8 25.7 583 66.8 583.2 68.4C583.8 72.3 584.8 72.7 590.6 71.8C592.1 71.6 591.7 72.3 589.4 74.3C581.1 81.5 576.1 83.2 573.1 80C571.9 78.7 571.1 76.8 570.4 73.1C570.2 72.5 570.1 72.6 568.4 74C561.4 79.9 551.1 82.8 542.8 81.1ZM633 81.2C603.9 79.5 594.2 72.6 594.2 53.9C594.3 33.1 608.7 20 626.9 24C640.9 27.1 649.4 37.1 650.6 52L650.8 53.9L630 56.2C618.5 57.5 608.9 58.6 608.7 58.7C607.9 58.9 609.2 62.5 611 65.2C615 71.1 624.8 75.4 643.4 79.4C648.1 80.4 647.9 80.3 647.6 81C647.4 81.6 640.6 81.7 633 81.2ZM77.6 77.4C77.6 75.9 77 59.7 76.4 41.5C75.8 23.3 75.2 7 75.1 5.3L74.9 2.2L84 2.2L93.1 2.2L92.9 5.3C92.8 7 92.2 23.4 91.6 41.8C91 60.1 90.4 76.3 90.4 77.7L90.2 80.2L84 80.2L77.8 80.2L77.6 77.4ZM498 73.9C502.9 72.8 505.2 69 506 61C507.5 45.4 501.2 32.8 491 31C482.4 29.5 477.7 36.4 478.3 50C479 64.7 488.5 76.2 498 73.9ZM126.5 73.2C130.8 72.1 136.4 69.6 137.8 68.1C138.2 67.6 138.2 67.3 137.9 58.9L137.6 50.2L136.3 51.2C135.6 51.8 133.5 53.1 131.7 54.3C121.9 60.4 118.9 63.7 118.6 68.6C118.3 72.9 121.1 74.5 126.5 73.2ZM260.2 70.6C262.7 70.1 265.9 69 268.7 67.8C270.8 66.8 270.9 66.8 271 65.8C271.1 64.7 269.5 29.4 269.3 29.3C269 28.9 260.9 33.2 257.5 35.6C248.8 41.8 244.2 51.4 245.2 61.2C246.1 69.8 250.5 72.6 260.2 70.6ZM558.9 70.6C563 69.8 569.7 67.1 569.8 66.3C569.8 63.3 568.1 29.2 567.9 29.2C567.7 29.2 566 30 564.1 31C550.5 37.7 543.9 46.8 543.9 58.5C543.9 69.4 548.2 72.8 558.9 70.6ZM322.5 51.3L335.3 45.7L335.1 44.5C333.9 36.7 328.1 30.5 321.9 30.5C315 30.5 311.2 35.1 309.9 45C309.4 48.5 309.1 57 309.4 57C309.5 57 315.4 54.5 322.5 51.3ZM621.4 51.3C628.2 48.2 633.9 45.7 634 45.6C634.2 45.4 633.2 41.7 632.5 40C629.5 32.8 623.8 29.3 617.7 30.9C611.2 32.6 608.5 38.4 608.1 52C607.9 56.9 607.9 57.1 608.4 56.9C608.7 56.9 614.5 54.3 621.4 51.3Z"/><path transform="translate(0 122.0)" d="M555.1 95.6C554.5 95.4 554.7 94.7 557.6 87.4C559.2 83.4 560.5 80.1 560.4 80.1C560.4 80.1 557.8 79.2 554.8 78.2C551.7 77.3 549 76.4 548.9 76.3C548.7 76 559.1 60.6 559.4 60.7C560.1 61 573 73.6 572.9 73.9C572.8 74.2 555.5 95.8 555.4 95.7C555.4 95.7 555.2 95.7 555.1 95.6ZM281.1 82.1C258.2 80.7 244.8 76.7 236.2 68.5C229.3 62 226.9 53.7 228.3 40.8C230.4 19.4 242.4 3.8 258.9 0.6C264.1 -0.4 275 0.5 282.7 2.5C287.5 3.8 293.5 6.2 293.5 6.8C293.5 7.1 288.9 20.6 288.1 22.7C288 23 287.4 22.5 286.2 21.3C278.8 14.3 270.1 10.3 261.7 10.2C259.4 10.2 258.9 10.2 257.7 10.8C247.7 15.4 241.7 38.3 246.4 53.9C249.5 64.1 258.2 71.3 273.7 76.5C277.4 77.7 287.2 80.3 289.6 80.6C290.9 80.8 291 80.9 290.8 81.7C290.7 82.3 286.6 82.4 281.1 82.1ZM8.8 81.1C2.7 79.9 0.1 76.9 0.1 71.2C0.2 62.1 4.1 58.2 21.9 50.1C32.8 45.2 34.8 43.7 34.8 40.8C34.8 36.9 33.8 34.9 31.5 34.2C28.6 33.4 12.9 35.1 4.1 37.2L2 37.7L1.8 37.1C1.2 35.9 8.1 31.5 15.4 28.3C29.7 22.1 44.4 21.5 48.2 26.9C50.1 29.6 50.3 31.8 50.5 52.1C50.6 69.4 50.6 69.9 51.1 70.7C51.9 72.1 52.5 72.3 55.1 72.1C58.6 71.9 58.9 71.9 58.9 72.1C58.9 72.5 55.3 75.7 52.4 77.9C45.5 83.2 41.4 82.7 38.3 76.2L37.4 74.3L35.9 75.4C29.6 80 16.8 82.8 8.8 81.1ZM142 81.1C134 79.5 129.4 73.6 128.2 63.4C126 43.8 137.9 30.9 163.4 25.2L167.1 24.3L167.1 22.3C167 21.3 166.8 16.8 166.6 12.4C166.4 8 166.2 4 166.2 3.3L166.2 2.2L175 2.3L183.8 2.3L183.6 7.2C183 25.7 182.3 66.8 182.5 68.4C183 72.3 184.1 72.7 189.8 71.8C191.3 71.6 191 72.3 188.7 74.3C180.3 81.5 175.4 83.2 172.3 80C171.1 78.7 170.4 76.8 169.6 73.1C169.5 72.5 169.4 72.6 167.7 74C160.7 79.9 150.3 82.8 142 81.1ZM325.6 81.2C316.9 80 307.8 73.7 303.3 66C294.4 50.7 302.3 31.3 320.2 24.9C339.3 18.1 360.3 35.2 358 55.6C356.3 70.8 340.4 83.4 325.6 81.2ZM380.4 81.3C370.7 79.8 365.5 72.1 365.5 59.3C365.5 44.3 373.6 34.2 390.4 28.1C393.6 27 401 25 403.3 24.6L404.5 24.4L404.5 23C404.5 22.3 404.3 17.3 404 12C403.8 6.7 403.6 2.3 403.6 2.3C403.6 2.3 407.6 2.3 412.4 2.3L421.1 2.4L420.4 31.4C419.7 63 419.7 69.1 420.3 70.5C421 72.2 423 72.6 426.3 72C429.3 71.4 428.8 72.2 423.8 76.2C414.2 84 408.5 83.1 407.1 73.6C406.9 72.2 407 72.2 405.3 73.8C401.7 77.1 396.6 79.7 391.2 80.9C389.4 81.3 382 81.6 380.4 81.3ZM471.2 81.3C443.1 80 432.7 73.9 431 57.9C429.4 43.1 436.3 29.6 448 24.9C450.9 23.7 452.8 23.4 456.8 23.4C474 23.4 486.3 35.1 487.3 52.5L487.4 53.9L466.3 56.2C454.8 57.6 445.2 58.7 445.1 58.8C444.7 59.2 446.1 63 447.5 65C451.8 71.4 461 75.3 482.3 79.9C484.1 80.3 484.3 80.4 484.2 80.8C484.1 81.4 484 81.4 478.5 81.4C475.4 81.4 472.1 81.4 471.2 81.3ZM492.8 80.1C497.9 71.1 508.3 52.8 508.3 52.7C508.4 52.6 503.9 47 498.4 40.2C493 33.3 488.5 27.7 488.5 27.6C488.5 27.4 503.5 23.2 504 23.2C504.1 23.2 506.8 26.9 509.9 31.4C513 35.9 515.7 39.5 515.8 39.4C515.9 39.4 517.9 36.1 520.2 32L524.4 24.6L532.8 24.6C539.9 24.5 541.3 24.5 541.2 24.8C541.1 25 536.7 30.4 531.4 36.7L521.8 48.3L530 60.1C534.6 66.6 539.7 73.8 541.3 76.1L544.2 80.2L537.4 80.2L530.6 80.2L522 69.6C517.3 63.7 513.4 58.8 513.3 58.7C513.2 58.6 508.7 63.7 503.4 70C494 81.1 493.7 81.5 492.8 81.5L492 81.5L492.8 80.1ZM64.7 54.2C64 39.9 63.4 27.3 63.3 26.3L63.2 24.5L72 24.5L80.8 24.5L80.6 29.1C80.5 31.6 80.4 34 80.3 34.4C80.2 35.1 80.4 34.9 82.5 33C91 24.9 103.6 21.1 111.1 24.5C114.5 26 116.7 30.2 117.1 36.5C117.3 38.3 116.1 70.9 115.6 77.9L115.5 80.2L109.2 80.2L103 80.2L103 79.4C103 77.1 101.5 45.8 101.3 43.4C100.7 37.1 99.1 35.1 94.8 35.2C91.4 35.2 85.8 36.9 82 39.1L80.1 40.1L79.2 59.4C78.7 70 78.3 79 78.3 79.4L78.2 80.2L72.1 80.2L65.9 80.2L64.7 54.2ZM336.1 73.5C340.6 71.8 342.5 67.4 342.7 58C342.9 48.6 341.8 44 338.1 38.3C332.2 29.4 320.8 28.2 317 36.1C314.4 41.7 314.3 53.3 316.8 60C320.8 70.5 328.9 76.2 336.1 73.5ZM23.6 73.4C28.7 72.2 35.3 69.2 36 67.8C36.2 67.3 35.7 50.9 35.4 50.6C35.4 50.5 34.6 51 33.8 51.5C33 52.1 30.6 53.7 28.5 55C21 59.6 18.5 62.1 17.1 66C15 71.5 17.9 74.8 23.6 73.4ZM158.2 70.6C162.3 69.8 169 67.1 169 66.3C169.1 63.3 167.3 29.2 167.1 29.2C167 29.2 165.2 30 163.3 31C149.7 37.7 143.1 46.8 143.2 58.5C143.2 69.4 147.5 72.8 158.2 70.6ZM395.5 70.6C398 70.1 400.8 69.2 404 67.8L406.5 66.7L406.4 64.4C406.3 63.1 406 55.7 405.6 47.8C404.9 30.9 404.8 29.2 404.4 29.2C404.3 29.2 402.7 30 400.9 30.9C387.8 37.3 381 46.2 380.6 57.4C380.1 68.9 384.7 72.9 395.5 70.6ZM457.6 51.5C464.5 48.4 470.3 45.8 470.4 45.7C471.1 45.2 469.6 40.5 467.9 37.5C464.9 32.3 460.1 29.7 454.9 30.7C449.7 31.8 446.8 35.5 445.5 43.2C444.9 46.1 444.5 57 444.9 57C444.9 57 450.7 54.5 457.6 51.5Z"/><path transform="translate(0 244.5)" d="M585.6 71.6C583.5 66.1 581.7 61.5 581.8 61.4C581.9 61.3 605.4 65.3 605.6 65.5C605.7 65.6 602.1 69.3 597.7 73.7L589.6 81.8L585.6 71.6ZM154.2 80.4C136.7 77.2 125.3 60.4 129.8 44.2C133.6 30.5 149.6 20.3 163 23C182.1 26.9 192.9 47.5 184.5 64C178.9 74.9 165.2 82.4 154.2 80.4ZM300.8 80.6C272.6 79.2 262.2 73.2 260.5 57.1C258.9 42.3 265.8 28.9 277.5 24.1C280.4 23 282.3 22.6 286.2 22.6C303.5 22.6 315.8 34.4 316.8 51.8L316.9 53.1L295.8 55.5C284.3 56.8 274.7 57.9 274.6 58C274.2 58.5 275.6 62.2 277 64.2C281.3 70.6 290.5 74.5 311.8 79.1C313.6 79.5 313.8 79.6 313.7 80.1C313.6 80.6 313.5 80.6 308 80.6C304.9 80.7 301.6 80.6 300.8 80.6ZM393.9 80.5C366.4 78.9 356.5 72.7 355.2 56.2C354 41.1 360.4 28.1 371 24C377.3 21.5 389.9 22.4 400.1 25.9C402.8 26.9 407.1 28.8 407.3 29.2C407.4 29.3 406 32.2 404.3 35.7C402.7 39.2 401.2 42.2 401.2 42.4C401.1 42.5 400.1 41.7 398.8 40.5C382.9 25.3 373.3 26.2 370.6 43.2C370 47.4 369.8 56.2 370.4 58.6C372.4 67.9 381.9 73.5 404.1 78.6C409.1 79.7 408.7 79.6 408.6 80.2C408.4 80.8 401.6 80.9 393.9 80.5ZM486.6 80.4C480.7 79.3 477.9 76.1 477.9 70.5C477.9 61.5 482 57.5 498.9 49.7C511 44.2 512.5 43.1 512.5 39.7C512.5 36 511.5 34.1 509.2 33.5C506.4 32.7 490.9 34.4 482.4 36.4C475.5 37.9 482.3 32.3 492.9 27.7C506.7 21.6 522.2 20.7 525.7 25.7C527.9 28.8 528.1 30.2 528.2 51C528.4 70.8 528.3 70.3 530 71.1C530.7 71.5 531.2 71.5 533 71.4C536.3 71.1 536.6 71.1 536.7 71.4C536.9 72 529 78.3 526.3 79.7C521.8 81.9 518.8 80.8 516.3 75.7L515.2 73.6L512.9 75.1C509.3 77.5 505 79.2 499.8 80.1C496.8 80.7 488.9 80.8 486.6 80.4ZM554.7 80.4C550.8 79 548.2 73.6 547.5 65.4C547.3 63.6 547 56.1 546.8 48.8L546.4 35.4L541.1 35.3L535.8 35.2L535.8 34.7C535.8 34.1 542.5 26.5 557.4 10.2C561.1 6.1 562.3 5.3 562.2 6.8C562.2 7.1 562 11.4 561.8 16.4C561.5 21.3 561.4 25.4 561.4 25.5C561.4 25.5 563.9 24.8 566.8 23.8C569.7 22.8 572.3 22 572.4 22C572.7 22 572.8 23.5 572.8 28.6L572.8 35.2L566.9 35.2C562.4 35.2 561 35.3 560.9 35.6C560.5 36.7 559.5 64.5 559.7 66.3C560.5 71.8 563.7 72.6 571.4 69.2C575.8 67.2 575.4 68.6 570.1 73.8C564.2 79.4 558.7 81.8 554.7 80.4ZM4.2 78.4C4.1 77.9 3.5 66 2.9 52C2.3 38 1.7 26 1.6 25.2L1.5 23.8L10.4 23.8L19.3 23.8L19.2 25.7C19.1 26.8 18.5 39.3 17.8 53.6L16.6 79.5L10.5 79.5L4.3 79.5L4.2 78.4ZM33.8 79.2C33.8 79 33.2 66.9 32.5 52.2C31.8 37.6 31.3 25.2 31.3 24.7L31.2 23.8L40 23.8L48.8 23.8L48.7 26.2C48.6 27.5 48.4 29.9 48.4 31.4L48.2 34.2L49.9 32.6C56.4 26.3 64.6 22.7 72.2 22.6C79 22.6 82 24.4 83.8 29.4C85.3 33.6 85.3 35.5 84.3 60C83.8 69.7 83.5 78 83.5 78.6L83.5 79.5L77.3 79.5L71 79.5L70.9 77.4C70.8 76.3 70.4 68 70 58.9C69.1 38.6 68.9 37.4 66.5 35.5C64 33.4 57.3 34.5 50.5 38L48.1 39.3L47.9 41.8C47.8 43.2 47.4 52.3 47 61.9L46.1 79.5L39.9 79.5C35.1 79.5 33.8 79.4 33.8 79.2ZM198.8 79.2C198.8 79 198.2 66.9 197.5 52.2C196.8 37.6 196.3 25.2 196.3 24.7L196.2 23.8L205 23.8L213.8 23.8L213.7 26.2C213.6 27.5 213.4 29.9 213.4 31.4L213.2 34.2L214.9 32.6C221.4 26.3 229.6 22.7 237.2 22.6C244 22.6 247 24.4 248.8 29.4C250.3 33.6 250.3 35.5 249.3 60C248.8 69.7 248.5 78 248.5 78.6L248.5 79.5L242.3 79.5L236 79.5L235.9 77.4C235.8 76.3 235.4 68 235 58.9C234.1 38.6 233.9 37.4 231.5 35.5C229 33.4 222.3 34.5 215.5 38L213.1 39.3L212.9 41.8C212.8 43.2 212.4 52.3 212 61.9L211.1 79.5L204.9 79.5C200.1 79.5 198.8 79.4 198.8 79.2ZM417 78.2C417 77.5 416.4 60.2 415.8 39.8C415.1 19.3 414.5 2.4 414.5 2.1L414.5 1.5L423.2 1.5L432 1.5L432 2.4C432 3 431.8 9.9 431.5 17.9C431.2 25.8 431 32.9 431 33.6L431 34.8L433.4 32.5C444.9 21.4 462 19 466.4 27.8C468.6 32.5 468.7 33.4 467.6 58.2C467.1 69.7 466.8 79.2 466.8 79.3C466.8 79.4 463.9 79.5 460.5 79.5C454.7 79.5 454.2 79.5 454.2 79.1C454.2 76.4 452.4 41.7 452.3 40.6C451.5 36 449.8 34.4 446 34.4C442.2 34.5 435.1 36.9 431.1 39.5C430.8 39.6 429.5 71.4 429.5 78.2L429.5 79.5L423.2 79.5L417 79.5L417 78.2ZM165 72.9C169.7 71.2 171.6 66.8 171.9 57.3C172.2 47.9 170.7 42.1 166.6 36.6C160.4 28.4 149.7 27.8 146.1 35.6C144.5 39.1 143.7 47.2 144.5 52.8C146.3 66.2 156.2 75.9 165 72.9ZM502.3 72.4C506.5 71.3 512.2 68.8 513.5 67.4C514 66.9 514 66.6 513.7 58.2L513.4 49.5L512.1 50.5C511.4 51 509.3 52.4 507.5 53.5C497.6 59.6 494.6 62.9 494.3 67.9C494 72.2 496.8 73.8 502.3 72.4ZM287.1 50.7C294 47.7 299.8 45.1 299.9 45C300.6 44.5 299.1 39.8 297.4 36.8C294.4 31.5 289.6 29 284.4 30C279.2 31 276.3 34.7 275 42.5C274.4 45.4 274 56.2 274.4 56.2C274.4 56.2 280.2 53.8 287.1 50.7ZM3.9 10.5C1.7 4.8 -0 0.2 0 0.1C0.2 0 23.8 4.2 23.9 4.3C24 4.4 20.5 8.2 16 12.6L7.9 20.7L3.9 10.5Z"/></svg></h1>
+        <p>Claude Code and Codex work together once they share a conversation. In Utazora both sit in one room. You call one by name, the other reads along, and you stop pasting between two windows.</p>
+      </div>
+      <div class="painting" aria-hidden="true"><span class="sun"></span></div>
+    </div>
+    <section>
+      <h2>Set it up</h2>
+      <ol class="steps">
+        <li><h3>Open Utazora</h3><p><a href="/#download">Download it</a> for Windows, macOS or Linux, or run <code>npx github:utazora/utazora start <span>--open</span></code>.</p></li>
+        <li><h3>Press Connect Apps</h3><p>Pick Claude Code and Codex. Each keeps its own sign-in, so your Claude plan and your ChatGPT plan are used as before.</p></li>
+        <li><h3>Call them</h3><p>Write <code>@claude</code> or <code>@codex</code> anywhere in a message. A ring beside it fills when the answer is there.</p></li>
+      </ol>
+    </section>
+    <section>
+      <h2>What to type</h2>
+      <div class="ask">
+        <h3>One writes, one checks</h3>
+        <p class="said"><i class="at claude">@claude</i> the checkout is slow on phones. Fix it. <i class="at codex">@codex</i> check the fix before I look.</p>
+        <p>Codex reads what Claude wrote and looks at the same files. You don’t have to sum anything up.</p>
+      </div>
+      <div class="ask">
+        <h3>Two plans, no names</h3>
+        <p class="said">/blind <i class="at claude">@claude</i> <i class="at codex">@codex</i> where should we keep the cart?</p>
+        <p>Neither sees the other’s answer until both are in. You read them without names and choose.</p>
+      </div>
+      <figure class="shot">
+        <picture class="on-dark"><source media="(max-width: 760px)" srcset="/screenshots/compare-phone-dark.webp" width="684" height="854"><img src="/screenshots/compare-dark.webp" alt="Two answers to the same question, side by side, with the names hidden" width="1706" height="676" loading="lazy"></picture>
+        <picture class="on-light"><source media="(max-width: 760px)" srcset="/screenshots/compare-phone-light.webp" width="684" height="854"><img src="/screenshots/compare-light.webp" alt="Two answers to the same question, side by side, with the names hidden" width="1706" height="676" loading="lazy"></picture>
+      </figure>
+      <div class="ask">
+        <h3>Split the work</h3>
+        <p class="said"><i class="at claude">@claude</i> take the server. <i class="at codex">@codex</i> take the page. Tell each other when the data changes.</p>
+        <p>Each one takes the files it works on, so they stay out of each other’s way. Or give each its own copy of the project.</p>
+      </div>
+      <div class="ask">
+        <h3>Let them disagree</h3>
+        <p class="said"><i class="at codex">@codex</i> is that right? If not, tell <i class="at claude">@claude</i> why.</p>
+        <p>They can call each other. You read every message and step in whenever you like.</p>
+      </div>
+      <div class="ask">
+        <h3>Keep the last word</h3>
+        <p class="said"><i class="at claude">@claude</i> open the pull request when <i class="at codex">@codex</i> is happy. Ask me first.</p>
+        <p>You get a card with the changed lines beside it. Approve it, ask for changes, or say no.</p>
+      </div>
+    </section>
+    <section>
+      <h2>When you don’t need a room</h2>
+      <p class="plain">If you live in Claude Code and want a review now and then, OpenAI’s <a href="https://github.com/openai/codex-plugin-cc">Codex plugin for Claude Code</a> is enough. <code>/codex:review</code> runs one without leaving the terminal. A room pays off when the two should answer each other, when a third AI joins, or when you want to read along.</p>
+    </section>
+    <div class="try-links">
+      <a class="btn" href="/#download">Install Utazora <span aria-hidden="true">→</span></a>
+      <a href="https://github.com/utazora/utazora/releases/tag/v5.0.0">What’s new in 5.0.0</a>
+    </div>
+    <p class="notes">Checked on 29 December 2026 with Utazora 5.0.0.</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="/#top" aria-label="Back to the top"><img src="/assets/mark.svg" width="34" height="34" alt=""><span class="brand-word"></span></a>
+      <a href="https://github.com/utazora/utazora">GitHub</a>
+      <a href="/compare.html">Compare</a>
+      <a href="/claude-code-and-codex">Claude Code and Codex</a>
+      <a href="/phone">Phone</a>
+      <a href="https://github.com/utazora/utazora/issues">Report a problem</a>
+      <a href="https://github.com/utazora/utazora/blob/main/README.zh-CN.md" lang="zh-CN">简体中文</a>
+      <a href="/assets/credits.txt">Credits</a>
+    </div>
+  </footer>
+</body>
+</html>

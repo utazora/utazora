@@ -1,32 +1,40 @@
 <!doctype html>
+<!-- Written by scripts/build-site.mjs from site/. Change it there. -->
 <html lang="en" id="top">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d0c10">
-  <title>Compare coding agent tools · Utazora</title>
-  <meta name="description" content="Compare Utazora with Orca, T3 Code, Herdr, cmux, Paseo, Happy, Paradev and Ekko Studio, task by task.">
+  <title>Compare tools for several coding agents · Utazora</title>
+  <meta name="description" content="When to pick Orca, T3 Code, Herdr, cmux, Paseo, Happy, Paradev or Ekko Studio, and when Utazora. Each one compared task by task.">
   <link rel="canonical" href="https://utazora.com/compare.html">
-  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-  <link rel="preload" as="font" href="assets/inter.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="site.css?v=utazora">
-  <link rel="stylesheet" href="compare.css?v=utazora">
-  <script src="site.js?v=utazora" defer></script>
-  <script src="compare.js" defer></script>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Utazora">
+  <meta property="og:title" content="Compare tools for several coding agents">
+  <meta property="og:description" content="When to pick Orca, T3 Code, Herdr, cmux, Paseo, Happy, Paradev or Ekko Studio, and when Utazora. Each one compared task by task.">
+  <meta property="og:url" content="https://utazora.com/compare.html">
+  <meta property="og:image" content="https://utazora.com/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="/assets/inter.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css?v=5.0.0">
+  <link rel="stylesheet" href="/guide.css?v=5.0.0">
+  <script src="/site.js?v=5.0.0" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Utazora","item":"https://utazora.com/"},{"@type":"ListItem","position":2,"name":"Compare tools for several coding agents","item":"https://utazora.com/compare.html"}]}</script>
 </head>
 <body>
-  <a class="skip" href="#guide">Skip to comparison</a>
+  <a class="skip" href="#guide">Skip to the text</a>
   <header>
     <div class="wrap navbar">
-      <a href="./#top" class="brand" aria-label="Utazora home"><img src="assets/mark.svg" alt="" width="34" height="34"><span class="brand-word"></span></a>
+      <a href="/#top" class="brand" aria-label="Utazora home"><img src="/assets/mark.svg" alt="" width="34" height="34"><span class="brand-word"></span></a>
       <nav id="navigation" aria-label="Main">
-        <a href="./#bring">Connect</a>
-        <a href="./#download">Install</a>
-        <a href="compare.html" aria-current="page">Compare</a>
+        <a href="/#bring">Connect</a>
+        <a href="/#download">Install</a>
+        <a href="/compare.html" aria-current="page">Compare</a>
       </nav>
       <div class="tools">
         <button id="theme" class="square" aria-label="Dark mode" aria-pressed="true" hidden><svg class="icon i-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.4A9.2 9.2 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/></svg><svg class="icon i-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg></button>
-        <a class="github" href="https://github.com/utazora/utazora"><img src="assets/github.svg" width="18" height="18" alt=""><b>GitHub</b><span id="stars" hidden><svg class="icon i-star" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5.1 5 1.2 7.1L12 18.2l-6.1 3.4L7.1 14.5 2 9.5l7-1Z"/></svg><span></span></span></a>
+        <a class="github" href="https://github.com/utazora/utazora"><img src="/assets/github.svg" width="18" height="18" alt=""><b>GitHub</b><span id="stars" hidden><svg class="icon i-star" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5.1 5 1.2 7.1L12 18.2l-6.1 3.4L7.1 14.5 2 9.5l7-1Z"/></svg><span></span></span></a>
         <button id="menu" class="square" aria-label="Menu" aria-expanded="false" aria-controls="navigation" hidden><svg class="icon i-menu" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg><svg class="icon i-close" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
       </div>
     </div>
@@ -34,238 +42,39 @@
   <main id="guide" class="wrap">
     <div class="guide-heading">
       <div>
-        <h1><span class="sr">Compare agent tools</span><span class="line line-compare" aria-hidden="true"></span></h1>
-        <p>Choose a project to compare how each tool handles the same task.</p>
+        <h1><span class="sr">Compare</span><svg class="drawn" viewBox="0 0 456.0 101.2" width="347" height="77" fill-rule="evenodd" aria-hidden="true"><path transform="translate(0 0.0)" d="M235.6 99.2C235.6 97.9 234.8 81.4 234 62.5C233.2 43.6 232.5 27.3 232.4 26.3L232.3 24.5L241 24.5L249.8 24.5L249.7 28.1L249.6 31.7L250.2 31.2C257.1 25.9 264.7 23 271.2 23.3C282.6 23.9 288.5 31.6 288.5 45.8C288.5 64.9 275.6 76.9 251.2 80.5C249.4 80.8 247.9 81 247.8 81.1C247.7 81.2 247.5 85.8 247.3 91.4L246.9 101.5L241.4 101.5L235.8 101.5L235.6 99.2ZM51.2 82C17.7 80 1.2 69.6 0.1 49.8C-0.7 34.6 4.6 19.1 13.9 9.9C23.4 0.3 35.1 -2 53.2 2.1C57.6 3.1 65.8 6.1 65.8 6.7C65.8 7 60.4 22.4 60.2 22.6C60.1 22.7 59.2 22 58.1 21.1C50.1 14 43.8 11 35.4 10.3C31.1 9.9 29.2 10.5 26.3 13.4C18.9 20.7 14.9 38 17.7 50.8C20.7 64.1 30.3 72.1 50.3 77.8C54.1 78.9 61.8 80.8 62.6 80.8C62.9 80.8 63 81 63 81.5L63 82.2L58.8 82.2C56.5 82.2 53.1 82.1 51.2 82ZM97 81.1C82.9 78.7 71.8 66 71.8 52.4C71.8 35.5 88.9 20.8 105.3 23.6C124.3 27 135.8 47.5 127.7 64.1C122.2 75.6 108.7 83.1 97 81.1ZM303.6 81.2C297.6 80.1 294.8 77.3 294.6 72C294.2 64.5 297.6 59.6 306.6 54.8C309.4 53.3 310.8 52.7 319.1 48.8C327.8 44.8 329.4 43.4 329.1 39.9C328.9 36.2 328.1 34.8 326 34.2C323.1 33.5 307.3 35.1 299 37.1L296.5 37.7L296.3 37.1C295.6 35.6 305.7 29.7 314 26.7C326.4 22.2 338.5 22.1 342.1 26.3C344.6 29.2 344.8 31.1 345 52.5C345.1 70 345.1 70.2 345.6 70.9C346.7 72.3 348.1 72.5 351.4 72C353.8 71.6 353.8 71.9 351.8 73.8C341.2 83.7 335.3 83.9 331.9 74.5C331.8 74.2 331.7 74.2 331.2 74.6C325.7 79.5 312.1 82.8 303.6 81.2ZM440 81.3C411.9 80 401.5 73.9 399.7 57.9C398.1 43.1 405.1 29.6 416.8 24.9C419.6 23.7 421.6 23.4 425.5 23.4C442.7 23.4 455.1 35.1 456 52.5L456.1 53.9L435.1 56.2C423.5 57.6 414 58.7 413.9 58.8C413.4 59.2 414.9 63 416.3 65C420.6 71.4 429.7 75.3 451.1 79.9C452.8 80.3 453 80.4 453 80.8C452.9 81.4 452.8 81.4 447.2 81.4C444.2 81.4 440.9 81.4 440 81.3ZM141.6 78.2C141.4 75.2 139.2 27.7 139.2 25.9L139.2 24.5L147.4 24.6L155.6 24.6L155.6 27.2C155.5 28.7 155.4 30.8 155.3 31.9L155.2 33.8L157.3 31.7C167.2 21.9 181.7 20.2 185.4 28.6C186 30 186.7 33.1 186.8 34.2C186.8 34.8 186.9 34.7 188.7 32.7C194.5 26.5 202.1 22.9 209 23.3C215.6 23.7 218.5 27 219.3 35.2C219.5 37.9 218.5 67.4 217.9 77.9L217.7 80.2L211.7 80.2L205.8 80.2L205.8 79.4C205.8 76.9 204.2 46 204 43.8C203.4 37.7 201.5 35.2 197.6 35.2C194.9 35.2 190.8 37 188.1 39.5L187 40.4L186.2 60.3L185.4 80.2L179.7 80.2L174 80.2L173.9 79.2C173.8 78.6 173.4 70.5 173 61.1C172.1 40.6 171.9 39.2 169.5 36.9C166.5 34 160.8 35 156 39.2L155 40.1L154.4 59.1C154 69.6 153.7 78.6 153.6 79.2L153.5 80.2L147.6 80.2L141.8 80.2L141.6 78.2ZM360.4 53.6C359.5 38.9 358.7 26.3 358.6 25.7L358.4 24.5L367.3 24.6L376.1 24.6L376 29.3L375.9 34L378.3 31.7C383.1 26.9 389.2 23.8 394.7 23.3L396.5 23.2L396.5 30.6C396.5 34.7 396.4 38 396.4 38C396.3 38 395.8 37.8 395.3 37.5C390.7 35.2 382.2 35.3 377.3 37.8C375.8 38.5 375.7 38.6 375.7 39.5C375.7 40 375.5 49.1 375.1 59.8C374.8 70.4 374.5 79.4 374.5 79.7L374.5 80.2L368.3 80.2L362.1 80.2L360.4 53.6ZM254.7 73.7C267.1 67.8 273.5 58.4 273.5 46.1C273.5 39.1 271.5 35.4 267.2 34.1C263.4 33 249.7 35.1 249.4 36.9C249.3 37.4 248 73.3 248 75.3L248 76.5L249.8 75.8C250.8 75.5 253 74.5 254.7 73.7ZM108.5 73.4C112.8 71.4 114.6 67.1 114.9 58.4C115.4 43.6 109.8 33.1 100.2 31.1C91 29.1 86.1 37 87.3 51.6C88.5 66.4 99.3 77.5 108.5 73.4ZM321 72.5C324.7 71.3 328.3 69.6 329.6 68.5L330.6 67.6L330.4 61.4C330.3 57.9 330.2 54 330.1 52.7L329.9 50.3L328.5 51.4C327.8 51.9 325.6 53.4 323.8 54.5C314.1 60.5 310.7 64.3 310.8 69.2C310.8 73.5 314.4 74.7 321 72.5ZM426.3 51.5C433.2 48.4 439 45.8 439.2 45.7C439.8 45.2 438.4 40.5 436.7 37.5C433.7 32.3 428.8 29.7 423.7 30.7C418.4 31.8 415.6 35.5 414.2 43.2C413.7 46.1 413.2 57 413.6 57C413.7 57 419.4 54.5 426.3 51.5Z"/></svg></h1>
+        <p>What each tool is best at. Open one to see how it handles the same tasks.</p>
       </div>
       <div class="painting" aria-hidden="true"><span class="sun"></span></div>
     </div>
-    <div class="chooser" hidden>
-      <label for="project">Compare Utazora with</label>
-      <select id="project"></select>
-      <a class="jump" href="#directory">All 8 projects ↓</a>
-    </div>
-    <div id="comparisons" aria-live="polite">
-      <article id="orca" data-title="Orca" aria-label="Utazora and Orca">
-        <div class="topic"><h2>Running many agents at once</h2><a href="https://github.com/stablyai/orca">Orca on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Orca</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Let them talk to each other</h3>
-          <p><b>Orca</b>Put a few <a href="https://orca.dev/bots">Orca Bots</a> in one group chat and give them one goal. They split the work, and one brings back the answer. An email, a new issue or a schedule can start them too.</p>
-          <p><b>Utazora</b>Call the AIs you already use by name. They read the same chat and answer each other, and you can step in at any message. A schedule can start them, an email can’t.</p>
-        </div>
-        <div class="match">
-          <h3>Split a task</h3>
-          <p><b>Orca</b>A <a href="https://orca.dev/docs/cli/orchestration">coordinator</a> dispatches tasks to workers and receives their messages in an inbox. Each worker can have its own Git worktree.</p>
-          <p><b>Utazora</b>Ask Claude Code and Codex to take different parts of the job in one room. They read each other’s messages. Give each its own worktree, or let them claim files.</p>
-        </div>
-        <div class="match">
-          <h3>See the code</h3>
-          <p><b>Orca</b>Put terminals and diffs side by side. <a href="https://orca.dev/docs/recipes/review-ai-diff">Leave feedback on individual lines</a> and send it to the agent.</p>
-          <p><b>Utazora</b>Click a file name in a reply and the file opens beside the chat. <a href="screenshots/git-changes.png">Git changes</a> shows the diff of each branch. Comment on a line and the note goes to the AI you pick. Real terminals open in the same place.</p>
-        </div>
-        <div class="match">
-          <h3>Finish a pull request</h3>
-          <p><b>Orca</b><a href="https://orca.dev/docs/review/github">Approve, ask for changes and merge</a> GitHub pull requests in the app, stacked ones included. GitLab works too, and it opens requests on Bitbucket. A <a href="https://github.com/stablyai/orca#readme">failed check or a comment</a> can go back to an agent.</p>
-          <p><b>Utazora</b>Read the checks and comments in the room and hand a failed check to an AI. You approve and merge, now or once the checks pass. GitHub and GitLab.</p>
-        </div>
-        <div class="match">
-          <h3>Choose an approach</h3>
-          <p><b>Orca</b><a href="https://orca.dev/docs/recipes/parallel-agents">Run alternatives</a> in isolated worktrees and compare the implementations.</p>
-          <p><b>Utazora</b>Before anyone edits a file, ask two AIs for a plan with <code>/blind</code>. Read both with the names hidden, then say which one goes ahead.</p>
-        </div>
-        <div class="match">
-          <h3>Work from a phone</h3>
-          <p><b>Orca</b>Pair the mobile app to get a notification when a worker needs you, read the conversation and reply.</p>
-          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser, with alerts when an AI needs you. No account. Away from home it uses Tailscale or a Cloudflare tunnel. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">phone guide</a>.</p>
-        </div>
-        <div class="match">
-          <h3>Use two accounts</h3>
-          <p><b>Orca</b>Add several Claude Code or Codex accounts and <a href="https://orca.dev/docs/agents/codex-hot-swap">switch the active one</a> in a click. Terminals that run keep the account they started with. Codex chats move to the new one, Claude uses it from the next session.</p>
-          <p><b>Utazora</b>Each account is its own AI in the room, such as @claude-work beside @claude. Call either one, or both in the same message. Nothing switches while they work.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Orca for a full code editor, remote machines and an app from the phone stores. Choose Utazora when the AIs you already use should talk to each other in one room, including those in an app of their own, like Claude Desktop.</p>
-      </article>
-
-      <article id="t3code" data-title="T3 Code" aria-label="Utazora and T3 Code">
-        <div class="topic"><h2>Switching agents and working from a phone</h2><a href="https://github.com/pingdotgg/t3code">T3 Code on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>T3 Code</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Pick up a conversation</h3>
-          <p><b>T3 Code</b>Switch providers inside a thread. A <a href="https://t3.codes/docs/portable-handoffs">portable handoff</a> carries a selection of the conversation when the next provider can’t resume it directly.</p>
-          <p><b>Utazora</b>Every AI in the room reads the same conversation, so you just call the next one. <a href="screenshots/threads.png">Threads</a> also finds what you started in Claude Code or Codex and carries it on.</p>
-        </div>
-        <div class="match">
-          <h3>Ask for a second opinion</h3>
-          <p><b>T3 Code</b>Run different agents as subagents in one thread. <a href="https://t3.codes/">T3 Code shows the conversation</a> in one place.</p>
-          <p><b>Utazora</b>Ask two AIs with <code>/blind</code>. Their answers stay sealed until both are in. Then you <a href="./#answers">compare them without names</a>.</p>
-        </div>
-        <div class="match">
-          <h3>Review a change</h3>
-          <p><b>T3 Code</b>Each thread can have its own worktree. Review the diff, then <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/source-control.md">open, review and merge the pull request</a> in the app, on GitHub, GitLab, Bitbucket, Azure DevOps and more. An agent can watch it until it is merged.</p>
-          <p><b>Utazora</b>Read the diff, checks and comments in the room, hand a failed check to one AI and let a second one check its work. You approve and merge. GitHub and GitLab.</p>
-        </div>
-        <div class="match">
-          <h3>Watch several at once</h3>
-          <p><b>T3 Code</b>One conversation fills the window, and a thread can open in a window of its own (beta). Seeing several side by side is <a href="https://github.com/pingdotgg/t3code/discussions/6746">still an open request</a>.</p>
-          <p><b>Utazora</b>Put up to four rooms side by side and write in each. The head of a room says who works there, who asks you something and who answered.</p>
-        </div>
-        <div class="match">
-          <h3>Leave your desk</h3>
-          <p><b>T3 Code</b>Use the iOS or Android app to approve a step. T3 Connect is one of the <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md">remote access options</a>.</p>
-          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser. You get an alert when an AI needs you, and approve there. No account. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">phone guide</a>.</p>
-        </div>
-        <div class="match">
-          <h3>Use your voice</h3>
-          <p><b>T3 Code</b><a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/voice-input.md">Dictate into your draft</a> with a speech model on your computer or in the cloud, then send it. A finished reply can be read aloud.</p>
-          <p><b>Utazora</b>Press Talk and say who you want. The message goes out when you stop speaking, the answer is read aloud, and then it listens again. Your browser turns the speech into text.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose T3 Code for one thread per task and an app from the phone stores. Choose Utazora when your AIs should read and answer each other in one room, with local models too.</p>
-      </article>
-
-      <article id="herdr" data-title="Herdr" aria-label="Utazora and Herdr">
-        <div class="topic"><h2>Keeping terminals running</h2><a href="https://github.com/herdrdev/herdr">Herdr on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Herdr</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Watch several agents</h3>
-          <p><b>Herdr</b>Your agents run in panes in the terminal you already use. Each pane is marked working, blocked or idle.</p>
-          <p><b>Utazora</b>Put up to four rooms side by side and write in each. The head of a room says who works there and who waits for you.</p>
-        </div>
-        <div class="match">
-          <h3>Let them talk</h3>
-          <p><b>Herdr</b>Agents drive Herdr from the command line. They open panes, prompt each other and wait for one another.</p>
-          <p><b>Utazora</b>Call an AI by name and it answers in the room. It can call the next one, and you read every message.</p>
-        </div>
-        <div class="match">
-          <h3>Come back later</h3>
-          <p><b>Herdr</b>A background server keeps the terminals running when you close the window or lose the SSH connection.</p>
-          <p><b>Utazora</b>The conversation is saved, and you can <a href="screenshots/threads.png">search every thread</a>. A terminal beside the chat keeps running when you close the page.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Herdr if you live in the terminal and work on several machines over SSH. Choose Utazora when you want to read what your AIs say to each other and step in.</p>
-      </article>
-
-      <article id="cmux" data-title="cmux" aria-label="Utazora and cmux">
-        <div class="topic"><h2>Finding the terminal that needs you</h2><a href="https://github.com/manaflow-ai/cmux">cmux on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>cmux</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>See who needs you</h3>
-          <p><b>cmux</b>The pane of a waiting agent gets a blue ring and its tab lights up. A panel lists every notification and jumps to the newest.</p>
-          <p><b>Utazora</b>A ring beside your message fills when the AI answers. <a href="screenshots/threads.png">Threads → Needs review</a> lists what waits for your decision in every room.</p>
-        </div>
-        <div class="match">
-          <h3>Try the page</h3>
-          <p><b>cmux</b>Split a browser beside the terminal. Agents can click, fill in forms and read the page.</p>
-          <p><b>Utazora</b>Open the page beside the chat. See where an AI clicks, take over with your own mouse, or point at something and say what should change.</p>
-        </div>
-        <div class="match">
-          <h3>Pick a computer</h3>
-          <p><b>cmux</b>A native Mac app, built on Ghostty.</p>
-          <p><b>Utazora</b>Windows, macOS and Linux.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose cmux for a fast Mac terminal with many tabs. Choose Utazora when different AIs should answer each other.</p>
-      </article>
-
-      <article id="paseo" data-title="Paseo" aria-label="Utazora and Paseo">
-        <div class="topic"><h2>Working from any device</h2><a href="https://github.com/getpaseo/paseo">Paseo on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Paseo</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Choose where it runs</h3>
-          <p><b>Paseo</b>A daemon runs your agents on a laptop, a server at home or in the cloud. The desktop, web and phone apps connect to it.</p>
-          <p><b>Utazora</b>The app runs on your computer and keeps the room there. It also runs in Docker.</p>
-        </div>
-        <div class="match">
-          <h3>Ask for a second opinion</h3>
-          <p><b>Paseo</b>An agent can start other agents and send them messages. The <code>/paseo-committee</code> skill gets two separate answers to a hard problem.</p>
-          <p><b>Utazora</b>Ask two AIs with <code>/blind</code>. Their answers stay sealed until both are in. Then you <a href="./#answers">compare them without names</a>.</p>
-        </div>
-        <div class="match">
-          <h3>Leave your desk</h3>
-          <p><b>Paseo</b>Apps for iOS and Android start agents, open terminals and merge changes.</p>
-          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser, with alerts when an AI needs you. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">phone guide</a>.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Paseo for phone apps and agents on several machines. Choose Utazora when you want several AIs in one conversation.</p>
-      </article>
-
-      <article id="happy" data-title="Happy" aria-label="Utazora and Happy">
-        <div class="topic"><h2>Working from a phone</h2><a href="https://github.com/slopus/happy">Happy on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Happy</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Step away</h3>
-          <p><b>Happy</b>The same sessions are in an app on your phone. What moves between your devices is end-to-end encrypted.</p>
-          <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser. Away from home it uses Tailscale or a Cloudflare tunnel. See the <a href="https://github.com/utazora/utazora/blob/main/docs/MOBILE.md">phone guide</a>.</p>
-        </div>
-        <div class="match">
-          <h3>Use several AIs</h3>
-          <p><b>Happy</b>Give each task the model that fits: Claude, Codex, Grok, Gemini and more. An agent can hand work to subagents on any of them.</p>
-          <p><b>Utazora</b>Call each one by name in the same room. They read the same messages and answer each other.</p>
-        </div>
-        <div class="match">
-          <h3>Bring someone in</h3>
-          <p><b>Happy</b>Invite a colleague into the session. You both watch the agent, and either of you can steer it.</p>
-          <p><b>Utazora</b>Send an invite link. Your teammate joins the room under their own name.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Happy for an encrypted phone app. Choose Utazora when your AIs should read and answer each other in one room.</p>
-      </article>
-
-      <article id="paradev" data-title="Paradev" aria-label="Utazora and Paradev">
-        <div class="topic"><h2>Parallel branches and pull requests</h2><a href="https://github.com/ParadevAI/Paradev">Paradev on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Paradev</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Run two approaches</h3>
-          <p><b>Paradev</b>Paradev, formerly Superset, gives every task its own worktree, branch and terminal. Try two approaches and keep the better one.</p>
-          <p><b>Utazora</b>Give each AI its own worktree. Or ask two for a plan first with <code>/blind</code>, before anyone writes code.</p>
-        </div>
-        <div class="match">
-          <h3>Send feedback</h3>
-          <p><b>Paradev</b>Select lines in the diff and send them to an agent. Watch the checks and merge without leaving the app.</p>
-          <p><b>Utazora</b>Comment on a line and the note goes to the AI you pick. Hand a failed check to an AI, then merge it yourself. GitHub and GitLab.</p>
-        </div>
-        <div class="match">
-          <h3>Pick a computer</h3>
-          <p><b>Paradev</b>macOS, and Linux as an experiment. Windows is not available yet. The phone apps come with the Pro plan.</p>
-          <p><b>Utazora</b>Windows, macOS and Linux. Your phone opens the room in its browser. All of it is free.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Paradev for many branches at once and for machines in the cloud. Choose Utazora when the AIs should talk a change through before and after it is written.</p>
-      </article>
-
-      <article id="ekko-studio" data-title="Ekko Studio" aria-label="Utazora and Ekko Studio">
-        <div class="topic"><h2>Group chat and visual workflows</h2><a href="https://github.com/EKKOLearnAI/ekko-studio">Ekko Studio on GitHub <span aria-hidden="true">↗</span></a></div>
-        <div class="column-titles" aria-hidden="true"><span>Task</span><span>Ekko Studio</span><span>Utazora <i>5.0.0</i></span></div>
-        <div class="match">
-          <h3>Bring agents together</h3>
-          <p><b>Ekko Studio</b>Put agents in a group chat and mention one to get its reply. They run on the computer that hosts Ekko Studio.</p>
-          <p><b>Utazora</b>Call an AI by name and it answers in the room. Apps with a window of their own, like Cursor or Claude Desktop, join the same room.</p>
-        </div>
-        <div class="match">
-          <h3>Repeat a job</h3>
-          <p><b>Ekko Studio</b>Draw the steps on a canvas, with conditions, loops and approvals.</p>
-          <p><b>Utazora</b>Write a routine and run it by hand or on a schedule.</p>
-        </div>
-        <div class="match">
-          <h3>Compare answers</h3>
-          <p><b>Ekko Studio</b>Connect several agents in a workflow and read what each step returned.</p>
-          <p><b>Utazora</b>Ask two AIs with <code>/blind</code>. Their answers stay sealed until both are in. Then you <a href="./#answers">compare them without names</a>.</p>
-        </div>
-        <p class="takeaway"><span aria-hidden="true">→</span>Choose Ekko Studio to draw workflows, and for its iOS and Android apps. Choose Utazora to compare answers without names and to review code beside the chat.</p>
-      </article>
-    </div>
-    <div class="try-links">
-      <a class="btn" href="./#download">Install Utazora <span aria-hidden="true">→</span></a>
-      <a href="https://github.com/utazora/utazora/releases/tag/v5.0.0">What’s new in 5.0.0</a>
-    </div>
-    <section id="directory" class="section" aria-labelledby="directory-title" hidden>
-      <h2 id="directory-title">All 8 projects</h2>
-      <div id="index-links"></div>
-    </section>
+    <ul class="rivals">
+      <li><a href="/vs/orca"><b>Orca</b><span>Choose Orca for a full code editor, remote machines and an app from the phone stores.</span></a></li>
+      <li><a href="/vs/t3-code"><b>T3 Code</b><span>Choose T3 Code for one thread per task and an app from the phone stores.</span></a></li>
+      <li><a href="/vs/herdr"><b>Herdr</b><span>Choose Herdr if you live in the terminal and work on several machines over SSH.</span></a></li>
+      <li><a href="/vs/cmux"><b>cmux</b><span>Choose cmux for a fast Mac terminal with many tabs.</span></a></li>
+      <li><a href="/vs/paseo"><b>Paseo</b><span>Choose Paseo for phone apps and agents on several machines.</span></a></li>
+      <li><a href="/vs/happy"><b>Happy</b><span>Choose Happy for an encrypted phone app.</span></a></li>
+      <li><a href="/vs/paradev"><b>Paradev</b><span>Choose Paradev for many branches at once and for machines in the cloud.</span></a></li>
+      <li><a href="/vs/ekko-studio"><b>Ekko Studio</b><span>Choose Ekko Studio to draw workflows, and for its iOS and Android apps.</span></a></li>
+      <li><a href="/#download"><b>Utazora</b><span>Choose Utazora when the AIs you already use should read and answer each other in one room.</span></a></li>
+    </ul>
     <p class="notes">We make Utazora. <a href="https://github.com/utazora/utazora/issues/new">Suggest a correction</a></p>
+    <script>
+      // Each comparison used to be a part of this page.
+      const to = '/vs/' + location.hash.slice(1).replace('t3code', 't3-code');
+      if ([...document.links].some(link => link.pathname === to)) location.replace(to);
+    </script>
   </main>
   <footer>
     <div class="wrap">
-      <a class="brand" href="./#top" aria-label="Back to the top"><img src="assets/mark.svg" width="34" height="34" alt=""><span class="brand-word"></span></a>
+      <a class="brand" href="/#top" aria-label="Back to the top"><img src="/assets/mark.svg" width="34" height="34" alt=""><span class="brand-word"></span></a>
       <a href="https://github.com/utazora/utazora">GitHub</a>
-      <a href="compare.html">Compare</a>
+      <a href="/compare.html">Compare</a>
+      <a href="/claude-code-and-codex">Claude Code and Codex</a>
+      <a href="/phone">Phone</a>
       <a href="https://github.com/utazora/utazora/issues">Report a problem</a>
       <a href="https://github.com/utazora/utazora/blob/main/README.zh-CN.md" lang="zh-CN">简体中文</a>
-      <a href="assets/credits.txt">Credits</a>
+      <a href="/assets/credits.txt">Credits</a>
     </div>
   </footer>
 </body>

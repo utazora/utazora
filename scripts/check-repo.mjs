@@ -10,6 +10,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -117,7 +118,7 @@ function checkLinksAndAnchors() {
 }
 
 function checkHtmlStrictCsp() {
-  const htmlFiles = ['src/public/index.html', 'src/public/notice.html', 'mobile/welcome/index.html', 'desktop/welcome/index.html', 'docs/index.html', 'docs/404.html'];
+  const htmlFiles = ['src/public/index.html', 'src/public/notice.html', 'mobile/welcome/index.html', 'desktop/welcome/index.html', 'docs/index.html', 'docs/404.html', 'docs/compare.html', 'docs/phone.html', 'docs/claude-code-and-codex.html', 'docs/vs/orca.html'];
   for (const rel of htmlFiles) {
     const full = path.join(ROOT, rel);
     if (!fs.existsSync(full)) continue;
@@ -133,8 +134,10 @@ function checkCssVariables() {
     'desktop/welcome/startup.css',
     'mobile/welcome/welcome.css',
     'docs/site.css',
+    ['docs/guide.css', 'docs/site.css'],
   ];
-  for (const rel of cssFiles) {
+  for (const file of cssFiles) {
+    const [rel, base] = [file].flat(); // the second one is loaded before it
     const full = path.join(ROOT, rel);
     if (!fs.existsSync(full)) continue;
     const css = fs.readFileSync(full, 'utf8');
@@ -147,7 +150,7 @@ function checkCssVariables() {
       if (depth < 0) { errors.push(`${rel}:${i + 1} has a closing bracket too many`); break; }
     }
     if (depth > 0) errors.push(`${rel} ends with ${depth} open brackets`);
-    const defs = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]));
+    const defs = new Set([...(base ? fs.readFileSync(path.join(ROOT, base), 'utf8') + css : css).matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]));
     for (const m of css.matchAll(/var\((--[a-z0-9-]+)(?:,[^)]+)?\)/gi)) {
       const name = m[1];
       if (!defs.has(name)) {
@@ -204,7 +207,7 @@ async function checkDownloads() {
   if (links.length !== expected.length || expected.some(url => !links.includes(url))) {
     errors.push(`docs/index.html: expected all five ${tag} installers and their checksums exactly once`);
   }
-  for (const file of ['docs/index.html', 'docs/compare.html', 'README.md']) {
+  for (const file of ['docs/index.html', 'docs/vs/orca.html', 'README.md']) {
     const content = read(file);
     // Only the current announcement and download links matter in the README.
     const current = file.endsWith('.md')
@@ -233,6 +236,21 @@ async function checkDownloads() {
   }
 }
 
+/** The pages of the site are written by a script, and every link inside the site leads somewhere. */
+function checkSite() {
+  const built = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-site.mjs'), '--check'], { encoding: 'utf8' });
+  if (built.status) errors.push(...built.stderr.trim().split('\n'));
+  const docs = path.join(ROOT, 'docs');
+  const home = fs.readFileSync(path.join(docs, 'index.html'), 'utf8');
+  for (const name of fs.readdirSync(docs, { recursive: true }).filter((n) => n.endsWith('.html'))) {
+    for (const [, target, anchor] of fs.readFileSync(path.join(docs, name), 'utf8').matchAll(/(?:href|src|srcset)="\/([^"#?]*)[^"#]*(?:#([^"]*))?"/g)) {
+      if (target && !fs.existsSync(path.join(docs, target)) && !fs.existsSync(path.join(docs, `${target}.html`))) errors.push(`docs/${name}: /${target} is not there`);
+      if (!target && anchor && !home.includes(`id="${anchor}"`)) errors.push(`docs/${name}: the first page has no #${anchor}`);
+    }
+  }
+}
+
+checkSite();
 checkLinksAndAnchors();
 checkTranslatedReadmes();
 checkHtmlStrictCsp();

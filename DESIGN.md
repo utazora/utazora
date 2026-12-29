@@ -64,7 +64,7 @@ Short and plain, for someone who has never seen a terminal. Speak to users of ev
 
 The public site uses the ink canvas, the painted dragon, the drawn name and a real picture of the app in the first screen. See [asset credits](./docs/assets/credits.txt) for the font and icon licenses.
 
-The [demo room](./docs/index.html#sandbox) is part of the first screen and plays a [short script](./docs/room.js): press a name, the sun rings, that AI answers. It needs no account and sends nothing. The GitHub star count comes from the public repository API. Headings are brush lettering saved as SVG, with the same words as text for screen readers. The Kyoto section makes its clap in the browser, without a sound file. Pictures of the app are real, with sample data. Keep the [banner](./docs/banner-dark.webp) and [social preview](./docs/social-preview.png) in step with the first screen.
+The [demo room](./docs/index.html#sandbox) is part of the first screen and plays a [short script](./docs/room.js): press a name, the sun rings, that AI answers. It needs no account and sends nothing. The GitHub star count comes from the public repository API. Headings are brush lettering saved as SVG, with the same words as text for screen readers. The Kyoto section makes its clap in the browser, without a sound file. Pictures of the app are real, with sample data. The comparisons and guides are written in `site/pages/` and get the same frame from `node scripts/build-site.mjs`: a drawn heading, the answer in the first sentence, then the tasks one by one. Keep the [banner](./docs/banner-dark.webp) and [social preview](./docs/social-preview.png) in step with the first screen.
 
 ## Interface Architecture
 

@@ -1,0 +1,46 @@
+<!--
+{
+  "rival": "Orca",
+  "order": 1,
+  "checked": "2026-12-29",
+  "topic": "Running many agents at once",
+  "link": "https://github.com/stablyai/orca",
+  "choose": "Choose Orca for a full code editor, remote machines and an app from the phone stores.",
+  "instead": "Choose Utazora when the AIs you already use should talk to each other in one room, including those in an app of their own, like Claude Desktop."
+}
+-->
+    <div class="match">
+      <h3>Let them talk to each other</h3>
+      <p><b>Orca</b>Put a few <a href="https://orca.dev/bots">Orca Bots</a> in one group chat and give them one goal. They split the work, and one brings back the answer. An email, a new issue or a schedule can start them too.</p>
+      <p><b>Utazora</b>Call the AIs you already use by name. They read the same chat and answer each other, and you can step in at any message. A schedule can start them, an email can’t.</p>
+    </div>
+    <div class="match">
+      <h3>Split a task</h3>
+      <p><b>Orca</b>A <a href="https://orca.dev/docs/cli/orchestration">coordinator</a> dispatches tasks to workers and receives their messages in an inbox. Each worker can have its own Git worktree.</p>
+      <p><b>Utazora</b>Ask Claude Code and Codex to take different parts of the job in one room. They read each other’s messages. Give each its own worktree, or let them claim files.</p>
+    </div>
+    <div class="match">
+      <h3>See the code</h3>
+      <p><b>Orca</b>Put terminals and diffs side by side. <a href="https://orca.dev/docs/recipes/review-ai-diff">Leave feedback on individual lines</a> and send it to the agent.</p>
+      <p><b>Utazora</b>Click a file name in a reply and the file opens beside the chat. <a href="/screenshots/git-changes.png">Git changes</a> shows the diff of each branch. Comment on a line and the note goes to the AI you pick. Real terminals open in the same place.</p>
+    </div>
+    <div class="match">
+      <h3>Finish a pull request</h3>
+      <p><b>Orca</b><a href="https://orca.dev/docs/review/github">Approve, ask for changes and merge</a> GitHub pull requests in the app, stacked ones included. GitLab works too, and it opens requests on Bitbucket. A <a href="https://github.com/stablyai/orca#readme">failed check or a comment</a> can go back to an agent.</p>
+      <p><b>Utazora</b>Read the checks and comments in the room and hand a failed check to an AI. You approve and merge, now or once the checks pass. GitHub and GitLab.</p>
+    </div>
+    <div class="match">
+      <h3>Choose an approach</h3>
+      <p><b>Orca</b><a href="https://orca.dev/docs/recipes/parallel-agents">Run alternatives</a> in isolated worktrees and compare the implementations.</p>
+      <p><b>Utazora</b>Before anyone edits a file, ask two AIs for a plan with <code>/blind</code>. Read both with the names hidden, then say which one goes ahead.</p>
+    </div>
+    <div class="match">
+      <h3>Work from a phone</h3>
+      <p><b>Orca</b>Pair the mobile app to get a notification when a worker needs you, read the conversation and reply.</p>
+      <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser, with alerts when an AI needs you. No account. Away from home it uses Tailscale or a Cloudflare tunnel. See the <a href="/phone">phone guide</a>.</p>
+    </div>
+    <div class="match">
+      <h3>Use two accounts</h3>
+      <p><b>Orca</b>Add several Claude Code or Codex accounts and <a href="https://orca.dev/docs/agents/codex-hot-swap">switch the active one</a> in a click. Terminals that run keep the account they started with. Codex chats move to the new one, Claude uses it from the next session.</p>
+      <p><b>Utazora</b>Each account is its own AI in the room, such as @claude-work beside @claude. Call either one, or both in the same message. Nothing switches while they work.</p>
+    </div>

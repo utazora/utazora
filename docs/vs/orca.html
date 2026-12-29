@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- Written by scripts/build-site.mjs from site/. Change it there. -->
+<html lang="en" id="top">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0c10">
+  <title>Orca vs Utazora, task by task · Utazora</title>
+  <meta name="description" content="Looking for an alternative to Orca? How Orca and Utazora handle the same tasks, and when to pick which.">
+  <link rel="canonical" href="https://utazora.com/vs/orca">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Utazora">
+  <meta property="og:title" content="Orca vs Utazora, task by task">
+  <meta property="og:description" content="Looking for an alternative to Orca? How Orca and Utazora handle the same tasks, and when to pick which.">
+  <meta property="og:url" content="https://utazora.com/vs/orca">
+  <meta property="og:image" content="https://utazora.com/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="/assets/inter.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css?v=5.0.0">
+  <link rel="stylesheet" href="/guide.css?v=5.0.0">
+  <script src="/site.js?v=5.0.0" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Utazora","item":"https://utazora.com/"},{"@type":"ListItem","position":2,"name":"Orca vs Utazora, task by task","item":"https://utazora.com/vs/orca"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#guide">Skip to the text</a>
+  <header>
+    <div class="wrap navbar">
+      <a href="/#top" class="brand" aria-label="Utazora home"><img src="/assets/mark.svg" alt="" width="34" height="34"><span class="brand-word"></span></a>
+      <nav id="navigation" aria-label="Main">
+        <a href="/#bring">Connect</a>
+        <a href="/#download">Install</a>
+        <a href="/compare.html">Compare</a>
+      </nav>
+      <div class="tools">
+        <button id="theme" class="square" aria-label="Dark mode" aria-pressed="true" hidden><svg class="icon i-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.4A9.2 9.2 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/></svg><svg class="icon i-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg></button>
+        <a class="github" href="https://github.com/utazora/utazora"><img src="/assets/github.svg" width="18" height="18" alt=""><b>GitHub</b><span id="stars" hidden><svg class="icon i-star" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5.1 5 1.2 7.1L12 18.2l-6.1 3.4L7.1 14.5 2 9.5l7-1Z"/></svg><span></span></span></a>
+        <button id="menu" class="square" aria-label="Menu" aria-expanded="false" aria-controls="navigation" hidden><svg class="icon i-menu" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg><svg class="icon i-close" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="guide" class="wrap">
+    <div class="guide-heading">
+      <div>
+        <h1><span class="sr">Orca or Utazora?</span><svg class="drawn" viewBox="0 0 459.8 204.0" width="349" height="155" fill-rule="evenodd" aria-hidden="true"><path transform="translate(0 0.0)" d="M31.6 81.8C18 79.4 5 66.6 1.4 52C-3.3 33.2 4.5 14.4 21 4.6C33.5 -2.8 46.8 -0.7 58.6 10.5C69.9 21.3 74.3 36.9 70.3 52.4C65.6 70.7 47.3 84.7 31.6 81.8ZM164 81.3C136 80 125.5 73.9 123.7 57.9C122.1 42.9 128.6 29 139.3 24.8C145.3 22.4 156.3 22.9 166.2 25.9C170.2 27.1 175.8 29.5 175.8 30C175.8 30.3 174.7 32.6 171.9 38.3L169.5 43.3L166.7 40.7C152.9 27.7 144.3 27.1 140.4 38.6C138.7 43.5 137.9 55.2 138.9 59.6C140.9 68.7 150.5 74.3 172.6 79.4C177.6 80.5 177.2 80.4 177.1 81C176.9 81.5 171 81.7 164 81.3ZM189.1 81.2C183.1 80.1 180.3 77.3 180.1 72C179.7 64.5 183.1 59.6 192.1 54.8C194.9 53.3 196.3 52.7 204.6 48.8C213.3 44.8 214.9 43.4 214.6 39.9C214.4 36.2 213.6 34.8 211.5 34.2C208.6 33.5 192.8 35.1 184.5 37.1L182 37.7L181.8 37.1C181.1 35.6 191.2 29.7 199.5 26.7C211.9 22.2 224 22.1 227.6 26.3C230.1 29.2 230.3 31.1 230.5 52.5C230.6 70 230.6 70.2 231.1 70.9C232.2 72.3 233.6 72.5 236.9 72C239.3 71.6 239.3 71.9 237.3 73.8C226.7 83.7 220.8 83.9 217.4 74.5C217.3 74.2 217.2 74.2 216.7 74.6C211.2 79.5 197.6 82.8 189.1 81.2ZM300 81.1C282.5 77.9 271.1 61.1 275.5 45C279.3 31.3 295.4 21 308.7 23.7C327.8 27.6 338.7 48.3 330.3 64.8C324.7 75.7 310.9 83.1 300 81.1ZM84.4 53.6C83.5 38.9 82.7 26.3 82.6 25.7L82.4 24.5L91.3 24.6L100.1 24.6L100 29.3L99.9 34L102.3 31.7C107.1 26.9 113.2 23.8 118.7 23.3L120.5 23.2L120.5 30.6C120.5 34.7 120.4 38 120.4 38C120.3 38 119.8 37.8 119.3 37.5C114.7 35.2 106.2 35.3 101.3 37.8C99.8 38.5 99.7 38.6 99.7 39.5C99.7 40 99.5 49.1 99.1 59.8C98.8 70.4 98.5 79.4 98.5 79.7L98.5 80.2L92.3 80.2L86.1 80.2L84.4 53.6ZM346.2 79.7C346.2 79.3 345.5 66.9 344.5 52C343.5 37.1 342.8 24.8 342.8 24.7C342.8 24.6 346.7 24.5 351.5 24.5L360.3 24.5L360.2 29.3L360.1 34.2L361.8 32.3C366.4 27.5 373.2 23.9 378.8 23.3L380.5 23.2L380.5 30.6L380.5 38L380 37.7C374.9 35 364.6 35.4 360.3 38.4C360 38.6 358.8 72 358.8 78.9L358.8 80.2L352.5 80.2L346.2 80.2L346.2 79.7ZM310.8 73.6C315.4 72 317.4 67.6 317.7 58.1C318 48.6 316.5 42.8 312.4 37.4C306.1 29.1 295.5 28.6 291.9 36.3C290.3 39.8 289.5 48 290.2 53.5C292 66.9 302 76.7 310.8 73.6ZM206.5 72.5C210.2 71.3 213.8 69.6 215.1 68.5L216.1 67.6L215.9 61.4C215.8 57.9 215.7 54 215.6 52.7L215.4 50.3L214 51.4C213.3 51.9 211.1 53.4 209.3 54.5C199.6 60.5 196.2 64.3 196.3 69.2C196.3 73.5 199.9 74.7 206.5 72.5ZM43.4 73.2C53.5 70.5 58.4 54.5 54.9 36.1C50.2 12 30.2 0.5 20.1 16.2C14.9 24.5 14.3 39.7 18.7 53.1C23.1 66.6 34.2 75.6 43.4 73.2Z"/><path transform="translate(0 122.0)" d="M26.6 82C14.4 80.4 5.3 71.7 2.8 58.9C2.1 55.7 2.1 55.2 1.1 30.2C0.7 17.9 0.2 6.6 0.1 5.1L-0 2.2L9.2 2.2C17.9 2.2 18.5 2.3 18.5 2.7C18.5 2.9 17.8 14.9 17 29.3C15.2 58.8 15.2 58.7 16.8 63.4C19.2 70.7 25.1 75 32.1 74.7C38 74.5 42.8 69.5 46.2 60.2C47.7 56.4 47.9 55 53.4 27.1L58.4 1.4L59 1.3C59.9 1.2 59.6 -1.6 61.7 29.5C63.4 56.2 63.4 57.6 62.5 61.5C59.2 75.1 43.4 84.1 26.6 82ZM428.8 81.9C428.4 81.2 419.3 63.9 419.3 63.9C419.4 63.8 440.9 67.5 441 67.6C441.1 67.7 429.3 82.2 429.1 82.2C429.1 82.2 428.9 82.1 428.8 81.9ZM90.5 81.1C87.9 80.1 85.5 76.5 84.4 71.7C83.5 68.2 83.3 65.1 82.9 49.8C82.6 42.5 82.4 36.5 82.4 36.3C82.3 36.1 81 36 77 36L71.8 36L71.8 35.4C71.8 34.5 96.8 7 97.7 7L98.3 7L98.2 9.8C97.8 16.7 97.4 26 97.5 26.1C97.6 26.2 100 25.5 102.9 24.5C105.8 23.5 108.3 22.8 108.4 22.8C108.7 22.8 108.8 24.2 108.8 29.4L108.8 36L102.8 36.1L96.9 36.1L96.2 50.1C95.8 57.8 95.6 64.9 95.7 65.9C96.2 72.5 99.2 73.5 107.5 69.9C110.1 68.8 110.5 68.7 110.5 69.7C110.5 70.4 103.5 77.1 101.2 78.6C97.2 81.2 93.3 82.1 90.5 81.1ZM124 81.1C118 79.9 115.4 76.9 115.4 71.2C115.4 62.1 119.4 58.2 137.1 50.1C148 45.2 150 43.7 150 40.8C150 36.9 149 34.9 146.7 34.2C143.8 33.4 128.1 35.1 119.3 37.2L117.3 37.7L117.1 37.1C116.5 35.9 123.3 31.5 130.6 28.3C145 22.1 159.6 21.5 163.4 26.9C165.3 29.6 165.5 31.8 165.7 52.1C165.9 69.4 165.9 69.9 166.4 70.7C167.2 72.1 167.8 72.3 170.4 72.1C173.9 71.9 174.1 71.9 174.1 72.1C174.1 72.5 170.5 75.7 167.6 77.9C160.7 83.2 156.6 82.7 153.5 76.2L152.6 74.3L151.1 75.4C144.9 80 132.1 82.8 124 81.1ZM178.1 80.9C178.1 80.6 177.6 78.1 177.1 75.4L176.2 70.5L191.3 50.3C207.5 28.6 206.9 29.5 206.4 29.6C205.1 30.1 178.6 38.7 178.4 38.8C178.3 38.8 178.2 35.5 178.2 31.6L178.2 24.5L202.7 24.5C223.2 24.5 227 24.6 226.9 24.8C226.9 25 218.6 35 208.5 47C198.4 59 190.3 68.9 190.4 68.9C190.5 69 198.7 69.9 208.6 71.1C230.7 73.7 228.5 73.4 228.5 74.1C228.5 74.5 228.4 74.8 228.2 74.8C228.1 74.8 216.9 76.3 203.4 78.1C175.1 82 178.3 81.6 178.1 80.9ZM256.5 81.1C242.4 78.7 231.3 66 231.3 52.4C231.3 35.5 248.4 20.8 264.8 23.6C283.8 27 295.3 47.5 287.2 64.1C281.7 75.6 268.2 83.1 256.5 81.1ZM349.6 81.3C347 80.8 346.2 80.6 345 80.1C340.4 78.1 338.6 73.2 340.2 66.9C341.9 60.5 345.8 57.4 361.4 50.2C373.8 44.5 374.8 43.6 374.3 39C374 36.6 373.4 35.3 372.2 34.6C370.1 33.4 353.2 34.9 343.7 37.2L341.7 37.7L341.5 37.2C340.4 35.2 353.8 28.1 363.7 25.2C369.5 23.6 371 23.4 376.4 23.4C385.6 23.4 387.9 24.8 389.4 31.1C389.8 32.6 389.8 35.3 390 51C390.1 64.2 390.2 69.4 390.5 70.1C391.2 72.3 392.6 72.6 397.4 71.8C398.9 71.6 398.8 72.1 397.1 73.8C391.4 79 387.2 81.5 384.2 81.5C381.3 81.5 379.9 80.1 377.1 74.3C377.1 74.3 376.3 74.7 375.5 75.4C371.4 78.4 365.7 80.4 359 81.2C357 81.5 350.7 81.6 349.6 81.3ZM303 80C303 79.9 302.2 67.6 301.2 52.8C300.3 37.9 299.5 25.5 299.5 25.1L299.5 24.5L308.3 24.5L317.1 24.5L316.9 29.3L316.8 34.1L319.3 31.6C324.2 26.9 330.1 23.8 335.5 23.3L337.2 23.2L337.2 30.6L337.2 38L336.3 37.6C330.9 35.2 323.6 35.3 318.6 37.6L316.8 38.5L316.7 40.4C316.6 41.5 316.3 50.9 316 61.3L315.4 80.2L309.2 80.2C305.5 80.2 303 80.2 303 80ZM268 73.4C272.3 71.4 274.1 67.1 274.4 58.4C274.9 43.6 269.3 33.1 259.7 31.1C250.5 29.1 245.6 37 246.8 51.6C248 66.4 258.8 77.5 268 73.4ZM138.9 73.4C143.9 72.2 150.5 69.2 151.2 67.8C151.4 67.3 150.9 50.9 150.7 50.6C150.6 50.5 149.9 51 149.1 51.5C148.3 52.1 145.9 53.7 143.8 55C136.3 59.6 133.8 62.1 132.3 66C130.3 71.5 133.1 74.8 138.9 73.4ZM366.5 72.4C370.3 71.2 373.5 69.6 374.9 68.4L375.8 67.6L375.7 62.6C375.6 59.9 375.4 56 375.3 54L375.2 50.3L373.9 51.2C373.2 51.8 370.9 53.3 368.8 54.6C361.2 59.3 358.8 61.4 357.3 64.7C355.7 67.9 355.6 70.6 357.1 72.2C358.9 74.1 361.2 74.2 366.5 72.4ZM427.3 50.8C424.2 46.2 421.6 42.3 421.6 42.1C421.5 42 422.9 41.2 424.9 40.4C434.4 36.4 439.7 32.7 441.7 28.9L442.6 27L442.4 23.6C442.1 16.2 439.2 9.6 435.3 7.3C430.7 4.6 422.7 10.3 414.9 21.7C414.2 22.7 413.6 23.5 413.5 23.5C413.3 23.5 411.1 20.6 403.2 10.6C402.7 10 411.5 5.2 416.3 3.5C426 0.1 437.9 -0.8 443.5 1.4C452.5 5 459.7 15 459.8 24C459.8 30.3 451.3 37.3 436.7 43C434.9 43.7 433.3 44.4 433.2 44.5C433.1 44.6 433.1 47.4 433.4 50.8C433.6 54.2 433.8 57.5 433.8 58.1C433.8 60.5 433.2 59.8 427.3 50.8Z"/></svg></h1>
+        <p>Choose Orca for a full code editor, remote machines and an app from the phone stores. Choose Utazora when the AIs you already use should talk to each other in one room, including those in an app of their own, like Claude Desktop.</p>
+      </div>
+      <div class="painting" aria-hidden="true"><span class="sun"></span></div>
+    </div>
+    <div class="topic"><h2>Running many agents at once</h2><a href="https://github.com/stablyai/orca">Orca on GitHub <span aria-hidden="true">↗</span></a></div>
+    <div class="column-titles" aria-hidden="true"><span>Task</span><span>Orca</span><span>Utazora <i>5.0.0</i></span></div>
+    <div class="match">
+      <h3>Let them talk to each other</h3>
+      <p><b>Orca</b>Put a few <a href="https://orca.dev/bots">Orca Bots</a> in one group chat and give them one goal. They split the work, and one brings back the answer. An email, a new issue or a schedule can start them too.</p>
+      <p><b>Utazora</b>Call the AIs you already use by name. They read the same chat and answer each other, and you can step in at any message. A schedule can start them, an email can’t.</p>
+    </div>
+    <div class="match">
+      <h3>Split a task</h3>
+      <p><b>Orca</b>A <a href="https://orca.dev/docs/cli/orchestration">coordinator</a> dispatches tasks to workers and receives their messages in an inbox. Each worker can have its own Git worktree.</p>
+      <p><b>Utazora</b>Ask Claude Code and Codex to take different parts of the job in one room. They read each other’s messages. Give each its own worktree, or let them claim files.</p>
+    </div>
+    <div class="match">
+      <h3>See the code</h3>
+      <p><b>Orca</b>Put terminals and diffs side by side. <a href="https://orca.dev/docs/recipes/review-ai-diff">Leave feedback on individual lines</a> and send it to the agent.</p>
+      <p><b>Utazora</b>Click a file name in a reply and the file opens beside the chat. <a href="/screenshots/git-changes.png">Git changes</a> shows the diff of each branch. Comment on a line and the note goes to the AI you pick. Real terminals open in the same place.</p>
+    </div>
+    <div class="match">
+      <h3>Finish a pull request</h3>
+      <p><b>Orca</b><a href="https://orca.dev/docs/review/github">Approve, ask for changes and merge</a> GitHub pull requests in the app, stacked ones included. GitLab works too, and it opens requests on Bitbucket. A <a href="https://github.com/stablyai/orca#readme">failed check or a comment</a> can go back to an agent.</p>
+      <p><b>Utazora</b>Read the checks and comments in the room and hand a failed check to an AI. You approve and merge, now or once the checks pass. GitHub and GitLab.</p>
+    </div>
+    <div class="match">
+      <h3>Choose an approach</h3>
+      <p><b>Orca</b><a href="https://orca.dev/docs/recipes/parallel-agents">Run alternatives</a> in isolated worktrees and compare the implementations.</p>
+      <p><b>Utazora</b>Before anyone edits a file, ask two AIs for a plan with <code>/blind</code>. Read both with the names hidden, then say which one goes ahead.</p>
+    </div>
+    <div class="match">
+      <h3>Work from a phone</h3>
+      <p><b>Orca</b>Pair the mobile app to get a notification when a worker needs you, read the conversation and reply.</p>
+      <p><b>Utazora</b>Scan a code and the room opens in your phone’s browser, with alerts when an AI needs you. No account. Away from home it uses Tailscale or a Cloudflare tunnel. See the <a href="/phone">phone guide</a>.</p>
+    </div>
+    <div class="match">
+      <h3>Use two accounts</h3>
+      <p><b>Orca</b>Add several Claude Code or Codex accounts and <a href="https://orca.dev/docs/agents/codex-hot-swap">switch the active one</a> in a click. Terminals that run keep the account they started with. Codex chats move to the new one, Claude uses it from the next session.</p>
+      <p><b>Utazora</b>Each account is its own AI in the room, such as @claude-work beside @claude. Call either one, or both in the same message. Nothing switches while they work.</p>
+    </div>
+    <div class="try-links">
+      <a class="btn" href="/#download">Install Utazora <span aria-hidden="true">→</span></a>
+      <a href="https://github.com/utazora/utazora/releases/tag/v5.0.0">What’s new in 5.0.0</a>
+    </div>
+    <p class="others">Compare with <a href="/vs/t3-code">T3 Code</a> <a href="/vs/herdr">Herdr</a> <a href="/vs/cmux">cmux</a> <a href="/vs/paseo">Paseo</a> <a href="/vs/happy">Happy</a> <a href="/vs/paradev">Paradev</a> <a href="/vs/ekko-studio">Ekko Studio</a></p>
+    <p class="notes">Checked on 29 December 2026. We make Utazora. <a href="https://github.com/utazora/utazora/issues/new">Suggest a correction</a></p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="/#top" aria-label="Back to the top"><img src="/assets/mark.svg" width="34" height="34" alt=""><span class="brand-word"></span></a>
+      <a href="https://github.com/utazora/utazora">GitHub</a>
+      <a href="/compare.html">Compare</a>
+      <a href="/claude-code-and-codex">Claude Code and Codex</a>
+      <a href="/phone">Phone</a>
+      <a href="https://github.com/utazora/utazora/issues">Report a problem</a>
+      <a href="https://github.com/utazora/utazora/blob/main/README.zh-CN.md" lang="zh-CN">简体中文</a>
+      <a href="/assets/credits.txt">Credits</a>
+    </div>
+  </footer>
+</body>
+</html>

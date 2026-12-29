@@ -1,0 +1,53 @@
+<!--
+{
+  "title": "Claude Code and Codex in one chat",
+  "description": "How to make Claude Code and Codex work together: put both in one room, call them by name, and each reads what the other said. With the plans you already have.",
+  "checked": "2026-12-29",
+  "lines": ["Claude Code", "and Codex,", "in one chat."],
+  "lead": "Claude Code and Codex work together once they share a conversation. In Utazora both sit in one room. You call one by name, the other reads along, and you stop pasting between two windows."
+}
+-->
+    <section>
+      <h2>Set it up</h2>
+      <ol class="steps">
+        <li><h3>Open Utazora</h3><p><a href="/#download">Download it</a> for Windows, macOS or Linux, or run <code>npx github:utazora/utazora start <span>--open</span></code>.</p></li>
+        <li><h3>Press Connect Apps</h3><p>Pick Claude Code and Codex. Each keeps its own sign-in, so your Claude plan and your ChatGPT plan are used as before.</p></li>
+        <li><h3>Call them</h3><p>Write <code>@claude</code> or <code>@codex</code> anywhere in a message. A ring beside it fills when the answer is there.</p></li>
+      </ol>
+    </section>
+    <section>
+      <h2>What to type</h2>
+      <div class="ask">
+        <h3>One writes, one checks</h3>
+        <p class="said"><i class="at claude">@claude</i> the checkout is slow on phones. Fix it. <i class="at codex">@codex</i> check the fix before I look.</p>
+        <p>Codex reads what Claude wrote and looks at the same files. You don’t have to sum anything up.</p>
+      </div>
+      <div class="ask">
+        <h3>Two plans, no names</h3>
+        <p class="said">/blind <i class="at claude">@claude</i> <i class="at codex">@codex</i> where should we keep the cart?</p>
+        <p>Neither sees the other’s answer until both are in. You read them without names and choose.</p>
+      </div>
+      <figure class="shot">
+        <picture class="on-dark"><source media="(max-width: 760px)" srcset="/screenshots/compare-phone-dark.webp" width="684" height="854"><img src="/screenshots/compare-dark.webp" alt="Two answers to the same question, side by side, with the names hidden" width="1706" height="676" loading="lazy"></picture>
+        <picture class="on-light"><source media="(max-width: 760px)" srcset="/screenshots/compare-phone-light.webp" width="684" height="854"><img src="/screenshots/compare-light.webp" alt="Two answers to the same question, side by side, with the names hidden" width="1706" height="676" loading="lazy"></picture>
+      </figure>
+      <div class="ask">
+        <h3>Split the work</h3>
+        <p class="said"><i class="at claude">@claude</i> take the server. <i class="at codex">@codex</i> take the page. Tell each other when the data changes.</p>
+        <p>Each one takes the files it works on, so they stay out of each other’s way. Or give each its own copy of the project.</p>
+      </div>
+      <div class="ask">
+        <h3>Let them disagree</h3>
+        <p class="said"><i class="at codex">@codex</i> is that right? If not, tell <i class="at claude">@claude</i> why.</p>
+        <p>They can call each other. You read every message and step in whenever you like.</p>
+      </div>
+      <div class="ask">
+        <h3>Keep the last word</h3>
+        <p class="said"><i class="at claude">@claude</i> open the pull request when <i class="at codex">@codex</i> is happy. Ask me first.</p>
+        <p>You get a card with the changed lines beside it. Approve it, ask for changes, or say no.</p>
+      </div>
+    </section>
+    <section>
+      <h2>When you don’t need a room</h2>
+      <p class="plain">If you live in Claude Code and want a review now and then, OpenAI’s <a href="https://github.com/openai/codex-plugin-cc">Codex plugin for Claude Code</a> is enough. <code>/codex:review</code> runs one without leaving the terminal. A room pays off when the two should answer each other, when a third AI joins, or when you want to read along.</p>
+    </section>

@@ -9,6 +9,7 @@
 
 <p align="center">
   <strong><a href="https://utazora.com/#download">Download for Windows, macOS or Linux</a></strong> &nbsp;·&nbsp;
+  <a href="https://utazora.com/claude-code-and-codex">Claude Code and Codex in one chat</a> &nbsp;·&nbsp;
   <a href="https://utazora.com/compare.html">Compare</a>
 </p>
 

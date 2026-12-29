@@ -1,0 +1,87 @@
+/* The comparisons and the guides: one column, the answer first. */
+nav [aria-current], #guide p a, .topic a:hover, .rivals a:hover b, .try-links a:hover { color: var(--accent); }
+#guide { max-width: 1100px; }
+.guide-heading, .topic, .try-links { display: flex; align-items: center; gap: 16px; }
+.guide-heading, .topic { justify-content: space-between; }
+.guide-heading { gap: 48px; padding: 34px 0 40px; border-bottom: 1px solid var(--line); }
+.guide-heading .painting { position: relative; right: 0; translate: none; height: auto; width: 252px; flex: none; }
+.guide-heading h1 { margin: 20px 0 30px; }
+.guide-heading p { font-size: clamp(17px, 1.5vw, 20px); color: var(--ink); max-width: 700px; text-wrap: pretty; }
+.drawn { display: block; max-width: 100%; height: auto; fill: currentColor; }
+#guide h2 { font-size: clamp(28px, 2.7vw, 38px); line-height: 1.16; text-wrap: balance; }
+#guide h3 { font-size: 17px; font-weight: 580; letter-spacing: -.035em; }
+#guide p a { text-decoration: underline; text-decoration-color: var(--quiet); text-underline-offset: .18em; }
+#guide p a:hover { text-decoration-color: currentColor; }
+#guide p code { font: .92em var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+#guide code span { white-space: nowrap; }
+#guide p b { color: var(--ink); font-weight: 600; }
+
+/* A comparison */
+.topic { padding: 46px 0 30px; }
+.topic a { flex-shrink: 0; color: var(--body); font-size: 14px; font-weight: 480; }
+.topic a span { color: var(--accent); }
+.column-titles { font: 12px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--quiet); }
+.column-titles, .match, .ask {
+  display: grid;
+  grid-template-columns: minmax(0, .55fr) repeat(2, minmax(0, 1fr));
+  column-gap: 4%;
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+}
+.column-titles { padding-bottom: 14px; }
+.column-titles span:last-child, #guide .match p:last-child > b { color: var(--accent); }
+.column-titles i { font-style: normal; color: var(--quiet); text-transform: lowercase; letter-spacing: 0; }
+.match, .ask { padding: 21px 0; align-items: start; }
+.match p, .ask p, .steps p, .plain, .notes, .others, .try-links { color: var(--body); }
+.match > p > b:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* All of them */
+.rivals a { display: grid; grid-template-columns: 1fr 2.6fr; column-gap: 4%; align-items: baseline; padding: 19px 0; border-bottom: 1px solid var(--line); }
+.rivals b { font-size: 21px; font-weight: 580; letter-spacing: -.035em; transition: color .16s; }
+.rivals span { color: var(--body); }
+.rivals li:last-child b { color: var(--accent); }
+
+/* A guide */
+#guide section { padding-top: 52px; }
+.steps { counter-reset: step; list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4%; margin-top: 26px; }
+.steps li { counter-increment: step; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 14px; border-radius: 50%; background: var(--sun); color: #fff8ee; font-weight: 640; }
+.steps p { margin-top: 6px; }
+#guide h2 + .ask { margin-top: 8px; }
+.said { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 11px 15px; margin-top: -11px; }
+#guide .said { color: var(--ink); }
+#guide .shot { margin: 28px 0; }
+.plain { max-width: 760px; margin-top: 20px; text-wrap: pretty; }
+
+.try-links { flex-wrap: wrap; gap: 16px 32px; margin-top: 44px; font-size: 15px; }
+.try-links .btn, .try-links .btn:hover { background: var(--fill); color: var(--on-fill); border: none; }
+.try-links .btn:hover { background: var(--fill-hover); }
+.others { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 52px; }
+.notes { padding-block: 40px 64px; }
+.others + .notes { padding-top: 18px; }
+
+@media (max-width: 840px) {
+  .column-titles { display: none; }
+  .guide-heading .painting { width: 200px; }
+  .guide-heading { padding-bottom: 26px; gap: 28px; }
+  .drawn { max-height: 170px; width: auto; }
+  .topic { padding: 34px 0 20px; border-bottom: 1px solid var(--line); align-items: start; flex-direction: column; gap: 12px; }
+  .match, .ask { grid-template-columns: 1fr 1fr; row-gap: 12px; }
+  .match h3, .ask h3 { grid-column: 1 / -1; }
+  #guide :is(.match, .ask) h3 { font-size: 19px; }
+  #guide .match > p > b:first-child { display: block; position: static; width: auto; height: auto; clip-path: none; font: 12px/1.6 var(--mono); text-transform: uppercase; margin-bottom: 4px; }
+  .said { margin-top: 0; }
+  .steps { grid-template-columns: 1fr; gap: 24px; }
+  .steps li { display: grid; grid-template-columns: 34px 1fr; column-gap: 16px; }
+  .steps li::before { grid-row: span 2; }
+}
+@media (max-width: 570px) {
+  .match, .ask { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+  .guide-heading { display: block; padding-top: 12px; }
+  .guide-heading .painting { display: none; } /* It is never smaller than 200 pixels. */
+  .guide-heading h1 { margin: 12px 0 24px; }
+  .drawn { max-width: min(100%, 300px); max-height: none; }
+  .rivals a { grid-template-columns: 1fr; gap: 4px; padding: 16px 0; }
+  .try-links { gap: 14px; }
+  .try-links .btn { width: 100%; }
+}
