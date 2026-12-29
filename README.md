@@ -228,5 +228,3 @@ Utazora listens on `127.0.0.1` by default and stores room history locally. Cloud
 ## Contributors
 
 Thank you to [everyone building Utazora](https://github.com/utazora/utazora/graphs/contributors).
-
-<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora" alt="Utazora contributors" /></a></p>
