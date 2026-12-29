@@ -3004,6 +3004,8 @@ function createOwnedHubServer(options, config, roomLock) {
         if (roomStop && proof.proof && isDirectLoopbackRequest(req)) {
           Object.assign(proof, roomStop.health(rawNonce));
         }
+        // The app was moved, and this room has lost its files. The app starts a new one from where it is now.
+        if (options.appFile && proof.proof && !fs.existsSync(options.appFile)) proof.app_gone = true;
         return jsonDone(200, {
           ok: true, service: 'agent-hub', version: VERSION, ui_hash: uiBuildHash, preset: config.preset,
           started_at: startedAt, latest_seq: db.getLatestSeq(), fts: db.ftsAvailable, pid: process.pid, instance_id: instance, ...proof,
@@ -3352,7 +3354,7 @@ function createOwnedHubServer(options, config, roomLock) {
         })
       : null;
     openSseStream(req, res, { onClose: () => { sseClients.delete(res); unregisterPush?.(); }, intervalMs: 20000 });
-    sseClients.set(res, { actor, boundAgent });
+    sseClients.set(res, { actor, boundAgent, window: sp.get('window') === 'desktop' });
 
     const sinceMatch = /^(\d+)(?::\d+)?$/.exec(String((sp.get('since_seq') ?? req.headers['last-event-id']) ?? '').trim());
     const sinceSeq = sinceMatch ? Number(sinceMatch[1]) : null;
@@ -6374,6 +6376,7 @@ function createOwnedHubServer(options, config, roomLock) {
   hubApiRef = {
     server, db, config, bridge, token, runtime, terminalManager,
     browserCdp, computerUse, automationEngine, telegramBridge, outside, autoWake,
+    windowOpen: () => [...sseClients.values()].some((client) => client.window),
     listen() {
       return new Promise((resolve, reject) => {
         const onListenError = (err) => reject(err);
@@ -6484,11 +6487,11 @@ export function stripWindowsVerbatimPrefix(filePath) {
   return rest || filePath;
 }
 
-/** Calls `then` when a file is missing three looks in a row: an update takes it away for a moment, and that does not count. */
-export function onceGone(file, then, everyMs = 5000) {
+/** Calls `then` when a file is missing three looks in a row: an update takes it away for a moment, and that does not count. Nor does it while `inUse`. */
+export function onceGone(file, then, inUse = () => false, everyMs = 5000) {
   let missing = 0;
   const timer = setInterval(() => {
-    missing = fs.existsSync(file) ? 0 : missing + 1;
+    missing = fs.existsSync(file) || inUse() ? 0 : missing + 1;
     if (missing < 3) return;
     clearInterval(timer);
     then();
@@ -6515,9 +6518,11 @@ if (isMainModule()) {
 
   const config = loadConfig();
   ensureDataDir(config.dataDir);
+  const appFile = process.env.AGENT_HUB_APP_FILE;
+  delete process.env.AGENT_HUB_APP_FILE; // Not for the AIs it starts.
   let hub;
   try {
-    hub = createHubServer({ waitForRoom: true, onLocalStop: shutdown });
+    hub = createHubServer({ waitForRoom: true, onLocalStop: shutdown, appFile });
   } catch (err) {
     if (err.code !== 'ROOM_IN_USE') throw err;
     console.error(`[agent-hub] ${err.message} Open the running room or choose a different data directory.`);
@@ -6548,8 +6553,7 @@ if (isMainModule()) {
   }
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
-  // The room of the desktop app outlives its window. It ends once the app itself was thrown away.
-  const appFile = process.env.AGENT_HUB_APP_FILE;
-  delete process.env.AGENT_HUB_APP_FILE; // Not for the AIs it starts.
-  if (appFile) onceGone(appFile, shutdown);
+  // The room of the desktop app outlives its window. It ends once the app itself was thrown away. An app that was moved
+  // while it is open keeps its room until the window closes.
+  if (appFile) onceGone(appFile, shutdown, hub.windowOpen);
 }

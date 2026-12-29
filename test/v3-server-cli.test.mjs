@@ -1488,6 +1488,14 @@ test('v3.0 Hardening: ETag/304 static assets, SSE replay truncation, login 429, 
     ac.abort();
     assert.match(sseText, /"truncated":true/);
     assert.match(sseText, /event: replay_truncated/);
+
+    // Only the window of the desktop app counts as the window, and only while it is open
+    assert.equal(ctx.hub.windowOpen(), false);
+    const open = new AbortController();
+    await fetch(`${ctx.url}/events?window=desktop`, { headers: { Cookie: ctx.cookie }, signal: open.signal });
+    assert.equal(ctx.hub.windowOpen(), true);
+    open.abort();
+    while (ctx.hub.windowOpen()) await new Promise((resolve) => setTimeout(resolve, 20));
   } finally {
     await ctx.cleanup();
   }

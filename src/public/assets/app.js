@@ -7182,7 +7182,10 @@ function connectSSE() {
   clearTimeout(state.reconnectTimer);
   setConnectionState('connecting', t('Syncing stream…'));
 
-  const es = new EventSource(state.latestSeq > 0 ? `/events?since_seq=${state.latestSeq}` : '/events');
+  const query = new URLSearchParams();
+  if (state.latestSeq > 0) query.set('since_seq', state.latestSeq);
+  if (isDesktopShell(window)) query.set('window', 'desktop');
+  const es = new EventSource(query.size ? `/events?${query}` : '/events');
   state.es = es;
   attachRunnerSSE(es);
   talk.listen(es);

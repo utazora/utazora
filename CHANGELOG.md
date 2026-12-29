@@ -9,6 +9,7 @@ Uninstalling takes everything of the app with it.
 ### Fixed
 - **Uninstalling ends the room**: The room went on in the background until the next restart. It now ends with the app on Windows, and within seconds of it on a Mac and on Linux.
 - **Delete the application data** in the Windows uninstaller deletes the rooms too. They stayed, because the room was still using them.
+- **Moving the app**: You can move or rename it while it is open, and the room goes on. Opened from its new place, the app starts the room again with all its files.
 
 ### Changed
 - The small terminal program shows the name and the version of the app in its Windows file details, like every other part.
