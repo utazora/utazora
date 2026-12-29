@@ -2474,7 +2474,10 @@ mod tests {
         stop_builtin_room(&own_folder, &runtime_paths);
         assert!(probe_health_with_timeout(port, None, Duration::from_secs(2)).is_ok());
         stop_builtin_room(&guard.settings, &runtime_paths);
-        assert!(!data_dir.join("hub.pid").exists(), "the room must end by itself, not be killed");
+        assert!(
+            !data_dir.join("hub.pid").exists(),
+            "the room must end by itself, not be killed"
+        );
         assert!(matches!(
             probe_health_with_timeout(port, None, Duration::from_millis(300)),
             Err(ProbeError::NotRunning)
@@ -2642,17 +2645,27 @@ mod tests {
         let program = dir.path().join("agent-hub-desktop");
         let copied = Command::new("cp").arg("/bin/sleep").arg(&program).status();
         assert!(copied.unwrap().success());
+        fn soon(mut done: impl FnMut() -> bool) -> bool {
+            (0..100).any(|_| {
+                std::thread::sleep(Duration::from_millis(50));
+                done()
+            })
+        }
         let open = |image: &str| {
-            Command::new(&program)
+            let window = Command::new(&program)
                 .arg("60")
                 .env("APPIMAGE", image)
                 .spawn()
-                .unwrap()
+                .unwrap();
+            // Linux shows the variables of a program only a moment after it started.
+            let vars = format!("/proc/{}/environ", window.id());
+            assert!(soon(|| fs::read(&vars).is_ok_and(|all| !all.is_empty())));
+            window
         };
         let mut before = open("/apps/Utazora.AppImage");
         let mut other = open("/apps/Other.AppImage");
         close_other_windows(std::ffi::OsStr::new("/apps/Utazora.AppImage"));
-        let closed = before.try_wait().unwrap().is_some();
+        let closed = soon(|| before.try_wait().unwrap().is_some());
         let kept = other.try_wait().unwrap().is_none();
         for window in [&mut before, &mut other] {
             let _ = window.kill();
