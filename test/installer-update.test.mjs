@@ -100,7 +100,7 @@ test('one press downloads, checks and installs, with progress for the owner', as
   const name = 'Utazora_9.9.9_x64-setup.exe';
   let sum = sha(INSTALLER);
   const { url, close } = await site((req, res) => {
-    if (req.url === '/latest') return res.end(JSON.stringify({ tag_name: 'v9.9.9' }));
+    if (req.url === '/version.json') return res.end(JSON.stringify({ version: '9.9.9' }));
     if (req.url === '/dl/v9.9.9/SHA256SUMS.txt') return res.end(`${sum}  ${name}\n`);
     if (req.url === `/dl/v9.9.9/${name}`) return res.writeHead(200, { 'Content-Length': INSTALLER.length }).end(INSTALLER);
     res.writeHead(404).end();
@@ -108,7 +108,7 @@ test('one press downloads, checks and installs, with progress for the owner', as
   const started = [];
   const hub = createHubServer({
     host: '127.0.0.1', port: 0, dataDir, token: 'ahub_installer_test_token_002', runnersEnabled: false, automationsAutoStart: false, bridgeEnabled: false,
-    selfUpdateBundled: true, selfUpdatePlatform: 'win32', selfUpdateArch: 'x64', updateCheckUrl: `${url}/latest`, updateDownloadBaseUrl: `${url}/dl`,
+    selfUpdateBundled: true, selfUpdatePlatform: 'win32', selfUpdateArch: 'x64', updateCheckUrl: `${url}/version.json`, updateDownloadBaseUrl: `${url}/dl`,
     installedAs: { kind: 'exe', target: dataDir }, startHandover: async (o) => started.push(o), allowSelfRestart: false,
   });
   const { url: room } = await hub.listen();
