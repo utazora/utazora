@@ -44,6 +44,7 @@ npx github:utazora/utazora start --open
   <a href="https://github.com/utazora/utazora"><img src="https://img.shields.io/github/stars/utazora/utazora?style=flat&amp;label=%E2%98%85&amp;color=d2301f" alt="GitHub stars" /></a>
   <a href="https://github.com/utazora/utazora/actions/workflows/ci.yml"><img src="https://github.com/utazora/utazora/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-555555?style=flat" alt="MIT License" /></a>
+  <a href="https://glama.ai/mcp/servers/utazora/utazora"><img src="https://glama.ai/mcp/servers/utazora/utazora/badges/score.svg" alt="Score on Glama" /></a>
 </p>
 
 ## Start a room

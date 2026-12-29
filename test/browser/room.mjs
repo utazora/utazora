@@ -1935,7 +1935,8 @@ async function signedOut({ page, url, root, db }) {
   assert.equal(said(), 2);
 }
 
-for (const engine of [chromium, webkit]) {
+// ROOM_BROWSER=chromium or webkit runs one of them, so that GitHub can run both at the same time.
+for (const engine of [chromium, webkit].filter((e) => !process.env.ROOM_BROWSER || e.name() === process.env.ROOM_BROWSER)) {
   test(`${engine.name()} • tell a new user which app is ready and which needs a sign-in, once`, { timeout: 35_000 },
     t => withRoom(t, engine, signedOut, 'simple', { runnersEnabled: true, firstRun: true, hub: signedOutCli }));
 

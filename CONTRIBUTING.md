@@ -45,11 +45,11 @@ On Linux, add `--with-deps` to the browser install command if system libraries a
 
 ## Quality reports
 
-Open a [CI run](https://github.com/utazora/utazora/actions/workflows/ci.yml?query=branch%3Amain) to see JavaScript findings in the summary. The `javascript-quality` artifact contains the full Oxlint JSON report. Run `npm run check:quality` to reproduce the check locally. npm fetches a pinned development tool on first use. The app and test suite still run without an install.
+Open a [CI run](https://github.com/utazora/utazora/actions/workflows/ci.yml?query=branch%3Amain) to see JavaScript findings in the summary. Run `npm run check:quality` to reproduce the check locally. npm fetches a pinned development tool on first use. The app and test suite still run without an install.
 
 The check covers the app, scripts, tests, site and desktop and mobile welcome screens. It uses ESLint correctness rules. The files listed in `.oxlintrc.json` intentionally match control characters for ANSI processing, input filtering or internal placeholders.
 
-Full runs also include Rust tests and Clippy, plus Node 24 coverage on Linux. The summary counts only source files loaded by the tests. Download `node-coverage` for the per-file LCOV report.
+A change of code runs the tests on Linux, Windows and macOS. Rust tests and Clippy run when the Rust programs or their build scripts change. `main` also gets the second Mac and Node 24 coverage on Linux. The summary counts only source files loaded by the tests.
 
 ## Checking download links
 

@@ -265,10 +265,12 @@ test('v3.0 DB migrations: preserve legacy claims while scoping per workspace, co
       VALUES (?, 'claude', 'general', ?, 'done', ?, ?, ?, ?, ?)
     `);
     const bigBlob = JSON.stringify({ huge: 'x'.repeat(2000) });
+    raw.exec('BEGIN'); // one write to the disk, not 520
     for (let i = 1; i <= 520; i++) {
       const t = new Date(Date.now() - (600 - i) * 1000).toISOString();
       insRun.run(`run_${String(i).padStart(4, '0')}`, i, t, t, bigBlob, bigBlob, bigBlob);
     }
+    raw.exec('COMMIT');
     raw.close();
 
     // Open via v3 HubDB — migration must run cleanly without dropping existing claim

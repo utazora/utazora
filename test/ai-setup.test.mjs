@@ -255,43 +255,48 @@ test('From an empty computer to an answer in the room, and only for the person a
 });
 
 test('On Windows the real PowerShell runs the installer, and Cancel ends all of it', { skip: !win }, async (t) => {
-  const pc = freshComputer(t);
-  const bin = path.join(pc.home, '.local', 'bin');
-  const scripts = {
-    '/ok': `Get-FileHash '${path.join(pc.home, 'x.mjs')}' -ErrorAction Stop | Out-Null; New-Item -ItemType Directory -Force '${bin}' | Out-Null; Write-Host 'Unpacking files'; Copy-Item '${path.join(pc.home, 'x.cmd')}' '${path.join(bin, 'claude.cmd')}'`,
-    '/bad': '$ErrorActionPreference = "Stop"\nthrow "There is no build for this computer"',
-    '/slow': `& '${process.execPath}' -e "require('fs').writeFileSync('${path.join(pc.home, 'pid').replaceAll('\\', '/')}', String(process.pid)); setInterval(() => {}, 1000)"`,
+  const SLOW = 180_000; // one start of PowerShell takes up to a minute on GitHub's machines, so the three run side by side
+  const computer = async (scriptOf) => {
+    const pc = freshComputer(t);
+    fs.writeFileSync(path.join(pc.home, 'x.mjs'), '');
+    fs.writeFileSync(path.join(pc.home, 'x.cmd'), '@node "%~dp0\\..\\..\\x.mjs" %*\r\n');
+    // What a PowerShell 7 window hands down: modules that the older PowerShell cannot load.
+    const newer = path.join(pc.home, 'ps7', 'Microsoft.PowerShell.Utility');
+    fs.mkdirSync(newer, { recursive: true });
+    fs.writeFileSync(path.join(newer, 'Microsoft.PowerShell.Utility.psd1'), "@{ ModuleVersion = '7.0.0.0'; GUID = '1da87e53-152b-403e-98dc-74d7b4d63d59'; PowerShellVersion = '7.0'; CompatiblePSEditions = @('Core'); CmdletsToExport = @('Invoke-RestMethod'); FunctionsToExport = @() }");
+    pc.env.PSModulePath = path.dirname(newer);
+    const server = http.createServer((req, res) => res.end(scriptOf(pc)));
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    t.after(() => server.close());
+    const setup = new AiSetup({
+      env: pc.env,
+      // The vendor's address is put behind a comment sign, so only this local script runs.
+      shellFor: () => ({
+        file: path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+        prefixArgs: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `irm http://127.0.0.1:${server.address().port}/ | iex #`],
+      }),
+    });
+    pc.ends.push(() => setup.close());
+    await setup.start('claude', 'install');
+    return { pc, setup, job: () => setup.list().find((ai) => ai.id === 'claude').job };
   };
-  fs.writeFileSync(path.join(pc.home, 'x.mjs'), '');
-  // What a PowerShell 7 window hands down: modules that the older PowerShell cannot load.
-  const newer = path.join(pc.home, 'ps7', 'Microsoft.PowerShell.Utility');
-  fs.mkdirSync(newer, { recursive: true });
-  fs.writeFileSync(path.join(newer, 'Microsoft.PowerShell.Utility.psd1'), "@{ ModuleVersion = '7.0.0.0'; GUID = '1da87e53-152b-403e-98dc-74d7b4d63d59'; PowerShellVersion = '7.0'; CompatiblePSEditions = @('Core'); CmdletsToExport = @('Invoke-RestMethod'); FunctionsToExport = @() }");
-  pc.env.PSModulePath = path.dirname(newer);
-  fs.writeFileSync(path.join(pc.home, 'x.cmd'), '@node "%~dp0\\..\\..\\x.mjs" %*\r\n');
-  const server = http.createServer((req, res) => res.end(scripts[req.url]));
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  t.after(() => server.close());
-  const SLOW = 180_000; // one start of PowerShell takes up to a minute on GitHub's machines
-  let script = '/bad';
-  const setup = new AiSetup({
-    env: pc.env,
-    // The vendor's address is put behind a comment sign, so only this local script runs.
-    shellFor: () => ({
-      file: path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-      prefixArgs: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `irm http://127.0.0.1:${server.address().port}${script} | iex #`],
-    }),
-  });
-  pc.ends.push(() => setup.close());
-  const job = () => setup.list().find((ai) => ai.id === 'claude').job;
-  const run = async (next) => { script = next; await setup.start('claude', 'install'); };
-  await run('/bad');
-  await until('the failure', () => job().state === 'failed', SLOW);
-  assert.equal(job().error, 'There is no build for this computer');
-  await run('/slow');
-  const pid = Number(await until('the slow script', () => fs.existsSync(path.join(pc.home, 'pid')) && fs.readFileSync(path.join(pc.home, 'pid'), 'utf8'), SLOW));
-  await setup.cancel('claude');
-  await until('its child to end', () => !alive(pid));
-  await run('/ok');
-  await until('the install', () => job().state === 'done', SLOW);
+  const works = async () => {
+    const { job } = await computer(({ home }) => {
+      const bin = path.join(home, '.local', 'bin');
+      return `Get-FileHash '${path.join(home, 'x.mjs')}' -ErrorAction Stop | Out-Null; New-Item -ItemType Directory -Force '${bin}' | Out-Null; Write-Host 'Unpacking files'; Copy-Item '${path.join(home, 'x.cmd')}' '${path.join(bin, 'claude.cmd')}'`;
+    });
+    await until('the install', () => job().state === 'done', SLOW);
+  };
+  const fails = async () => {
+    const { job } = await computer(() => '$ErrorActionPreference = "Stop"\nthrow "There is no build for this computer"');
+    await until('the failure', () => job().state === 'failed', SLOW);
+    assert.equal(job().error, 'There is no build for this computer');
+  };
+  const cancelled = async () => {
+    const { pc, setup } = await computer(({ home }) => `& '${process.execPath}' -e "require('fs').writeFileSync('${path.join(home, 'pid').replaceAll('\\', '/')}', String(process.pid)); setInterval(() => {}, 1000)"`);
+    const pid = Number(await until('the slow script', () => fs.existsSync(path.join(pc.home, 'pid')) && fs.readFileSync(path.join(pc.home, 'pid'), 'utf8'), SLOW));
+    await setup.cancel('claude');
+    await until('its child to end', () => !alive(pid));
+  };
+  await Promise.all([works(), fails(), cancelled()]);
 });

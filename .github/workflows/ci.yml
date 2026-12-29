@@ -19,53 +19,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      all: ${{ steps.filter.outputs.all }}
+      code: ${{ steps.filter.outputs.code }}
+      rust: ${{ steps.filter.outputs.rust }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - name: Classify changed files
         id: filter
-        shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          set -euo pipefail
-          if [[ "$REF" == refs/tags/* ]]; then
-            echo "Tag push detected; running full CI."
-            echo "all=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          # A pull request is checked out as its merge commit, so the first parent is what it goes into.
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            base="$BEFORE"
+            git fetch -q --depth=1 origin "$BEFORE" || true
           fi
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            BASE="$PR_BASE"
-          elif [ "$EVENT_NAME" = "push" ]; then
-            BASE="$PUSH_BEFORE"
-          else
-            BASE=""
-          fi
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
-            echo "Base commit unavailable (new branch, force push, or manual trigger); running full CI."
-            echo "all=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          CHANGED="$(git diff --name-only "$BASE" HEAD)"
-          if [ -z "$CHANGED" ]; then
-            echo "No changed files resolved; defaulting to full CI."
-            echo "all=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "Changed files:"
-          printf '%s\n' "$CHANGED"
-          if grep -Eivq '^(docs/|.*\.md$)' <<< "$CHANGED"; then
-            echo "Code or config files changed; running full CI."
-            echo "all=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Docs-only change. Running repo integrity and JavaScript quality checks."
-            echo "all=false" >> "$GITHUB_OUTPUT"
-          fi
+          # When the comparison is not possible, everything runs.
+          changed="$(git diff --name-only "$base" HEAD)" && [ -n "$changed" ] || changed=scripts/unknown
+          printf '%s\n' "$changed"
+          code=false; rust=false
+          if grep -Eqv '^docs/|\.md$' <<< "$changed"; then code=true; fi
+          if grep -Eq '^(desktop|mobile|pty|scripts|\.github)/|^package\.json$' <<< "$changed"; then rust=true; fi
+          printf 'code=%s\nrust=%s\n' "$code" "$rust" | tee -a "$GITHUB_OUTPUT"
 
   repo-integrity:
     name: Repo integrity & secret scan
@@ -111,19 +88,17 @@ jobs:
       - name: Report JavaScript findings
         if: ${{ !cancelled() && steps.lint.outcome != 'skipped' }}
         run: node scripts/quality-report.mjs "$RUNNER_TEMP/quality.json"
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && steps.lint.outcome != 'skipped' }}
-        with:
-          name: javascript-quality
-          path: ${{ runner.temp }}/quality.json
-          if-no-files-found: error
 
   room-ui:
-    name: Room UI (Chromium and WebKit)
+    name: Room UI (${{ matrix.browser }})
     needs: [changes]
-    if: needs.changes.outputs.all == 'true'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # Installing the browsers takes one minute, and on a slow day eight.
+    timeout-minutes: 20 # Installing a browser takes half a minute, and on a slow day eight.
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -131,62 +106,103 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - name: Install test-only browsers
+      - name: Install test-only browser
         run: |
           npm install --prefix test/browser --no-save --no-package-lock --ignore-scripts --no-fund --no-audit playwright@1.63.0
-          node test/browser/node_modules/playwright/cli.js install --with-deps --only-shell chromium webkit
+          node test/browser/node_modules/playwright/cli.js install --with-deps --only-shell ${{ matrix.browser }}
       - name: Exercise a temporary room at phone sizes
+        env:
+          ROOM_BROWSER: ${{ matrix.browser }}
         run: node --no-warnings --import ./test/tidy.mjs --test test/browser/room.mjs
 
-  # main requires "test (ubuntu-latest, 24)", so a docs-only change still runs that one.
+  # main requires this one, so it waits for nothing and also runs for a change of the docs.
   test:
+    name: test (ubuntu-latest, 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/cache@v6
+        id: terminal
+        with:
+          path: pty/bin
+          key: terminal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pty/**', 'scripts/build-terminal.mjs') }}
+      - name: Build the terminal program, so the tests open real terminals
+        if: steps.terminal.outputs.cache-hit != 'true'
+        run: node scripts/build-terminal.mjs
+      - name: Run Rust unit tests and Clippy lints (terminal)
+        run: |
+          cargo test --locked --manifest-path pty/Cargo.toml
+          cargo clippy --locked --all-targets --manifest-path pty/Cargo.toml -- -D warnings
+      # Many tests wait for a server or a program most of the time, so more of them than processors run at once.
+      - name: Run zero-dependency test suite
+        if: github.event_name != 'push'
+        run: node --no-warnings --import ./test/tidy.mjs --test --test-concurrency=6 "test/*.test.mjs"
+      - name: Run test suite with Node coverage
+        if: github.event_name == 'push'
+        run: |
+          node --no-warnings --import ./test/tidy.mjs --experimental-test-coverage \
+            --test-coverage-include="src/**/*.mjs" --test-coverage-include="src/**/*.js" \
+            --test-coverage-include=cli.mjs --test-coverage-include=mcp-stdio.mjs \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination="$RUNNER_TEMP/coverage.lcov" \
+            --test --test-concurrency=6 "test/*.test.mjs"
+          node scripts/quality-report.mjs "$RUNNER_TEMP/coverage.lcov"
+
+  test-everywhere:
+    name: test (${{ matrix.os }}, ${{ matrix.node-version }})
     needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.all == 'true' && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
-        node-version: ${{ fromJSON(needs.changes.outputs.all == 'true' && '[22, 24]' || '[24]') }}
-    runs-on: ${{ matrix.os }}
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node-version: [22, 24]
+        # GitHub hands out few Macs, and a second one waited five minutes. So a pull request takes one, and main takes both.
+        exclude: ${{ fromJSON(github.event_name == 'push' && '[{"os":"ubuntu-latest","node-version":24}]' || '[{"os":"ubuntu-latest","node-version":24},{"os":"macos-latest","node-version":22}]') }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
+      - uses: actions/cache@v6
+        id: terminal
+        with:
+          path: pty/bin
+          key: terminal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pty/**', 'scripts/build-terminal.mjs') }}
       - name: Build the terminal program, so the tests open real terminals
+        if: steps.terminal.outputs.cache-hit != 'true'
         run: node scripts/build-terminal.mjs
       - name: Run Rust unit tests and Clippy lints (terminal)
-        if: matrix.node-version == 24
-        shell: bash
+        if: matrix.node-version == 24 && needs.changes.outputs.rust == 'true'
         run: |
           cargo test --locked --manifest-path pty/Cargo.toml
           cargo clippy --locked --all-targets --manifest-path pty/Cargo.toml -- -D warnings
-      - name: Run zero-dependency test suite
-        if: matrix.os != 'ubuntu-latest' || matrix.node-version != 24
-        run: npm test
-      - name: Run test suite with Node coverage
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
+      - name: Use the faster disk for temporary files
+        if: runner.os == 'Windows'
         run: |
-          node --no-warnings --experimental-test-coverage \
-            --test-coverage-include="src/**/*.mjs" --test-coverage-include="src/**/*.js" \
-            --test-coverage-include=cli.mjs --test-coverage-include=mcp-stdio.mjs \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=lcov --test-reporter-destination="$RUNNER_TEMP/coverage.lcov" \
-            --test "test/*.test.mjs"
-          node scripts/quality-report.mjs "$RUNNER_TEMP/coverage.lcov"
-      - uses: actions/upload-artifact@v7
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
-        with:
-          name: node-coverage
-          path: ${{ runner.temp }}/coverage.lcov
-          if-no-files-found: error
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Run zero-dependency test suite
+        run: node --no-warnings --import ./test/tidy.mjs --test --test-concurrency=6 "test/*.test.mjs"
 
   desktop-rust:
     name: Desktop Rust (Linux test + clippy)
     needs: [changes]
-    if: needs.changes.outputs.all == 'true'
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 20
+    env: # A smaller cache is unpacked sooner.
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -205,9 +221,9 @@ jobs:
             ~/.cargo/git/db
             desktop/target
             mobile/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('desktop/Cargo.lock', 'mobile/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-small-${{ hashFiles('desktop/Cargo.lock', 'mobile/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
+            ${{ runner.os }}-cargo-small-
       - name: Prepare desktop & mobile assets
         run: |
           node scripts/prepare-desktop.mjs
@@ -228,9 +244,12 @@ jobs:
   desktop-rust-windows:
     name: Desktop Rust (Windows test + clippy)
     needs: [changes]
-    if: needs.changes.outputs.all == 'true'
+    if: needs.changes.outputs.rust == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -244,9 +263,9 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             desktop/target
-          key: ${{ runner.os }}-cargo-desktop-${{ hashFiles('desktop/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-small-desktop-${{ hashFiles('desktop/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-desktop-
+            ${{ runner.os }}-cargo-small-desktop-
       - name: Prepare desktop assets
         shell: bash
         run: |
