@@ -23,7 +23,7 @@ async function until(check, what, ms = 10_000) {
   for (;;) {
     const value = await check();
     if (value) return value;
-    if (Date.now() > end) assert.fail(`waited ${ms} ms for ${what}`);
+    if (Date.now() > end) assert.fail(`waited ${ms} ms for ${typeof what === 'function' ? what() : what}`);
     await wait(15);
   }
 }
@@ -414,7 +414,9 @@ test('a page that asks something waits for the owner, or gets the harmless answe
   await r.asAI('hub_browser_click', { selector: '#b' });
   assert.equal(await read(r, "document.getElementById('out').textContent"), 'false');
   await r.hub.browserCdp.close();
-  await until(() => !fs.readdirSync(os.tmpdir()).some((name) => name.startsWith(`agent-hub-cdp-${process.pid}-`)), 'the profiles to be gone', 20_000);
+  const left = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith(`agent-hub-cdp-${process.pid}-`));
+  const files = () => left().map((name) => `${name}: ${fs.readdirSync(path.join(os.tmpdir(), name), { recursive: true }).slice(0, 12).join(' ')}`).join('\n');
+  await until(() => !left().length, () => `the profiles to be gone\n${files()}`, 20_000);
 });
 
 test('an address may be short, and only pages of this computer open beside the chat', async () => {
