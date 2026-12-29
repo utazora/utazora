@@ -380,12 +380,14 @@ test('a real shell answers questions, stops on Ctrl+C and tells programs its siz
   await view.shows(/Your name\?/);
   view.type('Sam\r');
   await view.shows(/Hello Sam, 80 wide, true/);
+  await until(() => PROMPT.test(view.text()), 'the prompt'); // what is typed while a program ends can be lost with it
   view.send({ type: 'size', cols: 61, rows: 20 });
   await until(() => view.view.cols === 61, 'the new size');
   view.type(`${node} ask.cjs\r`);
   await view.shows(/Hello[^]*Your name\?/);
   view.type('Max\r');
   await view.shows(/Hello Max, 61 wide/);
+  await until(() => PROMPT.test(view.text()), 'the prompt');
   view.type(`${node} stay.cjs\r`);
   await view.shows(/\nup/);
   view.type('\x03');

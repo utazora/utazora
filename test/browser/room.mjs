@@ -43,7 +43,8 @@ async function withRoom(t, engine, check, mode = 'simple', opts = {}) {
   });
   page.setDefaultTimeout(10_000);
   const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  // WebKit says this of a request that a reload cut off. Everything here comes from one address, so it is never a real refusal.
+  page.on('pageerror', (error) => { if (!/due to access control checks\.$/.test(error.message)) errors.push(error.message); });
   const post = async (route, data) => {
     const response = await page.request.post(url + route, { data });
     assert.ok(response.ok(), `${route} returned ${response.status()}`);
