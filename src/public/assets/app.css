@@ -1331,6 +1331,8 @@ svg.icon {
   white-space: nowrap;
   transition: color 140ms var(--ease);
 }
+/* "Offline" needs the room of the version number. */
+.brand-mark:has(.conn-offline, .conn-connecting) + .brand-ver-btn { display: none; }
 .brand-ver-btn:hover {
   color: var(--text-primary);
   text-decoration: underline;
