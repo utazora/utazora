@@ -95,7 +95,8 @@ jobs:
           set -euo pipefail
           BIN_DIR="${RUNNER_TEMP}/mcp-publisher"
           mkdir -p "$BIN_DIR"
-          curl -fsSL --connect-timeout 15 --max-time 60 \
+          # The registry has a new release about every hour, and its files come some minutes after it.
+          curl -fsSL --connect-timeout 15 --max-time 60 --retry 10 --retry-delay 30 --retry-all-errors \
             "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" \
             -o "${BIN_DIR}/mcp-publisher.tar.gz"
           tar -xzf "${BIN_DIR}/mcp-publisher.tar.gz" -C "$BIN_DIR" mcp-publisher
