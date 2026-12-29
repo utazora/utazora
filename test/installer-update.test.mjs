@@ -61,7 +61,8 @@ test('only the installed desktop app updates itself', () => {
   assert.equal(installedAs({ platform: 'linux', env: {}, rootDir: '/usr/lib/Utazora/runtime' }), null);
 });
 
-test('the installer starts only after this server has ended', { timeout: 60_000, skip: process.platform === 'darwin' }, async (t) => {
+const SLOW = 90_000; // one start of PowerShell takes up to a minute on GitHub's machines
+test('the installer starts only after this server has ended', { timeout: 3 * SLOW, skip: process.platform === 'darwin' }, async (t) => {
   const dir = tmp();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 100 })); // Windows holds the folder until the installer has ended.
   const log = path.join(dir, 'ran.txt');
@@ -77,11 +78,11 @@ test('the installer starts only after this server has ended', { timeout: 60_000,
   t.after(() => server.kill());
   let said = '';
   server.stdout.on('data', (d) => { said += d; });
-  assert.ok(await until(() => said === 'started'));
+  assert.ok(await until(() => said === 'started', SLOW));
   await new Promise((r) => setTimeout(r, 2500));
   assert.equal(fs.existsSync(log), false, 'it waits for the server');
   server.stdin.write('end');
-  assert.ok(await until(() => fs.existsSync(log) && fs.readFileSync(log, 'utf8').trim()), 'it runs once the server is gone');
+  assert.ok(await until(() => fs.existsSync(log) && fs.readFileSync(log, 'utf8').trim(), SLOW), 'it runs once the server is gone');
   assert.equal(fs.readFileSync(log, 'utf8').trim(), win ? '/P /R /UPDATE' : 'new app');
   if (!win) assert.match(fs.readFileSync(target, 'utf8'), /new app/);
 });
