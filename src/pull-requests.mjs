@@ -63,7 +63,7 @@ export async function detectSite(cwd, { env = process.env, ghBin = 'gh', glabBin
   }
   const remote = url.ok ? parseRemote(url.stdout) : null;
   if (!remote) return site('github', null); // gh knows best why it cannot help here.
-  if (/(^|\.)github\.|\.ghe\.com$/.test(remote.host)) return site('github', remote);
+  if (/(^|\.)github\./.test(remote.host) || remote.host.endsWith('.ghe.com')) return site('github', remote);
   if (/(^|[.-])gitlab[.-]/.test(remote.host)) return site('gitlab', remote);
   if (UNSUPPORTED.test(remote.host)) return { root: ctx.root, host: remote.host, reason: `${remote.host} is not supported yet. GitHub and GitLab are.` };
   const known = signedInAt.get(remote.host);

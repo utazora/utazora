@@ -35,7 +35,9 @@ export async function stageNode({ dir, cache, node = NODE, platform = process.pl
   for (const [arch, file, sum] of archives) {
     const name = `node-v${node.version}-${file}`;
     const archive = path.join(cache, name);
-    if (!fs.existsSync(archive) || sha256(fs.readFileSync(archive)) !== sum) {
+    let kept = null;
+    try { kept = fs.readFileSync(archive); } catch { /* not there yet */ }
+    if (!kept || sha256(kept) !== sum) {
       const data = await get(`https://nodejs.org/dist/v${node.version}/${name}`);
       if (sha256(data) !== sum) throw new Error(`${name} does not match its checksum`);
       fs.mkdirSync(cache, { recursive: true });

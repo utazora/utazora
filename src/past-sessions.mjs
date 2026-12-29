@@ -610,13 +610,15 @@ export function createPastSessions({ homes, now = Date.now }) {
   // Codex keeps the names people gave their threads in one small file next to the sessions.
   async function codexTitles(entry) {
     const file = path.join(entry.dir, 'session_index.jsonl');
-    const st = await fsp.lstat(file).catch(() => null);
-    if (!st?.isFile()) return new Map();
-    const cached = titleCache.get(file);
-    if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.titles;
     const titles = new Map();
-    const handle = await fsp.open(file, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0));
+    const handle = await fsp.open(file, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0)).catch(() => null);
+    if (!handle) return titles;
+    let st;
     try {
+      st = await handle.stat();
+      if (!st.isFile() || !(await fsp.lstat(file)).isFile()) return titles; // Windows opens the target of a link, so the name is looked at as well.
+      const cached = titleCache.get(file);
+      if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.titles;
       const start = Math.max(0, st.size - MAX_INDEX_BYTES);
       for (const line of (await readAt(handle, start, st.size - start)).toString('utf8').split('\n')) {
         const row = parseLine(line);

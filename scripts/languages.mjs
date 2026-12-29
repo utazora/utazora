@@ -30,10 +30,16 @@ export function textsInCode(code, file = '') {
   return { found, bad };
 }
 
+/** Takes out until nothing is left to take out, so what stands around a piece cannot become a new one. */
+const without = (text, pattern) => {
+  for (let before = ''; before !== text;) { before = text; text = text.replace(pattern, ''); }
+  return text;
+};
+
 /** The same texts as translatePage() in i18n.js looks up, read from the file. */
 export function textsInPage(html) {
   const found = [];
-  const body = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/<!--[\s\S]*?-->/g, '');
+  const body = without(html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')), /<!--[\s\S]*?-->/g);
   const root = { tag: 'body', kids: [], attrs: '' };
   const open = [root];
   for (const m of body.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>|([^<]+)/g)) {
@@ -55,7 +61,7 @@ export function textsInPage(html) {
     else { for (const kid of texts) found.push(oneLine(decode(kid.text))); tags.forEach(walk); }
   };
   walk(root);
-  return found.filter((text) => /\p{L}{2}/u.test(text.replace(/<(code|kbd)>.*?<\/\1>|<[^>]+>/g, '')));
+  return found.filter((text) => /\p{L}{2}/u.test(without(text, /<(code|kbd)>.*?<\/\1>|<[^>]+>/g)));
 }
 
 export function everyText() {
@@ -71,7 +77,7 @@ export function everyText() {
 
 const parts = (text) => [...String(text).matchAll(/\{\w+\}|<\/?[a-z][^>]*>/g)].map((m) => m[0]).sort().join(' ');
 /** A straight quote or a stray < that English does not have would end a tooltip or start a tag. */
-const breaksHtml = (value, key) => ['"', '<'].some((sign) => String(value).replace(/<[^>]+>/g, '').includes(sign) && !key.replace(/<[^>]+>/g, '').includes(sign));
+const breaksHtml = (value, key) => ['"', '<'].some((sign) => without(String(value), /<[^>]+>/g).includes(sign) && !without(key, /<[^>]+>/g).includes(sign));
 /** What is wrong with one dictionary: texts it lacks, texts the app no longer has, and values or tags that got lost. */
 export function checkWords(code, words, texts) {
   const known = new Set(texts);
@@ -94,7 +100,9 @@ export const readyLanguages = () => LANGUAGES.map(([code]) => code).filter((code
 function writeReady() {
   const file = path.join(ROOT, 'assets', 'lang', 'ready.js');
   const text = `// Written by \`node scripts/languages.mjs\`: the languages that have a dictionary, so Settings can offer them.\nexport const READY = ${JSON.stringify(readyLanguages()).replaceAll('"', "'").replaceAll(',', ', ')};\n`;
-  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== text) fs.writeFileSync(file, text);
+  let before = '';
+  try { before = fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'); } catch { /* not there yet */ }
+  if (before !== text) fs.writeFileSync(file, text);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

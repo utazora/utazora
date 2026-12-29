@@ -108,7 +108,7 @@ export async function fakeSlack({ botToken, appToken, scopes = 'channels:history
 
 export async function fakeDiscord({ botToken, flags = 1 << 19 }) {
   const fake = {
-    flags, posts: [], threads: {}, peers: [], identifies: [], resumes: [], beats: 0, answerBeats: true, heartbeatMs: 45_000, denyIntent: false,
+    flags, posts: [], threads: new Map(), peers: [], identifies: [], resumes: [], beats: 0, answerBeats: true, heartbeatMs: 45_000, denyIntent: false,
     limitPosts: 0, denyThreads: false, denyPosts: false, seq: 0, backlog: [],
     channels: { '200000000000000001': 'dev', '200000000000000002': 'off-topic' },
   };
@@ -129,14 +129,14 @@ export async function fakeDiscord({ botToken, flags = 1 << 19 }) {
     if (m) return send(200, { id: m[1], username: 'mina', global_name: 'Mina' });
     m = /^\/channels\/(\d+)$/.exec(path);
     if (m) {
-      if (fake.threads[m[1]]) return send(200, { id: m[1], type: 11, name: fake.threads[m[1]].name, parent_id: fake.threads[m[1]].parent });
+      if (fake.threads.has(m[1])) return send(200, { id: m[1], type: 11, name: fake.threads.get(m[1]).name, parent_id: fake.threads.get(m[1]).parent });
       return fake.channels[m[1]] ? send(200, { id: m[1], type: 0, name: fake.channels[m[1]] }) : no(404, 10003);
     }
     m = /^\/channels\/(\d+)\/messages\/(\d+)\/threads$/.exec(path);
     if (m && req.method === 'POST') {
       if (fake.denyThreads) return no(403, 50013);
-      if (fake.threads[m[2]]) return no(400, 160004);
-      fake.threads[m[2]] = { name: body.name, parent: m[1] };
+      if (fake.threads.has(m[2])) return no(400, 160004);
+      fake.threads.set(m[2], { name: body.name, parent: m[1] });
       return send(201, { id: m[2], type: 11, name: body.name, parent_id: m[1] });
     }
     m = /^\/channels\/(\d+)\/messages$/.exec(path);

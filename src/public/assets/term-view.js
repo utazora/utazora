@@ -106,7 +106,7 @@ export class TerminalView {
 
   reset() {
     this.rows = new Map();
-    this.screen = [];
+    this.screen = new Map();
     this.view = null;
     this.links = [''];
     this.selection = null;
@@ -139,8 +139,8 @@ export class TerminalView {
     if (frame.forget) for (let id = frame.forget[0]; id < frame.forget[1]; id += 1) this.rows.delete(id);
     for (let id = old?.epoch === frame.epoch ? old.first : frame.first; id < frame.first; id += 1) this.rows.delete(id);
     for (const row of frame.changed) this.rows.set(row[0], row);
-    if (!frame.alt || frame.rows !== old?.rows || !old.alt) this.screen.length = 0;
-    for (const row of frame.screen) this.screen[row[0]] = row;
+    if (!frame.alt || frame.rows !== old?.rows || !old.alt) this.screen.clear();
+    for (const row of frame.screen) this.screen.set(row[0], row);
     this.view = frame;
     this.fit(old);
     this.paint();
@@ -165,7 +165,7 @@ export class TerminalView {
   }
 
   row(id) {
-    return this.view?.alt ? this.screen[id] : this.rows.get(id);
+    return this.view?.alt ? this.screen.get(id) : this.rows.get(id);
   }
 
   get top() {

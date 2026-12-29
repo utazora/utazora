@@ -585,7 +585,7 @@ test('a very long conversation brings its newest part and says what was left', a
 
 test('on screen: text from another app stays text, and an old conversation reads as a plain chat', () => {
   const row = pastSessionRow({ key: 'claude.a.b', title: '<img src=x onerror=alert(1)>', folder: 'a"b', cwd: 'E:\\a"b<i>', app: 'Claude Code', updated_at: '2026-05-01T10:00:00.000Z', snippet: '<script>' });
-  assert.ok(!/<img|<script|<i>|a"b/.test(row));
+  assert.ok(!/<img|<script|<i>|a"b/i.test(row));
   assert.match(row, /Continue here/);
   assert.match(pastSessionRow({ key: 'k', title: 't', folder: '', cwd: '', app: 'Codex', updated_at: '2026-05-01T10:00:00.000Z', room: 'x' }), /Open room/);
 

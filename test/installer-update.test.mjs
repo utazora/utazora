@@ -63,7 +63,7 @@ test('only the installed desktop app updates itself', () => {
 
 test('the installer starts only after this server has ended', { timeout: 60_000, skip: process.platform === 'darwin' }, async (t) => {
   const dir = tmp();
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 100 })); // Windows holds the folder until the installer has ended.
   const log = path.join(dir, 'ran.txt');
   const win = process.platform === 'win32';
   const file = path.join(dir, win ? 'fake setup.cmd' : 'New.AppImage');

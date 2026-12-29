@@ -359,7 +359,7 @@ test('HTML in a README becomes Markdown or plain text, and code keeps its own', 
   const html = renderMarkdown(plainMarkdown('<h1 align="center">Shop</h1>\n<p><img src="a b.png" alt="Logo" onerror="x()"></p>\n<a href="https://x.example"><b>Go</b></a>\n<script>x()</script>\n<a href="javascript:x()">no</a>\n\n```html\n<p>stays</p>\n```\n'), []);
   assert.match(html, /<h\d[^>]*>Shop<\/h\d>/);
   assert.match(html, /href="https:\/\/x\.example"/);
-  assert.match(html.replace(/<[^>]+>/g, ''), /&lt;p&gt;stays&lt;\/p&gt;/);
+  assert.match(html.split(/<[^>]+>/).join(''), /&lt;p&gt;stays&lt;\/p&gt;/);
   assert.doesNotMatch(html, /<script|onerror="|href="javascript/);
   assert.match(plainMarkdown('`<p>` and <p>text</p>'), /^`<p>` and text$/);
   for (const text of ['<a href="x">'.repeat(20_000), '<img '.repeat(40_000), '<!--'.repeat(50_000), '```\n'.repeat(50_001)]) {

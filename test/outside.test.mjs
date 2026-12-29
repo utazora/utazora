@@ -104,8 +104,8 @@ async function withGitHub(t, state = {}) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 }));
   const file = path.join(dir, 'state.json');
   const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
-  const set = (patch) => fs.writeFileSync(file, JSON.stringify({ ...(fs.existsSync(file) ? read() : {}), ...patch }));
-  set({ login: 'owner', repo: 'bakery/site', permissions: { mina: 'write', owner: 'admin', reader: 'read' }, issues: [], comments: [], events: [], ...state });
+  const set = (patch) => fs.writeFileSync(file, JSON.stringify({ ...read(), ...patch }));
+  fs.writeFileSync(file, JSON.stringify({ login: 'owner', repo: 'bakery/site', permissions: { mina: 'write', owner: 'admin', reader: 'read' }, issues: [], comments: [], events: [], ...state }));
   const room = await startHub(t, {
     runnerEnv: { ...process.env, FAKE_GH_STATE: file },
     outside: { github: { ghBin: [process.execPath, path.join(FIXTURES, 'fake-gh.mjs')], pollMs: 60, gapMs: 0 } },
@@ -434,7 +434,7 @@ test('Discord: ask, answer in a thread, go on in the thread', async (t) => {
   discord.limitPosts = 1;
   post('claude', `It is on.\n${'A long line about bread. '.repeat(200)}`, { reply_to: msg.seq });
   await until(() => db.getThread(msg.seq).replies[0].meta.outside_answer?.state === 'sent', 'the answer is out');
-  assert.equal(discord.threads[ask.id].parent, DEV);
+  assert.equal(discord.threads.get(ask.id).parent, DEV);
   assert.ok(discord.posts.length >= 3);
   for (const p of discord.posts) {
     assert.equal(p.channel, ask.id);
@@ -769,7 +769,7 @@ test('On screen: who wrote, where an answer went, and who may send it', () => {
   const answer = (outside_answer, x = {}) => ({ seq: 5, sender: 'claude', channel: 'website', kind: 'chat', body: 'Done', reply_to: 4, created_at: '2026-01-01T10:01:00Z', edited_at: '2026-01-01T10:02:00Z', meta: { outside_answer }, ...x });
 
   const row = renderMessageHtml(asked, state);
-  assert.ok(row.includes('&lt;img') && !row.includes(evil) && !row.replace(/<[^>]*>/g, '').includes('from-slack'));
+  assert.ok(row.includes('&lt;img') && !row.includes(evil) && !row.split(/<[^>]*>/).join('').includes('from-slack'));
   assert.match(row, /<a class="outside-from" href="https:\/\/bakery\.slack\.com\/archives\/C1\/p1" target="_blank" rel="noopener noreferrer">Slack · #dev<\/a>/);
   assert.doesNotMatch(outsideIdentity({ meta: { outside: { service: 'slack', person: 'x', url: 'javascript:alert(1)' } } }), /href/);
 

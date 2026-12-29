@@ -44,7 +44,7 @@ function checkHtml(html) {
   }
   assert.deepEqual(open, [], 'every tag is closed');
 }
-const words = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const words = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').split(/<[^>]*>/).join('').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const md = (text, agents = ['claude']) => { const html = renderMarkdown(text, agents); checkHtml(html); return html; };
 
 test('lists nest, keep their kind and count on', () => {

@@ -174,7 +174,9 @@ function readLine(line, { nameOf, shows }) {
  * Every sentence knows whether a paragraph ends with it, so a long answer stops at a sensible point.
  */
 export function readable(body, { lang = 'en', nameOf = (id) => id } = {}) {
-  const lines = String(body ?? '').replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split('\n');
+  let text = String(body ?? '').replace(/\r\n?/g, '\n');
+  for (let before = ''; before !== text;) { before = text; text = text.replace(/<!--[\s\S]*?-->/g, ''); }
+  const lines = text.split('\n');
   const shows = new Set(), blocks = [];
   let fence = '', open = null, files = [];
   const close = () => { open = null; };

@@ -58,11 +58,11 @@ async function site(t, hubPort) {
         document.getElementById('b').onclick = () => { document.getElementById('out').textContent = String(confirm('Delete it?')); };`),
     };
     if (req.url === '/nothing') return res.writeHead(204).end();
-    if (req.url.startsWith('/login')) pages[req.url] = PAGE('<form action="/login"><input class="at" name="p" type="password" style="top:40px"></form>', "console.error('at ' + location.href); fetch('/gone' + location.search)");
+    const login = req.url.startsWith('/login') && PAGE('<form action="/login"><input class="at" name="p" type="password" style="top:40px"></form>', "console.error('at ' + location.href); fetch('/gone' + location.search)");
     if (req.url === '/bounce') return res.writeHead(302, { Location: `${hub}/bounced` }).end();
     if (req.url === '/file.zip') return res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment' }).end('zip');
-    res.writeHead(pages[req.url] ? 200 : 404, { 'Content-Type': 'text/html' });
-    return res.end(pages[req.url] || '');
+    res.writeHead(login || pages[req.url] ? 200 : 404, { 'Content-Type': 'text/html' });
+    return res.end(login || pages[req.url] || '');
   });
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   t.after(() => { server.closeAllConnections(); server.close(); });
