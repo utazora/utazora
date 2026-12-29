@@ -2,6 +2,29 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0.
 
+## [5.1.0] - 2026-12-29
+
+Calling an AI is quicker, and the app asks you for less.
+
+### Changed
+- **An answer starts sooner**: An AI without a window of its own starts at once. Until now it waited 2.5 seconds, in case an open window wanted to answer.
+- **One name for bringing in an AI**: **Add AI** is what was called Connect Apps. It starts with what is on your computer, and **Add another AI** installs one that is not.
+- **The first window lets you go**: Once one AI is ready, there is one button, **Done**. Connecting the AI apps' own windows is folded away below it.
+- **Approvals in one sentence**: The card says who wants to do what, shows the whole command and has two buttons. Allowing it presses a red seal.
+- **Plain words while an AI works**: You read "Reading order.js" in place of the name of a tool. The steps and the thoughts are one press away.
+- **Tidy Rooms chooses nothing for you**: You tick the rooms, and the button says how many it archives.
+- **More room on a phone**: The model and the permission are behind the sliders, and the bell shows how many things wait for you.
+
+### Improved
+- An AI that is not on this computer says so when you call it, with a button to set it up.
+- A failed run says what went wrong in one sentence. The raw text is under **Details**.
+- The form for a new agent begins with the tool and the model. Effort, speed and spending limits are folded.
+- **Pull Requests** says what is missing when `gh` is not installed or the session has no project folder.
+
+### Fixed
+- An AI whose only room was deleted stays silent, also when somebody mentions it, until you let it listen again.
+- A ring no longer fills for an AI that failed.
+
 ## [5.0.0] - 2026-12-29
 
 Agent Hub is now called Utazora. Your rooms, settings, sign-ins and connected apps are still there after the update.
