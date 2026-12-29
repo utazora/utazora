@@ -91,7 +91,7 @@ Gündelik sohbet **Sade** görünümde kalır. Diff, pull request, terminal, wor
 
 **Tek satır.** `npx github:utazora/utazora start --open` için Git ve [Node.js 22.13 veya daha yenisi](https://nodejs.org/en/download) gerekir. Masaüstü uygulamasında gerçek terminaller hazır gelir. Başka yerlerde Rust ile bir kez derle: `node scripts/build-terminal.mjs`.
 
-**Kaldırma.** Önce **AI ekle** altında her uygulama için **Bağlantıyı kes** düğmesine bas. Sonra Windows’ta Ayarlar’dan kaldır; odaların da silinsin istiyorsan **Delete the application data** kutusunu işaretle. Mac’te Utazora’yı Çöp Sepeti’ne taşı. Linux’ta `sudo apt remove utazora` komutunu çalıştır ya da AppImage’ı sil. Kutuyu işaretlemezsen odaların bilgisayarda kalır. [Hangi klasörde oldukları](../../README.md#uninstall)
+**Kaldırma.** Önce **AI ekle** altında her uygulama için **Bağlantıyı kes** düğmesine bas ve Utazora’dan çık. Sonra Windows’ta Ayarlar’dan kaldır; odaların da silinsin istiyorsan **Delete the application data** kutusunu işaretle. Mac’te Utazora’yı Çöp Sepeti’ne taşı. Linux’ta `sudo apt remove utazora` komutunu çalıştır ya da AppImage’ı sil. Kutuyu işaretlemezsen odaların bilgisayarda kalır. [Hangi klasörde oldukları](../../README.md#uninstall)
 
 Homebrew, Docker, editör düğmeleri ve bütün komutlar [İngilizce README](../../README.md#install) dosyasında.
 

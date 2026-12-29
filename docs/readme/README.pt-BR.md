@@ -91,7 +91,7 @@ Para a conversa do dia a dia, fique no **Simples**. Mude para o **Completo** qua
 
 **Uma linha.** `npx github:utazora/utazora start --open` precisa do Git e do [Node.js 22.13 ou mais novo](https://nodejs.org/en/download). O app de desktop já vem com terminais de verdade. Fora dele, compile uma vez com Rust: `node scripts/build-terminal.mjs`.
 
-**Desinstalar.** Primeiro clique em **Desconectar** em cada app, em **Nova IA**. Depois: no Windows, desinstale o Utazora nas Configurações e marque **Delete the application data** se as suas salas também devem sair; no Mac, mova-o para o Lixo; no Linux, `sudo apt remove utazora`, ou apague o AppImage. Sem marcar, as salas ficam no computador. [Em que pasta elas estão](../../README.md#uninstall)
+**Desinstalar.** Primeiro clique em **Desconectar** em cada app, em **Nova IA**, e saia do Utazora. Depois: no Windows, desinstale o Utazora nas Configurações e marque **Delete the application data** se as suas salas também devem sair; no Mac, mova-o para o Lixo; no Linux, `sudo apt remove utazora`, ou apague o AppImage. Sem marcar, as salas ficam no computador. [Em que pasta elas estão](../../README.md#uninstall)
 
 Homebrew, Docker, botões para editores e todos os comandos estão no [README em inglês](../../README.md#install).
 

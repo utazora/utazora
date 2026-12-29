@@ -91,7 +91,7 @@ npx github:utazora/utazora start --open
 
 **一行命令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新的版本](https://nodejs.org/en/download)。桌面应用自带真正的终端。用其他方式运行时，需要 Rust，并先构建一次：`node scripts/build-terminal.mjs`。
 
-**卸载。** 先在**添加 AI** 里对每个应用点**断开**。然后：Windows 在系统设置里卸载，如果房间也要删掉，就勾选 **Delete the application data**；Mac 把 Utazora 移到废纸篓；Linux 用 `sudo apt remove utazora`，或者删掉 AppImage。不勾选的话，房间会留在电脑上。[它们在哪个文件夹](./README.md#uninstall)
+**卸载。** 先在**添加 AI** 里对每个应用点**断开**，再退出 Utazora。然后：Windows 在系统设置里卸载，如果房间也要删掉，就勾选 **Delete the application data**；Mac 把 Utazora 移到废纸篓；Linux 用 `sudo apt remove utazora`，或者删掉 AppImage。不勾选的话，房间会留在电脑上。[它们在哪个文件夹](./README.md#uninstall)
 
 Homebrew、Docker、编辑器按钮和所有命令，都在[英文版 README](./README.md#install) 里。
 

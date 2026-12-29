@@ -7,7 +7,7 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 Uninstalling takes everything of the app with it.
 
 ### Fixed
-- **Uninstalling ends the room**: The room went on in the background until the next restart. It now ends with the app on Windows, and within seconds of it on a Mac and on Linux.
+- **Uninstalling ends the room**: The room went on in the background until the next restart. It now ends with the app. On a Mac and on Linux, quit the app first; the room follows within seconds.
 - **Delete the application data** in the Windows uninstaller deletes the rooms too. They stayed, because the room was still using them.
 - **Moving the app**: You can move or rename it while it is open, and the room goes on. Opened from its new place, the app starts the room again with all its files.
 

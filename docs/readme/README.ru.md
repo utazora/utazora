@@ -91,7 +91,7 @@ npx github:utazora/utazora start --open
 
 **Одной строкой.** Для `npx github:utazora/utazora start --open` нужны Git и [Node.js 22.13 или новее](https://nodejs.org/en/download). В настольном приложении настоящие терминалы уже есть. В остальных случаях соберите их один раз с Rust: `node scripts/build-terminal.mjs`.
 
-**Удаление.** Сначала в разделе **Добавить ИИ** нажмите **Отключить** у каждого приложения. Затем: в Windows удалите Utazora в Параметрах и отметьте **Delete the application data**, если нужно убрать и комнаты; на Mac переместите её в Корзину; в Linux выполните `sudo apt remove utazora` или удалите AppImage. Без отметки комнаты останутся на компьютере. [В какой папке они лежат](../../README.md#uninstall)
+**Удаление.** Сначала в разделе **Добавить ИИ** нажмите **Отключить** у каждого приложения и выйдите из Utazora. Затем: в Windows удалите Utazora в Параметрах и отметьте **Delete the application data**, если нужно убрать и комнаты; на Mac переместите её в Корзину; в Linux выполните `sudo apt remove utazora` или удалите AppImage. Без отметки комнаты останутся на компьютере. [В какой папке они лежат](../../README.md#uninstall)
 
 Homebrew, Docker, кнопки для редакторов и все команды описаны в [английском README](../../README.md#install).
 

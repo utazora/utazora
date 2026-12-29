@@ -152,7 +152,7 @@ node --no-warnings cli.mjs setup --client claude,codex,cursor
 
 ### Uninstall
 
-First press **Disconnect** for each app under **Add AI**, so it stops looking for the room.
+First press **Disconnect** for each app under **Add AI**, so it stops looking for the room. Then quit Utazora.
 
 - **Windows:** uninstall Utazora in Settings, under Installed apps. Tick **Delete the application data** if your rooms should go too.
 - **macOS:** move Utazora from Applications to the Trash.

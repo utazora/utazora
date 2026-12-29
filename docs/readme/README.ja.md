@@ -91,7 +91,7 @@ npx github:utazora/utazora start --open
 
 **コマンド1行：** `npx github:utazora/utazora start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。デスクトップアプリには本物のターミナルが入っています。それ以外では、Rustで一度だけビルドします：`node scripts/build-terminal.mjs`。
 
-**アンインストール：** まず**AIを追加**で、アプリごとに**接続を解除**を押します。そのあと、Windowsでは「設定」からアンインストールします。ルームも消すときは**Delete the application data**にチェックを入れます。MacではUtazoraをゴミ箱に入れます。Linuxでは`sudo apt remove utazora`を実行するか、AppImageを削除します。チェックを入れなければ、ルームはパソコンに残ります。[ルームのあるフォルダー](../../README.md#uninstall)
+**アンインストール：** まず**AIを追加**で、アプリごとに**接続を解除**を押し、Utazoraを終了します。そのあと、Windowsでは「設定」からアンインストールします。ルームも消すときは**Delete the application data**にチェックを入れます。MacではUtazoraをゴミ箱に入れます。Linuxでは`sudo apt remove utazora`を実行するか、AppImageを削除します。チェックを入れなければ、ルームはパソコンに残ります。[ルームのあるフォルダー](../../README.md#uninstall)
 
 Homebrew、Docker、エディター用のボタン、すべてのコマンドは[英語のREADME](../../README.md#install)にあります。
 

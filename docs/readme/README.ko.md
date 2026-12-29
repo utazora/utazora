@@ -91,7 +91,7 @@ npx github:utazora/utazora start --open
 
 **명령 한 줄.** `npx github:utazora/utazora start --open` 명령에는 Git과 [Node.js 22.13 이상](https://nodejs.org/en/download)이 필요해요. 데스크톱 앱에는 진짜 터미널이 들어 있어요. 다른 방법으로 실행할 때는 Rust로 한 번 빌드하세요: `node scripts/build-terminal.mjs`.
 
-**제거하기.** 먼저 **AI 추가**에서 앱마다 **연결 끊기**를 누르세요. 그다음 Windows에서는 설정에서 제거하고, 대화방도 지우려면 **Delete the application data**에 체크하세요. Mac에서는 Utazora를 휴지통으로 옮기고, Linux에서는 `sudo apt remove utazora`를 실행하거나 AppImage를 지우세요. 체크하지 않으면 대화방은 컴퓨터에 남아요. [대화방이 있는 폴더](../../README.md#uninstall)
+**제거하기.** 먼저 **AI 추가**에서 앱마다 **연결 끊기**를 누르고 Utazora를 종료하세요. 그다음 Windows에서는 설정에서 제거하고, 대화방도 지우려면 **Delete the application data**에 체크하세요. Mac에서는 Utazora를 휴지통으로 옮기고, Linux에서는 `sudo apt remove utazora`를 실행하거나 AppImage를 지우세요. 체크하지 않으면 대화방은 컴퓨터에 남아요. [대화방이 있는 폴더](../../README.md#uninstall)
 
 Homebrew, Docker, 편집기 버튼, 모든 명령은 [영어 README](../../README.md#install)에 있어요.
 
