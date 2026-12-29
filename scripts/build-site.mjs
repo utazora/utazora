@@ -153,11 +153,15 @@ ${urls.map((u) => `  <url><loc>${SITE}${u}</loc>${dates[u] ? `<lastmod>${dates[u
 out[`docs/${INDEXNOW_KEY}.txt`] = `${INDEXNOW_KEY}\n`;
 
 if (process.argv.includes('--tell')) {
+  // The list comes from the live site, so no page is announced before it can be opened.
+  const map = await fetch(`${SITE}/sitemap.xml`);
+  const urlList = map.ok ? [...(await map.text()).matchAll(/<loc>(https:\/\/utazora\.com\/[^<]*)<\/loc>/g)].map((m) => m[1]) : [];
+  if (!urlList.length) throw new Error(`${SITE}/sitemap.xml answered ${map.status} and lists no pages`);
   const res = await fetch('https://api.indexnow.org/indexnow', {
     method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({ host: 'utazora.com', key: INDEXNOW_KEY, urlList: urls.map((u) => SITE + u) }),
+    body: JSON.stringify({ host: 'utazora.com', key: INDEXNOW_KEY, urlList }),
   });
-  console.log(`IndexNow answered ${res.status} for ${urls.length} pages`);
+  console.log(`IndexNow answered ${res.status} for ${urlList.length} pages`);
   process.exitCode = res.ok ? 0 : 1;
 } else if (process.argv.includes('--check')) {
   const old = Object.keys(out).filter((rel) => !fs.existsSync(path.join(ROOT, rel)) || read(rel) !== out[rel]);
