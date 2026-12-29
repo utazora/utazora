@@ -14,3 +14,18 @@ if (!process.env.AHUB_TEST_TEMP) {
     }
   });
 }
+
+// Windows holds a folder until the last process in it has ended, and Node 22 gives up on it at once.
+// A test that is done has nothing more to say by then, and the folder goes with the run. The app's own calls still fail.
+if (process.platform === 'win32') {
+  const rmSync = fs.rmSync;
+  const tests = new URL('.', import.meta.url).href;
+  fs.rmSync = (target, options) => {
+    try {
+      rmSync(target, options);
+    } catch (err) {
+      const caller = new Error().stack.split('\n')[2] || '';
+      if (!options?.recursive || !['EBUSY', 'EPERM', 'ENOTEMPTY'].includes(err.code) || !caller.includes(tests)) throw err;
+    }
+  };
+}
