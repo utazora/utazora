@@ -63,7 +63,11 @@ function page({ url, title, description, lines, lead, body }) {
   <meta property="og:description" content="${esc(description)}">
   <meta property="og:url" content="${address}">
   <meta property="og:image" content="${SITE}/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Utazora. You call. They answer. A silver dragon curls around a red dot.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="${SITE}/social-preview.png">
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
   <link rel="preload" as="font" href="/assets/inter.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/site.css?v=${version}">
