@@ -2,6 +2,17 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0. After 5.1.0 the numbers started again at 0.5.1.
 
+## [0.5.2] - 2026-12-29
+
+Uninstalling takes everything of the app with it.
+
+### Fixed
+- **Uninstalling ends the room**: The room went on in the background until the next restart. It now ends with the app on Windows, and within seconds of it on a Mac and on Linux.
+- **Delete the application data** in the Windows uninstaller deletes the rooms too. They stayed, because the room was still using them.
+
+### Changed
+- The small terminal program shows the name and the version of the app in its Windows file details, like every other part.
+
 ## [0.5.1] - 2026-12-29
 
 New name, new numbering: 5.1.0 is now 0.5.1, and 0.5.2 comes next. It is the same app, and your rooms, settings and sign-ins stay.

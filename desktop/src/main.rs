@@ -499,12 +499,42 @@ fn reconnect_room(app: AppHandle, window: WebviewWindow) {
     start_connect_worker(app, window, false);
 }
 
+fn runtime_paths(app: &AppHandle, local_data_dir: &std::path::Path) -> room::RuntimePaths {
+    room::RuntimePaths {
+        resource_dir: app
+            .path()
+            .resource_dir()
+            .ok()
+            .map(|p| room::strip_windows_verbatim_prefix(&p)),
+        local_data_dir: Some(local_data_dir.to_path_buf()),
+    }
+}
+
+fn stop_room_before_uninstall(app: &AppHandle) {
+    let (Ok(config), Ok(local_data)) =
+        (app.path().app_config_dir(), app.path().app_local_data_dir())
+    else {
+        return;
+    };
+    let local_data = room::strip_windows_verbatim_prefix(&local_data);
+    if let Ok(settings) = Settings::load(&room::strip_windows_verbatim_prefix(&config), false) {
+        room::stop_builtin_room(&settings, &runtime_paths(app, &local_data));
+    }
+}
+
 fn main() {
     #[cfg(target_os = "linux")]
     room::close_window_from_before_update();
     let sandbox = std::env::args().any(|arg| arg == "--sandbox");
     let offscreen = std::env::var("AGENT_HUB_QA_OFFSCREEN").as_deref() == Ok("1");
     let mut context = tauri::generate_context!();
+    // The Windows uninstallers call this. The room outlives the window, and its files cannot go while it runs.
+    if std::env::args().any(|arg| arg == "--stop-room") {
+        if let Ok(app) = tauri::Builder::default().build(context) {
+            stop_room_before_uninstall(app.handle());
+        }
+        return;
+    }
     if sandbox {
         context.config_mut().identifier.push_str(".sandbox");
     }
@@ -540,14 +570,7 @@ fn main() {
 
             let local_data_dir =
                 room::strip_windows_verbatim_prefix(&app.path().app_local_data_dir()?);
-            let runtime_paths = room::RuntimePaths {
-                resource_dir: app
-                    .path()
-                    .resource_dir()
-                    .ok()
-                    .map(|p| room::strip_windows_verbatim_prefix(&p)),
-                local_data_dir: Some(local_data_dir.clone()),
-            };
+            let runtime_paths = runtime_paths(app.handle(), &local_data_dir);
 
             let initial_settings = Settings::load(&config, sandbox);
             let initial_port = initial_settings.as_ref().map(|s| s.port).unwrap_or(0);

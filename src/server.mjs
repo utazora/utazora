@@ -6484,6 +6484,18 @@ export function stripWindowsVerbatimPrefix(filePath) {
   return rest || filePath;
 }
 
+/** Calls `then` when a file is missing three looks in a row: an update takes it away for a moment, and that does not count. */
+export function onceGone(file, then, everyMs = 5000) {
+  let missing = 0;
+  const timer = setInterval(() => {
+    missing = fs.existsSync(file) ? 0 : missing + 1;
+    if (missing < 3) return;
+    clearInterval(timer);
+    then();
+  }, everyMs);
+  timer.unref();
+}
+
 // Run directly when invoked as main script (tolerant of Windows drive case, 8.3 paths, \\?\ verbatim paths, and symlinks)
 export function isMainModule(entryArg = process.argv[1], selfUrl = import.meta.url, platform = process.platform) {
   if (!entryArg) return false;
@@ -6536,4 +6548,8 @@ if (isMainModule()) {
   }
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  // The room of the desktop app outlives its window. It ends once the app itself was thrown away.
+  const appFile = process.env.AGENT_HUB_APP_FILE;
+  delete process.env.AGENT_HUB_APP_FILE; // Not for the AIs it starts.
+  if (appFile) onceGone(appFile, shutdown);
 }

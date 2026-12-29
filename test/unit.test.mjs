@@ -19,7 +19,7 @@ import { classifyTurnError, RunnerManager } from '../src/runners/manager.mjs';
 import { normalizeAgentConfig } from '../src/runners/schema.mjs';
 import { RunnerStore } from '../src/runners/store.mjs';
 import { planUserMcp, readAgyServerMap, readCodexMcp, readOpenCodeMcp } from '../src/runners/user-mcp.mjs';
-import { createHubServer, isMainModule, stripWindowsVerbatimPrefix } from '../src/server.mjs';
+import { createHubServer, isMainModule, onceGone, stripWindowsVerbatimPrefix } from '../src/server.mjs';
 
 test('Upgrading skills preserves saved fields and gives each project its own slash command', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-skills-upgrade-'));
@@ -1895,4 +1895,24 @@ test('A2A keeps proposal decisions, channel names and scoped permissions separat
   assert.equal((await call('CancelTask', run, 'alice')).error.code, -32003);
   db.ensureChannel('run_notes');
   assert.equal((await call('GetTask', 'run_notes')).result.contextId, 'run_notes');
+});
+
+test('The room of the desktop app ends when the app was thrown away, not while an update replaces it', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-gone-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const app = path.join(dir, 'app');
+  let ended = 0;
+  fs.writeFileSync(app, '');
+  onceGone(app, () => ended++, 1000);
+  t.mock.timers.tick(3000);
+  fs.rmSync(app);
+  t.mock.timers.tick(2000);
+  fs.writeFileSync(app, 'the new one');
+  t.mock.timers.tick(1000);
+  fs.rmSync(app);
+  t.mock.timers.tick(2000);
+  assert.equal(ended, 0);
+  t.mock.timers.tick(5000);
+  assert.equal(ended, 1);
 });

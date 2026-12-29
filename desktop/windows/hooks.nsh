@@ -38,5 +38,10 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; The room goes on when the window closes. While it runs, its folder and the rooms cannot be deleted.
+  ${If} $UpdateMode <> 1
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --stop-room'
+  ${EndIf}
   Delete /REBOOTOK "$INSTDIR\runtime\node\x64\node-old-*.exe"
 !macroend

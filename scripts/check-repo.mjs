@@ -4,7 +4,7 @@
  *   1. Verifies local Markdown links and image paths across README, SECURITY, CHANGELOG, CONTRIBUTING, docs/.
  *   2. Verifies README.md internal #anchor links resolve to real headings.
  *   3. Verifies zero inline style= or on*= attributes in HTML shells (strict CSP).
- *   4. Verifies version parity across package.json, src/config.mjs, desktop/, and mobile/.
+ *   4. Verifies version parity across package.json, src/config.mjs, desktop/, mobile/, and pty/.
  *   5. Checks the public installer links and Docker examples against the advertised release.
  *   6. Checks that every language of the app has a README that tells as much as the English one.
  */
@@ -169,6 +169,7 @@ function checkVersionParity() {
   const deskCargo = fs.readFileSync(path.join(ROOT, 'desktop/Cargo.toml'), 'utf8').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
   const mobTauri = JSON.parse(fs.readFileSync(path.join(ROOT, 'mobile/tauri.conf.json'), 'utf8')).version;
   const mobCargo = fs.readFileSync(path.join(ROOT, 'mobile/Cargo.toml'), 'utf8').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+  const ptyCargo = fs.readFileSync(path.join(ROOT, 'pty/Cargo.toml'), 'utf8').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
 
   const versions = {
     'package.json': pkgVer,
@@ -177,6 +178,7 @@ function checkVersionParity() {
     'desktop/Cargo.toml': deskCargo,
     'mobile/tauri.conf.json': mobTauri,
     'mobile/Cargo.toml': mobCargo,
+    'pty/Cargo.toml': ptyCargo,
   };
   // Android refuses a lower number than the one it has, and 5.1.0 was 5001000. So this one has its own count.
   const [major, minor, patch] = pkgVer.split('.').map(Number);
@@ -268,4 +270,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('Repository integrity check OK (links, README anchors, strict CSP HTML, CSS tokens, 6-file version parity, downloads).');
+console.log('Repository integrity check OK (links, README anchors, strict CSP HTML, CSS tokens, 7-file version parity, downloads).');

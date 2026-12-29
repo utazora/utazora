@@ -36,5 +36,12 @@
         <RegistryValue Root="HKCU" Key="Software\Utazora\Utazora" Name="Desktop Shortcut Kept" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </DirectoryRef>
+
+    <!-- Not about the old name, but WiX only takes a fragment that something refers to. The room goes on when the
+         window closes, and an uninstall has to end it. -->
+    <CustomAction Id="StopRoom" FileKey="Path" ExeCommand="--stop-room" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="StopRoom" After="InstallValidate">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
   </Fragment>
 </Wix>

@@ -1085,6 +1085,11 @@ fn launch_and_wait_for_health(
         .env("AGENT_HUB_DATA_DIR", &data_dir)
         .env("AGENT_HUB_HOST", "127.0.0.1")
         .env("AGENT_HUB_PORT", spec.port.to_string())
+        // The room ends once this file is gone: nothing else ends it when somebody throws the app away.
+        .env(
+            "AGENT_HUB_APP_FILE",
+            env::var_os("APPIMAGE").map_or_else(|| server_script.clone(), PathBuf::from),
+        )
         .env_remove("AGENT_HUB_TOKEN")
         .env_remove("AGENT_HUB_CONFIG")
         .env_remove("AGENT_HUB_URL")
@@ -1196,13 +1201,29 @@ fn replace_older_room(
     data_dir: &Path,
     on_restart: impl FnOnce(),
 ) -> bool {
+    stop_room(settings, runtime_paths, data_dir, on_restart)
+}
+
+/// Ends the room that came with this app. One in a folder of the person's own stays.
+pub fn stop_builtin_room(settings: &Settings, runtime_paths: &RuntimePaths) {
+    if let (None, Some(data_dir)) = (&settings.directory, runtime_paths.builtin_data_dir()) {
+        stop_room(settings, runtime_paths, &data_dir, || {});
+    }
+}
+
+fn stop_room(
+    settings: &Settings,
+    runtime_paths: &RuntimePaths,
+    data_dir: &Path,
+    before: impl FnOnce(),
+) -> bool {
     let Some((runtime_root, _)) = resolve_bundled_runtime(runtime_paths) else {
         return false;
     };
     let Some(node) = find_node_binary(node_candidate_paths(), runtime_paths) else {
         return false;
     };
-    on_restart();
+    before();
 
     // Lets the room finish what it is writing and end its AIs. It gives up by itself after some seconds.
     let runtime_root = strip_windows_verbatim_prefix(&runtime_root);
@@ -2445,8 +2466,15 @@ mod tests {
             vec!["checking", "verifying", "signing_in", "connected"]
         );
 
-        // Clean shutdown verified via HMAC + PID check.
-        drop(guard);
+        // The uninstaller ends the built-in room, and never one in a folder of the person's own.
+        let own_folder = Settings {
+            directory: Some(config_dir.path().to_path_buf()),
+            ..guard.settings.clone()
+        };
+        stop_builtin_room(&own_folder, &runtime_paths);
+        assert!(probe_health_with_timeout(port, None, Duration::from_secs(2)).is_ok());
+        stop_builtin_room(&guard.settings, &runtime_paths);
+        assert!(!data_dir.join("hub.pid").exists(), "the room must end by itself, not be killed");
         assert!(matches!(
             probe_health_with_timeout(port, None, Duration::from_millis(300)),
             Err(ProbeError::NotRunning)
