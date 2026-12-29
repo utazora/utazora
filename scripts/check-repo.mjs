@@ -231,9 +231,10 @@ async function checkDownloads() {
     }
   }
   if (!process.argv.includes('--published')) return;
-  const response = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${tag}`, { signal: AbortSignal.timeout(15000) });
+  const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=30`, { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(`GitHub release lookup failed (HTTP ${response.status})`);
-  const release = await response.json();
+  const release = (await response.json()).find(r => r.tag_name === tag);
+  if (!release) return void errors.push(`GitHub has no public release ${tag}`);
   const assets = new Set(release.assets.filter(a => a.state === 'uploaded' && a.size > 0).map(a => a.browser_download_url));
   for (const url of links) {
     if (!assets.has(url)) errors.push(`docs/index.html: not in the release: ${url}`);
