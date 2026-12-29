@@ -61,6 +61,12 @@ function checkTranslatedReadmes() {
   const table = (text) => rows(text.split(/^## /m).find((part) => rows(part)) || '');
   const english = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const files = translatedReadmes();
+  // The owner wants both to stay, whatever a redesign takes away.
+  for (const file of ['README.md', ...files]) {
+    const text = fs.existsSync(path.join(ROOT, file)) ? fs.readFileSync(path.join(ROOT, file), 'utf8') : '';
+    if (!/<img[^>]+src="https:\/\/api\.star-history\.com\/[^"]*utazora\/utazora/.test(text)) errors.push(`${file}: no star history graph`);
+    if (!/<img[^>]+src="https:\/\/contrib\.rocks\/image\?repo=utazora\/utazora/.test(text)) errors.push(`${file}: no faces of the contributors`);
+  }
   for (const file of files) {
     if (!fs.existsSync(path.join(ROOT, file))) { errors.push(`${file}: missing, the app has this language`); continue; }
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
