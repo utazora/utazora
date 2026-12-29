@@ -25,6 +25,7 @@
     "windows": {
       "nsis": {
         "installerHooks": "windows/hooks.nsh",
+        "customLanguageFiles": { "English": "windows/english.nsh" },
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
         "headerImage": "windows/header.bmp",

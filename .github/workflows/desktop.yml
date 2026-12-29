@@ -50,6 +50,16 @@ jobs:
       - run: node scripts/stage-desktop-runtime.mjs
       - run: npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} ${{ matrix.target }}
         working-directory: desktop
+      - if: runner.os == 'Linux'
+        name: Let apt take 0.5.1 for newer than 5.1.0
+        # The numbers started again. Debian has the "1:" in front of the version for that, and it has to stay from now on.
+        run: |
+          deb=$(ls desktop/target/release/bundle/deb/*.deb)
+          dpkg-deb -R "$deb" unpacked
+          sed -i 's/^Version: /Version: 1:/' unpacked/DEBIAN/control
+          dpkg-deb --root-owner-group -Zgzip -b unpacked "$deb"
+          dpkg --compare-versions "$(dpkg-deb -f "$deb" Version)" gt 5.1.0
+          rm -r unpacked
       - if: runner.os != 'Windows'
         name: Start the Node.js and a terminal inside the finished packages
         shell: bash
