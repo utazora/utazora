@@ -140,9 +140,9 @@
     <section id="download" class="wrap section">
       <h2><span class="sr">Open a room.</span><span class="line line-open" aria-hidden="true"></span></h2>
       <div class="installs">
-        <div class="os" data-os="windows"><h3>Windows</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_x64-setup.exe">Download for Windows</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_x64_en-US.msi">MSI</a><p class="start">If Windows stops the first start, press <b>More info</b>, then <b>Run anyway</b>.</p></div>
-        <div class="os" data-os="macos"><h3>macOS</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_universal.dmg">Download for Mac</a><span class="more">Apple silicon and Intel</span><p class="start">If your Mac stops the first start, press <b>Open Anyway</b> in System Settings, under Privacy&nbsp;&amp;&nbsp;Security.</p></div>
-        <div class="os" data-os="linux"><h3>Linux</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_amd64.AppImage">Download for Linux</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v5.0.0/Utazora_5.0.0_amd64.deb">DEB</a><p class="start">Make the AppImage executable before the first start, with <code>chmod +x</code>.</p></div>
+        <div class="os" data-os="windows"><h3>Windows</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.1.0/Utazora_5.1.0_x64-setup.exe">Download for Windows</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v5.1.0/Utazora_5.1.0_x64_en-US.msi">MSI</a><p class="start">If Windows stops the first start, press <b>More info</b>, then <b>Run anyway</b>.</p></div>
+        <div class="os" data-os="macos"><h3>macOS</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.1.0/Utazora_5.1.0_universal.dmg">Download for Mac</a><span class="more">Apple silicon and Intel</span><p class="start">If your Mac stops the first start, press <b>Open Anyway</b> in System Settings, under Privacy&nbsp;&amp;&nbsp;Security.</p></div>
+        <div class="os" data-os="linux"><h3>Linux</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v5.1.0/Utazora_5.1.0_amd64.AppImage">Download for Linux</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v5.1.0/Utazora_5.1.0_amd64.deb">DEB</a><p class="start">Make the AppImage executable before the first start, with <code>chmod +x</code>.</p></div>
       </div>
       <div class="cli">
         <div class="ways" role="group" aria-label="Install from the command line" hidden>
@@ -154,11 +154,11 @@
         <div class="code"><pre tabindex="0"><code id="command">npx github:utazora/utazora start --open</code></pre><button id="copy" class="copy" hidden><span role="status">Copy</span></button></div>
         <template id="way-brew">brew install utazora/tap/utazora
 utazora start --open</template>
-        <template id="way-docker">docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:5.0.0 src/server.mjs</template>
+        <template id="way-docker">docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:5.1.0 src/server.mjs</template>
         <template id="way-source">git clone https://github.com/utazora/utazora.git
 cd utazora
 node --no-warnings cli.mjs start --open</template>
-        <p class="extras"><span id="needs">Needs Git and <a href="https://nodejs.org/en/download">Node.js 22.13</a> or newer</span><a href="https://github.com/utazora/utazora/releases/tag/v5.0.0">What’s new in 5.0.0</a><a href="https://github.com/utazora/utazora/releases/download/v5.0.0/SHA256SUMS.txt">Checksums</a></p>
+        <p class="extras"><span id="needs">Needs Git and <a href="https://nodejs.org/en/download">Node.js 22.13</a> or newer</span><a href="https://github.com/utazora/utazora/releases/tag/v5.1.0">What’s new in 5.1.0</a><a href="https://github.com/utazora/utazora/releases/download/v5.1.0/SHA256SUMS.txt">Checksums</a></p>
       </div>
       <div class="faq">
         <details><summary>Can Claude Code and Codex work together?</summary><p>Yes. Connect both, call one with <b>@claude</b> and the other with <b>@codex</b>, and each reads what the other wrote. <a href="/claude-code-and-codex">What to type</a> has five ways to use the two.</p></details>
