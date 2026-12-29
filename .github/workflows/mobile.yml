@@ -5,6 +5,7 @@ on:
   push:
     tags:
       - 'v*'
+      - '!v5.*' # v5.1.1 only brings copies from before 0.5.1 here. It holds the files of 0.5.1.
 
 permissions:
   contents: read
@@ -175,5 +176,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" mobile-release/* --clobber
           else
-            gh release create "$TAG" mobile-release/* --title "Utazora $TAG" --generate-notes || gh release upload "$TAG" mobile-release/* --clobber
+            gh release create "$TAG" mobile-release/* --title "Utazora ${TAG#v}" --generate-notes --latest=false || gh release upload "$TAG" mobile-release/* --clobber
           fi

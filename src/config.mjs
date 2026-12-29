@@ -9,7 +9,7 @@ import { mentionPattern, mentionText } from './public/assets/mentions.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(__dirname, '..');
 export const PUBLIC_DIR = path.join(__dirname, 'public');
-export const VERSION = '5.1.0';
+export const VERSION = '0.5.1';
 export const REPO_URL = 'https://github.com/utazora/utazora';
 export const SITE_URL = 'https://utazora.com/';
 

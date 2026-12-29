@@ -1,6 +1,14 @@
 # Changelog
 
-All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0.
+All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0. After 5.1.0 the numbers started again at 0.5.1.
+
+## [0.5.1] - 2026-12-29
+
+New name, new numbering: 5.1.0 is now 0.5.1, and 0.5.2 comes next. It is the same app, and your rooms, settings and sign-ins stay.
+
+### Changed
+- **Updating from an older version**: Every installed copy up to 5.1.0 is offered 5.1.1. That is this version, under a number the older ones understand.
+- **Where the app looks for a new version**: In a small file of the project on GitHub, only when you ask or once a day if you switched that on, as before.
 
 ## [5.1.0] - 2026-12-29
 

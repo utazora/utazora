@@ -93,11 +93,7 @@ test('POST /api/about/update in Git mode backs up SQLite, fast-forwards safely, 
   const mockFetch = async () => ({
     ok: true,
     status: 200,
-    json: async () => ({
-      tag_name: 'v4.3.0',
-      html_url: 'https://github.com/utazora/utazora/releases/tag/v4.3.0',
-      published_at: '2026-12-13T00:00:00Z',
-    }),
+    json: async () => ({ version: '0.4.0' }),
   });
 
   const hub = createHubServer({
@@ -243,17 +239,7 @@ test('a copy that cannot replace itself gets the release link after a backup', a
 
   const mockFetch = async (targetUrl) => {
     const u = String(targetUrl);
-    if (u.endsWith('/releases/latest')) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          tag_name: 'v9.9.9',
-          html_url: 'https://github.com/utazora/utazora/releases/tag/v9.9.9',
-          published_at: '2026-12-13T00:00:00Z',
-        }),
-      };
-    }
+    if (u.endsWith('/docs/version.json')) return { ok: true, status: 200, json: async () => ({ version: '9.9.9' }) };
     if (u.endsWith('/v9.9.9/SHA256SUMS.txt')) {
       return {
         ok: true,

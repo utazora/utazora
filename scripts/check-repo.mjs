@@ -178,6 +178,11 @@ function checkVersionParity() {
     'mobile/tauri.conf.json': mobTauri,
     'mobile/Cargo.toml': mobCargo,
   };
+  // Android refuses a lower number than the one it has, and 5.1.0 was 5001000. So this one has its own count.
+  const [major, minor, patch] = pkgVer.split('.').map(Number);
+  const code = 10_000_000 + major * 1_000_000 + minor * 1000 + patch;
+  const mobCode = JSON.parse(fs.readFileSync(path.join(ROOT, 'mobile/tauri.conf.json'), 'utf8')).bundle.android?.versionCode;
+  if (mobCode !== code) errors.push(`mobile/tauri.conf.json: versionCode is ${mobCode}, expected ${code}`);
   for (const [k, v] of Object.entries(versions)) {
     if (v !== pkgVer) errors.push(`Version mismatch: ${k} is "${v}", expected "${pkgVer}"`);
   }

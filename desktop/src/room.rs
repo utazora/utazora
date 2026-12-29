@@ -1166,6 +1166,7 @@ fn launch_and_wait_for_health(
 }
 
 /// True for a version from before this app. Anything that is not plain numbers counts as current.
+/// The numbers started again at 0.5.1, which came after 5.1.0. So while this app is a 0, every room from 1 on is older.
 fn is_older_version(version: &str) -> bool {
     let numbers = |text: &str| {
         text.split('.')
@@ -1173,7 +1174,7 @@ fn is_older_version(version: &str) -> bool {
             .collect::<Option<Vec<_>>>()
     };
     match (numbers(version), numbers(env!("CARGO_PKG_VERSION"))) {
-        (Some(room), Some(app)) => room < app,
+        (Some(room), Some(app)) => room < app || (app[0] == 0 && room[0] > 0),
         _ => false,
     }
 }
@@ -2554,8 +2555,10 @@ mod tests {
         for (version, older) in [
             ("4.4.0", true),
             ("4.10.2", true),
+            ("5.1.0", true),
+            ("0.5.0", true),
             (env!("CARGO_PKG_VERSION"), false),
-            ("999.0.0", false),
+            ("0.999.0", false),
             ("4.4.0-beta.1", false),
             ("", false),
         ] {

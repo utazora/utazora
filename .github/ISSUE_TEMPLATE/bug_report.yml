@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: Utazora & Node.js Version
-      placeholder: "e.g. Utazora v5.1.0, Node v24.x, Windows 11"
+      placeholder: "e.g. Utazora v0.5.1, Node v24.x, Windows 11"
     validations:
       required: true
   - type: textarea

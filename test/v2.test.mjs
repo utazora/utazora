@@ -3115,7 +3115,9 @@ test('v2.2.1 compareSemver(): handles v-prefixes, multi-digit versions, prerelea
 test('v2.2.1 About API, opt-in update check (mocked, zero network), UI modal markup, sanitized diagnostics & /about + /version slash commands', async () => {
   let mockFetchMode = 'up-to-date';
   let seenHeaders = null;
-  const mockFetch = async (_url, opts = {}) => {
+  const asked = new Set();
+  const mockFetch = async (url, opts = {}) => {
+    asked.add(String(url));
     seenHeaders = opts.headers || null;
     if (mockFetchMode === 'offline') {
       throw new Error('ECONNREFUSED');
@@ -3127,21 +3129,13 @@ test('v2.2.1 About API, opt-in update check (mocked, zero network), UI modal mar
       return {
         ok: true,
         status: 200,
-        json: async () => ({
-          tag_name: 'v9.9.0',
-          html_url: 'https://github.com/utazora/utazora/releases/tag/v9.9.0',
-          published_at: '2026-12-15T00:00:00Z',
-        }),
+        json: async () => ({ version: '9.9.0' }),
       };
     }
     return {
       ok: true,
       status: 200,
-      json: async () => ({
-        tag_name: `v${VERSION}`,
-        html_url: `https://github.com/utazora/utazora/releases/tag/v${VERSION}`,
-        published_at: '2026-12-01T12:00:00Z',
-      }),
+      json: async () => ({ version: mockFetchMode === 'unreadable' ? 'soon' : VERSION }),
     };
   };
 
@@ -3221,6 +3215,13 @@ test('v2.2.1 About API, opt-in update check (mocked, zero network), UI modal mar
     assert.equal(rateLim.ok, false);
     assert.equal(rateLim.current, VERSION);
     assert.match(rateLim.error, /rate limit/i);
+
+    mockFetchMode = 'unreadable';
+    const unreadable = await (await fetch(`${ctx.url}/api/about/check-update`, { headers: ctx.bearer })).json();
+    assert.equal(unreadable.ok, false);
+    assert.match(unreadable.error, /could not be read/i);
+    // GitHub's "latest release" is 5.1.1, for copies from before 0.5.1. Whoever asks there now would never hear of 0.5.2.
+    assert.deepEqual([...asked], ['https://raw.githubusercontent.com/utazora/utazora/main/docs/version.json']);
 
     // Offline handled gracefully without crashing
     mockFetchMode = 'offline';

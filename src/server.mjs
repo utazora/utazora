@@ -97,7 +97,8 @@ const ABOUT_LINKS = Object.freeze({
   releases: `${REPO_URL}/releases`,
   docs: SITE_URL,
 });
-const GITHUB_RELEASES_LATEST_API = `${REPO_URL.replace('//github.com/', '//api.github.com/repos/')}/releases/latest`;
+// Not GitHub's "latest release": that one is for copies from before 0.5.1. They count from 1 to 5.1 and would never take a 0 for newer.
+const NEWEST_VERSION_URL = `${REPO_URL.replace('//github.com/', '//raw.githubusercontent.com/')}/main/docs/version.json`;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MCP_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const PATH_DIR_CACHE_TTL_MS = 30_000;
@@ -848,6 +849,23 @@ function createOwnedHubServer(options, config, roomLock) {
   let serverPort = port;
   let roomStop;
   let selfUpdateInFlight = false;
+  const readNewestVersion = async (timeoutMs) => {
+    let res;
+    try {
+      res = await (options.fetchImpl || globalThis.fetch)(options.updateCheckUrl || NEWEST_VERSION_URL, {
+        method: 'GET', headers: { 'User-Agent': `agent-hub/${VERSION}` }, signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      throw new HttpError(502, err?.name === 'TimeoutError' || err?.name === 'AbortError'
+        ? 'Update check timed out (offline or blocked network).'
+        : 'Could not reach GitHub (offline or network unavailable).');
+    }
+    if (res.status === 403 || res.status === 429) throw new HttpError(502, 'GitHub rate limit reached — try again later.');
+    if (!res.ok) throw new HttpError(502, `Update check returned HTTP ${res.status}.`);
+    const version = (await res.json().catch(() => null))?.version;
+    if (!/^\d+\.\d+\.\d+$/.test(version)) throw new HttpError(502, 'The newest version number could not be read.');
+    return version;
+  };
   let hubApiRef = null;
   const startedAtMs = Date.now();
   const startedAt = nowIso();
@@ -4074,7 +4092,6 @@ function createOwnedHubServer(options, config, roomLock) {
     },
 
     'GET /api/about/check-update': async () => {
-      const fetchFn = options.fetchImpl || globalThis.fetch;
       const selfUpdateRoot = options.selfUpdateRootDir || config.rootDir;
       const selfUpdateBundled = options.selfUpdateBundled !== undefined ? Boolean(options.selfUpdateBundled) : isBundledRuntime;
       const updateInfo = await detectSelfUpdateMode(selfUpdateRoot, {
@@ -4099,40 +4116,17 @@ function createOwnedHubServer(options, config, roomLock) {
         dirty_tracked_count: updateInfo.dirty_tracked_count || 0,
       };
       try {
-        const upstream = await fetchFn(options.updateCheckUrl || GITHUB_RELEASES_LATEST_API, {
-          method: 'GET', headers: { Accept: 'application/vnd.github+json', 'User-Agent': `agent-hub/${VERSION}` },
-          signal: AbortSignal.timeout(5000),
-        });
-        if (!upstream.ok) {
-          const error = upstream.status === 403 || upstream.status === 429
-            ? 'GitHub API rate limit reached — try again later.'
-            : `Release check returned HTTP ${upstream.status}.`;
-          return { ok: false, current: VERSION, error, ...extra };
-        }
-        const data = await upstream.json();
-        const latest = String(data?.tag_name || '').trim().replace(/^v/i, '');
-        if (!latest || !/^\d+\.\d+\.\d+/.test(latest)) {
-          return { ok: false, current: VERSION, error: 'Latest release tag could not be parsed.', ...extra };
-        }
-        const rawUrl = String(data?.html_url || '').trim();
+        const latest = await readNewestVersion(5000);
         const releaseAvailable = compareSemver(latest, VERSION) > 0;
         return {
           ok: true, current: VERSION, latest,
           update_available: releaseAvailable || gitUpdateAvailable,
           release_update_available: releaseAvailable,
-          release_url: rawUrl.startsWith(`${REPO_URL}/`) ? rawUrl : ABOUT_LINKS.releases,
-          published_at: typeof data?.published_at === 'string' ? data.published_at : null,
+          release_url: `${ABOUT_LINKS.releases}/tag/v${latest}`,
           ...extra,
         };
       } catch (err) {
-        const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
-        return {
-          ok: false, current: VERSION,
-          error: isTimeout
-            ? 'Update check timed out (offline or blocked network).'
-            : 'Could not reach GitHub Releases (offline or network unavailable).',
-          ...extra,
-        };
+        return { ok: false, current: VERSION, error: err.message, ...extra };
       }
     },
 
@@ -4186,19 +4180,7 @@ function createOwnedHubServer(options, config, roomLock) {
         if (updateInfo.mode === 'installer') {
           const fetchFn = options.fetchImpl || globalThis.fetch;
           const installed = options.installedAs !== undefined ? options.installedAs : installedAs({ rootDir: config.rootDir, platform });
-          const upstream = await fetchFn(options.updateCheckUrl || GITHUB_RELEASES_LATEST_API, {
-            method: 'GET',
-            headers: { Accept: 'application/vnd.github+json', 'User-Agent': `agent-hub/${VERSION}` },
-            signal: AbortSignal.timeout(8000),
-          });
-          if (!upstream.ok) {
-            throw new HttpError(502, `Could not query GitHub Releases (HTTP ${upstream.status}).`);
-          }
-          const data = await upstream.json();
-          const latest = String(data?.tag_name || '').trim().replace(/^v/i, '');
-          if (!latest || !/^\d+\.\d+\.\d+/.test(latest)) {
-            throw new HttpError(502, 'Latest release version could not be parsed.');
-          }
+          const latest = await readNewestVersion(8000);
           if (compareSemver(latest, VERSION) <= 0 && body.force !== true) {
             return {
               ok: true,

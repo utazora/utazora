@@ -2591,7 +2591,7 @@ async function applyHubSelfUpdate() {
     if (res?.mode === 'installer' && res.ready_to_download && typeof res.download_url === 'string') {
       const safeDl = /^https:\/\/github\.com\/utazora\/utazora\/releases\/download\/v[0-9]+\.[0-9]+\.[0-9]+/i.test(res.download_url)
         ? res.download_url
-        : 'https://github.com/utazora/utazora/releases/latest';
+        : 'https://github.com/utazora/utazora/releases';
       const msg = res.asset_name ? t("Your rooms are backed up. Install {file} from your browser's downloads.", { file: res.asset_name })
         : t("Your rooms are backed up. Install version {version} from your browser's downloads.", { version: res.to_version });
       setHubUpdateUi('is-ok', msg, { updating: false });
