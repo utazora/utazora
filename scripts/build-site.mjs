@@ -143,6 +143,8 @@ for (const s of sources.filter((x) => !x.rival)) {
   out[`docs/${s.id}.html`] = page({ ...s, url: `/${s.id}`, body: `${s.body.trimEnd()}\n${next}\n    <p class="notes">Checked on ${day(s.checked)} with Utazora ${version}.</p>` });
 }
 const urls = ['/', ...sources.filter((s) => !s.rival).map((s) => `/${s.id}`), '/compare.html', ...rivals.map((r) => `/vs/${r.id}`)];
+// Installed copies read the newest version here. So an update is offered once the site shows it, with its files in place.
+out['docs/version.json'] = `${JSON.stringify({ version })}\n`;
 out['docs/sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${SITE}${u}</loc>${dates[u] ? `<lastmod>${dates[u]}</lastmod>` : ''}</url>`).join('\n')}

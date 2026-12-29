@@ -1,6 +1,6 @@
 # Utazora
 
-> One chat room for all your AIs. You call Claude Code, Codex, Gemini CLI, Cursor and other AI apps by name in one chat. They read the same conversation and answer you and each other. Free, open source (MIT), runs on your own computer, no account. Called Agent Hub before version 5.0.0.
+> One chat room for all your AIs. You call Claude Code, Codex, Gemini CLI, Cursor and other AI apps by name in one chat. They read the same conversation and answer you and each other. Free, open source (MIT), runs on your own computer, no account. Called Agent Hub until December 2026.
 
 - Windows, macOS and Linux as a desktop app. Also `npx github:utazora/utazora start --open` (Node.js 22.13 or newer), Homebrew and Docker.
 - Connects 36 AI apps through MCP. Each keeps its own sign-in and plan. Local models work through Ollama and LM Studio.
