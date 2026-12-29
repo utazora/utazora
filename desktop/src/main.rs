@@ -500,6 +500,8 @@ fn reconnect_room(app: AppHandle, window: WebviewWindow) {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    room::close_window_from_before_update();
     let sandbox = std::env::args().any(|arg| arg == "--sandbox");
     let offscreen = std::env::var("AGENT_HUB_QA_OFFSCREEN").as_deref() == Ok("1");
     let mut context = tauri::generate_context!();

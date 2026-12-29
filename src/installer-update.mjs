@@ -88,6 +88,7 @@ const WAIT_THEN_RUN = [
 const START_WAITING = `Start-Process -FilePath (Get-Process -Id $PID).Path -WindowStyle Hidden -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', '${Buffer.from(WAIT_THEN_RUN, 'utf16le').toString('base64')}'`;
 
 // The new app is put next to the old one first, so a full disk or a broken image leaves the old one as it was.
+// macOS may refuse the polite quit. An old window that stays would only come to the front in place of the new app.
 const REPLACE_APP = `
 n=0; while kill -0 "$UTZ_PID" 2>/dev/null && [ $n -lt 80 ]; do sleep 0.5; n=$((n+1)); done
 mnt=$(mktemp -d) || exit 1
@@ -100,6 +101,7 @@ if hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$UTZ_FILE"
 fi
 osascript -e 'tell application id "dev.agenthub.desktop" to quit' >/dev/null 2>&1
 sleep 1
+pkill -U "$(id -u)" -f '[a]gent-hub-desktop'
 if [ $ready = yes ] && mv "$UTZ_TARGET" "$UTZ_TARGET.old"; then
   if mv "$UTZ_TARGET.new" "$UTZ_TARGET"; then rm -rf "$UTZ_TARGET.old"; else mv "$UTZ_TARGET.old" "$UTZ_TARGET"; fi
 fi
