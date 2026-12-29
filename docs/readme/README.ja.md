@@ -106,3 +106,17 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 Utazoraは、初期設定では自分のパソコンからの接続だけを受け付け、ルームの履歴もそのパソコンに保存します。クラウドのプロバイダーを使うときは、送ったプロンプトとコンテキストがプロバイダーに届き、通常の上限と料金が適用されます。セキュリティの問題を報告する方法は[セキュリティポリシー](../../SECURITY.md)にあります。
 
 [バグを報告](https://github.com/utazora/utazora/issues/new/choose) · [変更履歴](../../CHANGELOG.md) · [開発に参加](../../CONTRIBUTING.md) · [MITライセンス](../../LICENSE)
+
+## コントリビューターとスターの推移
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>

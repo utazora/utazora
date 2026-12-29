@@ -106,3 +106,17 @@ Claude Code, Codex, Gemini CLI, Cursor, Claude Desktop, ChatGPT, Grok, VS Code, 
 Utazora는 기본적으로 내 컴퓨터에서만 접속할 수 있고, 대화방 기록도 내 컴퓨터에 저장해요. 다만 클라우드 제공사에 보내는 프롬프트와 컨텍스트는 그 제공사가 받고, 평소와 같은 한도와 요금이 적용돼요. 보안 문제를 알리는 방법은 [보안 정책](../../SECURITY.md)에 있어요.
 
 [버그 신고](https://github.com/utazora/utazora/issues/new/choose) · [바뀐 점](../../CHANGELOG.md) · [기여하기](../../CONTRIBUTING.md) · [MIT 라이선스](../../LICENSE)
+
+## 기여자와 스타 추이
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>

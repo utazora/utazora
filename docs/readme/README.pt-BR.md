@@ -106,3 +106,17 @@ No Shōkoku-ji, um templo em Kyoto, um dragão pintado em 1605 cobre o teto. Que
 Por padrão, o Utazora só responde no seu próprio computador e guarda nele o histórico das suas salas. Os provedores na nuvem continuam recebendo os prompts e o contexto que você envia a eles, e valem os limites e as cobranças normais de cada um. Como avisar sobre um problema de segurança: [política de segurança](../../SECURITY.md).
 
 [Relatar um bug](https://github.com/utazora/utazora/issues/new/choose) · [O que mudou](../../CHANGELOG.md) · [Como contribuir](../../CONTRIBUTING.md) · [Licença MIT](../../LICENSE)
+
+## Contribuidores e estrelas
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>

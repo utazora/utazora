@@ -106,3 +106,17 @@ Im Shōkoku-ji, einem Tempel in Kyoto, füllt ein Drache die ganze Decke, gemalt
 Utazora ist von Haus aus nur auf deinem eigenen Computer erreichbar und speichert dort auch den Verlauf deiner Räume. Cloud-Anbieter bekommen trotzdem die Prompts und den Kontext, die du ihnen schickst, und es gelten ihre üblichen Limits und Preise. So meldest du ein Sicherheitsproblem: [Sicherheitsrichtlinie](../../SECURITY.md).
 
 [Bug melden](https://github.com/utazora/utazora/issues/new/choose) · [Was sich geändert hat](../../CHANGELOG.md) · [Mitmachen](../../CONTRIBUTING.md) · [MIT-Lizenz](../../LICENSE)
+
+## Mitwirkende und Sterne
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>

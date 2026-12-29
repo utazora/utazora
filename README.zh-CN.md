@@ -106,3 +106,17 @@ Claude Code、Codex、Gemini CLI、Cursor、Claude Desktop、ChatGPT、Grok、VS
 Utazora 默认只在你自己的电脑上监听，房间的历史记录也保存在那里。你发给云端服务商的提示词和上下文，对方仍然会收到，平时的额度和收费也照常适用。怎样报告安全问题，请看[安全政策](./SECURITY.md)。
 
 [报告 Bug](https://github.com/utazora/utazora/issues/new/choose) · [更新记录](./CHANGELOG.md) · [参与贡献](./CONTRIBUTING.md) · [MIT 许可证](./LICENSE)
+
+## 贡献者与 Star 趋势
+
+<p align="center"><a href="https://github.com/utazora/utazora/graphs/contributors"><img src="https://contrib.rocks/image?repo=utazora/utazora&amp;columns=12" alt="Utazora contributors" /></a></p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#utazora/utazora&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" />
+      <img alt="Star history chart for utazora/utazora" src="https://api.star-history.com/svg?repos=utazora/utazora&amp;type=Date" width="840" />
+    </picture>
+  </a>
+</p>
