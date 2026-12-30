@@ -52,6 +52,7 @@ nav [aria-current], #guide p a, .topic a:hover, .rivals a:hover b, .try-links a:
 #guide .said { color: var(--ink); }
 #guide .shot { margin: 28px 0; }
 .plain { max-width: 760px; margin-top: 20px; text-wrap: pretty; }
+.beside { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8%; align-items: center; }
 
 .try-links { flex-wrap: wrap; gap: 16px 32px; margin-top: 44px; font-size: 15px; }
 .try-links .btn, .try-links .btn:hover { background: var(--fill); color: var(--on-fill); border: none; }
@@ -72,6 +73,8 @@ nav [aria-current], #guide p a, .topic a:hover, .rivals a:hover b, .try-links a:
   #guide .match > p > b:first-child { display: block; position: static; width: auto; height: auto; clip-path: none; font: 12px/1.6 var(--mono); text-transform: uppercase; margin-bottom: 4px; }
   .said { margin-top: 0; }
   .steps { grid-template-columns: 1fr; gap: 24px; }
+  .beside { grid-template-columns: 1fr; gap: 0; }
+  .beside .shot { max-width: 340px; }
   .steps li { display: grid; grid-template-columns: 34px 1fr; column-gap: 16px; }
   .steps li::before { grid-row: span 2; }
 }

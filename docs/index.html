@@ -64,6 +64,7 @@
             <div class="msg"><img src="assets/codex.svg" alt="" width="18" height="18"><b>Codex</b><p>4.1 seconds. Go ahead, I’ll time it again after.</p></div>
           </div>
           <div class="call" id="call" role="group" aria-label="Call an AI">
+            <button data-ai="all">@all</button>
             <button data-ai="codex"><img src="assets/codex.svg" alt="" width="18" height="18">@codex</button>
             <button data-ai="gemini"><img src="assets/gemini.svg" alt="" width="18" height="18">@gemini</button>
             <button data-ai="cursor"><img src="assets/cursor.svg" alt="" width="18" height="18" class="ink">@cursor</button>
@@ -113,7 +114,7 @@
     <section id="walkthrough" class="wrap section">
       <div class="top">
         <h2><span class="sr">You have the last word.</span><span class="line line-word" aria-hidden="true"></span></h2>
-        <p class="say">Let an AI ask before it opens a pull request. Read what changed beside the chat, then approve it or send it back.</p>
+        <p class="say">Let an AI ask before it opens a pull request. Read what changed beside the chat, then approve it or send it back. Claude Code in another window can ask here too.</p>
       </div>
       <div class="shot">
         <picture class="on-dark"><source media="(max-width: 760px)" srcset="screenshots/decide-phone-dark.webp" width="732" height="422"><img src="screenshots/decide-dark.webp" alt="A chat where Claude asks to open a pull request, with the changed lines beside it" width="2624" height="1720" loading="lazy"></picture>
@@ -144,9 +145,9 @@
     <section id="download" class="wrap section">
       <h2><span class="sr">Open a room.</span><span class="line line-open" aria-hidden="true"></span></h2>
       <div class="installs">
-        <div class="os" data-os="windows"><h3>Windows</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_x64-setup.exe">Download for Windows</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_x64_en-US.msi">MSI</a><p class="start">If Windows stops the first start, press <b>More info</b>, then <b>Run anyway</b>. If Edge holds the file back, press <b>…</b> beside it and <b>Keep</b>, then the arrow beside Delete and <b>Keep anyway</b>.</p></div>
-        <div class="os" data-os="macos"><h3>macOS</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_universal.dmg">Download for Mac</a><span class="more">Apple silicon and Intel</span><p class="start">If your Mac stops the first start, press <b>Open Anyway</b> in System Settings, under Privacy&nbsp;&amp;&nbsp;Security.</p></div>
-        <div class="os" data-os="linux"><h3>Linux</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_amd64.AppImage">Download for Linux</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_amd64.deb">DEB</a><p class="start">Make the AppImage executable before the first start, with <code>chmod +x</code>. On Ubuntu and Debian, the DEB puts Utazora in your app menu.</p></div>
+        <div class="os" data-os="windows"><h3>Windows</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.7.0/Utazora_0.7.0_x64-setup.exe">Download for Windows</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v0.7.0/Utazora_0.7.0_x64_en-US.msi">MSI</a><p class="start">If Windows stops the first start, press <b>More info</b>, then <b>Run anyway</b>. If Edge holds the file back, press <b>…</b> beside it and <b>Keep</b>, then the arrow beside Delete and <b>Keep anyway</b>.</p></div>
+        <div class="os" data-os="macos"><h3>macOS</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.7.0/Utazora_0.7.0_universal.dmg">Download for Mac</a><span class="more">Apple silicon and Intel</span><p class="start">If your Mac stops the first start, press <b>Open Anyway</b> in System Settings, under Privacy&nbsp;&amp;&nbsp;Security.</p></div>
+        <div class="os" data-os="linux"><h3>Linux</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.7.0/Utazora_0.7.0_amd64.AppImage">Download for Linux</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v0.7.0/Utazora_0.7.0_amd64.deb">DEB</a><p class="start">Make the AppImage executable before the first start, with <code>chmod +x</code>. On Ubuntu and Debian, the DEB puts Utazora in your app menu.</p></div>
       </div>
       <div class="cli">
         <div class="ways" role="group" aria-label="Install from the command line" hidden>
@@ -158,11 +159,11 @@
         <div class="code"><pre tabindex="0"><code id="command">npx github:utazora/utazora start --open</code></pre><button id="copy" class="copy" hidden><span role="status">Copy</span></button></div>
         <template id="way-brew">brew install utazora/tap/utazora
 utazora start --open</template>
-        <template id="way-docker">docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:0.6.0 src/server.mjs</template>
+        <template id="way-docker">docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:0.7.0 src/server.mjs</template>
         <template id="way-source">git clone https://github.com/utazora/utazora.git
 cd utazora
 node --no-warnings cli.mjs start --open</template>
-        <p class="extras"><span id="needs">Needs Git and <a href="https://nodejs.org/en/download">Node.js 22.13</a> or newer</span><a href="https://github.com/utazora/utazora/releases/tag/v0.6.0">What’s new in 0.6.0</a><a href="https://github.com/utazora/utazora/releases/download/v0.6.0/SHA256SUMS.txt">Checksums</a></p>
+        <p class="extras"><span id="needs">Needs Git and <a href="https://nodejs.org/en/download">Node.js 22.13</a> or newer</span><a href="https://github.com/utazora/utazora/releases/tag/v0.7.0">What’s new in 0.7.0</a><a href="https://github.com/utazora/utazora/releases/download/v0.7.0/SHA256SUMS.txt">Checksums</a></p>
       </div>
       <div class="faq">
         <details><summary>Can Claude Code and Codex work together?</summary><p>Yes. Connect both, call one with <b>@claude</b> and the other with <b>@codex</b>, and each reads what the other wrote. <a href="/claude-code-and-codex">What to type</a> has five ways to use the two.</p></details>

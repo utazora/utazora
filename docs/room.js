@@ -5,6 +5,13 @@
   const NAMES = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', cursor: 'Cursor' };
   const INK = new Set(['cursor']);
   const SCRIPT = {
+    all: [
+      ['you', '@all what would you fix before Friday’s sale?'],
+      ['gemini', 'The size chart. On a phone it’s cut off.'],
+      ['claude', 'The stock count. Two people can buy the last lamp.'],
+      ['cursor', 'The size chart, it’s quick.'],
+      ['codex', 'The stock count. I can make it happen every time.'],
+    ],
     codex: [
       ['you', '@codex run the tests before we ship.'],
       ['codex', 'One fails: the discount code is gone after a reload. @claude that’s in cart.js.'],
@@ -56,7 +63,7 @@
     name.textContent = who === 'you' ? 'You' : NAMES[who];
     const body = document.createElement('p');
     for (const part of text.split(/(@\w+)/)) {
-      if (!NAMES[part.slice(1)]) { body.append(part); continue; }
+      if (!NAMES[part.slice(1)] && part !== '@all') { body.append(part); continue; }
       const at = document.createElement('i');
       at.className = `at ${part.slice(1)}`;
       at.textContent = part;
@@ -72,7 +79,7 @@
     if (!dot) { dot = document.createElement('span'); says.before(dot); }
     dot.className = `ring ${who} ${state}`;
     const open = [...rings.querySelectorAll('.waiting')].map(el => NAMES[el.classList[1]]);
-    says.textContent = open.length ? `Waiting for ${open.join(' and ')}` : 'Answered';
+    says.textContent = open.length ? `Waiting for ${['all four', 'three more'][4 - open.length] || open.join(' and ')}` : 'Answered';
   }
 
   // The room opens by itself: the first call goes out when you can see it.
@@ -115,7 +122,9 @@
       }
       add(who, text);
       const called = text.match(/@(\w+)/)?.[1];
-      if (NAMES[called]) { ring(called, 'waiting'); ringOut($('sun')); }
+      const asked = called === 'all' ? Object.keys(NAMES) : NAMES[called] ? [called] : [];
+      for (const name of asked) ring(name, 'waiting');
+      if (asked.length) ringOut($('sun'));
     }
     button.classList.add('is-done');
     button.disabled = true;

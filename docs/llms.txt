@@ -5,6 +5,7 @@
 - Windows, macOS and Linux as a desktop app. Also `npx github:utazora/utazora start --open` (Node.js 22.13 or newer), Homebrew and Docker.
 - Connects 36 AI apps through MCP. Each keeps its own sign-in and plan. Local models work through Ollama and LM Studio. Without any AI yet, it installs OpenCode, which answers for free without an account.
 - The room and its history stay on the computer. What you send to a cloud AI goes to the company that runs it.
+- Write `@all` and every AI in the room answers. What a Claude Code window outside the room asks can be answered in the room or on your phone. An answer about the project is given once, and the next AI that asks goes by it.
 - You can ask two AIs the same question with the names hidden, approve a pull request in the chat, read diffs, use a real terminal and a browser beside the chat, and open the room on your phone.
 
 ## Guides

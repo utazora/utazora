@@ -49,6 +49,7 @@ npx github:utazora/utazora start --open
 
 | Du willst | In Utazora |
 | --- | --- |
+| Alle auf einmal fragen | Schreib `@all`. Jede KI bekommt es im selben Moment, und du siehst, wer schon geantwortet hat. |
 | Eine zweite Meinung | Stell zwei KIs dieselbe Frage und lies beide Antworten [mit verdeckten Namen](../../docs/screenshots/answer-review.png). |
 | Eine KI von einer anderen prüfen lassen | Drück **Von Codex prüfen lassen** unter einer Änderung. Ist alles gut, bekommt sie ein rotes Siegel. Es wird grau, sobald sich die Dateien wieder ändern. |
 | Reden statt tippen | Klick auf **Reden** und sag, wen du brauchst. Die Antwort wird vorgelesen, danach hört der Raum wieder zu. |
@@ -65,6 +66,8 @@ npx github:utazora/utazora start --open
 | Die Seite ausprobieren, während sie entsteht | Öffne deinen Dev-Server neben dem Chat und bedien die Seite gleich dort. Du siehst, wo eine KI klickt, übernimmst mit deiner eigenen Maus oder zeigst auf etwas und sagst, was sich ändern soll. |
 | Selbst Befehle ausführen | Öffne ein echtes Terminal neben dem Chat. Es läuft weiter, wenn du die Seite schließt, und mit einem Klick fragst du eine KI nach der Ausgabe. |
 | Mit alter Arbeit weitermachen | Such heraus, was du in Claude Code oder Codex angefangen hast, und mach hier damit weiter, zusammen mit den anderen. |
+| Auch deinen anderen Fenstern antworten | Wartet ein Fenster von Claude Code außerhalb des Raums auf dich, steht es unter **Du bist dran**. Erlaube, antworte oder genehmige den Plan dort oder am Handy. |
+| Nichts zweimal sagen | Sag einer KI, welche Datenbank ihr nehmt. Die nächste, die fragt, hält sich an deine Antwort. |
 | Arbeit und Privates trennen | Melde dich bei Claude Code oder Codex zweimal an. Beide Konten sind im Raum, jedes unter seinem eigenen Namen. |
 | Keine Nacht an ein Limit verlieren | Du siehst, was von deinem Abo bei Claude und Codex noch übrig ist. Wird das Limit innerhalb eines Tages wieder frei, geht die Arbeit von allein weiter. |
 | Dass sie sich nicht in die Quere kommen | Jede KI [belegt die Dateien, an denen sie arbeitet](../../docs/screenshots/scopes-kanban.png), oder bekommt ihre eigene Kopie des Projekts. |

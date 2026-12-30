@@ -49,6 +49,7 @@ npx github:utazora/utazora start --open
 
 | Vous voulez | Dans Utazora |
 | --- | --- |
+| Demander à tout le monde d’un coup | Écrivez `@all`. Chaque IA le reçoit au même moment, et vous voyez qui a répondu. |
 | Un deuxième avis | Posez une question à deux IA et lisez les deux réponses [sans voir les noms](../../docs/screenshots/answer-review.png). |
 | Qu’une IA en vérifie une autre | Cliquez sur **Faire vérifier par Codex** sous une modification. Si tout est bon, elle reçoit un sceau rouge, qui devient gris dès que les fichiers changent à nouveau. |
 | Parler au lieu de taper | Cliquez sur **Parler** et dites qui vous voulez. La réponse est lue à voix haute, puis le salon écoute à nouveau. |
@@ -65,6 +66,8 @@ npx github:utazora/utazora start --open
 | Essayer la page pendant qu’elle se construit | Ouvrez votre serveur de développement à côté de la discussion et utilisez la page sur place. Voyez où une IA clique, prenez la main avec votre souris, ou pointez un élément et dites ce qui doit changer. |
 | Lancer vos commandes vous-même | Ouvrez un vrai terminal à côté de la discussion. Il continue de tourner quand vous fermez la page, et un bouton suffit pour interroger une IA sur ce qu’il affiche. |
 | Reprendre un travail commencé ailleurs | Retrouvez ce que vous avez commencé dans Claude Code ou Codex et continuez-le ici, avec les autres. |
+| Répondre aussi à vos autres fenêtres | Une fenêtre Claude Code hors du salon vous attend ? Elle apparaît sous **À vous**. Autorisez, répondez ou approuvez son plan de là, ou depuis votre téléphone. |
+| Ne pas le dire deux fois | Dites à une IA quelle base de données utiliser, et la suivante qui pose la question suit votre réponse. |
 | Séparer le travail et le perso | Connectez-vous deux fois à Claude Code ou à Codex. Les deux comptes sont dans le salon, chacun sous son nom. |
 | Ne pas perdre une nuit à cause d’une limite | Voyez ce qu’il reste de vos forfaits Claude et Codex. Si la limite se réinitialise dans la journée, le travail reprend tout seul. |
 | Éviter qu’elles se gênent | Chaque IA [réserve les fichiers sur lesquels elle travaille](../../docs/screenshots/scopes-kanban.png), ou reçoit sa propre copie du projet. |

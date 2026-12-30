@@ -49,6 +49,7 @@ npx github:utazora/utazora start --open
 
 | Quieres | En Utazora |
 | --- | --- |
+| Preguntar a todas a la vez | Escribe `@all`. Todas las IA lo reciben en el mismo momento y ves quién ha respondido. |
 | Pedir una segunda opinión | Haz la misma pregunta a dos IA y lee las dos respuestas [sin ver de quién es cada una](../../docs/screenshots/answer-review.png). |
 | Que una IA revise a otra | Pulsa **Pedir a Codex que lo revise** debajo de un cambio. Si está bien, recibe un sello rojo, que se vuelve gris cuando los archivos cambian otra vez. |
 | Hablar en vez de escribir | Pulsa **Hablar** y di a quién quieres. La respuesta se lee en voz alta y luego la sala vuelve a escuchar. |
@@ -65,6 +66,8 @@ npx github:utazora/utazora start --open
 | Probar la página mientras se hace | Abre tu servidor de desarrollo junto al chat y usa la página ahí mismo. Mira dónde hace clic una IA, toma el control con tu propio ratón, o señala algo y di qué debería cambiar. |
 | Ejecutar algo por tu cuenta | Abre una terminal de verdad junto al chat. Sigue en marcha aunque cierres la página, y con un botón le preguntas a una IA por lo que muestra. |
 | Retomar un trabajo anterior | Busca lo que empezaste en Claude Code o en Codex y continúalo aquí, junto con las demás IA. |
+| Responder también a tus otras ventanas | Si una ventana de Claude Code fuera de la sala te espera, aparece en **Te toca**. Permite, responde o aprueba su plan desde ahí o desde el teléfono. |
+| No decirlo dos veces | Dile a una IA qué base de datos usar y la siguiente que pregunte seguirá tu respuesta. |
 | Separar el trabajo de lo personal | Inicia sesión dos veces en Claude Code o en Codex. Las dos cuentas están en la sala, cada una con su nombre. |
 | No perder una noche por un límite | Mira cuánto te queda de tu plan de Claude y de Codex. Si el límite se renueva en menos de un día, el trabajo sigue solo. |
 | Que no se estorben entre ellas | Cada IA [reserva los archivos en los que trabaja](../../docs/screenshots/scopes-kanban.png) o recibe su propia copia del proyecto. |

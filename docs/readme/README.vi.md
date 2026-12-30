@@ -49,6 +49,7 @@ npx github:utazora/utazora start --open
 
 | Bạn muốn | Trong Utazora |
 | --- | --- |
+| Hỏi tất cả cùng lúc | Viết `@all`. Mọi AI nhận được cùng một lúc, và bạn thấy ai đã trả lời. |
 | Hỏi thêm một ý kiến | Gửi một câu hỏi cho hai AI rồi đọc cả hai câu trả lời [khi tên còn được giấu](../../docs/screenshots/answer-review.png). |
 | Nhờ AI này kiểm tra AI kia | Bấm **Nhờ Codex kiểm tra** dưới một thay đổi. Nếu ổn, thay đổi đó nhận con dấu đỏ, và con dấu chuyển xám khi các file lại thay đổi. |
 | Nói thay vì gõ | Bấm **Nói** rồi gọi tên AI bạn cần. Câu trả lời được đọc thành tiếng, xong phòng lại nghe bạn nói tiếp. |
@@ -65,6 +66,8 @@ npx github:utazora/utazora start --open
 | Thử trang web trong lúc đang làm | Mở dev server của bạn cạnh khung chat và dùng ngay ở đó. Bạn thấy AI bấm vào đâu, tự cầm chuột làm thay, hoặc chỉ vào một chỗ và nói cần đổi gì. |
 | Tự chạy lệnh | Mở một terminal thật cạnh khung chat. Bạn đóng trang thì nó vẫn chạy, và chỉ một nút bấm là hỏi được AI về kết quả. |
 | Làm tiếp việc cũ | Tìm lại việc bạn đã bắt đầu trong Claude Code hoặc Codex và làm tiếp ở đây, cùng các AI khác. |
+| Trả lời cả các cửa sổ khác | Một cửa sổ Claude Code ngoài phòng đang chờ bạn sẽ hiện trong **Cần bạn**. Cho phép, trả lời hoặc duyệt kế hoạch ngay ở đó, hoặc từ điện thoại. |
+| Không phải nói hai lần | Nói với một AI nên dùng cơ sở dữ liệu nào, AI tiếp theo hỏi sẽ làm theo câu trả lời của bạn. |
 | Tách việc công ty và việc riêng | Đăng nhập Claude Code hoặc Codex hai lần. Cả hai tài khoản cùng ở trong phòng, mỗi tài khoản một tên. |
 | Không mất cả đêm vì hết hạn mức | Xem gói Claude và Codex của bạn còn bao nhiêu. Nếu hạn mức được làm mới trong vòng một ngày, công việc tự chạy tiếp. |
 | Để các AI không giẫm chân nhau | Mỗi AI [nhận những file nó đang làm](../../docs/screenshots/scopes-kanban.png), hoặc có một bản sao riêng của dự án. |

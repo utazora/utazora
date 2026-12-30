@@ -49,6 +49,7 @@ npx github:utazora/utazora start --open
 
 | Você quer | No Utazora |
 | --- | --- |
+| Perguntar a todas de uma vez | Escreva `@all`. Todas as IAs recebem no mesmo momento, e você vê quem já respondeu. |
 | Ter uma segunda opinião | Mande a mesma pergunta para duas IAs e leia as duas respostas [sem saber de quem são](../../docs/screenshots/answer-review.png). |
 | Pôr uma IA para conferir a outra | Clique em **Pedir para Codex conferir** abaixo de uma alteração. Se estiver tudo certo, ela ganha um selo vermelho, que fica cinza quando os arquivos mudam de novo. |
 | Falar em vez de digitar | Clique em **Falar** e diga quem você quer. A resposta é lida em voz alta, e a sala volta a ouvir você. |
@@ -65,6 +66,8 @@ npx github:utazora/utazora start --open
 | Testar a página enquanto ela é feita | Abra seu servidor de desenvolvimento ao lado da conversa e use a página ali mesmo. Veja onde uma IA clica, assuma com o seu mouse, ou aponte algo e diga o que deve mudar. |
 | Rodar você mesmo | Abra um terminal de verdade ao lado da conversa. Ele continua rodando quando você fecha a página, e com um botão você pergunta a uma IA sobre a saída. |
 | Retomar um trabalho antigo | Ache o que você começou no Claude Code ou no Codex e continue aqui, junto com as outras IAs. |
+| Responder também às suas outras janelas | Uma janela do Claude Code fora da sala esperando por você aparece em **Sua vez**. Permita, responda ou aprove o plano dali ou pelo celular. |
+| Não dizer duas vezes | Diga a uma IA qual banco de dados usar, e a próxima que perguntar segue a sua resposta. |
 | Separar trabalho e vida pessoal | Entre no Claude Code ou no Codex com duas contas. As duas ficam na sala, cada uma com o próprio nome. |
 | Não perder a noite por causa de um limite | Veja quanto resta do seu plano do Claude e do Codex. Se o limite renovar em até um dia, o trabalho continua sozinho. |
 | Evitar que uma atrapalhe a outra | Cada IA [reserva os arquivos em que trabalha](../../docs/screenshots/scopes-kanban.png) ou recebe uma cópia do projeto só para ela. |

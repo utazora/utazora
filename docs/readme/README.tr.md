@@ -49,6 +49,7 @@ npx github:utazora/utazora start --open
 
 | Ne istiyorsun | Utazora’da |
 | --- | --- |
+| Herkese aynı anda sormak | `@all` yaz. Her AI aynı anda alır, kimin yanıtladığını görürsün. |
 | İkinci bir görüş almak | Aynı soruyu iki AI’a gönder, iki yanıtı da [adlar gizliyken](../../docs/screenshots/answer-review.png) oku. |
 | Bir AI’ın işini diğerine kontrol ettirmek | Bir değişikliğin altındaki **Codex kontrol etsin** düğmesine bas. Sorun yoksa kırmızı bir mühür alır, dosyalar yeniden değişince mühür griye döner. |
 | Yazmak yerine konuşmak | **Konuş** düğmesine bas, kimi istediğini söyle. Yanıt sesli okunur, sonra oda seni yeniden dinler. |
@@ -65,6 +66,8 @@ npx github:utazora/utazora start --open
 | Sayfayı daha yapılırken denemek | Geliştirme sunucunu sohbetin yanında aç, sayfayı orada kullan. AI’ın nereye tıkladığını gör, kendi farenle devral ya da bir yeri seçip neyin değişmesi gerektiğini söyle. |
 | Komutları kendin çalıştırmak | Sohbetin yanında gerçek bir terminal aç. Sayfayı kapatsan da çalışmayı sürdürür, çıktısını tek düğmeyle bir AI’a sorarsın. |
 | Eski bir işe devam etmek | Claude Code’da veya Codex’te başladığın işi bul, burada diğerleriyle birlikte sürdür. |
+| Diğer pencerelerine de buradan yanıt vermek | Odanın dışında seni bekleyen bir Claude Code penceresi, **Sıra sende** altında görünür. Oradan veya telefonundan izin ver, yanıtla ya da planını onayla. |
+| Aynı şeyi iki kez söylememek | Hangi veritabanının kullanılacağını bir AI’a söyle, soran sonraki AI da yanıtına uyar. |
 | İş ile özeli ayrı tutmak | Claude Code’a veya Codex’e iki ayrı hesapla giriş yap. İkisi de odada kendi adıyla durur. |
 | Limit yüzünden bir geceyi kaybetmemek | Claude ve Codex planlarından geriye ne kaldığını gör. Limit bir gün içinde sıfırlanıyorsa iş kendiliğinden devam eder. |
 | Birbirlerinin ayağına dolanmalarını önlemek | Her AI [üzerinde çalıştığı dosyaları üstlenir](../../docs/screenshots/scopes-kanban.png) ya da projenin kendine ait bir kopyasını alır. |

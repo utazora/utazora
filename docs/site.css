@@ -180,6 +180,7 @@ nav a:hover, footer a:not(.brand):hover, .extras a:hover, nav [aria-current] { c
 .at { font-style: normal; font-weight: 580; color: var(--who); }
 .call { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .call button { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; min-height: 44px; border: 1px solid var(--edge); border-radius: 6px; font-weight: 580; }
+.call [data-ai="all"] { flex: .5; }
 .call button:hover, .call .is-next { background: var(--hover); border-color: var(--sun); }
 .call button:disabled { color: var(--quiet); border-color: var(--line); background: none; cursor: default; }
 .call button:disabled img { opacity: .45; }
@@ -328,6 +329,7 @@ footer a:not(.brand) { padding-block: 10px; }
   .painting { width: 100%; }
   .talk { height: 268px; }
   .call { display: grid; grid-template-columns: 1fr 1fr; }
+  .call [data-ai="all"] { grid-column: 1 / -1; }
   .section { padding-block: 60px; }
   h2 .line, .split h2 .line { --size: min(.52px, calc((100vw - 40px) / var(--w))); }
   .say, .ceiling-text p { font-size: 18px; }
