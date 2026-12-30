@@ -1,6 +1,6 @@
 # Manual Client Configuration Reference
 
-Utazora v0.5.2 supports 36 clients. Open **Add AI** or run `cli.mjs setup` to detect and configure 35 apps with local configuration files. [ChatGPT Web & Desktop](#12-chatgpt-web--desktop-remote-mcp) uses a manual HTTPS connector.
+Utazora v0.6.0 supports 36 clients. Open **Add AI** or run `cli.mjs setup` to detect and configure 35 apps with local configuration files. [ChatGPT Web & Desktop](#12-chatgpt-web--desktop-remote-mcp) uses a manual HTTPS connector.
 
 The server offers 45 MCP tools, including worktrees, CDP browser tools (`hub_browser_*`), approval-gated desktop controls (`hub_computer_*`) and sandboxed visual replies (`hub_render_visual`).
 
@@ -299,7 +299,7 @@ Standalone file at `~/.continue/mcpServers/agent-hub.yaml` or `.continue/mcpServ
 
 ```yaml
 name: Utazora
-version: 0.5.2
+version: 0.6.0
 schema: v1
 mcpServers:
   - name: agent-hub

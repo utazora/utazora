@@ -50,7 +50,7 @@ npx github:utazora/utazora start --open
 | Bạn muốn | Trong Utazora |
 | --- | --- |
 | Hỏi thêm một ý kiến | Gửi một câu hỏi cho hai AI rồi đọc cả hai câu trả lời [khi tên còn được giấu](../../docs/screenshots/answer-review.png). |
-| Nhờ AI này kiểm tra AI kia | Nhắc tên cả hai. Chúng đọc được tin nhắn của nhau và gọi được nhau. |
+| Nhờ AI này kiểm tra AI kia | Bấm **Nhờ Codex kiểm tra** dưới một thay đổi. Nếu ổn, thay đổi đó nhận con dấu đỏ, và con dấu chuyển xám khi các file lại thay đổi. |
 | Nói thay vì gõ | Bấm **Nói** rồi gọi tên AI bạn cần. Câu trả lời được đọc thành tiếng, xong phòng lại nghe bạn nói tiếp. |
 | Giữ quyền quyết định | Để AI hỏi bạn trước khi mở pull request. Bạn duyệt, yêu cầu sửa hoặc từ chối. |
 | Xem đã thay đổi gì | Mở bất kỳ file nào hoặc [diff](../../docs/screenshots/diff-drawer.png) ngay cạnh khung chat, nhận xét từng dòng, hoặc quay về một điểm lưu. |

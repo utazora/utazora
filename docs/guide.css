@@ -29,7 +29,7 @@ nav [aria-current], #guide p a, .topic a:hover, .rivals a:hover b, .try-links a:
   border-bottom: 1px solid var(--line);
 }
 .column-titles { padding-bottom: 14px; }
-.column-titles span:last-child, #guide .match p:last-child > b { color: var(--accent); }
+.column-titles span:last-child, #guide .match p:last-child > b:first-child { color: var(--accent); }
 .column-titles i { font-style: normal; color: var(--quiet); text-transform: lowercase; letter-spacing: 0; }
 .match, .ask { padding: 21px 0; align-items: start; }
 .match p, .ask p, .steps p, .plain, .notes, .others, .try-links { color: var(--body); }

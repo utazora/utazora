@@ -50,7 +50,7 @@ npx github:utazora/utazora start --open
 | Vous voulez | Dans Utazora |
 | --- | --- |
 | Un deuxième avis | Posez une question à deux IA et lisez les deux réponses [sans voir les noms](../../docs/screenshots/answer-review.png). |
-| Qu’une IA en vérifie une autre | Mentionnez les deux. Chacune lit les messages de l’autre, et elles peuvent s’appeler entre elles. |
+| Qu’une IA en vérifie une autre | Cliquez sur **Faire vérifier par Codex** sous une modification. Si tout est bon, elle reçoit un sceau rouge, qui devient gris dès que les fichiers changent à nouveau. |
 | Parler au lieu de taper | Cliquez sur **Parler** et dites qui vous voulez. La réponse est lue à voix haute, puis le salon écoute à nouveau. |
 | Garder la main | Une IA peut vous demander avant d’ouvrir une pull request. Approuvez, demandez des changements ou dites non. |
 | Voir ce qui a changé | Ouvrez un fichier ou [le diff](../../docs/screenshots/diff-drawer.png) à côté de la discussion, commentez une ligne ou revenez à un checkpoint. |

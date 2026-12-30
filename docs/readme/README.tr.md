@@ -50,7 +50,7 @@ npx github:utazora/utazora start --open
 | Ne istiyorsun | Utazora’da |
 | --- | --- |
 | İkinci bir görüş almak | Aynı soruyu iki AI’a gönder, iki yanıtı da [adlar gizliyken](../../docs/screenshots/answer-review.png) oku. |
-| Bir AI’ın işini diğerine kontrol ettirmek | İkisini de çağır. Birbirlerinin mesajlarını okur, birbirlerini çağırabilirler. |
+| Bir AI’ın işini diğerine kontrol ettirmek | Bir değişikliğin altındaki **Codex kontrol etsin** düğmesine bas. Sorun yoksa kırmızı bir mühür alır, dosyalar yeniden değişince mühür griye döner. |
 | Yazmak yerine konuşmak | **Konuş** düğmesine bas, kimi istediğini söyle. Yanıt sesli okunur, sonra oda seni yeniden dinler. |
 | İpleri elinde tutmak | Bir AI, pull request açmadan önce sana sorsun. Onayla, değişiklik iste ya da hayır de. |
 | Neyin değiştiğini görmek | İstediğin dosyayı ya da [diff’i](../../docs/screenshots/diff-drawer.png) sohbetin yanında aç, bir satıra yorum yaz veya bir kontrol noktasına dön. |

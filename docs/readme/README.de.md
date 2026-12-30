@@ -50,7 +50,7 @@ npx github:utazora/utazora start --open
 | Du willst | In Utazora |
 | --- | --- |
 | Eine zweite Meinung | Stell zwei KIs dieselbe Frage und lies beide Antworten [mit verdeckten Namen](../../docs/screenshots/answer-review.png). |
-| Eine KI von einer anderen prüfen lassen | Erwähne beide. Sie lesen, was die andere schreibt, und können sich gegenseitig rufen. |
+| Eine KI von einer anderen prüfen lassen | Drück **Von Codex prüfen lassen** unter einer Änderung. Ist alles gut, bekommt sie ein rotes Siegel. Es wird grau, sobald sich die Dateien wieder ändern. |
 | Reden statt tippen | Klick auf **Reden** und sag, wen du brauchst. Die Antwort wird vorgelesen, danach hört der Raum wieder zu. |
 | Das letzte Wort haben | Lass eine KI fragen, bevor sie einen Pull Request öffnet. Du genehmigst ihn, forderst Änderungen an oder lehnst ab. |
 | Sehen, was sich geändert hat | Öffne jede Datei oder [den Diff](../../docs/screenshots/diff-drawer.png) neben dem Chat, kommentier eine Zeile oder geh zu einem Checkpoint zurück. |

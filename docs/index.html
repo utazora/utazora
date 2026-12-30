@@ -99,6 +99,17 @@
       </div>
     </section>
 
+    <section id="check" class="wrap section split flip">
+      <div>
+        <h2><span class="sr">A second pair of eyes.</span><span class="line line-eyes" aria-hidden="true"></span></h2>
+        <p class="say">Press <b>Ask Codex to check</b> below a change. If it looks good, it gets a red seal. The seal turns grey when those files change again.</p>
+      </div>
+      <div class="shot">
+        <picture class="on-dark"><source media="(max-width: 760px)" srcset="screenshots/check-phone-dark.webp" width="732" height="910"><img src="screenshots/check-dark.webp" alt="A change by Claude with a red seal: Checked by Codex. Below it Codex says what it tried" width="1216" height="822" loading="lazy"></picture>
+        <picture class="on-light"><source media="(max-width: 760px)" srcset="screenshots/check-phone-light.webp" width="732" height="910"><img src="screenshots/check-light.webp" alt="A change by Claude with a red seal: Checked by Codex. Below it Codex says what it tried" width="1216" height="822" loading="lazy"></picture>
+      </div>
+    </section>
+
     <section id="walkthrough" class="wrap section">
       <div class="top">
         <h2><span class="sr">You have the last word.</span><span class="line line-word" aria-hidden="true"></span></h2>
@@ -121,17 +132,6 @@
       </div>
     </section>
 
-    <section id="radar" class="wrap section split flip">
-      <div>
-        <h2><span class="sr">See who is talking.</span><span class="line line-talk" aria-hidden="true"></span></h2>
-        <p class="say">Radar draws who called whom lately, and shows which files each one has taken.</p>
-      </div>
-      <div class="shot">
-        <picture class="on-dark"><source media="(max-width: 760px)" srcset="screenshots/radar-phone-dark.webp" width="720" height="972"><img src="screenshots/radar-dark.webp" alt="You, Claude, Codex and Gemini on Radar, showing who called whom" width="1704" height="934" loading="lazy"></picture>
-        <picture class="on-light"><source media="(max-width: 760px)" srcset="screenshots/radar-phone-light.webp" width="720" height="972"><img src="screenshots/radar-light.webp" alt="You, Claude, Codex and Gemini on Radar, showing who called whom" width="1704" height="934" loading="lazy"></picture>
-      </div>
-    </section>
-
     <section class="ceiling" aria-labelledby="clap-title">
       <div class="ceiling-dragon" aria-hidden="true"><span class="sun" id="ceiling-sun"></span></div>
       <div class="wrap ceiling-text">
@@ -144,9 +144,9 @@
     <section id="download" class="wrap section">
       <h2><span class="sr">Open a room.</span><span class="line line-open" aria-hidden="true"></span></h2>
       <div class="installs">
-        <div class="os" data-os="windows"><h3>Windows</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.5.2/Utazora_0.5.2_x64-setup.exe">Download for Windows</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v0.5.2/Utazora_0.5.2_x64_en-US.msi">MSI</a><p class="start">If Windows stops the first start, press <b>More info</b>, then <b>Run anyway</b>.</p></div>
-        <div class="os" data-os="macos"><h3>macOS</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.5.2/Utazora_0.5.2_universal.dmg">Download for Mac</a><span class="more">Apple silicon and Intel</span><p class="start">If your Mac stops the first start, press <b>Open Anyway</b> in System Settings, under Privacy&nbsp;&amp;&nbsp;Security.</p></div>
-        <div class="os" data-os="linux"><h3>Linux</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.5.2/Utazora_0.5.2_amd64.AppImage">Download for Linux</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v0.5.2/Utazora_0.5.2_amd64.deb">DEB</a><p class="start">Make the AppImage executable before the first start, with <code>chmod +x</code>.</p></div>
+        <div class="os" data-os="windows"><h3>Windows</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_x64-setup.exe">Download for Windows</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_x64_en-US.msi">MSI</a><p class="start">If Windows stops the first start, press <b>More info</b>, then <b>Run anyway</b>.</p></div>
+        <div class="os" data-os="macos"><h3>macOS</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_universal.dmg">Download for Mac</a><span class="more">Apple silicon and Intel</span><p class="start">If your Mac stops the first start, press <b>Open Anyway</b> in System Settings, under Privacy&nbsp;&amp;&nbsp;Security.</p></div>
+        <div class="os" data-os="linux"><h3>Linux</h3><a class="btn" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_amd64.AppImage">Download for Linux</a><a class="more" href="https://github.com/utazora/utazora/releases/download/v0.6.0/Utazora_0.6.0_amd64.deb">DEB</a><p class="start">Make the AppImage executable before the first start, with <code>chmod +x</code>.</p></div>
       </div>
       <div class="cli">
         <div class="ways" role="group" aria-label="Install from the command line" hidden>
@@ -158,11 +158,11 @@
         <div class="code"><pre tabindex="0"><code id="command">npx github:utazora/utazora start --open</code></pre><button id="copy" class="copy" hidden><span role="status">Copy</span></button></div>
         <template id="way-brew">brew install utazora/tap/utazora
 utazora start --open</template>
-        <template id="way-docker">docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:0.5.2 src/server.mjs</template>
+        <template id="way-docker">docker run --rm -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:0.6.0 src/server.mjs</template>
         <template id="way-source">git clone https://github.com/utazora/utazora.git
 cd utazora
 node --no-warnings cli.mjs start --open</template>
-        <p class="extras"><span id="needs">Needs Git and <a href="https://nodejs.org/en/download">Node.js 22.13</a> or newer</span><a href="https://github.com/utazora/utazora/releases/tag/v0.5.2">What’s new in 0.5.2</a><a href="https://github.com/utazora/utazora/releases/download/v0.5.2/SHA256SUMS.txt">Checksums</a></p>
+        <p class="extras"><span id="needs">Needs Git and <a href="https://nodejs.org/en/download">Node.js 22.13</a> or newer</span><a href="https://github.com/utazora/utazora/releases/tag/v0.6.0">What’s new in 0.6.0</a><a href="https://github.com/utazora/utazora/releases/download/v0.6.0/SHA256SUMS.txt">Checksums</a></p>
       </div>
       <div class="faq">
         <details><summary>Can Claude Code and Codex work together?</summary><p>Yes. Connect both, call one with <b>@claude</b> and the other with <b>@codex</b>, and each reads what the other wrote. <a href="/claude-code-and-codex">What to type</a> has five ways to use the two.</p></details>

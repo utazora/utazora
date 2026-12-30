@@ -89,7 +89,7 @@ a, button, summary { transition: color .16s, background-color .16s, border-color
 .line-ask { --w: 860.5; --h: 82.2; --art: url(assets/line-ask.svg); }
 .line-word { --w: 1213.5; --h: 82; --art: url(assets/line-word.svg); }
 .line-problem { --w: 1084.5; --h: 100.5; --art: url(assets/line-problem.svg); }
-.line-talk { --w: 975; --h: 100.8; --art: url(assets/line-talk.svg); }
+.line-eyes { --w: 1152; --h: 103; --art: url(assets/line-eyes.svg); }
 .line-clap { --w: 861; --h: 101.2; --art: url(assets/line-clap.svg); }
 .line-open { --w: 692.8; --h: 101.2; --art: url(assets/line-open.svg); }
 .line-compare { --w: 456; --h: 101.2; --art: url(assets/line-compare.svg); }
