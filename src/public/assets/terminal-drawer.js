@@ -5,34 +5,6 @@ import { t } from './i18n.js';
 
 const TERM_HISTORY_KEY = 'ahub_term_history_v1';
 const MAX_HISTORY = 50;
-const ANSI_COLORS = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
-
-export function parseAnsiLocal(raw) {
-  const clean = String(raw || '')
-    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
-    .replace(/\x1b\[[0-9;?]*[A-LN-Za-ln-z]/g, '');
-  const tokens = [], re = /\x1b\[([0-9;]*)m/g;
-  let last = 0, bold = false, dim = false, fg = '', bg = '', m;
-  const cls = () => [bold && 'ansi-bold', dim && 'ansi-dim', fg, bg].filter(Boolean).join(' ');
-
-  while ((m = re.exec(clean)) !== null) {
-    if (m.index > last) tokens.push({ text: clean.slice(last, m.index), cls: cls() });
-    for (const c of (m[1] || '0').split(';').map((x) => Number(x || 0))) {
-      if (c === 0) { bold = false; dim = false; fg = ''; bg = ''; }
-      else if (c === 1) bold = true;
-      else if (c === 2) dim = true;
-      else if (c === 22) { bold = false; dim = false; }
-      else if (c === 39) fg = '';
-      else if (c === 49) bg = '';
-      else if (c >= 30 && c <= 37) fg = `ansi-fg-${ANSI_COLORS[c - 30]}`;
-      else if (c >= 90 && c <= 97) fg = `ansi-fg-bright-${ANSI_COLORS[c - 90]}`;
-      else if (c >= 40 && c <= 47) bg = `ansi-bg-${ANSI_COLORS[c - 40]}`;
-    }
-    last = re.lastIndex;
-  }
-  if (last < clean.length) tokens.push({ text: clean.slice(last), cls: cls() });
-  return tokens;
-}
 
 const sanitizeAnsiClass = (raw) => String(raw || '').split(/\s+/).filter((c) => /^ansi-[a-z0-9-]+$/i.test(c)).join(' ');
 
@@ -41,8 +13,7 @@ export function renderAnsiChunks(chunks = []) {
     return `<span class="mono-meta term-drawer-empty">${t('Nothing has run yet. Pick a command above or type one below.')}</span>`;
   }
   return chunks.slice(-300).map((chunk) => {
-    const segs = Array.isArray(chunk.segments) && chunk.segments.length ? chunk.segments : parseAnsiLocal(chunk.text || '');
-    const inner = segs.map((s) => {
+    const inner = (chunk.segments || [{ text: chunk.text }]).map((s) => {
       const cls = sanitizeAnsiClass(s.cls), safe = escHtml(s.text || '');
       return cls ? `<span class="${cls}">${safe}</span>` : safe;
     }).join('');
@@ -68,8 +39,7 @@ export function pushTerminalHistory(storage, command) {
 
 const chunksForRun = (run) =>
   !run ? [] : run.cleared || (Array.isArray(run.chunks) && run.chunks.length) ? run.chunks || []
-    : Array.isArray(run.segments) && run.segments.length ? [{ stream: 'stdout', segments: run.segments, text: run.output || '' }]
-      : typeof run.output === 'string' && run.output.length ? [{ stream: 'stdout', text: run.output }] : [];
+    : run.output ? [{ stream: 'stdout', segments: run.segments, text: run.output }] : [];
 
 export function buildSendOutputPrompt(run, targetAgent = '') {
   if (!run) return '';

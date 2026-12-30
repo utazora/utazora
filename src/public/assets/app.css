@@ -270,9 +270,9 @@ svg.icon {
   background: var(--iris-soft);
   color: var(--iris);
 }
-.ws-starter-section, .entry-row, .thread-item, .kitchen-specs, .compare-col, .pwa-companion-box,
-.settings-card, .settings-tool-card, .board-agent-tile, .kanban-card, .playbook-card,
-.spend-table-wrap, .gh-item-card, .onboarding-step {
+.ws-starter-section, .entry-row, .thread-item, .kitchen-specs, .compare-col, .settings-card,
+.settings-tool-card, .board-agent-tile, .kanban-card, .playbook-card, .spend-table-wrap,
+.gh-item-card, .onboarding-step {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -285,13 +285,11 @@ svg.icon {
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
 }
-.search-input, .tag-pill, .reply-quote, .file-chip, .reaction-pill, .notify-bar,
-.preset-region, .kitchen-pill, .settings-stat, .terms-disclosure,
-.connect-setup-bar, .radar-popover-stat, .radar-popover-lease-row, .radar-popover-preview,
-.radar-mobile-arrow, .settings-about-ver, .secret-value-bar, .channel-wt-tag,
-.mcp-health-item, .lease-ttl-pill, .gh-branch-pill,
-.compare-telemetry-pill, .remote-url-row, .remote-cmd-row, .browser-html-preview,
-.browser-console-row {
+.search-input, .tag-pill, .reply-quote, .file-chip, .reaction-pill, .notify-bar, .preset-region,
+.kitchen-pill, .terms-disclosure, .connect-setup-bar, .radar-popover-stat, .radar-popover-lease-row,
+.radar-popover-preview, .radar-mobile-arrow, .settings-about-ver, .secret-value-bar, .channel-wt-tag,
+.mcp-health-item, .lease-ttl-pill, .gh-branch-pill, .compare-telemetry-pill, .remote-url-row,
+.remote-cmd-row, .browser-html-preview, .browser-console-row {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-inset);
@@ -301,9 +299,9 @@ svg.icon {
   border-radius: var(--radius-md);
   background: var(--bg-inset);
 }
-.detected-clients-bar, .connect-preview-box, .prompt-queue-strip, .file-attach-draft,
-.turn-thinking, .turn-tools, .run-output-disclosure, .diff-pr-form, .connect-hooks-box,
-.diff-gh-agent-bar, .invite-row, .connect-chatgpt-box {
+.connect-preview-box, .prompt-queue-strip, .file-attach-draft, .turn-thinking, .turn-tools,
+.run-output-disclosure, .diff-pr-form, .connect-hooks-box, .diff-gh-agent-bar, .invite-row,
+.connect-chatgpt-box {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-subtle);
@@ -320,10 +318,9 @@ svg.icon {
   border-radius: var(--radius-md);
   background: var(--bg-rail);
 }
-.reply-banner, .notify-chip, .preset-search-input, .preset-tile, .acp-preset-chip,
-.board-pin-chip, .connect-cat-pill, .diff-chip, .kitchen-plan-pill, .qa-opt-chip,
-.term-preset-chip, .blind-target-chip, .notify-blind-pill, .notify-blind-toggle, .browser-canvas,
-.project-script-chip {
+.reply-banner, .notify-chip, .preset-search-input, .preset-tile, .acp-preset-chip, .board-pin-chip,
+.diff-chip, .kitchen-plan-pill, .qa-opt-chip, .term-preset-chip, .blind-target-chip,
+.notify-blind-pill, .notify-blind-toggle, .browser-canvas, .project-script-chip {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
@@ -367,21 +364,19 @@ svg.icon {
   flex-wrap: wrap;
   gap: 6px;
 }
-.pane-toolbar, .entry-foot, .byo-head, .kitchen-bar, .pwa-companion-head, .settings-log-list li,
-.settings-rules-list li, .connect-empty-state, .connect-byo-cta,
-.secret-value-bar, .spend-budget-head, .snapshot-row, .connect-action-bar,
-.blind-round-bar, .blind-feed-bar, .msg-blind-sealed-card, .relay-gate-head, .relay-gate-actions,
-.invite-link-head, .remote-block-head, .remote-url-row, .remote-cmd-row,
+.pane-toolbar, .entry-foot, .byo-head, .kitchen-bar, .settings-log-list li, .settings-rules-list li,
+.connect-empty-state, .connect-byo-cta, .secret-value-bar, .spend-budget-head, .snapshot-row,
+.connect-action-bar, .blind-round-bar, .blind-feed-bar, .msg-blind-sealed-card, .relay-gate-head,
+.relay-gate-actions, .invite-link-head, .remote-block-head, .remote-url-row, .remote-cmd-row,
 .remote-audit-row, .browser-drawer-head, .computer-use-audit-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
 }
-.brand-bar, .channel-btn, .topbar, .panel-head, .recovery-head,
-.kitchen-diff-head-row, .detected-clients-head, .kitchen-term-head,
-.radar-mobile-hub-bar, .radar-mobile-card-head, .diff-comment-popover-head, .playbook-strip-head,
-.diff-viewer-head, .room-policy-row, .diff-gh-section-head {
+.brand-bar, .channel-btn, .topbar, .panel-head, .recovery-head, .kitchen-diff-head-row,
+.kitchen-term-head, .radar-mobile-hub-bar, .radar-mobile-card-head, .diff-comment-popover-head,
+.playbook-strip-head, .diff-viewer-head, .room-policy-row, .diff-gh-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -405,10 +400,9 @@ svg.icon {
 .msg-footer, .screenshot-draft, .toolbar-group, .run-main .msg-head, .approval-head, .byo-actions,
 .memory-form-row, .board-tile-head, .board-pins, .scoped-token-form, .scoped-token-main,
 .board-job-head, .settings-action-row, .connect-setup-bar, .ack-receipt-bar, .radar-locks-strip,
-.mcp-inspector-toolbar, .empty-state-actions,
-.snapshot-meta, .detected-clients-meta, .memory-profile-foot, .connect-chatgpt-controls,
-.remote-action-row, .browser-drawer-head-right, .onboarding-footer, .computer-use-title-row,
-.visual-modal-head-group {
+.mcp-inspector-toolbar, .empty-state-actions, .snapshot-meta, .memory-profile-foot,
+.connect-chatgpt-controls, .remote-action-row, .browser-drawer-head-right, .onboarding-footer,
+.computer-use-title-row, .visual-modal-head-group {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -439,11 +433,10 @@ svg.icon {
   gap: 5px;
 }
 .entry-meta-items, .palette-footer, .board-card-btns, .board-job-form-foot, .settings-model-chips,
-.connect-toolbar, .kanban-card-badges, .kanban-card-meta,
-.agents-head-title-row, .window-identity-fields, .window-setup-footer,
-.connect-hooks-controls, .blind-round-main, .diff-gh-agent-bar, .remote-url-main,
-.remote-cmd-main, .browser-target-chips, .browser-type-actions, .computer-use-controls,
-.project-scripts-bar {
+.kanban-card-badges, .kanban-card-meta, .agents-head-title-row, .window-identity-fields,
+.window-setup-footer, .connect-hooks-controls, .blind-round-main, .diff-gh-agent-bar,
+.remote-url-main, .remote-cmd-main, .browser-target-chips, .browser-type-actions,
+.computer-use-controls, .project-scripts-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -513,12 +506,12 @@ svg.icon {
   gap: 8px;
 }
 .inline-edit-box, .run-main, .run-approvals, .approval-card, .agents-list-col, .preset-group,
-.kitchen-section, .kitchen-tool-list, .kitchen-list, .detected-clients-bar, #changesCheckouts,
-.compare-col, .minted-token-box, .scoped-token-list, .settings-log-list, .settings-rules-list,
-.settings-path-list, .board-agent-tile, .swimlane-list, .kanban-card, .diff-comment-popover,
-.snapshot-list, .prompt-queue-strip, .turn-timeline-block, .turn-tool-io,
-.qa-question-item, .diff-pr-form, .connect-chatgpt-cmds, .remote-url-list,
-.remote-cmd-list, .browser-ann-list, .onboarding-starter-card {
+.kitchen-section, .kitchen-tool-list, .kitchen-list, #changesCheckouts, .compare-col,
+.minted-token-box, .scoped-token-list, .settings-log-list, .settings-rules-list, .settings-path-list,
+.board-agent-tile, .swimlane-list, .kanban-card, .diff-comment-popover, .snapshot-list,
+.prompt-queue-strip, .turn-timeline-block, .turn-tool-io, .qa-question-item, .diff-pr-form,
+.connect-chatgpt-cmds, .remote-url-list, .remote-cmd-list, .browser-ann-list,
+.onboarding-starter-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -533,8 +526,8 @@ svg.icon {
   flex-direction: column;
   gap: 4px;
 }
-.view-nav, .mobile-overflow-menu, .settings-stat, .msg-blind-sealed-copy,
-.browser-console-body, .onboarding-lock-copy {
+.view-nav, .mobile-overflow-menu, .msg-blind-sealed-copy, .browser-console-body,
+.onboarding-lock-copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -554,15 +547,14 @@ svg.icon {
   display: flex;
   flex-direction: column;
 }
-.msg-files, .starter-chips, .new-ch-agents, .preset-group-grid, .acp-preset-row,
-.kitchen-hero-name, .kitchen-inspector-actions, .detected-clients-pills, .connect-cat-pills,
-.kanban-card-head, .qa-options-row, .mcp-health-actions,
+.msg-files, .starter-chips, .new-ch-agents, .preset-group-grid, .acp-preset-row, .kitchen-hero-name,
+.kitchen-inspector-actions, .kanban-card-head, .qa-options-row, .mcp-health-actions,
 .gh-item-title-row, .starter-choices {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.ws-starter-list, .entry-title-group, .connect-preview-line {
+.ws-starter-list, .entry-title-group {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -582,30 +574,24 @@ svg.icon {
   align-items: center;
   justify-content: center;
 }
-.ws-starter-chip, .reply-quote, .jump-bottom-pill, .palette-item-right,
-.update-pill, .notify-problem, .diff-file-pill, .detected-clients-title, .compare-col-agent,
-.settings-switch, .settings-restricted-actions, .provider-pill,
-.radar-lock-item, .radar-swimlane-head h3, .kanban-col-title, .playbook-strip-head h3,
-.ledger-subtab, .wt-branch-pill, .msg-wake-chip,
-.connect-hooks-check, .blind-round-title, .blind-round-actions,
-.diff-gh-agent-field, .invite-link-actions, .invite-row-actions, .remote-chatgpt-toggle,
-.remote-audit-btn, .browser-annotate-btns,
-.computer-toggle-btn, .computer-read-check, .diff-repo-switcher,
-.queue-strip-head-actions {
+.ws-starter-chip, .reply-quote, .jump-bottom-pill, .palette-item-right, .update-pill,
+.notify-problem, .diff-file-pill, .compare-col-agent, .settings-switch, .settings-restricted-actions,
+.provider-pill, .radar-lock-item, .radar-swimlane-head h3, .kanban-col-title,
+.playbook-strip-head h3, .ledger-subtab, .wt-branch-pill, .msg-wake-chip, .connect-hooks-check,
+.blind-round-title, .blind-round-actions, .diff-gh-agent-field, .invite-link-actions,
+.invite-row-actions, .remote-chatgpt-toggle, .remote-audit-btn, .browser-annotate-btns,
+.computer-toggle-btn, .computer-read-check, .diff-repo-switcher, .queue-strip-head-actions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.conn-indicator, .file-chip, .presence-pill, .memory-filters label, .preset-tile,
-.acp-preset-chip, .kitchen-label, .board-pin-chip, .segmented-btn, .composer-ack-toggle,
-.connect-cat-pill,
-.swimlane-row-left, .diff-chip, .spend-summary-pill, .connect-app-right, .connect-connected-pill,
-.diff-branch-chip, .connect-hooks-pill,
-.roster-offline-title, .kitchen-mcp-pill, .roster-offline-bar-btns, .blind-target-chips,
-.blind-independent-badge, .notify-blind-pill, .notify-blind-toggle, .lease-ttl-pill,
-.needs-you-pill, .teammate-pill, .scope-wt-pill,
-.browser-style-pill, .browser-check-inline, .project-script-chip,
-.find-thread-actions, .channel-group-title {
+.conn-indicator, .file-chip, .presence-pill, .memory-filters label, .preset-tile, .acp-preset-chip,
+.kitchen-label, .board-pin-chip, .segmented-btn, .composer-ack-toggle, .swimlane-row-left,
+.diff-chip, .spend-summary-pill, .connect-app-right, .connect-connected-pill, .diff-branch-chip,
+.connect-hooks-pill, .roster-offline-title, .kitchen-mcp-pill, .roster-offline-bar-btns,
+.blind-target-chips, .blind-independent-badge, .notify-blind-pill, .notify-blind-toggle,
+.lease-ttl-pill, .needs-you-pill, .teammate-pill, .scope-wt-pill, .browser-style-pill,
+.browser-check-inline, .project-script-chip, .find-thread-actions, .channel-group-title {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -651,20 +637,16 @@ svg.icon {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-.conn-indicator, .brand-ver-btn, .kbd-mini, .date-divider, .agent-badge, .tag-pill,
-.file-chip, .msg-act-btn, .mention-chip, .entry-meta-items, .presence-pill,
-.palette-item-meta, .palette-kbd, .palette-footer kbd, .diff-file-pill, .kitchen-diff-code,
-.kitchen-term-code, .scoped-token-prefix, .board-job-cmd, .job-logs-pre,
-.channel-muted-tag, .unread-divider, .shortcuts-list kbd, .connect-cat-count,
-.radar-lock-text,
-.radar-popover-avatar, .radar-popover-handle, .radar-popover-stat, .scope-path-chip,
-.diff-chips-head, .connect-step-num, .ws-git-dirty, .kitchen-ctx-pill,
-.turn-tool-target, .diff-ci-pill, .term-preset-chip,
-.participant-offline-badge, .kitchen-mcp-pill, .blind-sealed-pill,
-.gh-branch-pill, .gh-ci-fail-badge,
-.scope-wt-pill, .browser-tab-count, .browser-html-preview, .browser-target-chip, .browser-ann-num,
-.browser-console-level, .diff-repo-dirty-badge, .diff-repo-count-badge,
-.visual-reply-kind {
+.conn-indicator, .brand-ver-btn, .kbd-mini, .date-divider, .agent-badge, .tag-pill, .file-chip,
+.msg-act-btn, .mention-chip, .entry-meta-items, .presence-pill, .palette-item-meta, .palette-kbd,
+.palette-footer kbd, .diff-file-pill, .kitchen-diff-code, .kitchen-term-code, .scoped-token-prefix,
+.board-job-cmd, .job-logs-pre, .channel-muted-tag, .unread-divider, .shortcuts-list kbd,
+.radar-lock-text, .radar-popover-avatar, .radar-popover-handle, .radar-popover-stat,
+.scope-path-chip, .diff-chips-head, .ws-git-dirty, .kitchen-ctx-pill, .turn-tool-target,
+.diff-ci-pill, .term-preset-chip, .participant-offline-badge, .kitchen-mcp-pill, .blind-sealed-pill,
+.gh-branch-pill, .gh-ci-fail-badge, .scope-wt-pill, .browser-tab-count, .browser-html-preview,
+.browser-target-chip, .browser-ann-num, .browser-console-level, .diff-repo-dirty-badge,
+.diff-repo-count-badge, .visual-reply-kind {
   font-family: var(--font-mono);
   font-size: 11px;
 }
@@ -688,8 +670,8 @@ svg.icon {
   font-size: 12px;
 }
 .connect-special-note, .radar-popover-preview, .kanban-card-summary, .turn-thinking-body,
-.connect-hooks-desc, .invite-helper-text, .connect-chatgpt-desc, .remote-hint-text,
-.browser-hint-text, .onboarding-step-sub, .onboarding-empty-note {
+.invite-helper-text, .connect-chatgpt-desc, .remote-hint-text, .browser-hint-text,
+.onboarding-step-sub, .onboarding-empty-note {
   color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.45;
@@ -698,13 +680,11 @@ svg.icon {
 .mention-state, .roster-handle .agent-display, .approval-card.resolved, .approval-reason,
 .approval-hint, .approval-fieldset legend, .inline-edit-hint,
 .msg-edited-detail[open] .msg-edited-body, .new-ch-agents, .kitchen-msg-preview, .board-card-sub,
-.thread-meta, .thread-stats, .thread-library-foot, .roster-empty-copy,
-.board-tile-focus, .mode-desc, .connect-cat-pill, .connect-byo-cta,
-.playbook-desc, .playbook-section-title, .connect-steps, .connect-action-note,
-.connect-preview-box, .window-identity-fields, .window-setup-footer, .window-connection,
-.ws-git-pill, .kitchen-bar-simple, .diff-file-act, .routine-destination, .msg-wake-chip,
-.connect-hooks-check, .roster-room-empty, .browser-stage-desc,
-.browser-check-inline, .starter-agent, .notify-blind-hint {
+.thread-meta, .thread-stats, .thread-library-foot, .roster-empty-copy, .board-tile-focus, .mode-desc,
+.connect-byo-cta, .playbook-desc, .playbook-section-title, .connect-preview-box,
+.window-identity-fields, .window-setup-footer, .window-connection, .ws-git-pill, .kitchen-bar-simple,
+.diff-file-act, .routine-destination, .msg-wake-chip, .connect-hooks-check, .roster-room-empty,
+.browser-stage-desc, .browser-check-inline, .starter-agent, .notify-blind-hint {
   color: var(--text-secondary);
   font-size: 12px;
 }
@@ -717,11 +697,10 @@ svg.icon {
   color: var(--text-secondary);
   font-size: 11.5px;
 }
-.rail-heading, .seq-link, .rail-time, .mobile-seq-meta,
-.msg-edited, .tag-kind-decision, .tag-kind-status, .tag-kind-bus-import, .palette-group-label,
-.notify-kind, .notify-via, .term-tool-tag, .btn-ghost-xs, .roster-collapsed > summary::after,
-.settings-perm-table th, .connect-setup-label, .mcp-trace-table th,
-.diff-lineno, .subtab-count, .spend-table th, .connect-preview-key,
+.rail-heading, .seq-link, .rail-time, .mobile-seq-meta, .msg-edited, .tag-kind-decision,
+.tag-kind-status, .tag-kind-bus-import, .palette-group-label, .notify-kind, .notify-via,
+.term-tool-tag, .btn-ghost-xs, .roster-collapsed > summary::after, .settings-perm-table th,
+.connect-setup-label, .mcp-trace-table th, .diff-lineno, .subtab-count, .spend-table th,
 .room-policy-hint, .roster-offline-hint {
   color: var(--text-muted);
   font-size: 11px;
@@ -745,8 +724,7 @@ svg.icon {
 }
 .pill-filter.active, .tag-pill.clickable:hover, .mention-chip:hover, .composer-attach-btn:hover,
 .preset-tile[aria-pressed="true"], .preset-tile[aria-pressed="true"] .preset-region,
-.acp-preset-chip[aria-pressed="true"], .connect-app-chip.connect-app-more:hover,
-.voice-btn:hover:not(:disabled) {
+.acp-preset-chip[aria-pressed="true"], .voice-btn:hover:not(:disabled) {
   border-color: var(--accent-border);
   color: var(--accent-text);
 }
@@ -832,10 +810,9 @@ svg.icon {
   background: transparent;
   cursor: pointer;
 }
-.kitchen-diff-stats, .connect-setup-label, .connect-path-os, .about-update-link,
-.spend-summary-pill, .connect-preview-key,
-.lease-ttl-pill, .needs-you-pill, .compare-telemetry-pill, .remote-cmd-label,
-.browser-target-label, .project-script-preview-btn, .find-thread-count {
+.kitchen-diff-stats, .connect-setup-label, .connect-path-os, .about-update-link, .spend-summary-pill,
+.lease-ttl-pill, .needs-you-pill, .compare-telemetry-pill, .remote-cmd-label, .browser-target-label,
+.project-script-preview-btn, .find-thread-count {
   font-weight: 600;
   white-space: nowrap;
 }
@@ -862,10 +839,10 @@ svg.icon {
   margin: 0;
   padding: 0;
 }
-.modal-head, .toast, .check-row, .memory-note, .kitchen-list-item, .board-job-row,
-.thread-item-head, .settings-card-head, .connect-special-note, .radar-popover-head,
-.connect-steps li, .browser-stage-wrap, .browser-inspect-preview-row, .browser-ann-item,
-.browser-console-row, .onboarding-lock-check, .onboarding-starter-head {
+.modal-head, .toast, .check-row, .memory-note, .kitchen-list-item, .board-job-row, .thread-item-head,
+.settings-card-head, .connect-special-note, .radar-popover-head, .browser-stage-wrap,
+.browser-inspect-preview-row, .browser-ann-item, .browser-console-row, .onboarding-lock-check,
+.onboarding-starter-head {
   align-items: flex-start;
   display: flex;
 }
@@ -893,9 +870,9 @@ svg.icon {
   background: transparent;
   border-color: var(--border);
 }
-.auth-manual form, .run-act, .managed-row, .memory-item, .usage-agents,
-#compareActions, .compare-grid, .board-job-grid, .settings-stat-grid, .connect-path-item,
-.routine-item, .browser-type-fields, .onboarding-starter-grid {
+.auth-manual form, .run-act, .managed-row, .memory-item, .usage-agents, #compareActions,
+.compare-grid, .board-job-grid, .connect-path-item, .routine-item, .browser-type-fields,
+.onboarding-starter-grid {
   display: grid;
   gap: 8px;
 }
@@ -907,9 +884,8 @@ svg.icon {
   background: var(--agent-hue-bg, var(--accent-soft));
   color: var(--agent-hue, var(--accent-text));
 }
-.msg-display, .settings-stat-val, .radar-popover-name,
-.radar-mobile-hub-title, .radar-mobile-name, .playbook-title, .mission-title,
-.browser-drawer-title, .browser-stage-title {
+.msg-display, .radar-popover-name, .radar-mobile-hub-title, .radar-mobile-name, .playbook-title,
+.mission-title, .browser-drawer-title, .browser-stage-title {
   color: var(--text-primary);
   font-weight: 700;
 }
@@ -937,9 +913,9 @@ svg.icon {
   background: var(--green-soft);
   border-color: var(--green-border);
 }
-.scoped-token-agent, .connect-steps code, .connect-action-note code, .connect-preview-line code,
-.connect-hooks-desc code, .connect-hooks-check code, .connect-hooks-feedback code,
-.connect-hooks-head code, .connect-chatgpt-desc code, .remote-hint-text code, .browser-style-pill code {
+.scoped-token-agent, .connect-hooks-check code, .connect-hooks-feedback code,
+.connect-hooks-head code, .connect-chatgpt-desc code, .remote-hint-text code,
+.browser-style-pill code {
   color: var(--text-primary);
   font-family: var(--font-mono);
 }
@@ -949,8 +925,7 @@ svg.icon {
   border-color: var(--accent-border);
 }
 .msg-row, .mention-option.mention-agent, .form-grid, .run-card, .board-team-grid,
-.settings-tool-grid, .swimlane-row, .playbook-grid, .connect-steps,
-.handoff-options, .invite-form-grid {
+.settings-tool-grid, .swimlane-row, .playbook-grid, .handoff-options, .invite-form-grid {
   display: grid;
   gap: 10px;
 }
@@ -1109,8 +1084,8 @@ svg.icon {
   align-items: center;
   gap: 6px;
 }
-.btn-ghost-danger, .entry-meta-inline, .palette-footer, .connect-footnote, .inspector-seq-meta,
-.roster-offline-empty, .notify-manage-link {
+.btn-ghost-danger, .entry-meta-inline, .palette-footer, .inspector-seq-meta, .roster-offline-empty,
+.notify-manage-link {
   color: var(--text-muted);
   font-size: 11.5px;
 }
@@ -1176,7 +1151,7 @@ svg.icon {
 }
 .connect-hooks-pill { color: var(--green); font-weight: 600; }
 .connect-connected-pill { color: var(--text-secondary); font-weight: 600; }
-.inline-popover-title, .msg-subject, .connect-step-num { color: var(--text-primary); font-weight: 650; }
+.inline-popover-title, .msg-subject { color: var(--text-primary); font-weight: 650; }
 .view-tab, .spend-table, .relay-edit-input { font-size: 12.5px; width: 100%; }
 .btn-primary, .btn-ghost-danger, .topbar-ghost-btn, #changesCheckouts button {
   border: 1px solid transparent;
@@ -1214,7 +1189,7 @@ svg.icon {
   border-top: 1px solid var(--border);
   padding-top: 6px;
 }
-.update-pill, .channel-archived > summary, .connect-cat-pill {
+.update-pill, .channel-archived > summary {
   cursor: pointer;
   padding: 4px 10px;
 }
@@ -1342,11 +1317,10 @@ svg.icon {
   outline: 2px solid var(--text-primary);
   outline-offset: 2px;
 }
-.workspace-bar, .usage-agent-row, .settings-stat { padding: 8px 10px; }
+.workspace-bar, .usage-agent-row { padding: 8px 10px; }
 .workspace-select { font-weight: 600; background: var(--bg-surface); }
 .workspace-cwd { font-size: 11px; padding: 0 2px; }
-.inline-popover-title, .diff-chip, .connect-connected-pill, .connect-steps code,
-.connect-preview-note, .connect-hooks-pill {
+.inline-popover-title, .diff-chip, .connect-connected-pill, .connect-hooks-pill {
   font-size: 11.5px;
 }
 .ws-starter-section, .diff-pr-form { padding: 10px 12px; }
@@ -1389,7 +1363,7 @@ svg.icon {
   transition: background 120ms var(--ease), color 120ms var(--ease);
 }
 .channel-btn.active, .entry-detail-label, .run-act-name { color: var(--text-primary); font-weight: 600; }
-.channel-name-wrap, .connect-steps li, .diff-gh-section, .browser-send-footer {
+.channel-name-wrap, .diff-gh-section, .browser-send-footer {
   gap: 7px;
   min-width: 0;
 }
@@ -1504,13 +1478,11 @@ svg.icon {
 }
 .topbar-left { min-width: 84px; max-width: 36%; flex: 0 1 auto; }
 .topbar-left > .mobile-only { flex-shrink: 0; }
-.topbar-titles, .msg-content, .mention-who, .palette-item-label, .run-main,
-.managed-row-main, .kitchen-hero-meta, .kitchen-diff-head-row, .scoped-token-main,
-.connect-app-name, .radar-popover-ident, .mcp-inspector,
-.diff-comment-input, .worktree-card, .worktree-card .entry-body,
-.usage-dialog-body, .spend-section, .detected-clients-meta, #viewAutomations .field-label,
-#viewAutomations .field-label > :is(input, select, textarea),
-.relay-gate-route, .diff-gh-list,
+.topbar-titles, .msg-content, .mention-who, .palette-item-label, .run-main, .managed-row-main,
+.kitchen-hero-meta, .kitchen-diff-head-row, .scoped-token-main, .connect-app-name,
+.radar-popover-ident, .mcp-inspector, .diff-comment-input, .worktree-card,
+.worktree-card .entry-body, .usage-dialog-body, .spend-section, #viewAutomations .field-label,
+#viewAutomations .field-label > :is(input, select, textarea), .relay-gate-route, .diff-gh-list,
 .gh-label-row, .gh-pr-meta-row, .compare-col-telemetry, .invite-create-form, .invite-row-ident,
 .connect-chatgpt-cmds, .browser-drawer-head-right, .browser-style-pills, .browser-note-input,
 .browser-target-row, .browser-annotate-toolbar, .browser-ann-item, .browser-ann-note-input,
@@ -1587,12 +1559,12 @@ svg.icon {
   line-height: 1;
   padding: 2px 4px;
 }
-.search-clear:hover, .mention-handle > span, .approval-head, .detected-clients-title,
-.settings-kv dd, .board-col-more > summary:hover {
+.search-clear:hover, .mention-handle > span, .approval-head, .settings-kv dd,
+.board-col-more > summary:hover {
   color: var(--text-primary);
 }
-.mini-count, .swimlane-seq, .trace-status-ok, .trace-status-err, .connect-action-note code,
-.ws-git-clean, .pr-review-items small {
+.mini-count, .swimlane-seq, .trace-status-ok, .trace-status-err, .ws-git-clean,
+.pr-review-items small {
   font-size: 11px;
 }
 .filter-strip {
@@ -2054,7 +2026,7 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
 .conflict-banner { padding: 10px 12px; font-size: 12.5px; }
 .entry-row { padding: 13px 15px; transition: border-color 120ms var(--ease); }
 .entry-head { gap: 12px; margin-bottom: 6px; }
-.entry-title-group, .connect-preview-line { align-items: baseline; min-width: 0; }
+.entry-title-group { align-items: baseline; min-width: 0; }
 .entry-ext-id, .term-prompt-sigil { font-weight: 700; color: var(--accent-text); }
 .entry-title { font-weight: 650; font-size: 14px; }
 .entry-body { line-height: 1.5; }
@@ -2248,7 +2220,6 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.palette-empty { padding: 20px 12px; text-align: center; }
 .palette-item { padding: 7px 10px; transition: background 90ms var(--ease), color 90ms var(--ease); }
 .palette-item:hover, .palette-item.selected { background: var(--ink-soft); color: var(--text-primary); }
 .palette-item-left {
@@ -2737,8 +2708,7 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
   overflow-y: auto;
   padding: 12px;
 }
-.kitchen-hero, .thread-library-foot, .connect-toolbar, .agents-head-title-row,
-.snapshot-row, .connect-hooks-controls {
+.kitchen-hero, .thread-library-foot, .agents-head-title-row, .snapshot-row, .connect-hooks-controls {
   gap: 10px;
 }
 .kitchen-hero-name { align-items: baseline; }
@@ -3050,7 +3020,7 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
 .thread-pending { color: var(--amber); flex-shrink: 0; }
 .thread-tools button, #threadSaveBtn { width: 34px; height: 34px; }
 .thread-tools [aria-pressed="true"], #threadSaveBtn[aria-pressed="true"],
-.answer-option.is-choice strong, .connect-cat-pill.active .connect-cat-count {
+.answer-option.is-choice strong {
   color: var(--accent-text);
 }
 .thread-tools [aria-pressed="true"] svg, #threadSaveBtn[aria-pressed="true"] svg { fill: currentColor; }
@@ -3143,7 +3113,7 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
   background: var(--bg-elevated);
 }
 .board-job-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-.board-job-form-foot, .pwa-companion-head, .memory-profile-head { gap: 12px; }
+.board-job-form-foot, .memory-profile-head { gap: 12px; }
 .board-job-row {
   justify-content: space-between;
   gap: 12px;
@@ -3217,12 +3187,6 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
   font-weight: 650;
 }
 .mention-tag { padding: 0 5px; cursor: pointer; }
-.shortcuts-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 12px;
-}
 .shortcuts-group h3 {
   margin: 0 0 8px;
   font-size: 12px;
@@ -3321,9 +3285,8 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
   gap: 6px 12px;
   font-size: 12.5px;
 }
-.settings-kv dt, .connect-search-input::placeholder, .connect-cat-count,
-.ack-summary, .radar-popover-handle, .swimlane-arrow, .ansi-black,
-.ansi-fg-black, .ansi-bright-black, .ansi-fg-bright-black, .notify-reach-sep {
+.settings-kv dt, .connect-search-input::placeholder, .ack-summary, .radar-popover-handle,
+.swimlane-arrow, .ansi-black, .ansi-bright-black, .notify-reach-sep {
   color: var(--text-muted);
 }
 .bridge-row { padding: 2px 2px 6px; }
@@ -3601,19 +3564,17 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
 }
 #connectDialog .scoped-token-list { max-height: 92px; }
 #threadHandoffBtn, .find-thread-actions { flex-shrink: 0; margin-left: auto; }
-.radar-popover-lease-target, .trace-method,
-.about-update-link:hover, .connect-advanced-details > summary:hover,
-.turn-thinking > summary:hover, .turn-tools > summary:hover,
-.run-output-disclosure > summary:hover,
-.onboarding-prompts summary:hover, .ansi-white, .ansi-fg-white, .ansi-bright-white,
-.ansi-fg-bright-white {
+.radar-popover-lease-target, .trace-method, .about-update-link:hover,
+.connect-advanced-details > summary:hover, .turn-thinking > summary:hover,
+.turn-tools > summary:hover, .run-output-disclosure > summary:hover,
+.onboarding-prompts summary:hover, .ansi-white, .ansi-bright-white {
   color: var(--text-primary);
 }
 .kitchen-ctx-pill svg.icon { width: 12px; height: 12px; }
 .col-dot-done { background: var(--text-secondary); }
 .ack-item-done { color: var(--green); }
 .diff-chip-remove:hover, .spend-limit-status.is-over, #windowSetupHint.is-error, .ansi-red,
-.ansi-fg-red, .ansi-bright-red, .ansi-fg-bright-red, .review-note.is-error {
+.ansi-bright-red, .review-note.is-error {
   color: var(--red);
 }
 .col-dot-blocked, .reach-dot-failed {
@@ -3976,8 +3937,7 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
   border: 1px solid var(--agent-hue-border, var(--border));
 }
 .trace-transport { font-size: 11px; text-transform: uppercase; }
-.trace-transport-a2a, .ansi-magenta, .ansi-fg-magenta, .ansi-bright-magenta,
-.ansi-fg-bright-magenta {
+.trace-transport-a2a, .ansi-magenta, .ansi-bright-magenta {
   color: var(--iris);
 }
 .trace-err-detail {
@@ -4208,16 +4168,14 @@ button.room-sun:active { transform: scale(0.94); }
 .about-links { justify-content: center; gap: 4px 20px; width: 100%; padding-top: 14px; border-top: 1px solid var(--border); }
 .about-link { padding: 4px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; text-decoration: none; cursor: pointer; }
 .about-link:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
-.ansi-green, .ansi-fg-green, .ansi-bright-green, .ansi-fg-bright-green,
-.routine-state.is-active, .connect-hooks-feedback.is-ok,
+.ansi-green, .ansi-bright-green, .routine-state.is-active, .connect-hooks-feedback.is-ok,
 .onboarding-result-head {
   color: var(--green);
 }
 .about-update-status.is-ok { color: var(--green); font-weight: 600; }
 .about-update-status.is-update { color: var(--accent-text); font-weight: 600; }
 .about-update-status.is-warn, .presence-budget_paused, .spend-limit-status.is-warn, .ansi-yellow,
-.ansi-fg-yellow, .ansi-bright-yellow, .ansi-fg-bright-yellow, .presence-auth_paused,
-.presence-model_unavailable {
+.ansi-bright-yellow, .presence-auth_paused, .presence-model_unavailable {
   color: var(--amber);
 }
 .about-update-link {
@@ -4354,13 +4312,11 @@ button.room-sun:active { transform: scale(0.94); }
   transition: background 120ms var(--ease), color 120ms var(--ease), border-color 120ms var(--ease);
 }
 .ui-mode-btn:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
-[data-ui-mode="simple"] [data-dev-only="1"]:not(.has-page), [data-ui-mode="simple"] .kitchen-bar-empty,
-[data-actor-role="teammate"] [data-owner-only="1"],
+[data-ui-mode="simple"] [data-dev-only="1"]:not(.has-page),
+[data-ui-mode="simple"] .kitchen-bar-empty, [data-actor-role="teammate"] [data-owner-only="1"],
 [data-ui-mode="simple"] .msg-rail .seq-link, [data-ui-mode="simple"] .mobile-seq-num,
 [data-ui-mode="simple"] [data-ledger-tab="handoffs"],
-[data-ui-mode="simple"] [data-ledger-tab="secrets"],
-[data-ui-mode="simple"] .connect-detail-fmt,
-.review-note:empty,
+[data-ui-mode="simple"] [data-ledger-tab="secrets"], .review-note:empty,
 .topbar-right > :is(#popoutChannelBtn, #chatFiltersToggle, #memoryBtn, #splitViewBtn, #soundToggleBtn, #inspectorToggleBtn, #exportReplayBtn),
 [data-ui-mode="simple"] #relayModeBtn:not(.is-review) {
   display: none;
@@ -4384,7 +4340,6 @@ button.room-sun:active { transform: scale(0.94); }
   background: var(--red-soft);
   color: var(--red);
 }
-.connect-preview-line code { font-size: 11.5px; overflow-wrap: anywhere; }
 .connect-advanced-details > summary {
   font-size: 12px;
   font-weight: 600;
@@ -4400,8 +4355,8 @@ button.room-sun:active { transform: scale(0.94); }
 }
 .window-identity-fields input { min-width: 0; width: 100%; }
 .window-connection { gap: 7px; cursor: pointer; }
-.window-connection input, .connect-hooks-desc, .compare-sealed-sub, .invite-helper-text,
-.connect-chatgpt-desc, .browser-hint-text, .onboarding-empty-note {
+.window-connection input, .compare-sealed-sub, .invite-helper-text, .connect-chatgpt-desc,
+.browser-hint-text, .onboarding-empty-note {
   margin: 0;
 }
 #windowSetupHint {
@@ -4735,8 +4690,7 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
 .ansi-bold { font-weight: 700; }
 .ansi-dim { opacity: 0.65; }
 .ansi-strike { text-decoration: line-through; }
-.ansi-blue, .ansi-fg-blue, .ansi-bright-blue, .ansi-fg-bright-blue, .ansi-cyan, .ansi-fg-cyan,
-.ansi-bright-cyan, .ansi-fg-bright-cyan {
+.ansi-blue, .ansi-bright-blue, .ansi-cyan, .ansi-bright-cyan {
   color: var(--blue);
 }
 .ansi-bg-green, .ansi-bg-bright-green { background: var(--green-soft); }
@@ -4905,8 +4859,7 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
   height: 12px;
 }
 .connect-hooks-box { padding: 12px; margin-top: 4px; }
-.connect-hooks-desc code, .connect-hooks-check code, .browser-dim-pill, .browser-style-pill,
-.msg-act-read-aloud {
+.connect-hooks-check code, .browser-dim-pill, .browser-style-pill, .msg-act-read-aloud {
   font-size: 11px;
 }
 .connect-hooks-feedback.is-err { color: var(--red); }
@@ -5167,7 +5120,7 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
     box-shadow: none;
   }
   .msg-row.is-mobile-actions-open .msg-actions, .msg-row:has(:focus-visible) .msg-actions { display: flex; }
-  .form-grid, .form-grid.two-col, .shortcuts-grid, .settings-kv, #viewAutomations .form-grid {
+  .form-grid, .form-grid.two-col, .settings-kv, #viewAutomations .form-grid {
     grid-template-columns: 1fr;
   }
   .span-2 { grid-column: auto; }
