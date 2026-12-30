@@ -3234,6 +3234,13 @@ export function approvalAsk(a) {
   return { command: Boolean(what), file: !what && Boolean(file) && /edit|write|patch/i.test(a.tool_name), what: what || file || String(input.url || a.summary || '') };
 }
 
+/** All an AI of the room asks for. */
+export function approvalWants(a) {
+  const wants = wantsOf(a.input, { skip: ['commandActions', 'itemId'] });
+  if (!wants.input.what && !wants.input.more) wants.input.what = approvalAsk(a).what;
+  return wants;
+}
+
 /** `name` is HTML. */
 const plainTool = (name) => name.replace(/^mcp__/, '').replace(/__/g, ' · ');
 export function approvalTitle(a, name) {
@@ -3345,8 +3352,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
         actions: act('btn-secondary', `data-ny-open-approval="${eid}"`, isPlan ? t('Open Plan') : t('Open Question')),
       });
     }
-    const { cut, input } = wantsOf(ap.input, { skip: ['commandActions', 'itemId'] }), open = Boolean(windowDrafts?.get(`${ap.id}:open`));
-    if (!input.what && !input.more) input.what = approvalAsk(ap).what;
+    const { cut, input } = approvalWants(ap), open = Boolean(windowDrafts?.get(`${ap.id}:open`));
     return nyItem(`ny-approval-item${ap.protected ? ' is-protected' : ''}${open ? ' is-tall' : ''}`, `data-ny-approval-id="${eid}"`, {
       title: `${ap.protected ? iconSvg('shield') : ''}${approvalTitle(ap, name)}`,
       meta,

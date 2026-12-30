@@ -1053,12 +1053,17 @@ async function redraws({ page, post, db, url, broadcast }) {
   const step = (n) => ({ name: 'Read', status: 'done', summary: `file ${n}` });
   const approval = (id, tool_name, input) => ({ id, run_id: 'r1', agent_id: 'codi', channel: 'general', status: 'pending', tool_name, input, summary: '', created_at: new Date().toISOString() });
   broadcast('run_started', { run: { run_id: 'r1', agent: 'codi', channel: 'general', status: 'running', started_at: new Date().toISOString(), activity: [step(1)] } });
-  broadcast('approval_requested', { approval: approval('a1', 'exec_command', { command: 'npm test', rows: Array.from({ length: 60 }, (_, i) => i) }) });
+  broadcast('approval_requested', { approval: approval('a1', 'Write', { file_path: 'src/list.js', content: 'const one = 1;\n'.repeat(1500) }) });
   broadcast('approval_requested', { approval: approval('a2', 'AskUserQuestion', { questions: [{ id: 'targets', question: 'Which targets?', multiSelect: true, options: ['web', 'ios', 'android'] }] }) });
   const card = page.locator('.run-card[data-run-id="r1"]');
   const option = (name) => card.getByRole('button', { name, exact: true });
-  await card.getByText('More', { exact: true }).click();
+  // What is too long for the card is below it, whole and open.
   await card.locator('.approval-input pre').evaluate((el) => { el.scrollTop = 200; });
+  broadcast('approval_requested', { approval: approval('a3', 'exec_command', { command: Array.from({ length: 60 }, (_, i) => `npm test ${i}`).join('\n') }) });
+  broadcast('approval_requested', { approval: approval('a4', 'Edit', { file_path: 'src/tax.js', old_string: 'rate = 1', new_string: 'rate = 2' }) });
+  assert.deepEqual(await card.locator('.approval-what').filter({ hasText: 'src/tax.js' }).locator('del, ins').allTextContents(), ['rate = 1', 'rate = 2']);
+  await option('Show all 60 lines').press('Enter');
+  assert.ok(await option('Show less').evaluate((el) => el === document.activeElement));
   await option('web').click();
   await option('ios').press('Enter');
   broadcast('run_activity', { run_id: 'r1', activity: [step(1), step(2), step(3)] });
@@ -1078,6 +1083,7 @@ async function redraws({ page, post, db, url, broadcast }) {
   assert.equal(await card.locator('[data-qa-input]').inputValue(), 'web, ios, android and tv');
   assert.equal(await option('ios').getAttribute('aria-pressed'), 'true');
   assert.ok(await card.locator('.approval-input pre').isVisible());
+  assert.ok(await option('Show less').isVisible());
 
   // Another prompt is queued while one is being changed.
   const queue = (...texts) => broadcast('run_queue', { agent_id: 'codi', queue: texts.map((text, i) => ({ id: `q${i}`, text, mode: 'queue', channel: 'general' })) });

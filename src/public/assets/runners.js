@@ -6,8 +6,8 @@ import { api, showToast } from './api.js';
 import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml as esc, renderMarkdown } from './markdown.js';
-import { isTold, qaHead, qaTold, toldKept } from './open-sessions-ui.js';
-import { agentHueClass, APPROVAL_LABELS, approvalAsk, approvalDeadline, approvalTitle, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, joinNames, memoryAuthor, noteText, stepName, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
+import { isTold, qaHead, qaTold, toldKept, wantsHtml } from './open-sessions-ui.js';
+import { agentHueClass, APPROVAL_LABELS, approvalAsk, approvalDeadline, approvalTitle, approvalWants, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, joinNames, memoryAuthor, noteText, stepName, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
 import { readyToCall, shortName } from './ux.js';
 import { bindRecentFolders, refreshRecentFolders, rememberWorkingFolder } from './recent-folders.js';
 
@@ -73,7 +73,7 @@ const rs = {
   enabled: false, paused: false, info: null, liveModels: new Map(), modelLoadSeq: 0,
   agents: [], live: new Map(), failedRuns: new Map(), approvals: new Map(), queues: new Map(),
   editingId: null, dirty: new Set(), dirtyThinking: new Set(), frame: 0, ctx: null,
-  recovery: [], openSteps: new Set(), openThinking: new Set(), openOutput: new Set(),
+  recovery: [], openSteps: new Set(), openThinking: new Set(), openOutput: new Set(), openWants: new Set(),
   eventVersion: 0, structuralVersion: 0, loadedStream: null, tick: 0, cards: new Map(), cardObserver: null,
   followups: new Map(), // message → agent → what became of a message sent while that agent was working
 };
@@ -845,9 +845,9 @@ function approvalHtml(a) {
     : isQuestion
       ? (questions.length ? `<ul class="approval-questions qa-interactive-list">${questions.map((q, qi) => qaQuestionHtml(idEsc, q, qi)).join('')}</ul>` : isTeammate() ? '' : `<p class="approval-hint">${t('Type your answer below and press Submit.')}</p>`)
       : '';
-  const ask = approvalAsk(a), name = esc(shortName(rs.ctx.state.agents?.find((one) => one.id === a.agent_id)?.display_name) || `@${a.agent_id}`);
+  const told = isPlan || isQuestion, { cut, input: wants } = told ? {} : approvalWants(a);
+  const name = esc(shortName(rs.ctx.state.agents?.find((one) => one.id === a.agent_id)?.display_name) || `@${a.agent_id}`);
   const title = isPlan ? t('Approve this plan?') : isQuestion ? t('The agent has a question') : approvalTitle(a, name);
-  const about = !isPlan && !isQuestion && typeof a.input?.description === 'string' && a.input.description !== ask.what ? a.input.description.slice(0, 200) : '';
   const actionsHtml = isTeammate() ? `<p class="approval-hint">${t('Only the owner can answer this.')}</p>` : isQuestion
     ? `<div class="approval-actions">
         ${!questions.length ? `<input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Your answer…')}" maxlength="2000" />` : metaSpan(t('Select options or type answers above'), 'flex-1')}
@@ -861,15 +861,15 @@ function approvalHtml(a) {
     : `<div class="approval-choice">
         ${btnHtml('btn-primary', `data-approve="${idEsc}" data-decision="allow"`, t('Allow once'))}${btnHtml('btn-secondary', `data-approve="${idEsc}" data-decision="deny"`, t('Deny'))}
       </div>`;
-  const moreHtml = isPlan || isQuestion ? '' : detailsHtml('approval-input', '', false, `${t('More')}${approvalDeadline(a.expires_at)}`, `${isTeammate() ? '' : `<div class="approval-actions">
+  const moreHtml = told || (isTeammate() && !cut) ? '' : detailsHtml('approval-input', '', cut, `${t('More')}${approvalDeadline(a.expires_at)}`, `${isTeammate() ? '' : `<div class="approval-actions">
         ${a.can_always && !a.protected ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow_always" title="${t('Allow this until the agent starts a new session')}"`, t('Allow this session')) : ''}
         ${!a.protected ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow" data-save-rule="1" title="${t('Allow this exact command in this folder from now on. You can revoke it in Settings.')}"`, t('Always allow')) : ''}
         <input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Deny, and say what to do instead')}" maxlength="2000" />
-      </div>`}<pre>${esc(JSON.stringify(a.input || {}, null, 2))}</pre>`);
+      </div>`}${cut ? `<pre>${esc(JSON.stringify(a.input, null, 2))}</pre>` : ''}`);
   return `<div class="approval-card ${a.protected ? 'approval-protected' : ''}" data-approval-id="${idEsc}">
-    <div class="approval-head">${iconSvg('shield')}<strong>${title}</strong>${isPlan || isQuestion ? approvalDeadline(a.expires_at) : ''}</div>
-    ${!isPlan && !isQuestion && ask.what ? `<pre class="approval-what">${esc(ask.what)}</pre>` : ''}${about ? `<p class="approval-hint">${esc(about)}</p>` : ''}
-    ${a.reason && !isPlan && !isQuestion ? `<p class="approval-reason">${esc(a.reason)}</p>` : ''}${detail}${actionsHtml}${moreHtml}
+    <div class="approval-head">${iconSvg('shield')}<strong>${title}</strong>${moreHtml ? '' : approvalDeadline(a.expires_at)}</div>
+    ${told ? '' : wantsHtml(cut && wants.kind === 'command' ? { ...wants, what: '' } : wants, rs.openWants.has(a.id))}
+    ${a.reason && !told && a.reason !== wants.description ? `<p class="approval-reason">${esc(a.reason)}</p>` : ''}${detail}${actionsHtml}${moreHtml}
   </div>`;
 }
 
@@ -998,7 +998,7 @@ async function decideBtn(btn, id, decision, message, opts) {
 
 async function onLiveClick(e) {
   const el = e.target.closest(
-    '[data-failed-dismiss],[data-failed-retry],[data-config-agent],[data-open-diff-file],[data-qa-pick],[data-submit-qa],[data-approve],[data-stop-agent],[data-jump-seq]',
+    '[data-failed-dismiss],[data-failed-retry],[data-config-agent],[data-open-diff-file],[data-qa-pick],[data-submit-qa],[data-approve],[data-stop-agent],[data-jump-seq],[data-os-unfold]',
   );
   if (!el) return;
   const d = el.dataset;
@@ -1006,6 +1006,12 @@ async function onLiveClick(e) {
   if (d.configAgent) return openAgentsDialog(d.configAgent);
   if (d.openDiffFile) return rs.ctx?.openDiffDrawer?.({ scope: 'all', file: d.openDiffFile });
   if (d.jumpSeq) return rs.ctx.jumpToMessage(Number(d.jumpSeq), el);
+  if (d.osUnfold) {
+    const { approvalId } = el.closest('[data-approval-id]').dataset;
+    if (!rs.openWants.delete(approvalId)) rs.openWants.add(approvalId);
+    cardMeta.delete(el.closest('[data-run-id]'));
+    return renderLiveRuns();
+  }
   if (d.failedRetry) {
     const chosenModel = String(el.closest('[data-failed-run-id]')?.querySelector('[data-failed-model-select]')?.value || '').trim();
     return runBtnAction(el, async () => {
