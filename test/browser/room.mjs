@@ -1061,7 +1061,9 @@ async function redraws({ page, post, db, url, broadcast }) {
   await card.locator('.approval-input pre').evaluate((el) => { el.scrollTop = 200; });
   broadcast('approval_requested', { approval: approval('a3', 'exec_command', { command: Array.from({ length: 60 }, (_, i) => `npm test ${i}`).join('\n') }) });
   broadcast('approval_requested', { approval: approval('a4', 'Edit', { file_path: 'src/tax.js', old_string: 'rate = 1', new_string: 'rate = 2' }) });
-  assert.deepEqual(await card.locator('.approval-what').filter({ hasText: 'src/tax.js' }).locator('del, ins').allTextContents(), ['rate = 1', 'rate = 2']);
+  const change = card.locator('.approval-what').filter({ hasText: 'src/tax.js' });
+  await change.waitFor();
+  assert.deepEqual(await change.locator('del, ins').allTextContents(), ['rate = 1', 'rate = 2']);
   await option('Show all 60 lines').press('Enter');
   assert.ok(await option('Show less').evaluate((el) => el === document.activeElement));
   await option('web').click();
