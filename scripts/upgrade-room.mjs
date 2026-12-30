@@ -18,7 +18,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { VERSION } from '../src/config.mjs';
-import { createHubServer } from '../src/server.mjs';
+import { createHubServer, isMainModule } from '../src/server.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE_ROOT = path.resolve(__dirname, '..');
@@ -186,36 +186,7 @@ export async function upgradeRoom({ target, dryRun = false }) {
   };
 }
 
-function stripWindowsVerbatimPrefix(p) {
-  if (typeof p !== 'string' || !p) return '';
-  if (!p.startsWith('\\\\?\\')) return p;
-  const rest = p.slice(4);
-  if (/^UNC\\/i.test(rest)) {
-    return rest.length > 4 ? `\\\\${rest.slice(4)}` : p;
-  }
-  return rest || p;
-}
-
-function isMainEntry() {
-  if (!process.argv[1]) return false;
-  let selfPath = path.resolve(stripWindowsVerbatimPrefix(fileURLToPath(import.meta.url)));
-  let entryPath = path.resolve(stripWindowsVerbatimPrefix(process.argv[1]));
-  try {
-    selfPath = stripWindowsVerbatimPrefix(fs.realpathSync(selfPath));
-  } catch {
-    /* ignore */
-  }
-  try {
-    entryPath = stripWindowsVerbatimPrefix(fs.realpathSync(entryPath));
-  } catch {
-    /* ignore */
-  }
-  return process.platform === 'win32'
-    ? selfPath.toLowerCase() === entryPath.toLowerCase()
-    : selfPath === entryPath;
-}
-
-if (isMainEntry()) {
+if (isMainModule(process.argv[1], import.meta.url)) {
   const args = parseArgs(process.argv.slice(2));
   upgradeRoom(args)
     .then((res) => {

@@ -460,7 +460,3 @@ export function resolveWorkspaceRepo(rootDir, repoRelPath, opts = {}) {
   if (!exact || (discovered.rootDir && !isPathInsideRoot(exact.path, discovered.rootDir))) return null;
   return exact;
 }
-
-export function resolveWorkspaceRepoPath(rootDir, repoRelPath, opts = {}) {
-  return resolveWorkspaceRepo(rootDir, repoRelPath, opts)?.path || null;
-}

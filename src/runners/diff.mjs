@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { truncateUtf8Bytes, unquoteGitPath } from '../git.mjs';
 import { killTree } from './env.mjs';
 import { redactSecrets } from './schema.mjs';
 
@@ -11,33 +12,6 @@ const DEFAULT_MAX_BYTES = 64 * 1024;
 /** Long enough for a busy computer. Without an answer the reply would not say what it changed. */
 const GIT_TIMEOUT_MS = 12_000;
 const GIT_MAX_BUFFER = 512 * 1024;
-const GIT_ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 };
-
-export function truncateUtf8Bytes(str, maxBytes = DEFAULT_MAX_BYTES) {
-  const s = String(str ?? '');
-  const limit = Math.max(0, Number(maxBytes) || 0);
-  const buf = Buffer.from(s, 'utf8');
-  if (buf.length <= limit) return { text: s, truncated: false };
-  let end = limit;
-  while (end > 0 && (buf[end] & 0xc0) === 0x80) end--;
-  return { text: buf.subarray(0, end).toString('utf8'), truncated: true };
-}
-
-export function unquoteGitPath(raw) {
-  const s = String(raw || '').trim();
-  if (!s.startsWith('"') || !s.endsWith('"') || s.length < 2) return s;
-  const inner = s.slice(1, -1);
-  const bytes = [];
-  for (let i = 0; i < inner.length; i++) {
-    if (inner[i] === '\\' && i + 1 < inner.length) {
-      const oct = inner.slice(i + 1, i + 4);
-      if (/^[0-7]{3}$/.test(oct)) { bytes.push(parseInt(oct, 8)); i += 3; continue; }
-      if (GIT_ESCAPES[inner[i + 1]] !== undefined) { bytes.push(GIT_ESCAPES[inner[i + 1]]); i += 1; continue; }
-    }
-    bytes.push(...Buffer.from(inner[i], 'utf8'));
-  }
-  return Buffer.from(bytes).toString('utf8');
-}
 
 function parseDiffGitLine(line) {
   const rest = line.slice('diff --git '.length).trim();

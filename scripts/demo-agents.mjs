@@ -16,7 +16,6 @@
  *
  * Flags: --port <n> (default 18796), --dir <path> (data dir; default a new temp folder), --no-open
  */
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { resolveCommand } from '../src/runners/env.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { startMockAnthropic } from '../test/fixtures/mock-anthropic.mjs';
+import { openBrowserUrl } from './open-browser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -99,42 +99,6 @@ hub.runtime.postAndBroadcast({
     .join('\n'),
   wake: false,
 });
-
-const SAFE_URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?=&%';
-
-function openBrowserUrl(rawUrl) {
-  let parsed;
-  try {
-    parsed = new URL(String(rawUrl || ''));
-  } catch {
-    return false;
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-  if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') return false;
-  const href = parsed.href;
-  let safeUrl = '';
-  for (let i = 0; i < href.length && i < 1024; i++) {
-    const idx = SAFE_URL_CHARS.indexOf(href[i]);
-    if (idx === -1) return false;
-    safeUrl += SAFE_URL_CHARS[idx];
-  }
-  const spawnOpts = { stdio: 'ignore', detached: true, windowsHide: true, shell: false };
-  try {
-    let child;
-    if (process.platform === 'win32') {
-      child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', safeUrl], spawnOpts);
-    } else if (process.platform === 'darwin') {
-      child = spawn('open', [safeUrl], spawnOpts);
-    } else {
-      child = spawn('xdg-open', [safeUrl], spawnOpts);
-    }
-    child.on('error', () => {});
-    child.unref();
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 const loginUrl = `${url}/?token=${encodeURIComponent(hub.token)}`;
 console.log(`[demo:agents] data dir: ${demoDir}`);

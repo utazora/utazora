@@ -21,8 +21,7 @@ import {
   normalizeLeasePath,
   pathMatchesLeasePattern,
 } from '../src/db.mjs';
-import { truncateUtf8Bytes as gitTruncateUtf8Bytes } from '../src/git.mjs';
-import { truncateUtf8Bytes as diffTruncateUtf8Bytes } from '../src/runners/diff.mjs';
+import { truncateUtf8Bytes } from '../src/git.mjs';
 import { RunnerStore } from '../src/runners/store.mjs';
 import { buildChildEnv } from '../src/runners/env.mjs';
 import { stripWindowsVerbatimPrefix } from '../src/server.mjs';
@@ -336,7 +335,7 @@ describe('Bug Class #2: File lease path normalization & glob overlap algebra (40
 });
 
 describe('Bug Class #3: UTF-8 byte truncation & 128 KiB / 2 MiB JSON preservation (c317862 #38)', () => {
-  it('truncateUtf8Bytes (git.mjs & diff.mjs) never exceeds maxBytes, never emits U+FFFD, and preserves valid UTF-8 prefixes', () => {
+  it('truncateUtf8Bytes never exceeds maxBytes, never emits U+FFFD, and preserves valid UTF-8 prefixes', () => {
     forAll(
       gen.record({
         input: gen.unicodeString({ min: 0, max: 120 }),
@@ -344,18 +343,16 @@ describe('Bug Class #3: UTF-8 byte truncation & 128 KiB / 2 MiB JSON preservatio
       }),
       ({ input, maxBytes }) => {
         const inputBytes = Buffer.byteLength(input, 'utf8');
-        for (const fn of [gitTruncateUtf8Bytes, diffTruncateUtf8Bytes]) {
-          const res = fn(input, maxBytes);
-          const outBytes = Buffer.byteLength(res.text, 'utf8');
-          assert.ok(outBytes <= maxBytes, `outBytes ${outBytes} > maxBytes ${maxBytes}`);
-          assert.equal(res.truncated, inputBytes > maxBytes);
-          assert.ok(input.startsWith(res.text), 'truncated output must be an exact prefix of input');
-          if (!input.includes('\uFFFD')) {
-            assert.ok(!res.text.includes('\uFFFD'), 'must never synthesize U+FFFD replacement character');
-          }
-          if (res.truncated && maxBytes > 0) {
-            assert.ok(maxBytes - outBytes <= 3, `wasted >3 bytes (${maxBytes - outBytes}) on UTF-8 boundary`);
-          }
+        const res = truncateUtf8Bytes(input, maxBytes);
+        const outBytes = Buffer.byteLength(res.text, 'utf8');
+        assert.ok(outBytes <= maxBytes, `outBytes ${outBytes} > maxBytes ${maxBytes}`);
+        assert.equal(res.truncated, inputBytes > maxBytes);
+        assert.ok(input.startsWith(res.text), 'truncated output must be an exact prefix of input');
+        if (!input.includes('\uFFFD')) {
+          assert.ok(!res.text.includes('\uFFFD'), 'must never synthesize U+FFFD replacement character');
+        }
+        if (res.truncated && maxBytes > 0) {
+          assert.ok(maxBytes - outBytes <= 3, `wasted >3 bytes (${maxBytes - outBytes}) on UTF-8 boundary`);
         }
       },
       { name: 'utf8-byte-truncation', trials: 250 },

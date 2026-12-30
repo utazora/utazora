@@ -7,12 +7,12 @@
  * lease-guard workflow across Claude Code, Codex, Gemini CLI / Antigravity,
  * and Cursor, plus a live @codex hub_wait responder.
  */
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { VERSION } from '../src/config.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { openBrowserUrl } from './open-browser.mjs';
 
 const args = process.argv.slice(2);
 const noOpen = args.includes('--no-open');
@@ -349,42 +349,6 @@ console.log('              3. Switch Scopes to Kanban to inspect glob leases and
 console.log('              4. Post "@codex status check" to exercise hub_wait wakeup');
 console.log('  Press Ctrl+C to stop and clean up.');
 console.log('');
-
-const SAFE_URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?=&%';
-
-function openBrowserUrl(rawUrl) {
-  let parsed;
-  try {
-    parsed = new URL(String(rawUrl || ''));
-  } catch {
-    return false;
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-  if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') return false;
-  const href = parsed.href;
-  let safeUrl = '';
-  for (let i = 0; i < href.length && i < 1024; i++) {
-    const idx = SAFE_URL_CHARS.indexOf(href[i]);
-    if (idx === -1) return false;
-    safeUrl += SAFE_URL_CHARS[idx];
-  }
-  const spawnOpts = { detached: true, stdio: 'ignore', windowsHide: true, shell: false };
-  try {
-    let child;
-    if (process.platform === 'win32') {
-      child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', safeUrl], spawnOpts);
-    } else if (process.platform === 'darwin') {
-      child = spawn('open', [safeUrl], spawnOpts);
-    } else {
-      child = spawn('xdg-open', [safeUrl], spawnOpts);
-    }
-    child.on('error', () => {});
-    child.unref();
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 if (!noOpen) {
   openBrowserUrl(loginUrl);

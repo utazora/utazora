@@ -13,7 +13,8 @@ import { CURATED_HUB_TOOL_NAMES, HUB_TOOL_ALIASES, OpenAICompatSession, buildOpe
 import { CHINESE_CLI_PROVIDERS, PerTurnSession } from './adapters/per-turn.mjs';
 import { wrapSystemPrompt } from './adapters/shared.mjs';
 import { summarizeToolInput } from './adapters/summaries.mjs';
-import { captureGitBaseline, captureGitDiff, gitFolderKey, redactDiffForDisplay, revertBlockReason, revertUnifiedDiff, summarizeUnifiedDiff, truncateUtf8Bytes } from './diff.mjs';
+import { truncateUtf8Bytes } from '../git.mjs';
+import { captureGitBaseline, captureGitDiff, gitFolderKey, redactDiffForDisplay, revertBlockReason, revertUnifiedDiff, summarizeUnifiedDiff } from './diff.mjs';
 import { buildChildEnv, killTree, resolveAgentCommand, resolveCommand } from './env.mjs';
 import { handleStatus, newInstanceUid, parseRoleMentions, suggestHandle } from './identity.mjs';
 import { JobSupervisor } from './jobs.mjs';

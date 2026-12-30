@@ -25,16 +25,6 @@ function clipArgPrompt(prompt, maxChars = MAX_ARG_PROMPT) {
   return str.slice(-maxChars);
 }
 
-/** List top-level `[mcp_servers.<name>]` table names from Codex's config.toml. */
-export function codexUserMcpServers(tomlText) {
-  const names = new Set();
-  const re = /^\s*\[mcp_servers\.(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_-]+))\]\s*$/gm;
-  for (let m; (m = re.exec(String(tomlText || ''))) !== null; ) names.add(m[1] || m[2] || m[3]);
-  return [...names];
-}
-
-export const codexUnisolatableServers = (names = []) => names.filter((n) => !/^[A-Za-z0-9_-]+$/.test(n));
-
 export function buildCodexArgs(config, { resumeId = null, disableMcp = [], hubMcp = null, imagePaths = [] } = {}) {
   return [
     'exec', ...(resumeId ? ['resume'] : []), '--json', '--skip-git-repo-check',

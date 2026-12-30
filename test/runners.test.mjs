@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildAcpArgs, pickAcpPermissionOption } from '../src/runners/adapters/acp.mjs';
 import { buildClaudeArgs, claudePermissionMode } from '../src/runners/adapters/claude.mjs';
 import { buildCodexAppServerArgs, codexApprovalPolicy, codexSandboxPolicy } from '../src/runners/adapters/codex-app-server.mjs';
-import { buildAgyArgs, buildCodexArgs, codexUnisolatableServers, codexUserMcpServers } from '../src/runners/adapters/per-turn.mjs';
+import { buildAgyArgs, buildCodexArgs } from '../src/runners/adapters/per-turn.mjs';
 import { summarizeUnifiedDiff } from '../src/runners/diff.mjs';
 import { extractMentions } from '../src/config.mjs';
 import { claudeProtectedDenyRules, protectedReason } from '../src/runners/protected.mjs';
@@ -137,8 +137,6 @@ test('codex and antigravity args follow their CLIs (verified flags)', () => {
   assert.deepEqual(cxResume.slice(0, 2), ['exec', 'resume']);
   assert.equal(cxResume[cxResume.length - 2], 'thread-1');
 
-  const toml = `model = "x"\n[mcp_servers.agent-hub]\ncommand = 'node'\n[mcp_servers.agent-hub.env]\nA = "1"\n[mcp_servers."quoted name"]\n[mcp_servers.context7]\n[profiles.fast]\n`;
-  assert.deepEqual(codexUserMcpServers(toml), ['agent-hub', 'quoted name', 'context7']);
   const isolated = buildCodexArgs(normalizeAgentConfig({ id: 'cx', provider: 'codex' }), {
     disableMcp: ['agent-hub', 'quoted name'],
     hubMcp: { command: 'C:\\node.exe', args: ['E:\\hub\\mcp-stdio.mjs', '--agent', 'cx'] },
@@ -173,7 +171,6 @@ test('protected actions: git -C/compound push, shell tool variants, no false pos
   assert.ok(protectedReason('mcp__github__create_pull_request', {}));
   const rules = claudeProtectedDenyRules();
   for (const r of ['Bash(git push:*)', 'Bash(* git push*)', 'Bash(git -C * push*)', 'Bash(forge script * --broadcast*)']) assert.ok(rules.includes(r), r);
-  assert.deepEqual(codexUnisolatableServers(['agent-hub', 'my.hub', 'with space', 'ok_1']), ['my.hub', 'with space']);
   const cx = buildCodexArgs(normalizeAgentConfig({ id: 'cx', provider: 'codex' }), { disableMcp: ['agent-hub', 'my.hub'] });
   assert.ok(cx.includes('mcp_servers.agent-hub.enabled=false'));
   assert.ok(!cx.some((a) => a.includes('my.hub')), 'never emit a key codex would misparse');

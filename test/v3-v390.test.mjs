@@ -12,7 +12,7 @@ import {
   discoverWorkspaceRepos,
   initProjectConfig,
   loadProjectConfig,
-  resolveWorkspaceRepoPath,
+  resolveWorkspaceRepo,
   sanitizeSafeRelativePath,
 } from '../src/project-config.mjs';
 import { buildPortableHandoffContext } from '../src/runners/manager.mjs';
@@ -513,15 +513,15 @@ test('v3.9.0 multi-repo discovery: discoverWorkspaceRepos, ignoreRepositories, G
     );
     assert.ok(disc.repos.every((r) => !r.isRoot));
 
-    // Unit check: resolveWorkspaceRepoPath allowlist & traversal rejection
-    assert.equal(resolveWorkspaceRepoPath(wsRoot, 'web', { ignoreRepositories: ['packages/legacy'] }), path.join(fs.realpathSync(wsRoot), 'web'));
-    assert.equal(resolveWorkspaceRepoPath(wsRoot, 'packages/sdk', { ignoreRepositories: ['packages/legacy'] }), path.join(fs.realpathSync(wsRoot), 'packages', 'sdk'));
-    assert.equal(resolveWorkspaceRepoPath(wsRoot, 'packages-sdk', { ignoreRepositories: ['packages/legacy'] }), path.join(fs.realpathSync(wsRoot), 'packages', 'sdk'));
-    assert.equal(resolveWorkspaceRepoPath(wsRoot, '../escape'), null);
-    assert.equal(resolveWorkspaceRepoPath(wsRoot, outsideRepo), null);
-    assert.equal(resolveWorkspaceRepoPath(wsRoot, 'packages/legacy', { ignoreRepositories: ['packages/legacy'] }), null);
-    assert.equal(resolveWorkspaceRepoPath(wsRoot, 'wt-secondary'), null);
-    assert.equal(resolveWorkspaceRepoPath(wsRoot, 'docs'), null);
+    // Unit check: resolveWorkspaceRepo allowlist & traversal rejection
+    assert.equal(resolveWorkspaceRepo(wsRoot, 'web', { ignoreRepositories: ['packages/legacy'] })?.path, path.join(fs.realpathSync(wsRoot), 'web'));
+    assert.equal(resolveWorkspaceRepo(wsRoot, 'packages/sdk', { ignoreRepositories: ['packages/legacy'] })?.path, path.join(fs.realpathSync(wsRoot), 'packages', 'sdk'));
+    assert.equal(resolveWorkspaceRepo(wsRoot, 'packages-sdk', { ignoreRepositories: ['packages/legacy'] })?.path, path.join(fs.realpathSync(wsRoot), 'packages', 'sdk'));
+    assert.equal(resolveWorkspaceRepo(wsRoot, '../escape'), null);
+    assert.equal(resolveWorkspaceRepo(wsRoot, outsideRepo), null);
+    assert.equal(resolveWorkspaceRepo(wsRoot, 'packages/legacy', { ignoreRepositories: ['packages/legacy'] }), null);
+    assert.equal(resolveWorkspaceRepo(wsRoot, 'wt-secondary'), null);
+    assert.equal(resolveWorkspaceRepo(wsRoot, 'docs'), null);
 
     // HTTP E2E check
     const gh = path.join(wsRoot, 'fixture-gh.mjs');
