@@ -100,7 +100,7 @@ Everyday chat stays in **Simple**. Switch to **Full** for diffs, pull requests, 
 
 ## Install
 
-**Desktop app.** [Download it](https://utazora.com/#download) for Windows, macOS or Linux, or get the files and checksums from [version 0.7.0](https://github.com/utazora/utazora/releases/tag/v0.7.0). If the first start is stopped, press **More info** and then **Run anyway** on Windows, or **Open Anyway** in System Settings, under Privacy & Security, on a Mac. If Edge holds the file back, press **…** beside it and **Keep**, then the arrow beside Delete and **Keep anyway**. The Linux AppImage needs `chmod +x` first; on Ubuntu and Debian, the DEB puts Utazora in your app menu.
+**Desktop app.** [Download it](https://utazora.com/#download) for Windows, macOS or Linux, or get the files and checksums from [version 0.7.1](https://github.com/utazora/utazora/releases/tag/v0.7.1). If the first start is stopped, press **More info** and then **Run anyway** on Windows, or **Open Anyway** in System Settings, under Privacy & Security, on a Mac. If Edge holds the file back, press **…** beside it and **Keep**, then the arrow beside Delete and **Keep anyway**. The Linux AppImage needs `chmod +x` first; on Ubuntu and Debian, the DEB puts Utazora in your app menu.
 
 **One line.** `npx github:utazora/utazora start --open` needs Git and [Node.js 22.13 or newer](https://nodejs.org/en/download).
 
@@ -119,7 +119,7 @@ utazora start --open
 **Docker.** The first command opens the room on `127.0.0.1:18790`. An AI app reaches it with the second one.
 
 ```bash
-docker run --rm --name utazora -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:0.7.0 src/server.mjs
+docker run --rm --name utazora -p 127.0.0.1:18790:18790 -e AGENT_HUB_HOST=0.0.0.0 -v agent-hub-data:/data ghcr.io/utazora/utazora:0.7.1 src/server.mjs
 docker exec -i utazora node --no-warnings mcp-stdio.mjs
 ```
 
