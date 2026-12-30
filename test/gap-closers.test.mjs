@@ -585,7 +585,7 @@ test('Gap 3 E2E: Quick HTTPS tunnel, single-use /pair QR sign-in, encrypted Web 
   assert.ok(!/\sstyle=|\son[a-z]+=/i.test(html), 'Settings Remote Access HTML must contain zero inline styles or event handlers');
 });
 
-test('phone push and the live feed announce desktop approvals, held relays and hop-limit pauses', async (t) => {
+test('phone push and the live feed announce desktop approvals, held relays, hop-limit pauses, questions and plans', async (t) => {
   const dataDir = mkTempDir('ahub-blocked-push-');
   const pushCalls = [];
   const uaEcdh = crypto.createECDH('prime256v1');
@@ -601,9 +601,15 @@ test('phone push and the live feed announce desktop approvals, held relays and h
     runnerSessionFactory: (_provider, opts) => {
       const session = Object.assign(new EventEmitter(), {
         persistent: true, alive: true, supportsLiveOverride: () => true, interrupt: () => true,
-        async stop() { session.alive = false; },
-        sendTurn() {
+        async stop() { session.alive = false; }, respondPermission: () => true,
+        sendTurn(turn) {
+          const asks = String(turn?.text ?? turn).includes('paint the shop');
           queueMicrotask(() => {
+            if (asks) {
+              session.emit('permission', { requestId: 'q', toolName: 'AskUserQuestion', summary: 'Which colour?', input: { questions: [{ question: 'Which colour?' }] } });
+              session.emit('permission', { requestId: 'p', toolName: 'ExitPlanMode', summary: '', input: { plan: '1. Buy paint' } });
+              return;
+            }
             session.emit('text', { delta: opts.config.id === 'alpha' ? '@beta take it from here' : '@alpha back to you' });
             session.emit('turn_end', { ok: true, resultText: '', costUsd: 0, usage: null, sessionId: 's', error: null, denials: [] });
           });
@@ -685,4 +691,10 @@ test('phone push and the live feed announce desktop approvals, held relays and h
   const relay = await pushed(/^Relay/);
   assert.match(relay.body, /@alpha.*@beta.*#general/);
   assert.doesNotMatch(relay.body, /take it from here/, 'the held message stays out of the notification');
+
+  await send('POST', '/api/messages', { channel: 'general', body: '@alpha paint the shop' });
+  const { title, body } = await pushed(/^Question/);
+  assert.deepEqual([title, body], ['Question from @alpha', 'Which colour?']);
+  const plan = await pushed(/^Approval/);
+  assert.deepEqual([plan.title, plan.body], ['Approval needed · @alpha', 'A plan is ready']);
 });

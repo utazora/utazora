@@ -1087,6 +1087,11 @@ async function redraws({ page, post, db, url, broadcast }) {
   assert.ok(await card.locator('.approval-input pre').isVisible());
   assert.ok(await option('Show less').isVisible());
 
+  // On a phone every answer is big enough for a thumb.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const answer of [option('web'), card.locator('[data-qa-input]')]) assert.ok(Math.round((await answer.boundingBox()).height) >= 44);
+  await page.setViewportSize({ width: 1280, height: 850 });
+
   // Another prompt is queued while one is being changed.
   const queue = (...texts) => broadcast('run_queue', { agent_id: 'codi', queue: texts.map((text, i) => ({ id: `q${i}`, text, mode: 'queue', channel: 'general' })) });
   const strip = page.locator('#promptQueueStrip');
