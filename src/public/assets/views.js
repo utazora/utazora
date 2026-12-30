@@ -9,6 +9,7 @@ import { agentContext, agentHueClass } from './mentions.js';
 import { renderLimitWait } from './plan-limits.js';
 import { renderWorkRow } from './pull-row.js';
 import { outsideIdentity, renderAnswerState, senderHandle } from './outside-ui.js';
+import { renderAsked, renderCheck } from './check-ui.js';
 import { ONBOARDING_STARTERS } from './starters.js';
 import {
   findUnansweredWakeTargets,
@@ -1338,7 +1339,7 @@ export function renderMessageHtml(
     : compareAgents.length >= 2 ? `<span class="tag-pill tag-kind-handoff">${tn(compareAgents.length, 'Compare · {n} agent', 'Compare · {n} agents')}</span>` : '';
 
   const imported = m.meta?.imported; // A conversation from another app is one thread, and reads as a plain chat in its room.
-  const replyQuote = !inThread && m.reply_to && !imported
+  const replyQuote = !inThread && m.reply_to && !imported && !m.meta?.checks && !m.meta?.fixes // those name their message themselves
     ? btn(
         'reply-quote',
         `data-open-thread="${m.reply_to}"`,
@@ -1430,8 +1431,14 @@ export function renderMessageHtml(
   const workHtml = isBlindSealedReply || m.deleted_at || isTeammateView(state) ? ''
     : renderWorkRow(m, { agents: m.meta?.work ? state.handoverAgents?.(m.channel) : [], nameOf: (id) => state.agents.find((a) => a.id === id)?.display_name || id });
   const answerHtml = renderAnswerState(m, { owner: !isTeammateView(state), seal: SEAL });
+  // Only the newest change has the button. For older ones it is in the "…" menu.
+  const newestChange = Number(m.meta?.diff_files) > 0 && !(state.messages || []).some((o) => o.seq > m.seq && o.channel === m.channel && Number(o.meta?.diff_files) > 0);
+  const offersCheck = newestChange && !m.meta.check && m.meta.status === 'done' && canCheck(m, state);
+  const checkHtml = isBlindSealedReply ? '' : renderCheck(m, {
+    owner: !isTeammateView(state), seal: SEAL, checker: offersCheck ? state.checkerFor?.(m) : null, newest: newestChange || !m.meta?.diff_files, nameOf: (id) => state.agents?.find((a) => a.id === id)?.display_name || id,
+  });
 
-  const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderMarkdown(m.body, knownAgents)}</div>`;
+  const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderAsked(m, (text) => renderMarkdown(text, knownAgents)) || renderMarkdown(m.body, knownAgents)}</div>`;
   const bodyBlock = state.editingSeq === m.seq
     ? `<div class="inline-edit-box">
         <textarea class="field-textarea" data-edit-textarea="${m.seq}" rows="3">${escHtml(m.body)}</textarea>
@@ -1482,7 +1489,7 @@ export function renderMessageHtml(
           ${readAloudBtn}${ackActBtn}${copyMsgBtn}${moreBtn}
         </div>
       </div>
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${limitHtml}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${answerHtml}${callRingsHtml}${wakeStripHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${renderedBody}${limitHtml}${visualHtml}${proposalHtml}${ackHtml}${runMetaHtml}${checkHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${answerHtml}${callRingsHtml}${wakeStripHtml}
       ${reactionsHtml ? `<div class="msg-footer">${reactionsHtml}</div>` : ''}
     </article>`;
   }
@@ -1522,7 +1529,7 @@ export function renderMessageHtml(
     <div class="msg-avatar-col">${grouped ? '<span class="agent-swatch-bar" aria-hidden="true"></span>' : avatar(author, null, 'message', state.publicConfig.defaultHuman)}</div>
     <div class="msg-content">
       ${replyQuote}${msgHeadHtml}
-      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${limitHtml}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${answerHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
+      ${subjectHtml}${mergedBackHtml}${handoffHtml}${bodyBlock}${limitHtml}${visualHtml}${blindFeedBarHtml}${proposalHtml}${ackHtml}${runMetaHtml}${checkHtml}${screenshotHtml}${attachmentsHtml}${filesHtml}${workHtml}${answerHtml}${callRingsHtml}${wakeStripHtml}${footerHtml}
     </div>
     <div class="msg-actions" role="toolbar" aria-label="${t('Message actions')}">${feedActions}</div>
   </article>`;
@@ -1530,6 +1537,7 @@ export function renderMessageHtml(
 
 const isTeammateView = (state) => state?.publicConfig?.currentActor?.role === 'teammate';
 const isAiMessage = (m, state) => Boolean(m.sender && !m.meta?.outside && m.sender !== 'system' && m.sender !== (state?.publicConfig?.defaultHuman || 'human'));
+const canCheck = (m, state) => !isTeammateView(state) && !m.deleted_at && !m.meta?.blind_sealed && isAiMessage(m, state);
 
 /** What the "…" button on a message offers: everything not worth a button on every row. */
 const turnRefAttrs = (meta) => `data-checkpoint-from="${escHtml(meta?.checkpoint_before || '')}" data-checkpoint-to="${escHtml(meta?.checkpoint_after || '')}"`;
@@ -1544,6 +1552,7 @@ export function renderMessageMenu(m, state = {}, { inThread = false } = {}) {
   const undoInBar = checkpoint || Number(m.meta?.diff_files || 0) > 0;
   const full = state.uiMode !== 'simple';
   const work = [
+    menuItem(canCheck(m, state) && state.checkerFor?.(m), `data-check-menu="${seq}"`, t('Have it checked…')),
     // A reply that lists its changed files has this button in its own line.
     menuItem(full && owner && !sealed && m.meta?.checkpoint_before && m.meta?.checkpoint_after && !m.meta?.diff_files, `data-open-turn-diff ${turnRefAttrs(m.meta)} data-dev-only="1"`, t('View diff')),
     menuItem(owner && !inThread && !sealed && isAiMessage(m, state), `data-quick-handoff-seq="${seq}" data-quick-handoff-sender="${escHtml(m.sender)}" data-quick-handoff-ch="${escHtml(m.channel)}"`, t('Hand off to another agent…')),
@@ -1840,7 +1849,7 @@ function renderRunMeta(meta, { uiMode = 'full' } = {}) {
   if (meta.approvals && !simple) parts.push(plural(meta.approvals, 'approval'));
   if (meta.taint_guarded) parts.push(t('auto-approval off (not started by you)'));
   const diffLabel = meta.diff_files ? `${plural(meta.diff_files, 'file')} (+${Number(meta.diff_added || 0)} -${Number(meta.diff_deleted || 0)})` : '';
-  if (diffLabel) parts.push(diffLabel);
+  if (diffLabel) parts.push(meta.diff_shared ? `${diffLabel} ${t('together with another AI')}` : diffLabel);
   if (meta.duration_ms && !(simple && meta.status === 'error')) parts.push(formatDur(meta.duration_ms));
   if (meta.cost_usd >= 0.0001) parts.push(`$${Number(meta.cost_usd).toFixed(meta.cost_usd < 0.01 ? 4 : 2)}`);
   const context = contextReading(meta);

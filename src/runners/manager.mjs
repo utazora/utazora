@@ -325,6 +325,12 @@ export function prepareHandoff(db, ch, { toAgent = '', fromAgent = '', replyTo =
   return { channel: ch.name, reply_to: threadSeq, context, context_chars: context.length };
 }
 
+/** What a reply says about the files it changed. */
+const diffMeta = (diff) => ({
+  diff_files: diff.files.length, diff_added: diff.added, diff_deleted: diff.deleted, ...(diff.shared ? { diff_shared: true } : {}),
+  diff_file_list: diff.files.slice(0, 50).map((f) => ({ path: f.path, additions: f.added || 0, deletions: f.deleted || 0, ...(f.untracked ? { untracked: true } : {}) })),
+});
+
 export class RunnerManager {
   constructor(runtime, options = {}) {
     this.runtime = runtime;
@@ -3520,7 +3526,7 @@ export class RunnerManager {
   #recordFolder(ctx) {
     const { folder, gitBaseline: baseline } = ctx;
     if (!folder?.root) return null;
-    const record = { root: folder.root, done: null };
+    const record = { runId: ctx.run_id, root: folder.root, done: null };
     record.done = this.#trackGit(captureGitDiff(ctx.effectiveCwd, { env: this.baseEnv, baseline }).catch(() => null)
       .then((diff) => (diff && folder.shared ? { ...diff, shared: true } : diff))
       .finally(() => this.folderRecords.delete(record)));
@@ -3528,11 +3534,17 @@ export class RunnerManager {
     return record.done;
   }
 
-  #saveRunDiff(runId, agentId, recorded) {
+  /** What this run changed, while Git is still finding out. Null once that is known, or when the AI said it itself. */
+  changesOf(runId) { return [...this.folderRecords].find((r) => r.runId === runId)?.done ?? null; }
+
+  /** The reply is in the room before Git has answered, so what the run changed is added to it. */
+  #saveRunDiff(runId, agentId, recorded, replySeq) {
     this.#trackGit(recorded.then((gitDiff) => {
       if (!gitDiff || this.closed) return;
       this.store.updateRun(runId, { diff_json: JSON.stringify(gitDiff) });
       this.#broadcastRunDiff(runId, agentId, gitDiff);
+      const reply = replySeq && this.db.getMessage(replySeq);
+      if (reply && !reply.deleted_at) this.runtime.onReplyChanges?.(this.db.patchMessageMeta(replySeq, diffMeta(gitDiff)));
     }));
   }
 
@@ -3803,12 +3815,7 @@ export class RunnerManager {
               ...(ctx.taintGuarded && !fatalAuth ? { taint_guarded: true } : {}),
               ...(r.fallbackFrom || ctx.fallbackFrom ? { fallback_from: r.fallbackFrom || ctx.fallbackFrom, fallback_reason: r.fallbackReason || ctx.fallbackReason || '' } : {}),
               ...errorExtra,
-              ...(finalDiff
-                ? {
-                    diff_files: finalDiff.files.length, diff_added: finalDiff.added, diff_deleted: finalDiff.deleted,
-                    diff_file_list: finalDiff.files.slice(0, 50).map((f) => ({ path: f.path, additions: f.added || 0, deletions: f.deleted || 0, ...(f.untracked ? { untracked: true } : {}) })),
-                  }
-                : {}),
+              ...(finalDiff ? diffMeta(finalDiff) : {}),
             },
           }).message;
         } catch (err) { this.#pushLog(st, 'post', err.message); }
@@ -3855,7 +3862,7 @@ export class RunnerManager {
 
       if (this.closed) { this.live.delete(ctx.run_id); return; }
       await this.#enforcePostTurnBudget(st, c, turnWorkspaceId);
-      if (recordedDiff) this.#saveRunDiff(ctx.run_id, c.id, recordedDiff);
+      if (recordedDiff) this.#saveRunDiff(ctx.run_id, c.id, recordedDiff, posted?.seq);
       this.live.delete(ctx.run_id);
       if (st.budgetPaused || st.authPaused || !c.enabled) this.#syncAgentRow(c, 'offline', st);
       else this.db.touchAgent(c.id, 'online');

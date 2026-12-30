@@ -217,7 +217,7 @@ test('MCP reads, threads, waits, and inbox files deliver authorized screenshots 
     const plain = await post({ body: 'no image' });
     const plainRead = await mcpCall('hub_read', { since_seq: root.seq, limit: 1 });
     assert.equal(plainRead.structuredContent.messages[0].seq, plain.seq);
-    assert.deepEqual(plainRead.structuredContent.messages[0].screenshots, []);
+    assert.equal(plainRead.structuredContent.messages[0].screenshots, undefined, 'an AI does not read about pictures that are not there');
     assert.deepEqual(imageBlocks(plainRead), []);
     assert.equal(plainRead.content.length, 1);
 
@@ -237,7 +237,7 @@ test('MCP reads, threads, waits, and inbox files deliver authorized screenshots 
     assert.equal((await fetch(`${url}/api/messages/${deleted.seq}`, { method: 'DELETE', headers: ownerHeaders })).status, 200);
     assert.equal(fs.existsSync(deletedPath), false);
     const deletedThread = await mcpCall('hub_thread', { seq: deleted.seq });
-    assert.deepEqual(deletedThread.structuredContent.root.screenshots, []);
+    assert.equal(deletedThread.structuredContent.root.screenshots, undefined);
     assert.deepEqual(imageBlocks(deletedThread), []);
 
     hub.db.upsertAgent({ id: 'viewer', metadata: { excluded_channels: ['private'] } });
@@ -277,7 +277,7 @@ test('MCP reads, threads, waits, and inbox files deliver authorized screenshots 
     assert.deepEqual(capResult.structuredContent.messages[0].screenshots.map((item) => item.delivery),
       ['image', 'image', 'image', 'image', 'image', 'image', 'omitted', 'omitted']);
     assert.deepEqual(capResult.structuredContent.messages[0].screenshots.slice(6).map((item) => item.omit_reason), ['image_limit', 'image_limit']);
-    assert.equal(capResult.structuredContent.messages[0].screenshots[7].path, null);
+    assert.equal(capResult.structuredContent.messages[0].screenshots[7].path, undefined);
     assert.equal(fs.existsSync(path.join(screenshotDir, `${capped.seq}_7.png`)), false);
     const fetched = await mcpCall('hub_get_screenshot', { seq: capped.seq, index: 7 });
     assert.deepEqual(imageBlocks(fetched).map((block) => block.data), [png]);
@@ -291,7 +291,7 @@ test('MCP reads, threads, waits, and inbox files deliver authorized screenshots 
     const byteResult = await mcpCall('hub_read', { since_seq: byteCapped.seq - 1 });
     assert.equal(imageBlocks(byteResult).length, 1);
     assert.equal(byteResult.structuredContent.messages[0].screenshots[1].omit_reason, 'byte_limit');
-    assert.equal(byteResult.structuredContent.messages[0].screenshots[1].path, null);
+    assert.equal(byteResult.structuredContent.messages[0].screenshots[1].path, undefined);
     assert.equal(fs.existsSync(path.join(screenshotDir, `${byteCapped.seq}_1.gif`)), false);
     const fetchedLarge = await mcpCall('hub_get_screenshot', { seq: byteCapped.seq, index: 1 });
     assert.equal(imageBlocks(fetchedLarge).length, 1);

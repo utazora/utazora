@@ -77,6 +77,7 @@ import { bindGitChanges } from './git-changes.js';
 import { askText, fileRef } from './file-tools.js';
 import { createFileViewer } from './file-viewer.js';
 import { bindPulls } from './pull-requests.js';
+import { bindChecks, pickChecker } from './check-ui.js';
 import { bindTalk, spokenLanguage, whyNoAnswer } from './talk.js';
 import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
@@ -1357,6 +1358,10 @@ function openChannelDialog(name, focusField = null) {
   setHidden('chDlgParentWrap', !isTemp);
   if (!isGeneral) populateParentChannelSelect($('chDlgParent'), { excludeName: ch.name, selectedValue: ch.parent_channel || defaultChannelForWorkspace() });
   if ($('chDlgAutoNotify')) $('chDlgAutoNotify').checked = Boolean(ch.auto_notify);
+  const checkers = handoverAgents(ch.name);
+  if (ch.checker && !checkers.some((a) => a.id === ch.checker)) checkers.push({ id: ch.checker, name: ch.checker });
+  $('chDlgChecker').replaceChildren(new Option(t('Nobody checks'), ''), ...checkers.map((a) => new Option(t('{name} checks', { name: a.name }), a.id)));
+  $('chDlgChecker').value = ch.checker || '';
   setText('chDlgInfo', [
     plural(Number(ch.message_count || 0), 'message'),
     ch.archived && t('archived (read-only)'),
@@ -1471,6 +1476,7 @@ function bindChannelDialog() {
     if ($('chDlgAutoNotify') && Boolean($('chDlgAutoNotify').checked) !== Boolean(ch.auto_notify)) {
       body.auto_notify = Boolean($('chDlgAutoNotify').checked);
     }
+    if (!isTeammateSession() && $('chDlgChecker').value !== (ch.checker || '')) body.checker = $('chDlgChecker').value;
     if (!Object.keys(body).length) return $('channelDialog').close();
     try {
       const res = await channelRequest('PATCH', body);
@@ -7302,6 +7308,8 @@ function connectSSE() {
     const bIdx = state.boardMessages.findIndex((m) => m.seq === updated.seq);
     if (bIdx !== -1) { state.boardMessages[bIdx] = updated; if (state.view === 'board') renderBoard(); if (state.view === 'radar') renderRadar(); }
     if (state.threadSeq && (updated.seq === state.threadSeq || updated.reply_to === state.threadSeq)) openThread(state.threadSeq, { refresh: true });
+    // The buttons to have it checked stand on the newest change only.
+    if (Number(updated.meta?.diff_files) > 0) for (const m of state.messages) if (m.seq < updated.seq && m.channel === updated.channel && m.meta?.diff_files) patchMessageInFeed(m);
   });
 
   es.addEventListener('message_deleted', (ev) => {
@@ -10497,7 +10505,7 @@ function bindSettingsDialog() {
 
 // ---------------- Event Wiring ----------------
 
-let showGitChanges, fileViewer, pulls, talk;
+let showGitChanges, fileViewer, pulls, checks, talk;
 
 /** Talking aloud (talk.js) asks the room for these. */
 function bindTalkWindow() {
@@ -10606,6 +10614,14 @@ function bindEvents() {
     openMessage: async (m) => { if (m.channel !== state.channel) await selectChannel(m.channel); else switchView('chat'); openThread(m.reply_to || m.seq); },
   });
   state.handoverAgents = handoverAgents;
+  const othersFor = (m) => handoverAgents(m.channel).filter((a) => a.id !== m.sender);
+  const makerOf = (id) => managedAgentStates()[id]?.config?.provider || id;
+  state.checkerFor = (m) => pickChecker(othersFor(m), m.sender, { room: state.channels.find((c) => c.name === m.channel)?.checker, last: checks.last(), makerOf });
+  checks = bindChecks({
+    request: jsonApi, checkerFor: state.checkerFor, othersFor, find: findLoadedMessageBySeq, isOwner: () => !isTeammateSession(), notify: showToast,
+    roomOf: (name) => state.channels.find((c) => c.name === name), shown: () => state.messages,
+    setChecker: async (channel, checker) => { await jsonApi('PATCH', `/api/channels/${encodeURIComponent(channel)}`, { checker }); await refreshChannels(); },
+  });
   bindTalkWindow();
   onClick('pullsBtn', () => { closeMobileOverflowMenu(); pulls.open(); });
   onClick('changesBtn', () => { closeMobileOverflowMenu(); showGitChanges(); });
@@ -11030,6 +11046,7 @@ function bindEvents() {
     updateDocumentTitle();
   }
   onClick('jumpBottomBtn', () => { syncChatScroll(chatPane, true); markVisibleEndRead(); });
+  on(window, 'focus', () => checks.refresh());
   const readOnReturn = () => { if (!document.hidden && state.view === 'chat' && !state.unreadBelow && shouldFollowChat(chatPane)) markVisibleEndRead(); };
   on(window, 'focus', readOnReturn);
   on(document, 'visibilitychange', readOnReturn);

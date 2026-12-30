@@ -1022,7 +1022,7 @@ test('v3.5.0 SOUL.md profile: 4000-char cap, disk sync, GET/PUT /api/memory/prof
     assert.equal(Boolean(sessionRes.json.result.isError), false);
     const sc = sessionRes.json.result.structuredContent;
     assert.equal(sc.soul, soulText);
-    assert.equal(sc.soul_profile, soulText);
+    assert.equal(sc.soul_profile, undefined, 'the same text is not sent twice');
 
     // Disk fallback test: fresh HubDB with pre-existing <dataDir>/SOUL.md reads directly from disk
     const freshDir = mkTmp('ahub-v35-souldisk-');

@@ -1,6 +1,7 @@
 // Bring-your-own OpenAI-compatible endpoint with streaming SSE, autonomous in-process Utazora MCP
 // tool calling, model fallback chains, and automatic chat-only / stream_options fallbacks.
 import { EventEmitter } from 'node:events';
+import { leanResult } from '../../mcp-lean.mjs';
 import { estimateTurnCost, resolveContextWindow } from '../presets.mjs';
 import { redactSecrets } from '../schema.mjs';
 import { emitToolResult, emitUsageEvent, extractTextContent } from './shared.mjs';
@@ -441,7 +442,7 @@ export class OpenAICompatSession extends EventEmitter {
           if (!parsed.ok) { failTool(tc.id, parsed.error, t0); continue; }
           try {
             const result = await this.toolExecutor(toolName, parsed.args, { signal: ac.signal, toolCallId: tc.id });
-            const serialized = serializeToolResult(result);
+            const serialized = serializeToolResult(leanResult(toolName, result));
             emitToolResult(this, { id: tc.id, ok: true, summary: summarizeToolResult(result), text: redactSecrets(serialized), durationMs: Date.now() - t0 });
             messages.push({ role: 'tool', tool_call_id: tc.id, content: serialized });
           } catch (toolErr) {

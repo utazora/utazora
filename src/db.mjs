@@ -200,7 +200,7 @@ const MIGRATION_COLUMNS = [
   ['agents', [['color', T_STR], ['client', T_STR]]],
   ['channels', [
     ['archived', T_INT0], ['workspace_id', T_WS], ['display_name', T_STR],
-    ['members_restricted', T_INT0], ['auto_notify', T_INT0], ['relay_mode', "TEXT NOT NULL DEFAULT 'auto'"],
+    ['members_restricted', T_INT0], ['auto_notify', T_INT0], ['relay_mode', "TEXT NOT NULL DEFAULT 'auto'"], ['checker', T_STR],
     ['kind', "TEXT NOT NULL DEFAULT 'main'"], ['parent_channel', T_STR],
     ['merged_into', T_STR], ['merged_seq', 'INTEGER'], ['merged_at', 'TEXT'],
   ]],
@@ -635,7 +635,7 @@ export class HubDB {
       CREATE TABLE IF NOT EXISTS channels (
         name TEXT PRIMARY KEY, topic ${T_STR}, created_by TEXT NOT NULL DEFAULT 'system',
         created_at TEXT NOT NULL, archived ${T_INT0}, workspace_id ${T_WS},
-        display_name ${T_STR}, members_restricted ${T_INT0}, auto_notify ${T_INT0}, relay_mode TEXT NOT NULL DEFAULT 'auto',
+        display_name ${T_STR}, members_restricted ${T_INT0}, auto_notify ${T_INT0}, relay_mode TEXT NOT NULL DEFAULT 'auto', checker ${T_STR},
         kind TEXT NOT NULL DEFAULT 'main', parent_channel ${T_STR},
         merged_into ${T_STR}, merged_seq INTEGER, merged_at TEXT
       );
@@ -1965,7 +1965,7 @@ export class HubDB {
     if (this.getChannel(b)) throw statusError(409, `#${nextDisplay || b} already exists`);
     this.#withTx(() => {
       this._stmt(
-        'INSERT INTO channels (name, topic, created_by, created_at, archived, workspace_id, display_name, members_restricted, auto_notify, relay_mode, kind, parent_channel, merged_into, merged_seq, merged_at) SELECT ?, topic, created_by, created_at, archived, workspace_id, ?, members_restricted, auto_notify, relay_mode, kind, parent_channel, merged_into, merged_seq, merged_at FROM channels WHERE name = ?',
+        'INSERT INTO channels (name, topic, created_by, created_at, archived, workspace_id, display_name, members_restricted, auto_notify, relay_mode, checker, kind, parent_channel, merged_into, merged_seq, merged_at) SELECT ?, topic, created_by, created_at, archived, workspace_id, ?, members_restricted, auto_notify, relay_mode, checker, kind, parent_channel, merged_into, merged_seq, merged_at FROM channels WHERE name = ?',
       ).run(b, nextDisplay, a);
       this._stmt('UPDATE channels SET parent_channel = ? WHERE parent_channel = ?').run(b, a);
       this._stmt('UPDATE channels SET merged_into = ? WHERE merged_into = ?').run(b, a);
@@ -2015,7 +2015,7 @@ export class HubDB {
     return exists;
   }
 
-  updateChannel(name, { topic, archived, kind, parent_channel, auto_notify } = {}) {
+  updateChannel(name, { topic, archived, kind, parent_channel, auto_notify, checker } = {}) {
     const ch = normalizeChannel(name);
     const existing = this._stmt('SELECT * FROM channels WHERE name = ?').get(ch);
     if (!existing) return null;
@@ -2027,6 +2027,7 @@ export class HubDB {
     const nextTopic = topic !== undefined ? String(topic).slice(0, 240) : existing.topic;
     const nextArchived = archived !== undefined ? (archived ? 1 : 0) : existing.archived;
     const nextAutoNotify = auto_notify !== undefined ? (auto_notify ? 1 : 0) : (existing.auto_notify ? 1 : 0);
+    const nextChecker = checker !== undefined ? String(checker || '') : existing.checker || '';
     let nextParent = existing.parent_channel || '';
     if (parent_channel !== undefined) {
       nextParent = isGeneral ? '' : this.#resolveParentChannel(parent_channel, wsId, ch);
@@ -2043,8 +2044,8 @@ export class HubDB {
       nextKind = 'main';
       nextParent = '';
     }
-    this._stmt('UPDATE channels SET topic = ?, archived = ?, kind = ?, parent_channel = ?, auto_notify = ? WHERE name = ?')
-      .run(nextTopic, nextArchived, nextKind, nextParent, nextAutoNotify, ch);
+    this._stmt('UPDATE channels SET topic = ?, archived = ?, kind = ?, parent_channel = ?, auto_notify = ?, checker = ? WHERE name = ?')
+      .run(nextTopic, nextArchived, nextKind, nextParent, nextAutoNotify, nextChecker, ch);
     return this.#hydrateChannel(this._stmt('SELECT * FROM channels WHERE name = ?').get(ch));
   }
 
@@ -2366,7 +2367,7 @@ export class HubDB {
     if (!includeArchived) w.conds.push('c.archived = 0');
     w.eq('c.workspace_id', normWsFilter(workspace_id));
     const rows = this._stmt(`
-      SELECT c.name, c.topic, c.created_by, c.created_at, c.archived, c.workspace_id, c.display_name, c.members_restricted, c.auto_notify, c.relay_mode,
+      SELECT c.name, c.topic, c.created_by, c.created_at, c.archived, c.workspace_id, c.display_name, c.members_restricted, c.auto_notify, c.relay_mode, c.checker,
              c.kind, c.parent_channel, c.merged_into, c.merged_seq, c.merged_at,
              COALESCE(cm.member_count, 0) AS member_count, COALESCE(cm.kicked_count, 0) AS kicked_count,
              COALESCE(cs.message_count, 0) AS message_count, COALESCE(cs.last_seq, 0) AS last_seq,
