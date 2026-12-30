@@ -10,6 +10,7 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 
 ### Fixed
 - **Rewind in two windows**: When you take messages back, they are gone from every open window at once.
+- **A room with an underscore in its name**, as Docker Compose makes them, can be reached from the command line too.
 
 ## [0.7.2] - 2026-12-31
 
