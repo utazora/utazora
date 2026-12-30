@@ -940,7 +940,7 @@ test('GET /api/needs-you counts work blocked on the owner apart from finished wo
 
   try {
     await sse.ready;
-    assert.deepEqual((await inbox()).counts, { blocked: 0, review: 0, notices: 0 });
+    assert.deepEqual((await inbox()).counts, { blocked: 0, review: 0, asked: 0, notices: 0 });
 
     // A managed agent edits its own worktree without committing: nothing to review until the turn ends,
     // and a claim it forgets to release must not hide the result afterwards.
@@ -962,7 +962,7 @@ test('GET /api/needs-you counts work blocked on the owner apart from finished wo
     const draft = worktree(after, 'runner-builder');
     assert.equal(draft.in_progress, false);
     assert.equal(draft.ahead, 0, 'uncommitted work is still finished work');
-    assert.deepEqual(after.counts, { blocked: 0, review: 1, notices: 0 });
+    assert.deepEqual(after.counts, { blocked: 0, review: 1, asked: 0, notices: 0 });
 
     // An agent outside the hub says it is done by releasing its claim.
     ctx.hub.db.touchAgent('codex', 'online');
@@ -983,7 +983,7 @@ test('GET /api/needs-you counts work blocked on the owner apart from finished wo
     await ctx.api('POST', '/api/claims/release', { scope_key: 'parser' });
     const released = await inboxWith('codex-parser', (wt) => wt.dirty_count === 2);
     assert.equal(worktree(released, 'codex-parser').in_progress, false);
-    assert.deepEqual(released.counts, { blocked: 0, review: 2, notices: 0 });
+    assert.deepEqual(released.counts, { blocked: 0, review: 2, asked: 0, notices: 0 });
 
     // A claim left behind by an agent that quit is not work in progress.
     await claimParser();
@@ -998,7 +998,7 @@ test('GET /api/needs-you counts work blocked on the owner apart from finished wo
     const proposed = await inbox();
     assert.deepEqual(proposed.pending_proposals.map((p) => p.preview), ['Drop the v1 schema']);
     assert.equal(proposed.pending_proposals[0].channel, 'general');
-    assert.deepEqual(proposed.counts, { blocked: 1, review: 2, notices: 0 });
+    assert.deepEqual(proposed.counts, { blocked: 1, review: 2, asked: 0, notices: 0 });
     assert.equal(proposed.total_count, 3);
     await ctx.owner('POST', '/api/channels', { name: 'old-plan' });
     await ctx.api('POST', '/api/messages', { channel: 'old-plan', sender: 'gemini', kind: 'proposal', subject: 'Stale', body: 'Never answered' });
