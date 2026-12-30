@@ -1,7 +1,9 @@
-// Loaded before the tests. One temp folder holds everything a run writes, and it goes when the run ends.
+// Loaded before the tests. One temp folder holds everything a run writes, and it goes when the run ends. Keys stay in memory.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+process.env.AHUB_TEST_KEYS = 'memory'; // else a room keeps its keys in the key store of this computer, next to the owner's own
 
 if (!process.env.AHUB_TEST_TEMP) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ahub-'));

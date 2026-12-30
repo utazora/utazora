@@ -150,7 +150,7 @@ async function startTestHub(opts = {}) {
     runnersEnabled: Boolean(opts.runnersEnabled),
     runnerMaxHops: opts.runnerMaxHops,
     runnerSessionFactory: opts.runnerSessionFactory,
-    runnerKeychain: new Keychain(memoryBackend()),
+    runnerKeychain: new Keychain({ backend: memoryBackend() }),
     autoWakeEnabled: Boolean(opts.autoWakeEnabled),
     bridgeEnabled: false,
     telemetryEnabled: false,

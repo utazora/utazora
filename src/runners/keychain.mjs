@@ -118,7 +118,8 @@ const makeOsBackend = (platform, asyncMode) => (op, name, secret = '') => {
 };
 
 export class Keychain {
-  constructor({ platform = process.platform, backend = null, asyncBackend = null } = {}) {
+  /** No test gets at the key store of the computer it runs on: test/tidy.mjs sets AHUB_TEST_KEYS, for what a test starts too. */
+  constructor({ platform = process.platform, backend = process.env.AHUB_TEST_KEYS === 'memory' ? memoryBackend() : null, asyncBackend = null } = {}) {
     this.platform = platform;
     this.backend = backend || makeOsBackend(platform, false);
     this.asyncBackend = asyncBackend || (backend ? async (op, name, secret) => backend(op, name, secret) : makeOsBackend(platform, true));
