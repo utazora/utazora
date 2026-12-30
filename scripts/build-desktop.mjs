@@ -9,4 +9,3 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 run('cargo', ['build', '--locked', '--release', '--manifest-path', 'desktop/Cargo.toml']);
-if (process.platform === 'win32') run(process.execPath, ['scripts/build-launcher.mjs']);

@@ -25,8 +25,7 @@ node_modules/
 coverage/
 *.log
 
-# Built locally by `npm run build:app` (Windows launcher)
-Utazora.exe
+# Built by `npm run build:app`
 desktop/target/
 desktop/payload/
 desktop/binaries/
