@@ -37,7 +37,7 @@ async function startRoom(t, { plan = { loginMs: 50 }, extraEnv = {} } = {}) {
   for (const d of ['.claude', '.codex']) signInFolder(path.join(home, d));
   const limits = path.join(dir, 'limits.json');
   const env = {
-    PATH: [bin, path.dirname(process.execPath)].join(path.delimiter), HOME: home, USERPROFILE: home, FAKE_LIMITS_FILE: limits, TEMP: os.tmpdir(), TMPDIR: os.tmpdir(),
+    PATH: [bin, path.dirname(process.execPath)].join(path.delimiter), HOME: home, USERPROFILE: home, FAKE_LIMITS_FILE: limits, FAKE_HOLD_FILE: path.join(dir, 'hold'), TEMP: os.tmpdir(), TMPDIR: os.tmpdir(),
     SystemRoot: process.env.SystemRoot || '', PATHEXT: process.env.PATHEXT || '', ...extraEnv,
   };
   const room = { dir, home, project, data: path.join(dir, 'data'), pages: [] };
@@ -80,6 +80,13 @@ async function startRoom(t, { plan = { loginMs: 50 }, extraEnv = {} } = {}) {
   room.say = (body, headers) => room.call('POST', '/api/messages', { channel: 'general', sender: 'human', body, wake: true }, headers);
   room.messages = async (from) => (await room.call('GET', '/api/messages?channel=general&limit=200&mark_read=false')).json.messages.filter((m) => !from || m.sender === from);
   room.answer = (from, text) => until(`${from} to say ${text}`, async () => (await room.messages(from)).find((m) => m.body.includes(text)));
+  /** Runs `ask`, which starts a SLOW turn on each of these AIs, and lets the turns end once all of them are under way. */
+  room.together = async (ids, ask) => {
+    fs.writeFileSync(env.FAKE_HOLD_FILE, '');
+    await ask();
+    await until(`${ids.join(' and ')} to work at the same time`, () => ids.every((id) => room.hub.runtime.runner.agents.get(id).current?.turnSent));
+    fs.rmSync(env.FAKE_HOLD_FILE);
+  };
   room.idle = (id) => until(`${id} to be idle`, async () => { const { state } = await room.agent(id); return state.status === 'idle' && !state.queue; });
   await room.open();
   t.after(async () => { await room.hub.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
@@ -115,8 +122,7 @@ test('Two Claude accounts: one name is all it takes, both work at the same time,
   assert.deepEqual([agent.config.display_name, agent.config.role, agent.state.account, agent.config.env], ['Claude (Work)', 'claude-work', 'Work', { CLAUDE_CONFIG_DIR: work.folder }]);
 
   // The first one is called by its name as before. The second does not take its place.
-  await Promise.all([room.say('@claude SLOW one'), room.say('@claude-work SLOW two')]);
-  await until('both to work at once', async () => ['claude', 'claude-work'].every((id) => room.hub.runtime.runner.agents.get(id)?.current));
+  await room.together(['claude', 'claude-work'], () => Promise.all([room.say('@claude SLOW one'), room.say('@claude-work SLOW two')]));
   await Promise.all([room.answer('claude', ''), room.answer('claude-work', '')]);
   const [first, second] = [undefined, work.folder].map((folder) => room.turns('claude').filter((s) => s.env.CLAUDE_CONFIG_DIR === folder));
   assert.deepEqual([first.length, second.length, room.turns('claude').length], [1, 1, 2]);
@@ -167,11 +173,9 @@ test('Two Codex accounts work at the same time, each on its own login', async (t
   const work = await room.join('codex', 'Work');
   assert.deepEqual([work.id, room.pages.length], ['codex-work', 1]);
   assert.match(room.pages[0], /^https:\/\/auth\.openai\.com\//);
-  const spans = await Promise.all(['codex', 'codex-work'].map(async (id) => {
-    await room.say(`@${id} SLOW`);
-    return /window=(\d+)-(\d+)/.exec((await room.answer(id, 'window=')).body).slice(1).map(Number);
-  }));
-  assert.ok(spans[0][0] < spans[1][1] && spans[1][0] < spans[0][1], 'one login takes one turn at a time, two logins do not wait for each other');
+  // One login takes one turn at a time. Two logins do not wait for each other.
+  await room.together(['codex', 'codex-work'], () => Promise.all([room.say('@codex SLOW'), room.say('@codex-work SLOW')]));
+  await Promise.all(['codex', 'codex-work'].map((id) => room.answer(id, 'window=')));
   const turns = room.turns('codex');
   assert.deepEqual(turns.map((s) => s.env.CODEX_HOME || '').sort(), ['', work.folder]);
   assert.equal(turns.find((s) => s.env.CODEX_HOME).env.CODEX_ACCESS_TOKEN, undefined);
