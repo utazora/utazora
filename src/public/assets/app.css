@@ -1300,7 +1300,7 @@ svg.icon {
 .mobile-seq-meta,
 #authErr:empty, .live-runs:empty, .run-approvals:empty, .notify-bar .notify-count,
 .new-ch-agents:empty, .terms-box:empty, #changesCheckouts:empty, #changesFile[hidden],
-#threadSaveBtn[hidden], #threadsMore[hidden], #compareActions:empty, .mobile-bottom-nav,
+#threadSaveBtn[hidden], .tag-pill[hidden], #threadsMore[hidden], #compareActions:empty, .mobile-bottom-nav,
 .connect-detail-slot:empty, .radar-mobile-cards,
 [data-ui-mode="simple"] .view-tab[data-view="board"],
 [data-ui-mode="simple"] .view-tab[data-view="claims"],

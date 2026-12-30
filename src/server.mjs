@@ -2520,6 +2520,7 @@ function createOwnedHubServer(options, config, roomLock) {
   const broadcastChannels = () => {
     const channels = db.listChannels({ includeArchived: true });
     broadcastEvent('channels_updated', { channels });
+    runner?.onChannelsChanged();
     return channels;
   };
   const mergeBackChannel = (sourceName, {
@@ -6130,7 +6131,6 @@ function createOwnedHubServer(options, config, roomLock) {
         broadcastEvent('channel_renamed', { from, to: current.name });
       }
       if (db.isDefaultGeneralChannel(current) && body.archived) throw new HttpError(400, 'Cannot archive the default #general channel');
-      if (body.archived) runner?.onChannelArchived(current.name);
       return {
         channel: db.updateChannel(current.name, {
           topic: body.topic,

@@ -769,6 +769,12 @@ function replaceCardNode(el, html) {
   return next;
 }
 
+/** What runs, what failed and what is asked goes along when its room gets another name. */
+export function roomRenamed(from, to) {
+  for (const list of [rs.live, rs.failedRuns, rs.approvals]) for (const one of list.values()) if (one.channel === from) one.channel = to;
+  renderLiveRuns();
+}
+
 export function renderLiveRuns() {
   if (!$('liveRuns')) return;
   const feeds = [
@@ -782,6 +788,12 @@ export function renderLiveRuns() {
   for (const feed of feeds) mountRunCards(feed);
   // While its card is open, a question is not shown a second time in the reply it came with.
   for (const el of document.querySelectorAll('[data-asks]')) el.hidden = el.dataset.asks.split(' ').some((id) => rs.approvals.has(id));
+  // In All rooms a card says which one it is from.
+  for (const el of document.querySelectorAll('[data-card-room]')) {
+    const { channel = '' } = rs.approvals.get(el.dataset.cardRoom) || {};
+    el.hidden = !channel || rs.ctx.state.channel !== 'all';
+    el.textContent = `#${rs.ctx.state.channels?.find((c) => c.name === channel)?.display_name || channel}`;
+  }
   renderRoomIndicators();
 }
 
@@ -888,7 +900,7 @@ function approvalHtml(a) {
         <input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Deny, and say what to do instead')}" maxlength="2000" />
       </div>`}${cut ? `<pre>${esc(JSON.stringify(a.input, null, 2))}</pre>` : ''}`);
   return `<div class="approval-card ${a.protected ? 'approval-protected' : ''}" data-approval-id="${idEsc}">
-    <div class="approval-head">${iconSvg(isQuestion ? 'chat' : 'shield')}<strong>${title}</strong>${moreHtml ? '' : approvalDeadline(a.expires_at)}</div>
+    <div class="approval-head">${iconSvg(isQuestion ? 'chat' : 'shield')}<strong>${title}</strong><button type="button" class="tag-pill clickable" data-card-room="${idEsc}" hidden></button>${moreHtml ? '' : approvalDeadline(a.expires_at)}</div>
     ${told ? '' : wantsHtml(cut && wants.kind === 'command' ? { ...wants, what: '' } : wants, rs.openWants.has(a.id))}
     ${a.reason && !told && a.reason !== wants.description ? `<p class="approval-reason">${esc(a.reason)}</p>` : ''}${detail}${actionsHtml}${moreHtml}
   </div>`;
@@ -1024,7 +1036,7 @@ async function decideBtn(btn, id, decision, message, opts) {
 
 async function onLiveClick(e) {
   const el = e.target.closest(
-    '[data-failed-dismiss],[data-failed-retry],[data-config-agent],[data-open-diff-file],[data-qa-pick],[data-submit-qa],[data-approve],[data-stop-agent],[data-jump-seq],[data-os-unfold]',
+    '[data-failed-dismiss],[data-failed-retry],[data-config-agent],[data-open-diff-file],[data-qa-pick],[data-submit-qa],[data-approve],[data-stop-agent],[data-jump-seq],[data-os-unfold],[data-card-room]',
   );
   if (!el) return;
   const d = el.dataset;
@@ -1032,6 +1044,7 @@ async function onLiveClick(e) {
   if (d.configAgent) return openAgentsDialog(d.configAgent);
   if (d.openDiffFile) return rs.ctx?.openDiffDrawer?.({ scope: 'all', file: d.openDiffFile });
   if (d.jumpSeq) return rs.ctx.jumpToMessage(Number(d.jumpSeq), el);
+  if (d.cardRoom) return rs.ctx.selectRoom(rs.approvals.get(d.cardRoom).channel);
   if (d.osUnfold) {
     const { approvalId } = el.closest('[data-approval-id]').dataset;
     if (!rs.openWants.delete(approvalId)) rs.openWants.add(approvalId);

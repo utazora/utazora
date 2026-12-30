@@ -1616,6 +1616,7 @@ const TOOL_HANDLERS = {
         ctx.runtime.autoWake?.cancelDisallowedPendingForChannel?.(merged.name, 'channel_archived');
       }
       ctx.runtime.broadcastEvent('channels_updated', { channels: ctx.db.listChannels({ includeArchived: true }) });
+      ctx.runtime.runner?.onChannelsChanged();
       return { merged, target, message, channels: ctx.db.listChannels({ includeArchived }) };
     }
     if (args.create) {

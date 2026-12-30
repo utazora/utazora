@@ -85,9 +85,10 @@ async function room(t, { ids = ['cx'], steers = '1' } = {}) {
   let hub, url, headers;
   await open();
   const owner = async (method, route, body) => (await fetch(url + route, { method, headers, body: body && JSON.stringify(body) })).json();
+  const program = async (body) => (await fetch(`${url}/api/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ channel: 'general', sender: 'human', body }) })).json();
   const decide = (card, body) => owner('POST', `/api/runner/approvals/${card.id}`, body);
   const r = {
-    owner, env, get runner() { return hub.runtime.runner; }, get db() { return hub.db; },
+    owner, program, env, get runner() { return hub.runtime.runner; }, get db() { return hub.db; },
     restart: async () => { await hub.close(); await open(); },
     hold: () => fs.writeFileSync(hold, ''), release: () => fs.rmSync(hold, { force: true }),
     prompts: () => fs.readFileSync(prompts, 'utf8').trim().split('\n').map((l) => JSON.parse(l).text),
@@ -155,6 +156,40 @@ suite('its question in the room', { concurrency: 6 }, () => {
     assert.equal((await r.open()).length, 1);
   });
 
+  test('is all there is of a turn that says nothing, also when it was answered or skipped', async (t) => {
+    const r = await room(t, { steers: '' });
+    r.hold();
+    await r.say(`@cx JUST ${ASK}`);
+    await r.skip(await r.card());
+    r.release();
+    assert.deepEqual([(await r.reply()).body, (await r.reply()).meta.asks], [QUESTION, undefined]);
+  });
+
+  test('leaves nothing out of the reply that its thoughts could not hold', async (t) => {
+    const r = await room(t);
+    await r.say(`@cx LONG ${ASK}`);
+    const { body, meta } = await r.reply();
+    assert.ok(body.length > 5000 && body.endsWith(`That was all.\n\nI need your choice first.\n\n${QUESTION}`), body.slice(-200));
+    assert.equal(meta.thinking, undefined);
+  });
+
+  test('keeps its card when the answer cannot reach the AI', async (t) => {
+    const r = await room(t);
+    await r.say(`@cx ${ASK}`);
+    await r.reply();
+    await r.idle();
+    const card = await r.card(), answer = async () => [(await r.press(card, 'Files')).error, r.from('human').length, (await r.open()).length];
+    await r.owner('PATCH', '/api/runner/agents/cx', { enabled: false });
+    assert.deepEqual(await answer(), ['@cx is switched off. Switch it on, then answer.', 1, 1]);
+    await r.owner('PATCH', '/api/runner/agents/cx', { enabled: true });
+    const busy = r.runner.agents.get('cx').recentRuns;
+    busy.push(...Array(8).fill(Date.now()));
+    assert.deepEqual(await answer(), ['@cx has had 8 messages in a minute. Answer again shortly.', 1, 1]);
+    r.runner.agents.get('cx').recentRuns = [];
+    assert.deepEqual(await answer(), [undefined, 2, 0]);
+    assert.equal((await r.reply(2)).body, 'Where do receipts go? -> Files');
+  });
+
   test('is still open after a restart', async (t) => {
     const r = await room(t);
     await r.say(`@cx ${ASK}`);
@@ -183,12 +218,16 @@ suite('its question in the room', { concurrency: 6 }, () => {
     r.db.upsertAgent({ id: 'sam', display_name: 'Sam', status: 'online' });
     r.asOwner('@cx Database, I think.', { sender: 'sam', meta: {} });
     await r.reply(3);
+    await r.program('@cx The nightly build is done.');
+    await r.reply(4);
+    await r.owner('PATCH', '/api/runner/agents/cx', { trigger: 'channel' });
     await r.say('@cy hello');
     await r.reply(1, 'cy');
+    await r.reply(5);
     await r.idle();
-    assert.deepEqual((await r.open()).map((a) => a.id), [card.id], 'a routine in the owner’s name is not the owner');
+    assert.deepEqual((await r.open()).map((a) => a.id), [card.id], 'not by a routine in the owner’s name, a program with the token, or what the owner tells another AI');
     await r.say('@cx Files, like last time', { reply_to: (await r.reply()).seq, overrides: { planMode: true } });
-    const read = await r.reply(4);
+    const read = await r.reply(6);
     assert.match(read.body, /@cx Files, like last time Your question to the owner is closed now\. If this message does not answer it and you still have to know, ask again\.$/);
     assert.deepEqual([await r.open(), r.decided(card.id)], [[], ['allowed', 'human', 'Files, like last time']]);
   });
@@ -230,8 +269,12 @@ suite('its question in the room', { concurrency: 6 }, () => {
     await r.owner('POST', '/api/runner/agents/cx/interrupt', {});
     await r.idle();
     assert.equal(r.decided(stopped.id)[0], 'expired');
+    assert.equal((await r.reply()).body, `I look at the task.\n\n${QUESTION}\n\n_Interrupted._`, 'it can still be read');
     r.release();
-    for (const [name, close] of [['shut', () => r.owner('PATCH', '/api/channels/shut', { archived: true })], ['gone', () => r.owner('DELETE', '/api/channels/gone')], ['shop', () => r.owner('DELETE', '/api/runner/agents/cx')]]) {
+    await r.say(`@cx ${ASK}!`);
+    assert.equal((await r.reply(2)).body, `I look at the task.\n\nI need your choice first.\n\n${QUESTION}\n\n**Run failed:** stream disconnected`);
+    assert.deepEqual([await r.open(), (await r.reply(2)).meta.asks], [[], undefined]);
+    for (const [name, close] of [['shut', () => r.owner('PATCH', '/api/channels/shut', { archived: true })], ['side', () => r.owner('POST', '/api/channels/side/merge-back', {})], ['idle', () => r.owner('POST', '/api/channels/tidy', { archive_channels: ['idle'] })], ['left', () => r.owner('POST', '/api/channels/left/members', { agent: 'cx', action: 'kick' })], ['gone', () => r.owner('DELETE', '/api/channels/gone')], ['shop', () => r.owner('DELETE', '/api/runner/agents/cx')]]) {
       await r.owner('POST', '/api/channels', { name });
       await r.say(`@cx ASK: What about ${name}? | Yes | No`, { channel: name });
       assert.equal((await r.card()).channel, name);
@@ -277,10 +320,42 @@ suite('its question in the room', { concurrency: 6 }, () => {
     assert.equal((await r.reply(2)).body, 'Which database should we use? -> Postgres');
     assert.equal((await r.reply(2, 'cy')).body, 'Which database should we use? -> Postgres');
     await r.idle('cy');
+
+    // The answer is a message that the whole room reads: it goes into no other room, and under no other question.
+    await r.owner('POST', '/api/channels', { name: 'team' });
+    const mail = (ask) => `ASK: ${ask} | Mailgun | Postmark`;
+    await r.say(`@cx ${mail('Which mail server should we use?')}`);
+    await r.say(`@cy ${mail('Which mail server should the order mails use?')}`);
+    await r.reply(3, 'cy');
+    await r.idle('cy');
+    await r.say(`@cy ${mail('Which mail server should we use?')}`, { channel: 'team' });
+    await r.card(3);
+    const cards = await r.open(), [mine] = cards.splice(cards.findIndex((a) => a.agent_id === 'cx'), 1);
+    await r.press(mine, 'Mailgun, Anna runs it');
+    await r.reply(4);
+    assert.deepEqual((await r.open()).map((a) => a.id).sort(), cards.map((a) => a.id).sort());
+    assert.equal(r.from('human', 'team').length, 1);
+    await r.idle();
     r.hold();
     await r.say('@cx ASK: What database do you want to use? | Postgres | SQLite');
-    assert.match((await r.reply(3)).body, /^What database do you want to use\? -> Postgres \(the owner's answer on .+ ask the same question once more and it goes to the owner\.$/);
-    assert.equal((await r.open()).length, 0);
+    assert.match((await r.reply(5)).body, /^What database do you want to use\? -> Postgres \(the owner's answer on .+ ask the same question once more and it goes to the owner\.$/);
+    assert.equal((await r.open()).length, 2);
+  });
+
+  test('is asked after all when its turn is over before the answer from before gets there', async (t) => {
+    const r = await room(t, { steers: 'late' });
+    const same = 'ASK: Which database should we use? | Postgres | SQLite';
+    await r.say(`@cx ${same}`);
+    await r.reply();
+    await r.idle();
+    await r.press(await r.card(), 'Postgres');
+    await r.reply(2);
+    await r.idle();
+    r.hold();
+    await r.say(`@cx ${same}`);
+    const { body, meta } = await r.reply(3), [card] = await r.open();
+    assert.match(body, /\*\*Which database should we use\?\*\*/);
+    assert.deepEqual(meta.asks?.ids, [card?.id]);
   });
 
   test('is a card as well when an older Codex takes nothing into its turn, and two answers are one message', async (t) => {

@@ -10,10 +10,11 @@
 //   EDIT_FILE: <path>     -> sends item/fileChange/requestApproval + turn/diff/updated
 //   ASK: <q> | <a> | <b>  -> asks as Codex 0.177.4 does (`&&` between two questions of one call): goes on while the file
 //                            FAKE_HOLD_FILE exists, then ends its turn. The answer comes as a message, now or in the next turn.
-//                            JUST ASK: says nothing besides.
+//                            JUST ASK: says nothing besides. LONG ASK: says much on the way. `!` at the end: the turn fails.
 // FAKE_LOST_SESSION=<id> makes `thread/resume` fail for that thread.
 // It answers `turn/steer` as a server that does not know the method. With FAKE_CODEX_STEER set it takes the message,
-// reads it before the turn ends, and says so with a userMessage item (`no-echo`: without one, as before clientId).
+// reads it before the turn ends, and says so with a userMessage item (`no-echo`: without one, as before clientId; `late`: the turn
+// is over first, and it is refused).
 // While the file FAKE_SIGNED_OUT_FILE names `codex`, it behaves as Codex 0.177.4 does after its login
 // was revoked: `login status` still says it is logged in, `account/read` and every turn say it is not.
 // FAKE_LIMITS_FILE is JSON, read again each time: { codex: { <CODEX_HOME folder or 'default'>: { read: the answer to
@@ -158,6 +159,7 @@ if (argv[0] === 'app-server') {
       const refuse = (message) => out({ id: msg.id, error: { code: -32600, message } });
       if (!process.env.FAKE_CODEX_STEER) return refuse('Invalid request: unknown variant `turn/steer`, expected one of `initialize`, `thread/start`, `turn/start`');
       if (!activeTurn) return refuse('no active turn to steer');
+      if (process.env.FAKE_CODEX_STEER === 'late') { clearTimeout(activeTurn.timer); activeTurn.finish('completed'); setTimeout(refuse, 60, 'no active turn to steer'); return; }
       if (activeTurn.id !== expectedTurnId) return refuse(`expected active turn id \`${expectedTurnId}\` but found \`${activeTurn.id}\``);
       activeTurn.steers.push({ id: clientUserMessageId, text: (input || []).map((x) => x.text || '').join('\n'), parts: (input || []).length });
       out({ id: msg.id, result: { turnId: activeTurn.id } });
@@ -217,7 +219,7 @@ if (argv[0] === 'app-server') {
             },
           },
         });
-        out({ method: 'turn/completed', params: { threadId, turn: { id: turnId, items: [], status } } });
+        out({ method: 'turn/completed', params: { threadId, turn: { id: turnId, items: [], status, ...(status === 'failed' ? { error: { message: 'stream disconnected' } } : {}) } } });
       };
       turnState.finish = finish;
 
@@ -233,9 +235,9 @@ if (argv[0] === 'app-server') {
         say(`go_${turnId}`, 'I have the answer.', 'commentary');
         say(`final_${turnId}`, answersIn(text) || `Read: ${text.split('\n\n').slice(-2).join(' ')}`, 'final_answer');
       };
-      const ask = /(JUST )?ASK:\s*(.+)/.exec(inputText.slice(Math.max(0, inputText.lastIndexOf('New message for you')))); // not one from earlier in the thread
+      const ask = /(JUST |LONG )?ASK:\s*(.+?)(!?)$/m.exec(inputText.slice(Math.max(0, inputText.lastIndexOf('New message for you')))); // not one from earlier in the thread
       if (ask) {
-        if (!ask[1]) say(`say_${turnId}`, 'I look at the task.', 'commentary');
+        if (ask[1] !== 'JUST ') say(`say_${turnId}`, ask[1] ? `${'I found something. '.repeat(300)}That was all.` : 'I look at the task.', 'commentary');
         write();
         const questions = ask[2].split('&&').map((q) => { const [title, ...options] = q.split('|').map((x) => x.trim()); return { title, ...(options.length ? { options } : {}) }; });
         const item = { id: `call_${turnId}`, type: 'agentMessage', phase: 'final_answer', delivery: 'async', questions, text: questions.map((q) => [q.title, ...(q.options || []).map((o) => `- ${o}`)].join('\n')).join('\n\n') };
@@ -243,8 +245,8 @@ if (argv[0] === 'app-server') {
         out({ method: 'item/completed', params: { threadId, turnId, item } });
         const waits = () => {
           if (fs.existsSync(process.env.FAKE_HOLD_FILE || '')) { turnState.timer = setTimeout(waits, 15); return; }
-          if (!ask[1]) say(`wait_${turnId}`, 'I need your choice first.', 'final_answer');
-          finish('completed');
+          if (ask[1] !== 'JUST ') say(`wait_${turnId}`, 'I need your choice first.', 'final_answer');
+          finish(ask[3] ? 'failed' : 'completed');
         };
         turnState.answered = () => {
           clearTimeout(turnState.timer);
