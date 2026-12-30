@@ -176,11 +176,15 @@ test('POST /api/about/update in Git mode backs up SQLite, fast-forwards safely, 
     gitSync(['checkout', '--', 'README.md'], cloneDir);
 
     // 5. Clean pull succeeds, creates verified SQLite backup, preserves untracked file, schedules restart
+    const trace = path.join(tmp, 'git-trace.txt');
+    process.env.GIT_TRACE = trace;
     const updRes = await fetch(`${url}/api/about/update`, {
       method: 'POST',
       headers: ownerHeaders,
       body: JSON.stringify({ restart: true }),
-    });
+    }).finally(() => { delete process.env.GIT_TRACE; });
+    assert.match(fs.readFileSync(trace, 'utf8'), /fetch origin --tags/);
+    assert.doesNotMatch(fs.readFileSync(trace, 'utf8'), /git (?:maintenance|gc)\b/, 'nobody waits while git tidies up its folder');
     assert.equal(updRes.status, 200);
     const upd = await updRes.json();
     assert.equal(upd.ok, true);
@@ -227,6 +231,13 @@ test('POST /api/about/update in Git mode backs up SQLite, fast-forwards safely, 
     await hub.close();
     rmSafe(tmp);
   }
+});
+
+test('a git command that takes too long says so, not what git wrote until then', async () => {
+  await assert.rejects(
+    runGitExec(['-c', 'alias.slow=!echo "From https://github.com/utazora/utazora" >&2; sleep 3', 'slow'], { cwd: os.tmpdir(), timeoutMs: 700 }),
+    { message: 'it took too long' },
+  );
 });
 
 test('a copy that cannot replace itself gets the release link after a backup', async () => {

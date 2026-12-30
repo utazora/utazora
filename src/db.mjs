@@ -41,8 +41,8 @@ const PROPOSAL_DECISION_MAP = {
 const BACKUP_SQLITE_RE = /^[a-zA-Z0-9._-]+\.sqlite$/;
 const AUTOMATION_TRIGGERS = ['cron', 'file_watch', 'hook', 'webhook', 'manual'];
 const INVITE_COLS = 'id, handle, display_name, created_by, created_at, expires_at, revoked_at, last_used_at';
-const HUB_SCHEMA_VERSION = 4303;
-const SCHEMA_VER_META_KEY = `schema_ver_v${HUB_SCHEMA_VERSION}`;
+/** A room skips the steps in this file only when it has had exactly these. A number to raise by hand was forgotten once, and rooms from 0.5 stayed empty. */
+const SCHEMA_VER_META_KEY = `schema_ver_${crypto.createHash('sha256').update(fs.readFileSync(new URL(import.meta.url))).digest('hex').slice(0, 16)}`;
 
 const normWsFilter = (raw) => {
   const s = String(raw || '').trim().toLowerCase();
@@ -572,8 +572,7 @@ export class HubDB {
   }
 
   migrate() {
-    const curVer = Number(this.db.prepare('PRAGMA user_version').get()?.user_version || 0);
-    if (curVer === HUB_SCHEMA_VERSION) {
+    if (this.hasTable('hub_meta')) {
       const schemaVer = Number(this.db.prepare('PRAGMA schema_version').get()?.schema_version || 0);
       let fastOk = false;
       try {
@@ -613,7 +612,7 @@ export class HubDB {
     this._tableColsCache = new Map();
     try {
       this.#runFullMigrate();
-      this.db.exec(`PRAGMA user_version = ${HUB_SCHEMA_VERSION};`);
+      this.db.exec("DELETE FROM hub_meta WHERE key LIKE 'schema_ver_%'");
       this.#syncSchemaVersionMeta();
     } finally {
       this._tableColsCache = null;
@@ -939,11 +938,7 @@ export class HubDB {
   ensureRunnerRunIndexes() {
     if (!this.hasTable('runner_runs')) return false;
     this.db.exec(idxSql(RUNNER_RUN_INDEX_DDLS));
-    try {
-      if (Number(this.db.prepare('PRAGMA user_version').get()?.user_version || 0) === HUB_SCHEMA_VERSION) {
-        this.#syncSchemaVersionMeta();
-      }
-    } catch { /* ignore if called before hub_meta exists */ }
+    if (this.db.prepare('SELECT 1 FROM hub_meta WHERE key = ?').get(SCHEMA_VER_META_KEY)) this.#syncSchemaVersionMeta();
     return true;
   }
 

@@ -6,7 +6,7 @@
  *      - Requires a named branch + `origin` remote and clean tracked files
  *        (untracked user scripts and `data/` are strictly preserved).
  *      - Takes a verified online SQLite backup (`VACUUM INTO`) before pulling.
- *      - Runs `git fetch origin --tags` + fast-forward check + `git pull --ff-only`.
+ *      - Runs `git fetch origin --tags` + fast-forward check + `git merge --ff-only`.
  *      - Optionally schedules a clean detached restart so the room reloads on the new code.
  *   2. Bundled Desktop / non-git install (`mode: 'installer'`):
  *      - Takes a verified online SQLite backup before updating.
@@ -45,7 +45,8 @@ export function runGitExec(args, { cwd, timeoutMs = 20_000 } = {}) {
       },
       (err, stdout, stderr) => {
         if (err) {
-          const e = new Error(String(stderr || err.message || 'git command failed').trim());
+          // Killed by the time limit: what git wrote until then is no reason.
+          const e = new Error(err.killed ? 'it took too long' : String(stderr || err.message || 'git command failed').trim());
           e.code = err.code;
           e.stdout = String(stdout || '');
           e.stderr = String(stderr || '');
@@ -180,6 +181,9 @@ export async function checkRemoteGitHead(rootDir, branch, { gitRunner = runGitEx
   }
 }
 
+/** Git tidies up its folder after some downloads. On Windows it makes us wait for that, once longer than our time limit. */
+const NO_TIDYING = ['-c', 'gc.auto=0', '-c', 'maintenance.auto=false'];
+
 export async function performGitSelfUpdate({
   rootDir,
   currentVersion = '',
@@ -215,9 +219,9 @@ export async function performGitSelfUpdate({
   const fromVersion = readPackageVersion(rootDir) || currentVersion;
 
   try {
-    await gitRunner(['fetch', 'origin', '--tags'], { cwd: rootDir, timeoutMs: 25_000 });
+    await gitRunner([...NO_TIDYING, 'fetch', 'origin', '--tags'], { cwd: rootDir, timeoutMs: 120_000 });
   } catch (err) {
-    throw statusErr(502, `Could not fetch from GitHub origin: ${err.message || 'network error'}`);
+    throw statusErr(502, `Could not get the new version from GitHub: ${err.message || 'no connection'}`);
   }
 
   const remoteRef = `refs/remotes/origin/${branch}`;
@@ -271,9 +275,9 @@ export async function performGitSelfUpdate({
   }
 
   try {
-    await gitRunner(['pull', '--ff-only', 'origin', branch], { cwd: rootDir, timeoutMs: 25_000 });
+    await gitRunner([...NO_TIDYING, 'merge', '--ff-only', remoteSha], { cwd: rootDir, timeoutMs: 60_000 });
   } catch (err) {
-    throw statusErr(409, `Fast-forward pull failed: ${err.message || 'check git status'}`);
+    throw statusErr(409, `Could not put the new version in place: ${err.message || 'check git status'}`);
   }
 
   const toSha = (await gitRunner(['rev-parse', 'HEAD'], { cwd: rootDir, timeoutMs: 5000 })).stdout.trim();

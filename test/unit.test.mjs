@@ -331,6 +331,33 @@ test('Room budget migration seeds surviving sources once before startup pruning 
   }
 });
 
+test('A room that an older version used for a while gets what is new, and starts quickly after that', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-used-room-'));
+  const file = path.join(dir, 'room.sqlite');
+  let db;
+  const open = () => { db?.close(); db = new HubDB(file); return new RunnerStore(db); };
+  t.after(() => {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  for (let i = 0; i < 3; i++) open();
+  db.ensureChannel('shop');
+  // What 0.5.2 leaves behind after a few starts: no column for the AI that checks, and its own note that every step is done.
+  db.db.exec("ALTER TABLE channels DROP COLUMN checker; DELETE FROM hub_meta WHERE key LIKE 'schema_ver_%'; PRAGMA user_version = 4303;");
+  const { schema_version: version } = db.db.prepare('PRAGMA schema_version').get();
+  db.db.prepare("INSERT INTO hub_meta (key, value) VALUES ('schema_ver_v4303', ?)").run(String(version));
+
+  open();
+  assert.deepEqual(db.listChannels().map((c) => c.name), ['shop'], 'the room list opens');
+  assert.equal(db.updateChannel('shop', { checker: 'codex' }).checker, 'codex');
+
+  // The steps would put the first workspace back. A start that skips them does not.
+  open();
+  db.db.exec("DELETE FROM workspaces WHERE id = 'default'");
+  open();
+  assert.equal(db.db.prepare("SELECT 1 FROM workspaces WHERE id = 'default'").get(), undefined, 'the next start skips the steps');
+});
+
 test('Runner JSON round-trips long approval inputs and escaped plan events', (t) => {
   const db = new HubDB(':memory:');
   t.after(() => db.close());

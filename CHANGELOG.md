@@ -2,6 +2,14 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0. After 5.1.0 the numbers started again at 0.5.1.
 
+## [0.7.1] - 2026-12-30
+
+Rooms from 0.5 and from Agent Hub open again after an update.
+
+### Fixed
+- **No more "Offline" after an update**: 0.6.0 and 0.7.0 showed an empty room if you came from 0.5.2 or older. Nothing was lost. 0.7.1 repairs such a room when it starts.
+- **A Git copy updates on the first try**: Git sometimes tidies up its folder after a download, and **Update** gave up waiting for that.
+
 ## [0.7.0] - 2026-12-30
 
 Call every AI at once, answer the ones in your other windows too, and answer each question only once.

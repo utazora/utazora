@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Utazora",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "identifier": "dev.agenthub.mobile",
   "build": {
     "frontendDist": "welcome"
@@ -19,7 +19,7 @@
     "icon": ["icons/icon.png"],
     "shortDescription": "Private mobile companion for your Utazora room",
     "android": {
-      "versionCode": 10007000
+      "versionCode": 10007001
     },
     "iOS": {
       "minimumSystemVersion": "15.0"
