@@ -401,7 +401,7 @@ export class RunnerManager {
         blocked: (st, msg) => this.#limitWaitBlocked(st, msg),
         ask: (st) => this.#askPlanLimits(st),
         start: (st, msg, hop) => this.#enqueue(st, msg, hop),
-        changed: () => { if (!this.closed) this.#broadcastAgents(); },
+        changed: () => { if (!this.closed) { this.#broadcastAgents(); this.runtime.onWaitsChanged?.(); } },
       },
     });
 
@@ -2066,6 +2066,7 @@ export class RunnerManager {
     const fromHuman = (msg.meta?.actor === 'human' && msg.sender === this.config.defaultHuman) || msg.meta?.human_teammate === true;
     const isManualWake = Boolean(msg.meta?.manual_wake);
     const isMentionAll = msg.meta?.mention_all === true;
+    const asksOne = Boolean(msg.meta?.checks || msg.meta?.fixes); // A check has one checker. An AI that hears everything would seal its own work.
     const directMentionList = isMentionAll ? (Array.isArray(msg.meta?.direct_mentions) ? msg.meta.direct_mentions : []) : msg.mentions || [];
     const blockFor = (st, isBroadcastAll = false) => this.#blockReasonFor(st, msg, { isBroadcastAll, isManualWake });
     const eligible = (st, isBroadcastAll = false) => blockFor(st, isBroadcastAll) === null;
@@ -2088,7 +2089,7 @@ export class RunnerManager {
         } else if (reason !== 'self_mention') {
           deliveries.push({ agent: c.id, status: 'blocked', reason, via: 'managed' });
         }
-      } else if ((isMentionAll && !fromManaged && eligible(st, true)) || (c.trigger === 'channel' && fromHuman && eligible(st, false))) {
+      } else if ((isMentionAll && !fromManaged && eligible(st, true)) || (c.trigger === 'channel' && fromHuman && !asksOne && eligible(st, false))) {
         targets.add(st);
       }
     }
@@ -3839,6 +3840,11 @@ export class RunnerManager {
         ...(finalDiff ? { diff_json: JSON.stringify(finalDiff) } : {}),
         ...(ctx.output?.chunks.length ? { output_json: JSON.stringify({ chunks: ctx.output.chunks, total_bytes: ctx.output.bytes, truncated: ctx.output.truncated }) } : {}),
       });
+      // What the AI posted itself is the reply of this run, and says what the run changed as every other reply does.
+      if (!posted && linkedHubPost) {
+        const reply = this.db.patchMessageMeta(replySeq, { run_id: ctx.run_id, trigger_seq: ctx.msg?.seq ?? null, ...(finalDiff ? diffMeta(finalDiff) : {}) });
+        if (reply && finalDiff) this.runtime.onReplyChanges?.(reply);
+      }
 
       if (typeof this.db.recordRunnerUsage === 'function') {
         try {
@@ -3868,7 +3874,7 @@ export class RunnerManager {
 
       if (this.closed) { this.live.delete(ctx.run_id); return; }
       await this.#enforcePostTurnBudget(st, c, turnWorkspaceId);
-      if (recordedDiff) this.#saveRunDiff(ctx.run_id, c.id, recordedDiff, posted?.seq);
+      if (recordedDiff) this.#saveRunDiff(ctx.run_id, c.id, recordedDiff, replySeq);
       this.live.delete(ctx.run_id);
       if (st.budgetPaused || st.authPaused || !c.enabled) this.#syncAgentRow(c, 'offline', st);
       else this.db.touchAgent(c.id, 'online');

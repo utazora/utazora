@@ -646,6 +646,7 @@
  "Check again": "Conferir de novo",
  "Check for Updates": "Buscar atualizações",
  "Check of this reply": "Verificação desta resposta",
+ "Check stopped": "Verificação interrompida",
  "Check the connection": "Verificar a conexão",
  "Check the project folder. This file watcher is not running.": "Veja a pasta do projeto. Os arquivos não estão sendo observados.",
  "Checked by {name}": "Conferido por {name}",
@@ -1309,7 +1310,7 @@
  "Fix a bug together": "Corrigir um bug em dupla",
  "Fix in Worktree": "Corrigir em worktree",
  "Fix this first": "Corrija isto primeiro",
- "Fixed after this check": "Corrigido depois desta verificação",
+ "Fixed": "Corrigido",
  "Fixer": "Reparador",
  "Flaky tests, regressions, and bugs where the cause is not clear yet.": "Testes instáveis, regressões e bugs com causa ainda desconhecida.",
  "Flow chart with {n} box|Flow chart with {n} boxes": {

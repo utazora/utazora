@@ -610,6 +610,7 @@
  "Check again": "再檢查一次",
  "Check for Updates": "檢查更新",
  "Check of this reply": "這則回覆的檢查",
+ "Check stopped": "檢查已停止",
  "Check the connection": "檢查連線",
  "Check the project folder. This file watcher is not running.": "請檢查專案資料夾。這個檔案監看沒有在執行。",
  "Checked by {name}": "{name} 已檢查",
@@ -1259,7 +1260,7 @@
  "Fix a bug together": "一起修 bug",
  "Fix in Worktree": "在 worktree 修正",
  "Fix this first": "先修正這裡",
- "Fixed after this check": "檢查後已修正",
+ "Fixed": "已修正",
  "Fixer": "修復者",
  "Flaky tests, regressions, and bugs where the cause is not clear yet.": "時好時壞的測試、退化，或原因還不清楚的 bug。",
  "Flow chart with {n} box|Flow chart with {n} boxes": {

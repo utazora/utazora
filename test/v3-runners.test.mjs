@@ -2666,7 +2666,7 @@ test('v3.0.3 Fix #6: captureGitBaseline suppresses pre-existing untracked/dirty 
     fs.writeFileSync(tracked, 'export const v = 2;\n', 'utf8');
 
     const baseline = await captureGitBaseline(repoDir);
-    assert.ok(baseline && baseline.untracked instanceof Set);
+    assert.ok(baseline);
     assert.equal(baseline.untracked.size, 3);
     assert.match(baseline.tree, /^[0-9a-f]{40,64}$/);
 
@@ -2691,6 +2691,15 @@ test('v3.0.3 Fix #6: captureGitBaseline suppresses pre-existing untracked/dirty 
     assert.ok(paths.includes('created_in_run.txt'));
     assert.ok(!paths.includes('watch_local.py'), 'pre-existing untracked files must stay excluded');
     assert.match(diffTracked.patch, /-export const v = 2;\n\+export const v = 3;/, 'compared with the file as it was before the run, not with the last commit');
+
+    // Git names a new folder once, so what happens in one that was already there has to show by file, and so does an edit of a file Git does not know yet
+    fs.mkdirSync(path.join(repoDir, 'cart', 'new'), { recursive: true });
+    fs.writeFileSync(path.join(repoDir, 'cart', 'a.js'), '1\n', 'utf8');
+    const withFolder = await captureGitBaseline(repoDir);
+    fs.writeFileSync(path.join(repoDir, 'cart', 'new', 'b ö.js'), '1\n', 'utf8');
+    fs.writeFileSync(path.join(repoDir, 'local_notes.md'), 'more notes\n', 'utf8');
+    assert.deepEqual((await captureGitDiff(repoDir, { baseline: withFolder })).files.map((f) => f.path).sort(), ['cart/new/b ö.js', 'local_notes.md']);
+    fs.rmSync(path.join(repoDir, 'cart'), { recursive: true });
 
     // 4. E2E RunnerManager: untouched run AND 0-tool failed run both record diff: null despite pre-existing untracked files
     const { url, owner, cleanup } = await startHub({

@@ -664,6 +664,7 @@
  "Check again": "Проверить ещё раз",
  "Check for Updates": "Проверить обновления",
  "Check of this reply": "Проверка этого ответа",
+ "Check stopped": "Проверка остановлена",
  "Check the connection": "Проверить связь",
  "Check the project folder. This file watcher is not running.": "Проверьте папку проекта. Слежение за файлами не работает.",
  "Checked by {name}": "Проверено: {name}",
@@ -1334,7 +1335,7 @@
  "Fix a bug together": "Вместе исправить баг",
  "Fix in Worktree": "Исправить в worktree",
  "Fix this first": "Сначала исправьте это",
- "Fixed after this check": "Исправлено после проверки",
+ "Fixed": "Исправлено",
  "Fixer": "Ремонтник",
  "Flaky tests, regressions, and bugs where the cause is not clear yet.": "Нестабильные тесты, регрессии и баги, причина которых пока неясна.",
  "Flow chart with {n} box|Flow chart with {n} boxes": {

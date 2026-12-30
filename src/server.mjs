@@ -1644,6 +1644,7 @@ function createOwnedHubServer(options, config, roomLock) {
     dispatchWebhookNotification, subscribeResource, unsubscribeResource, mcpTraces, secretKeychain,
     getBaseUrl: () => `http://${localHost}:${serverPort}`, broadcastEvent, getActiveWaiters, runner: null,
     onReplyChanges: (message) => { broadcastEvent('message_updated', message); checks?.onChanges(message); },
+    onWaitsChanged: () => checks?.onRuns(),
     onLeaseConflict: (payload) => fireAutomationHook('on_lease_conflict', {
       ...payload, workspaceId: payload?.workspace_id || payload?.workspaceId || 'default',
     }),
@@ -1789,7 +1790,7 @@ function createOwnedHubServer(options, config, roomLock) {
   if (typeof origBroadcastRunner === 'function') {
     runtime.broadcastEvent = (type, payload, workspaceId = null, ownerOnly = false) => {
       if (type === 'run_started' || type === 'run_finished') keepAwake?.sync();
-      if (type === 'run_finished' || type === 'run_queue') checks?.onRuns(payload);
+      if (['run_started', 'run_finished', 'run_queue'].includes(type)) checks?.onRuns(payload);
       if (type === 'approval_requested') {
         const ap = payload?.approval || payload || {};
         dispatchWebPush('approval', {
@@ -3474,8 +3475,15 @@ function createOwnedHubServer(options, config, roomLock) {
         const here = db.recentSenders(channel).filter((id) => id !== author && makerOf(id));
         return here.find((id) => makerOf(id) !== makerOf(author)) || here[0] || '';
       },
-      // An AI in its own app never says that it gave up.
-      owes: (id, seq) => runner?.owes(id, seq) ?? true,
+      // Null for an AI in its own app: it never says that it gave up.
+      owes: (id, seq) => runner?.owes(id, seq) ?? null,
+      runs: (id) => Boolean(runner?.agents.has(id)),
+      stepsOf: (m) => {
+        const steps = m.meta?.timeline || (m.meta?.run_id && runner?.store.getRunTimeline(m.meta.run_id)) || [];
+        // Qoder never names its tools, and of a long run only the end is kept.
+        return steps.length < 60 && runner?.agents.get(m.sender)?.config.provider !== 'qoder' ? steps : [...steps, { type: 'tool', name: 'unknown' }];
+      },
+      diffOf: (m) => (m.meta?.run_id && runner?.store.getRunDiff(m.meta.run_id)) || null,
       folderOf: (m) => (m.meta?.run_id && runner?.runFolder(m.meta.run_id)) || '',
       changesOf: (m) => (m.meta?.run_id && (runner?.changesOf(m.meta.run_id) ?? runner?.store.getRunDiff(m.meta.run_id))) || null,
       elsewhere: (id, folder) => {

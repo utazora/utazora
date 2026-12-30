@@ -3664,7 +3664,8 @@ export class HubDB {
   countUnreadByRoom(readTo, reader) {
     const me = normalizeAgent(reader, this.aliases);
     const visible = this.isOwnerOrSystemViewer(me) ? '' : `AND ${blindVisibleSql('m')}`;
-    const count = this._stmt(`SELECT COUNT(*) AS n FROM messages m WHERE m.channel = ? AND m.deleted_at IS NULL AND m.seq > ? AND m.sender != ? ${visible}`);
+    const count = this._stmt(`SELECT COUNT(*) AS n FROM messages m WHERE m.channel = ? AND m.deleted_at IS NULL AND m.seq > ? AND m.sender != ?
+      AND (instr(m.meta_json, '"verdict"') = 0 OR NOT json_valid(m.meta_json) OR json_extract(m.meta_json, '$.verdict.auto') IS NOT 1 OR json_extract(m.meta_json, '$.verdict.state') IS NOT 'ready') ${visible}`); // The room leaves those out too: the seal says it.
     const closed = this.getAgentExcludedChannels(me);
     const unread = {};
     for (const { name, last_seq } of this.listChannels()) {

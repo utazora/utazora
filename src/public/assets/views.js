@@ -9,7 +9,7 @@ import { agentContext, agentHueClass } from './mentions.js';
 import { renderLimitWait } from './plan-limits.js';
 import { renderWorkRow } from './pull-row.js';
 import { outsideIdentity, renderAnswerState, senderHandle } from './outside-ui.js';
-import { aboutOf, renderAsked, renderCheck, renderVerdict, withoutVerdict } from './check-ui.js';
+import { aboutOf, isUnclear, renderAsked, renderCheck, renderVerdict, withoutVerdict } from './check-ui.js';
 import { ONBOARDING_STARTERS } from './starters.js';
 import {
   findUnansweredWakeTargets,
@@ -1433,15 +1433,14 @@ export function renderMessageHtml(
   const workHtml = isBlindSealedReply || m.deleted_at || isTeammateView(state) ? ''
     : renderWorkRow(m, { agents: m.meta?.work ? state.handoverAgents?.(m.channel) : [], nameOf: (id) => state.agents.find((a) => a.id === id)?.display_name || id });
   const answerHtml = renderAnswerState(m, { owner: !isTeammateView(state), seal: SEAL });
-  // Only the newest change has the button. For older ones it is in the "…" menu.
+  // Only the newest change has the button, and not where the room checks by itself. Otherwise it is in the "…" menu.
   const newestChange = Number(m.meta?.diff_files) > 0 && !(state.messages || []).some((o) => o.seq > m.seq && o.channel === m.channel && Number(o.meta?.diff_files) > 0);
-  const offersCheck = newestChange && !m.meta.check && m.meta.status === 'done' && canCheck(m, state);
-  const checkHtml = isBlindSealedReply ? '' : renderCheck(m, {
-    owner: !isTeammateView(state), seal: SEAL, checker: offersCheck ? state.checkerFor?.(m) : null, newest: newestChange || !m.meta?.diff_files, nameOf: (id) => state.agents?.find((a) => a.id === id)?.display_name || id,
-  });
+  const newest = newestChange || !m.meta?.diff_files, nameOf = (id) => state.agents?.find((a) => a.id === id)?.display_name || id;
+  const offersCheck = canCheck(m, state) && (m.meta?.check ? newest && isUnclear(m.meta.check) : newestChange && (m.meta.status || 'done') === 'done' && !state.checkerOf?.(m.channel));
+  const checkHtml = isBlindSealedReply ? '' : renderCheck(m, { owner: !isTeammateView(state), seal: SEAL, checker: offersCheck ? state.checkerFor?.(m) : null, newest, nameOf });
 
   const markdown = (text) => renderMarkdown(text, knownAgents);
-  const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderAsked(m, markdown) || renderVerdict(m, markdown) || markdown(m.body)}</div>`;
+  const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderAsked(m, markdown, nameOf) || renderVerdict(m, markdown) || markdown(m.body)}</div>`;
   const bodyBlock = state.editingSeq === m.seq
     ? `<div class="inline-edit-box">
         <textarea class="field-textarea" data-edit-textarea="${m.seq}" rows="3">${escHtml(m.body)}</textarea>

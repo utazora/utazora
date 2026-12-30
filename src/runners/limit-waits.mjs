@@ -152,7 +152,9 @@ export class LimitWaits {
 
   /** Stopping an agent also stops what it was going to do later. The person can still switch it on again. */
   stop(uid) {
-    for (const row of this.store.limitWaits(['waiting'], uid)) this.store.updateLimitWait(row.id, { status: 'off' });
+    const waiting = this.store.limitWaits(['waiting'], uid);
+    for (const row of waiting) this.store.updateLimitWait(row.id, { status: 'off' });
+    if (waiting.length) this.host.changed();
   }
 
   /** `cancel` stops the countdown under a message. `go` starts it again, or starts the turn now when the limit is open or its time unknown. */

@@ -77,7 +77,7 @@ import { bindGitChanges } from './git-changes.js';
 import { askText, fileRef } from './file-tools.js';
 import { createFileViewer } from './file-viewer.js';
 import { bindPulls } from './pull-requests.js';
-import { bindChecks, isSaidByButton, pickChecker } from './check-ui.js';
+import { bindChecks, isQuiet, pickChecker } from './check-ui.js';
 import { bindTalk, spokenLanguage, whyNoAnswer } from './talk.js';
 import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
@@ -1262,6 +1262,14 @@ function updateChatFilters() {
   bar.classList.toggle('hidden', !inChat || toggle.getAttribute('aria-expanded') !== 'true');
 }
 
+/** Each change costs a second answer then, so the room says it. */
+function syncTopChecks(ch = state.channels.find((c) => c.name === state.channel)) {
+  const checker = (!ch?.archived && ch?.checker && handoverAgents(ch.name).find((a) => a.id === ch.checker)?.name) || '';
+  setText('topChecks', checker && t('{name} checks every change', { name: checker }));
+  setHidden('topChecks', !checker);
+  return checker;
+}
+
 function updateHeader() {
   sideRooms.sync();
   clearScreenshotForOtherChannel();
@@ -1281,6 +1289,7 @@ function updateHeader() {
     findings: [isSimple ? t('Notes') : presetWord(labels.ledgerTab || 'Ledger'), `${wsPre}${isSimple ? t('Notes your agents can look up') : t('Notes, decisions and secrets for agents')}`],
     automations: [t('Routines'), `${wsPre}${t('Scheduled prompts and saved skills')}`],
   };
+  setHidden('topChecks', true);
   if (viewHeaders[state.view]) {
     setText('topTitle', viewHeaders[state.view][0]);
     setText('topTopic', viewHeaders[state.view][1]);
@@ -1292,11 +1301,8 @@ function updateHeader() {
     const room = channelLabel(ch || state.channel);
     setText('topTitle', ch?.archived ? t('#{room} (archived)', { room }) : `#${room}`);
     const { name: folder } = projectFolder();
-    setText('topTopic', folder && (!ch?.topic || ch.topic === 'Chat with your connected AIs in one place') ? t('Folder: {name}', { name: folder }) : ch?.topic || t('Chat with your connected AIs in one place'));
-    // Each change costs a second answer then, so the room says it.
-    const by = !ch?.archived && state.agents.find((a) => a.id === ch?.checker), checker = by ? by.display_name || by.id : '';
-    setText('topChecks', checker && t('{name} checks every change', { name: checker }));
-    setHidden('topChecks', !checker);
+    const checker = syncTopChecks(ch);
+    setText('topTopic', folder && (!ch?.topic || ch.topic === 'Chat with your connected AIs in one place') ? checker ? folder : t('Folder: {name}', { name: folder }) : ch?.topic || t('Chat with your connected AIs in one place'));
     const pinCount = ch?.pinned_count || 0;
     setText('pinnedBtnLabel', pinCount > 0 ? t('Pinned ({n})', { n: pinCount }) : t('Pinned'));
   }
@@ -2676,6 +2682,7 @@ const TYPED_FIELDS = '[data-edit-textarea], [data-decide-note-seq], [data-kitche
 function keepTyping(root, redraw) {
   const active = root.contains(document.activeElement) ? document.activeElement : null;
   const comment = root.querySelector('[data-diff-popover]');
+  const checkedRow = active?.closest('.reply-check')?.closest('[data-seq]')?.dataset.seq;
   const range = active?.selectionStart != null ? [active.selectionStart, active.selectionEnd] : null;
   const activeKind = active ? `, ${active.tagName}${active.classList[0] ? `.${CSS.escape(active.classList[0])}` : ''}` : '';
   const parts = () => {
@@ -2712,7 +2719,13 @@ function keepTyping(root, redraw) {
     if (old.open) el.open = true;
     if (old.top || old.left) el.scrollTo({ top: old.top, left: old.left, behavior: 'instant' });
   }
-  if (!focus?.isConnected || document.activeElement !== document.body) return;
+  if (document.activeElement !== document.body) return;
+  // The button below a reply gives way to how its check stands. The keyboard stays there.
+  if (!focus?.isConnected && checkedRow) {
+    const line = root.querySelector(`[data-seq="${CSS.escape(checkedRow)}"]`), firstIn = (el) => [...(el?.querySelectorAll('button') || [])].find((b) => b.offsetParent);
+    focus = firstIn(line?.querySelector('.reply-check')) || firstIn(line);
+  }
+  if (!focus?.isConnected) return;
   focus.focus({ preventScroll: true });
   if (range) focus.setSelectionRange(...range);
 }
@@ -3287,7 +3300,7 @@ function renderRoster() {
 
 function visibleFeedMessages() {
   const noFilters = !state.search.trim() && !state.pinnedOnly && !state.mentionsOnly && (!state.kindFilter || state.kindFilter === 'all');
-  return state.messages.filter((m) => !(noFilters && isSaidByButton(m)) && !(
+  return state.messages.filter((m) => !(noFilters && isQuiet(m, findLoadedMessageBySeq)) && !(
     noFilters && m.seq === 1 && m.sender === 'system' && m.subject === 'Welcome to Utazora' &&
     m.body?.startsWith('Your private room for chatting with your AI tools is ready.') &&
     !m.pinned && !m.edited_at && !m.reply_count
@@ -3396,15 +3409,11 @@ function patchMessageInFeed(updated) {
   const idx = feed.findIndex((m) => m.seq === updated.seq);
   if (idx === -1) return renderMessages({ stickToBottom: false });
   // A row that grows or shrinks at the end of the room must not end the following.
-  const pane = $('viewChat'), follow = shouldFollowChat(pane), hadFocus = row.querySelector('.reply-check')?.contains(document.activeElement);
+  const pane = $('viewChat'), follow = shouldFollowChat(pane);
   const prevNode = row.previousElementSibling;
   const blockedGrouping = prevNode?.classList.contains('date-divider') || prevNode?.classList.contains('unread-divider');
   const grouped = !blockedGrouping && isGroupedMsg(idx > 0 ? feed[idx - 1] : null, updated);
   keepTyping($('messageList'), () => { row.outerHTML = renderMessageHtml(updated, messageRenderState(), { grouped }); });
-  if (hadFocus && document.activeElement === document.body) {
-    const now = $('messageList').querySelector(`.msg-row[data-seq="${Number(updated.seq)}"]`);
-    (now?.querySelector('.reply-check') || now?.querySelector('button'))?.focus({ preventScroll: true });
-  }
   if (follow) syncChatScroll(pane, true);
   if (state.speakingSeq != null) syncReadAloudUI();
   if (state.findInThread?.open) applyFindInThreadHighlights({ scroll: false });
@@ -7248,7 +7257,7 @@ function connectSSE() {
     if (isNew) {
       const ch = state.channels.find((c) => c.name === msg.channel);
       if (ch) ch.message_count = (ch.message_count || 0) + 1; else loadOverview();
-      if (!seen && (state.view !== 'chat' || (state.channel !== 'all' && state.channel !== msg.channel))) {
+      if (!seen && !isQuiet(msg, findLoadedMessageBySeq) && (state.view !== 'chat' || (state.channel !== 'all' && state.channel !== msg.channel))) {
         state.unreadByChannel[msg.channel] = (state.unreadByChannel[msg.channel] || 0) + 1;
       }
       renderChannels();
@@ -7273,11 +7282,11 @@ function connectSSE() {
       const welcomeOnly = !$('messageList').childElementCount && !$('playbookStrip').classList.contains('hidden');
       const nearBottom = welcomeOnly || shouldFollowChat(pane);
       state.messages.push(msg);
-      const shown = isFeedFiltered() || !isSaidByButton(msg);
+      const shown = isFeedFiltered() || !isQuiet(msg, findLoadedMessageBySeq);
       if (shown) appendMessageToFeed(msg, { stickToBottom: nearBottom });
-      if (nearBottom || !shown) {
+      if (nearBottom) {
         if (state.view === 'chat' && !document.hidden && !isFeedFiltered()) state.lastReadByChannel = saveLastRead(window.localStorage, msg.channel, msg.seq, state.workspaceId);
-      } else {
+      } else if (shown) {
         state.unreadBelow += 1;
         setText('jumpBottomText', tn(state.unreadBelow, '{n} new message', '{n} new messages'));
         setHidden('jumpBottomBtn', false);
@@ -7316,6 +7325,12 @@ function connectSSE() {
   es.addEventListener('message_updated', (ev) => {
     const updated = JSON.parse(ev.data);
     sideRooms.updated(updated);
+    // An automatic check comes into the room only once it is known that it found something.
+    const v = updated.meta?.verdict;
+    if (v?.auto && v.state !== 'ready' && v.fix === undefined && (state.view !== 'chat' || ![updated.channel, 'all'].includes(state.channel)) && !sideRooms.shows(updated.channel)) {
+      state.unreadByChannel[updated.channel] = (state.unreadByChannel[updated.channel] || 0) + 1;
+      renderChannels();
+    }
     const idx = state.messages.findIndex((m) => m.seq === updated.seq);
     if (idx !== -1) { state.messages[idx] = updated; patchMessageInFeed(updated); }
     const bIdx = state.boardMessages.findIndex((m) => m.seq === updated.seq);
@@ -10629,7 +10644,8 @@ function bindEvents() {
   state.handoverAgents = handoverAgents;
   const othersFor = (m) => handoverAgents(m.channel).filter((a) => a.id !== m.sender);
   const makerOf = (id) => managedAgentStates()[id]?.config?.provider || id;
-  state.checkerFor = (m) => pickChecker(othersFor(m), m.sender, { room: state.channels.find((c) => c.name === m.channel)?.checker, last: checks.last(), makerOf });
+  state.checkerOf = (channel) => state.channels.find((c) => c.name === channel)?.checker;
+  state.checkerFor = (m) => pickChecker(othersFor(m), m.sender, { room: state.checkerOf(m.channel), last: checks.last(), makerOf });
   checks = bindChecks({
     request: jsonApi, checkerFor: state.checkerFor, othersFor, find: findLoadedMessageBySeq, isOwner: () => !isTeammateSession(), notify: showToast,
     roomOf: (name) => state.channels.find((c) => c.name === name), shown: () => state.messages,
@@ -12493,6 +12509,7 @@ initRunners({
   afterAgentsChanged: () => { loadOverview().catch(() => {}); loadNeedsYou(); },
   onRunnerStateChanged() {
     const snap = runnerSnapshot();
+    if (state.view === 'chat') syncTopChecks();
     for (const run of Array.isArray(snap?.liveRuns) ? snap.liveRuns : Array.isArray(snap?.live) ? snap.live : []) {
       if (run?.agent) clearWakeStatusForAgent(run.agent, run.channel || '', Infinity, { deferPaint: true });
     }

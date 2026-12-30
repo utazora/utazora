@@ -9,7 +9,7 @@ import { agentHueClass } from './mentions.js';
 import { renderHearSwitch, renderNotifyBar } from './recipients.js';
 import { computeTextareaRows, getChannelDraft, loadSideRooms, saveSideRooms, takeOldSecondRoom } from './ux.js';
 import { renderMessageFeed } from './views.js';
-import { isSaidByButton } from './check-ui.js';
+import { isQuiet } from './check-ui.js';
 
 const MAX_ROOMS = 4; // with the open one
 const MIN_WIDTH = 280;
@@ -267,12 +267,13 @@ export function createSideRooms(ctx) {
     if (room.stale && visible) load(room);
   }
 
+  const quiet = (room, m) => isQuiet(m, (seq) => room.messages.find((o) => o.seq === seq));
   function paint(room, { stick = false } = {}) {
     cancelAnimationFrame(room.frame);
     room.frame = 0;
     if (!room.loaded) return;
     const follow = stick || follows(room);
-    const html = renderMessageFeed(room.messages.filter((m) => !isSaidByButton(m)), {
+    const html = renderMessageFeed(room.messages.filter((m) => !quiet(room, m)), {
       ...ctx.renderState(), channel: room.name, messages: room.messages, search: '', kindFilter: 'all', pinnedOnly: false, mentionsOnly: false, unreadDividerSeq: null,
       editingSeq: state.editingIn === room.list.id ? state.editingSeq : null,
     });
@@ -324,7 +325,7 @@ export function createSideRooms(ctx) {
     if (seen) {
       if (room.messages.length > 200) { room.messages.splice(0, 100); room.older.classList.remove('hidden'); }
       ctx.markRead(room.name);
-    } else if (!follows(room) && !isSaidByButton(msg)) {
+    } else if (!follows(room) && !quiet(room, msg)) {
       room.below++;
       room.pill.lastElementChild.textContent = tn(room.below, '{n} new message', '{n} new messages');
       room.pill.classList.remove('hidden');
@@ -632,7 +633,7 @@ export function createSideRooms(ctx) {
   }
 
   return {
-    start, sync, open, close, focus, message, updated, deleted, refresh, renamed, forget, runsChanged, send, typed, reply, loadPeople, openChoices,
+    start, sync, open, close, focus, message, updated, shows: (name) => Boolean(rooms.get(name) && watching(rooms.get(name))), deleted, refresh, renamed, forget, runsChanged, send, typed, reply, loadPeople, openChoices,
     get typing() { return typing; },
     get available() { return mayShow(); },
     /** For the room's own menu. */

@@ -9,7 +9,7 @@ One AI writes, another checks, and you see which change was checked.
 ### Added
 - **Ask another AI to check**: Press **Ask Codex to check** below a reply that changed files. Codex reads the change, runs the tests for it and edits nothing. If it looks good, a red seal goes on the reply. If not, one press sends what was found back to the AI that wrote it.
 - **The seal knows the files**: It turns grey when one of the checked files changes again, whoever changed it.
-- **A room can check every change**: Room settings, **When an AI changes files**. It follows only what you asked for yourself, and after two rounds it stops and leaves the rest to you.
+- **A room can check every change**: Room settings, **When an AI changes files**. A change that passes gets its seal without a word. It follows only what you asked for yourself, and after two rounds it stops and leaves the rest to you.
 
 ### Changed
 - **AIs read less, so they cost less**: What an AI gets back from the room has no empty fields and no copy of what it just wrote. Joining a busy room took 74,000 characters and now takes 14,000. The list of the room's tools, which an AI reads in every turn, is a fifth shorter.
@@ -17,6 +17,7 @@ One AI writes, another checks, and you see which change was checked.
 
 ### Fixed
 - **Changed files on every reply**: Replies of Claude Code did not say which files they changed. They do now, as those of Codex did.
+- **Files in a new folder** are listed one by one, and so is a later edit of a file that Git does not know yet. A big project no longer goes without its list because Git took a few seconds.
 
 ## [0.5.2] - 2026-12-29
 

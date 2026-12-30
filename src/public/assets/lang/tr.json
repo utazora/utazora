@@ -628,6 +628,7 @@
  "Check again": "Yeniden kontrol et",
  "Check for Updates": "Güncelleme ara",
  "Check of this reply": "Bu yanıtın kontrolü",
+ "Check stopped": "Kontrol durduruldu",
  "Check the connection": "Bağlantıyı dene",
  "Check the project folder. This file watcher is not running.": "Proje klasörüne bak. Dosyalar izlenmiyor.",
  "Checked by {name}": "{name} kontrol etti",
@@ -1284,7 +1285,7 @@
  "Fix a bug together": "Bir hatayı birlikte düzelt",
  "Fix in Worktree": "Worktree’de düzelt",
  "Fix this first": "Önce bunu düzelt",
- "Fixed after this check": "Bu kontrolden sonra düzeltildi",
+ "Fixed": "Düzeltildi",
  "Fixer": "Düzeltici",
  "Flaky tests, regressions, and bugs where the cause is not clear yet.": "Bazen geçip bazen kalan testler, sonradan bozulan şeyler ve nedeni henüz belli olmayan hatalar.",
  "Flow chart with {n} box|Flow chart with {n} boxes": {

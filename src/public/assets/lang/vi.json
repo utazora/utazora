@@ -610,6 +610,7 @@
  "Check again": "Kiểm tra lại",
  "Check for Updates": "Kiểm tra bản mới",
  "Check of this reply": "Phần kiểm tra câu trả lời này",
+ "Check stopped": "Đã dừng kiểm tra",
  "Check the connection": "Kiểm tra kết nối",
  "Check the project folder. This file watcher is not running.": "Kiểm tra thư mục dự án. Việc theo dõi file này đang không chạy.",
  "Checked by {name}": "{name} đã kiểm tra",
@@ -1259,7 +1260,7 @@
  "Fix a bug together": "Cùng nhau sửa lỗi",
  "Fix in Worktree": "Sửa trong worktree",
  "Fix this first": "Sửa chỗ này trước",
- "Fixed after this check": "Đã sửa sau lần kiểm tra này",
+ "Fixed": "Đã sửa",
  "Fixer": "Sửa lỗi",
  "Flaky tests, regressions, and bugs where the cause is not clear yet.": "Test lúc được lúc không, lỗi hồi quy, và lỗi chưa rõ nguyên nhân.",
  "Flow chart with {n} box|Flow chart with {n} boxes": {

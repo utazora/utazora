@@ -8,7 +8,8 @@ import { killTree } from './env.mjs';
 import { redactSecrets } from './schema.mjs';
 
 const DEFAULT_MAX_BYTES = 64 * 1024;
-const GIT_TIMEOUT_MS = 3500;
+/** Long enough for a busy computer. Without an answer the reply would not say what it changed. */
+const GIT_TIMEOUT_MS = 12_000;
 const GIT_MAX_BUFFER = 512 * 1024;
 const GIT_ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 };
 
@@ -217,16 +218,48 @@ function parseUntrackedFromStatus(statusOut) {
   return untracked;
 }
 
+const MAX_NEW_FILES = 3000;
+const KEEPS_CHANGING = /\.(?:log|pid|tmp|lock|db|sqlite3?|(?:db|sqlite3?)-(?:wal|shm|journal))$/i;
+/** How many files are in this folder, or more than `max`. */
+async function countFiles(dir, max) {
+  let n = 0;
+  for (const e of await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    if (e.isDirectory() && e.name !== 'node_modules') n += await countFiles(path.join(dir, e.name), max - n);
+    if (++n > max) break;
+  }
+  return n;
+}
+/** The files Git does not know yet, each with a stamp that a later edit changes. Git names a new folder once, and what happens in it would not show, so its files are
+ * listed too. A very big folder stays one name: listing it would keep every run waiting. */
+async function newFiles(top, env) {
+  const status = await runGit(['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-unormal'], top, env);
+  if (status === null) return null;
+  const names = [], small = [];
+  let left = MAX_NEW_FILES;
+  for (const name of parseUntrackedFromStatus(status)) {
+    const n = name.endsWith('/') ? await countFiles(path.join(top, name), left) : 0;
+    if (n > 0 && n <= left) { small.push(name); left -= n; } else names.push(name);
+  }
+  if (small.length) {
+    const inside = small.join(' ').length > 20_000 ? null : await runGit(['--literal-pathspecs', 'ls-files', '--others', '--exclude-standard', '-z', '--', ...small], top, env);
+    names.push(...(inside === null ? small : inside.split('\0').filter(Boolean)));
+  }
+  return new Map(await Promise.all(names.map(async (name) => {
+    const st = name.endsWith('/') || KEEPS_CHANGING.test(name) ? null : await fs.promises.lstat(path.join(top, name)).catch(() => null);
+    return [name, st ? `${st.size} ${st.mtimeMs}` : ''];
+  })));
+}
+
 async function inspectCheckout(cwd, env) {
   const top = await gitTopOf(cwd, env);
   if (!top) return null;
-  const [root, head, statusOut, tree] = await Promise.all([
+  const [root, head, untracked, tree] = await Promise.all([
     folderKey(top),
     runGit(['rev-parse', '--verify', 'HEAD'], top, env),
-    runGit(['-c', 'core.quotepath=false', 'status', '--porcelain', '-z'], top, env),
+    newFiles(top, env),
     snapshotTracked(top, env),
   ]);
-  return tree ? { top, root, tree, head: head?.trim() || '', untracked: statusOut === null ? null : new Set(parseUntrackedFromStatus(statusOut)) } : null;
+  return tree ? { top, root, tree, head: head?.trim() || '', untracked } : null;
 }
 
 /** What the folder looks like before a run. Take it before the agent can write, or its first edits count as yours. */
@@ -240,7 +273,8 @@ export async function captureGitDiff(cwd, { maxBytes = DEFAULT_MAX_BYTES, env = 
     ['-c', 'core.quotepath=false', '-c', 'diff.suppressBlankEmpty=false', 'diff-tree', '-r', '-p', '-M', '--no-color', '--no-ext-diff', '--no-textconv', baseline.tree, now.tree],
     now.top, env, { maxBuffer: 4 * 1024 * 1024 },
   );
-  const created = baseline.untracked && now.untracked ? [...now.untracked].filter((p) => !baseline.untracked.has(p)) : [];
+  const wholeFolders = [...(baseline.untracked?.keys() || [])].filter((p) => p.endsWith('/'));
+  const created = baseline.untracked && now.untracked ? [...now.untracked].filter(([p, stamp]) => baseline.untracked.get(p) !== stamp && !wholeFolders.some((f) => p.startsWith(f))).map(([p]) => p) : [];
   const summary = summarizeUnifiedDiff(patch?.ok ? patch.stdout : '', { source: 'git', maxBytes, redact })
     || (created.length ? { source: 'git', files: [], added: 0, deleted: 0, truncated: false, patch: '' } : null);
   if (!summary) return null;

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { suite, test } from 'node:test';
 import { MAX_ROUNDS, createChecks, printOf, verdictOf } from '../src/checks.mjs';
 import { HubDB } from '../src/db.mjs';
-import { aboutOf, isSaidByButton, renderCheck, renderVerdict } from '../src/public/assets/check-ui.js';
+import { aboutOf, isQuiet, isSaidByButton, renderAsked, renderCheck, renderVerdict } from '../src/public/assets/check-ui.js';
 import { createHubServer } from '../src/server.mjs';
 
 const TOKEN = 'ahub_test_token_checks_0123456789abcdef0123456789';
@@ -25,11 +25,11 @@ async function until(check, label, timeoutMs = 12_000) {
 /** Checks without a server and without files. */
 const plain = (db, more = {}) => createChecks({
   db, human: 'human', env: process.env,
-  room: { post: (m) => ({ message: db.postMessage(m), delivery: { undelivered: m.to.includes('nobody-home') ? [{ agent: 'nobody-home', reason: 'offline_no_auto_wake' }] : [] } }), changed() {}, callable: (id) => id || '', checkerOf: () => '', another: () => '', owes: () => true, folderOf: () => '', changesOf: () => null, elsewhere: () => false, ...more },
+  room: { post: (m) => ({ message: db.postMessage(m), delivery: { undelivered: m.to.includes('nobody-home') ? [{ agent: 'nobody-home', reason: 'offline_no_auto_wake' }] : [] } }), changed() {}, callable: (id) => id || '', checkerOf: () => '', another: () => '', owes: () => true, runs: () => false, stepsOf: (m) => m.meta?.timeline || [], diffOf: () => null, folderOf: () => '', changesOf: () => null, elsewhere: () => false, ...more },
 });
 
-/** A room with `writer`, who changes app.js on every turn, and `reader`, who says what `answers` holds. */
-async function room(t, { answers = [], reader = null } = {}) {
+/** A room with `writer`, who changes app.js on every turn (or does what `writes` says), and `reader`, who says what `answers` holds. `reader` runs before it answers. */
+async function room(t, { answers = [], reader = null, writes = null, hears = false } = {}) {
   const dataDir = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-checks-'));
   const rootDir = path.join(dataDir, 'project');
   fs.mkdirSync(rootDir);
@@ -47,8 +47,15 @@ async function room(t, { answers = [], reader = null } = {}) {
         sendTurn() {
           queueMicrotask(async () => {
             let text = 'I changed app.js.';
-            if (opts.config.id === 'writer') fs.appendFileSync(file, `edit ${++edits}\n`);
-            else { text = answers.shift() ?? 'READY'; await reader?.({ file }); }
+            const uses = (name) => session.emit('tool', { id: `${name}${edits}`, name, input: { file_path: file }, summary: 'app.js' });
+            if (opts.config.id === 'writer' && writes) text = await writes({ file, uses, rootDir }) || text;
+            else if (opts.config.id === 'writer') { uses('Edit'); fs.appendFileSync(file, `edit ${++edits}\n`); }
+            else { text = answers.shift() ?? 'READY'; await reader?.({ file, uses }); }
+            if (typeof text === 'object') { // its plan allows nothing more for an hour
+              const resetsAt = new Date(Date.now() + 3_600_000).toISOString(), window = { id: 'five_hour', label: '5-hour', resetsAt };
+              session.emit('limits', { windows: [{ ...window, used: 100 }], reached: { ...window, at: new Date().toISOString() } });
+              return session.emit('turn_end', { ok: false, resultText: '', costUsd: 0, usage: null, sessionId: 's', error: 'usage limit reached', limitReached: true, denials: [] });
+            }
             session.emit('text', { delta: text });
             session.emit('turn_end', { ok: true, resultText: '', costUsd: 0, usage: null, sessionId: 's', error: null, denials: [] });
           });
@@ -69,7 +76,7 @@ async function room(t, { answers = [], reader = null } = {}) {
   const { cookie } = await request('POST', '/api/auth/login', { token: TOKEN });
   const owner = (method, route, body) => request(method, route, body, { Cookie: cookie });
   for (const id of ['writer', 'reader']) {
-    const made = await owner('POST', '/api/runner/agents', { id, provider: 'claude', command: [process.execPath, 'x'], hubTools: false, contextMessages: 0, cwd: rootDir });
+    const made = await owner('POST', '/api/runner/agents', { id, provider: 'claude', command: [process.execPath, 'x'], hubTools: false, contextMessages: 0, cwd: rootDir, ...(hears && id === 'writer' ? { trigger: 'channel' } : {}) });
     assert.ok(made.status < 300, JSON.stringify(made.json));
   }
   const from = (sender) => hub.db.readMessages({ channel: 'general', limit: 200 }).filter((m) => m.sender === sender && !m.meta?.managed_notice);
@@ -91,8 +98,8 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
   test('a verdict is read from the start of an answer and never made up', () => {
     for (const [text, verdict] of [
       ['READY', 'ready'], ['**READY** Nothing to add.', 'ready'], ['Ready. All 12 tests pass.', 'ready'], ['@human READY\nfine', 'ready'], ['✅ READY', 'ready'], ['Verdict: ready', 'ready'],
-      ['I read both files.\n\n**CHANGES NEEDED**\n- app.js:3', 'changes'], ['# Changes needed', 'changes'], ['NOT READY: app.js:3 throws', 'changes'], ['Not ready yet', 'changes'],
-      ['', ''], ['It looks good to me', ''], ['I am ready to start.', ''], ['Already fixed', ''], ['The changes needed some time', ''], ['ALREADY DONE', ''],
+      ['I read both files.\n\n**CHANGES NEEDED**\n- app.js:3', 'changes'], ['# Changes needed', 'changes'], ['NOT READY: app.js:3 throws', 'changes'], ['Not ready yet', 'changes'], ['Ready to merge.', 'ready'],
+      ['', ''], ['Ready to check #3, I start with app.js.', ''], ['It looks good to me', ''], ['I am ready to start.', ''], ['Already fixed', ''], ['The changes needed some time', ''], ['ALREADY DONE', ''],
     ]) assert.equal(verdictOf(text), verdict, JSON.stringify(text));
   });
 
@@ -163,8 +170,120 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     };
     assert.equal((await reply({ status: 'error' })).reply, undefined);
     assert.equal(db.getMessage(found.seq).meta.verdict.fix, 0, 'the button is back');
-    const { fixed, reply: seq } = await reply({ status: 'done' }, 'That is no mistake, because ...');
+    const { fixed, reply: seq, fix } = await reply({ status: 'done' }, 'That is no mistake, because ...');
     assert.ok(seq && fixed === false, 'an answer without a change is no fix');
+    assert.deepEqual([db.getMessage(found.seq).meta.verdict.fix, db.getMessage(found.seq).meta.verdict.reply], [fix, seq], 'the button that costs money is gone');
+  });
+
+  test('its own second try closes a finding as well', async (t) => {
+    const db = new HubDB(':memory:');
+    t.after(() => db.close());
+    let owes = true;
+    const checks = plain(db, { owes: () => owes });
+    const work = db.postMessage({ channel: 'general', sender: 'writer', body: 'Done.' });
+    const say = async (sender, body, meta) => { const m = db.postMessage({ channel: 'general', sender, body, meta }); checks.onMessage(m); await checks.idle(); return m; };
+    const asked = await checks.ask(work.seq, { checker: 'reader' });
+    owes = false;
+    await say('reader', 'x', { managed: true, status: 'error', trigger_seq: asked.seq });
+    assert.equal(db.getMessage(work.seq).meta.check.state, 'failed');
+    owes = true; // Retry was pressed on the failed answer
+    checks.onRuns();
+    await checks.idle();
+    assert.equal(db.getMessage(work.seq).meta.check.state, 'asked', 'no button that asks a second time');
+    const found = await say('reader', 'CHANGES NEEDED', { managed: true, status: 'done', trigger_seq: asked.seq });
+    const fix = await checks.fix(found.seq);
+    await say('writer', 'x', { managed: true, status: 'error', trigger_seq: fix.seq });
+    const done = await say('writer', 'Fixed.', { managed: true, status: 'done', trigger_seq: fix.seq });
+    const { verdict } = db.getMessage(found.seq).meta;
+    assert.deepEqual([verdict.fix, verdict.reply], [fix.seq, done.seq]);
+  });
+
+  test('an AI that hears everything leaves a check to the one who was asked', async (t) => {
+    const r = await room(t, { hears: true, reader: () => sleep(300) });
+    const change = await r.change();
+    await r.owner('POST', '/api/checks', { seq: change.seq, checker: 'reader' });
+    const { check } = (await r.settled(change.seq, 'ready')).meta;
+    assert.equal(r.message(check.answer).sender, 'reader');
+    assert.equal(r.from('writer').length, 1, 'the author does not answer for the checker');
+  });
+
+  test('what the checker says while it works is not its verdict, and one it gave before its last word counts', async (t) => {
+    const db = new HubDB(':memory:');
+    t.after(() => db.close());
+    const checks = plain(db, { runs: () => true });
+    const work = db.postMessage({ channel: 'general', sender: 'writer', body: 'Done.' });
+    const asked = await checks.ask(work.seq, { checker: 'reader' });
+    const said = [['READY to look at it', work.seq], ['CHANGES NEEDED: app.js:2', asked.seq]].map(([body, reply_to]) => db.postMessage({ channel: 'general', sender: 'reader', body, reply_to }));
+    for (const m of said) checks.onMessage(m);
+    checks.onMessage(db.postMessage({ channel: 'general', sender: 'writer', body: 'READY', meta: { managed: true, status: 'done', trigger_seq: asked.seq } }));
+    await checks.idle();
+    assert.equal(db.getMessage(work.seq).meta.check.state, 'asked', 'and nobody seals their own work');
+    checks.onMessage(db.postMessage({ channel: 'general', sender: 'reader', body: 'I have posted what I found.', meta: { managed: true, status: 'done', trigger_seq: asked.seq } }));
+    await checks.idle();
+    const { check } = db.getMessage(work.seq).meta;
+    assert.deepEqual([check.state, check.answer], ['changes', said[1].seq]);
+  });
+
+  test('an AI in its own app can be asked again, and says which of two changes it means', async (t) => {
+    const db = new HubDB(':memory:');
+    t.after(() => db.close());
+    const checks = plain(db, { owes: () => null });
+    const [top, one, two] = ['Go', 'Done.', 'Also done.'].map((body, i) => db.postMessage({ channel: 'general', sender: i ? 'writer' : 'human', body, reply_to: i ? 1 : undefined }));
+    const first = await checks.ask(one.seq, { checker: 'reader' });
+    assert.equal((await checks.ask(one.seq, { checker: 'reader' })).seq, first.seq, 'pressed twice');
+    db.db.prepare("UPDATE messages SET created_at = '2026-01-01T00:00:00.000Z' WHERE seq = ?").run(first.seq);
+    assert.notEqual((await checks.ask(one.seq, { checker: 'reader' })).seq, first.seq, 'it may never answer');
+    await checks.ask(two.seq, { checker: 'reader' });
+    const states = async (body) => {
+      checks.onMessage(db.postMessage({ channel: 'general', sender: 'reader', body, reply_to: top.seq }));
+      await checks.idle();
+      return [one, two].map((m) => db.getMessage(m.seq).meta.check.state);
+    };
+    assert.deepEqual(await states('READY'), ['asked', 'asked'], 'no seal on a guess');
+    assert.deepEqual(await states(`READY, #${two.seq} is fine.`), ['asked', 'ready']);
+    assert.deepEqual(await states('READY'), ['ready', 'ready'], 'only one is left');
+  });
+
+  test('a check that waits for a plan ends when you cancel the wait', async (t) => {
+    const r = await room(t, { answers: [{}] });
+    const change = await r.change();
+    await r.owner('POST', '/api/checks', { seq: change.seq, checker: 'reader' });
+    const wait = await until(async () => (await r.owner('GET', '/api/runner/agents/reader')).json.agent.state.plan_limits?.waits?.[0], 'the wait');
+    assert.equal(r.message(change.seq).meta.check.state, 'asked');
+    await r.owner('POST', `/api/runner/limit-waits/${wait.id}`, { action: 'cancel' });
+    await r.settled(change.seq, 'stopped');
+  });
+
+  test('files in a new folder are part of the change, and what you edit yourself is not', async (t) => {
+    let turn = 0;
+    const r = await room(t, { writes: ({ uses, rootDir, file }) => {
+      if (++turn === 1) { uses('Write'); fs.mkdirSync(path.join(rootDir, 'cart')); fs.writeFileSync(path.join(rootDir, 'cart', 'total.js'), '1\n'); return ''; }
+      uses('Read');
+      fs.appendFileSync(file, 'by hand, while it reads\n');
+      return 'It is fine.';
+    } });
+    const change = await r.change();
+    assert.deepEqual(change.meta.diff_file_list.map((f) => f.path), ['cart/total.js']);
+    await r.owner('POST', '/api/checks', { seq: change.seq, checker: 'reader' });
+    await r.settled(change.seq, 'ready');
+    fs.appendFileSync(path.join(path.dirname(r.file), 'cart', 'total.js'), '2\n');
+    await r.owner('POST', '/api/checks/refresh', { channel: 'general' });
+    assert.equal(r.message(change.seq).meta.check.stale, true);
+    await r.owner('PATCH', '/api/channels/general', { checker: 'reader' });
+    await r.change();
+    await sleep(200);
+    assert.equal(r.from('reader').length, 1, 'nothing is checked that no AI changed');
+  });
+
+  test('a reply that the AI posted itself is checked like any other', async (t) => {
+    const say = 'I changed app.js so that the total counts how many of an item are in the cart.';
+    let post;
+    const r = await room(t, { writes: ({ uses, file }) => { uses('Edit'); fs.appendFileSync(file, 'edit\n'); post(); return say; } });
+    post = () => r.hub.runtime.postAndBroadcast({ channel: 'general', sender: 'writer', body: say, client: 'mcp' });
+    await r.owner('PATCH', '/api/channels/general', { checker: 'reader' });
+    const change = await r.change();
+    assert.ok(!change.meta.managed && change.meta.run_id);
+    await r.settled(change.seq, 'ready');
   });
 
   test('when the checker of a room changes files itself, another AI of the room looks', async (t) => {
@@ -178,7 +297,7 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
   });
 
   test('a checker who edits gets no seal', async (t) => {
-    const r = await room(t, { answers: ['READY, I fixed a typo.'], reader: ({ file }) => fs.appendFileSync(file, 'typo\n') });
+    const r = await room(t, { answers: ['READY, I fixed a typo.'], reader: ({ file, uses }) => { uses('Edit'); fs.appendFileSync(file, 'typo\n'); } });
     const change = await r.change();
     await r.owner('POST', '/api/checks', { seq: change.seq, checker: 'reader' });
     await r.settled(change.seq, 'edited');
@@ -200,7 +319,7 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     owes = false; // stopped before it said a word
     checks.onRuns({ trigger_seq: one.seq, message_seq: null });
     await checks.idle();
-    assert.equal(check().state, 'failed');
+    assert.equal(check().state, 'stopped');
     checks.onMessage(db.postMessage({ channel: 'general', sender: 'reader', body: 'READY', reply_to: work.seq, meta: { managed: true, status: 'done', trigger_seq: one.seq } }));
     await checks.idle();
     assert.equal(check().state, 'ready');
@@ -215,7 +334,7 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
       t.after(() => db.close());
       const checks = plain(db, { checkerOf: () => 'reader' });
       const q = db.postMessage({ channel: 'general', sender: 'human', body: '@writer change it', ...from });
-      const work = db.postMessage({ channel: 'general', sender: 'writer', body: 'Done.', reply_to: q.seq, meta: { managed: true, status: 'done', trigger_seq: q.seq, diff_file_list: ['app.js'], ...reply } });
+      const work = db.postMessage({ channel: 'general', sender: 'writer', body: 'Done.', reply_to: q.seq, meta: { managed: true, status: 'done', trigger_seq: q.seq, diff_file_list: ['app.js'], run_id: 'run', timeline: [{ type: 'tool', name: 'Bash' }], ...reply } });
       checks.onMessage(work);
       await checks.idle();
       return db.getMessage(work.seq).meta.check?.by || '';
@@ -227,6 +346,7 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     assert.equal(await asked({ meta: { ...mine.meta, own_checker: true } }), '', 'a hand-over brings its own checker');
     assert.equal(await asked(mine, { reply: { diff_shared: true } }), '', 'another AI in the same folder made the change');
     assert.equal(await asked(mine, { reply: { diff_shared: true, timeline: [{ type: 'tool', name: 'Edit' }] } }), 'reader');
+    assert.equal(await asked(mine, { reply: { timeline: [{ type: 'tool', name: 'Read' }] } }), '', 'it only read, so you changed the file yourself');
   });
 
   test('an answer that calls the author sends the findings back itself', async (t) => {
@@ -250,7 +370,7 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     assert.ok(check.fixed && check.reply === r.from('writer').at(-1).seq, 'the first finding is closed');
     const mine = r.from('human').filter((m) => m.meta.by_itself);
     assert.equal(mine.length, 3, 'two checks and one fix');
-    assert.ok(mine.every((m) => m.subject === 'Automatic check'));
+    assert.ok(mine.every((m) => !m.subject), 'the button says it, in your language');
 
     await r.owner('PATCH', '/api/channels/general', { checker: '' });
     await r.change();
@@ -321,15 +441,17 @@ test('the line below a reply says how its check stands and offers the one next s
   assert.equal(text(line(check('asked', { answer: undefined }))), 'Codex is checking it');
   assert.equal(text(line(check('ready'))), '[seal] Checked by Codex');
   assert.equal(text(line(check('ready', { stale: true }))), '[seal] Files changed after this check Check again');
-  assert.equal(line(check('ready', { stale: true }), { newest: false }), '', 'the newer change has a line of its own');
+  assert.equal(text(line(check('ready', { stale: true }), { newest: false })), '[seal]', 'the newer change has a line of its own');
   assert.equal(text(line(check('changes'))), 'Codex found something to fix');
-  assert.equal(text(line(check('changes', { fix: 10 }))), 'Claude is fixing it');
-  assert.equal(text(line(check('changes', { fix: 10, reply: 11, fixed: true }))), 'Fixed after this check');
+  assert.equal(text(line(check('changes', { fix: 10 }))), 'Codex found something to fix', 'who fixes it stands below what was found');
+  assert.equal(text(line(check('changes', { fix: 10, reply: 11, fixed: true }))), 'Fixed');
   assert.equal(text(line(check('changes', { fix: 10, reply: 11, fixed: false }))), 'Claude has answered');
-  assert.equal(text(line(check('failed', { answer: undefined }))), 'Codex could not check it Check again');
-  assert.equal(text(line(check('answered'))), 'Codex gave no clear answer Check again');
+  assert.equal(text(line(check('failed', { answer: undefined }), { checker: codex })), 'Codex could not check it Ask Codex to check');
+  assert.equal(text(line(check('stopped', { answer: undefined }), { checker: codex })), 'Check stopped Ask Codex to check');
+  assert.equal(text(line(check('answered'))), 'Codex gave no clear answer');
   assert.equal(text(line({ verdict: { of: 5, state: 'changes', author: 'writer' } })), 'Ask Claude to fix it');
-  assert.equal(line({ verdict: { of: 5, state: 'changes', author: 'writer', fix: 10 } }), '');
+  assert.equal(text(line({ verdict: { of: 5, state: 'changes', author: 'writer', fix: 10 } })), 'Claude is fixing it');
+  assert.equal(line({ verdict: { of: 5, state: 'changes', author: 'writer', fix: 10, reply: 11 } }), '');
   assert.doesNotMatch(line(check('ready'), { nameOf: () => '<img src=x>' }), /<img/);
 });
 
@@ -345,4 +467,20 @@ test('a verdict reads as words, names what it is about, and the request stays in
   const find = (seq) => room.find((m) => m.seq === seq);
   assert.deepEqual([5, 7, 3].map((seq) => aboutOf(find(seq), find)?.seq ?? null), [3, 5, null]);
   assert.deepEqual(room.filter(isSaidByButton).map((m) => m.seq), [4, 6]);
+});
+
+test('the room leaves out what the button said and an automatic check that found nothing', () => {
+  const now = new Date().toISOString();
+  const all = [{ seq: 1, meta: { checks: 9, by_itself: true } }, { seq: 2, meta: { checks: 9 } }];
+  const quiet = (meta, created_at = now) => isQuiet({ seq: 5, created_at, meta }, (seq) => all.find((m) => m.seq === seq));
+  assert.equal(quiet({ fixes: { seq: 3 } }), true);
+  assert.equal(quiet({ verdict: { state: 'ready', auto: true } }), true);
+  assert.equal(quiet({ verdict: { state: 'ready' } }), false, 'you asked, so you get the answer');
+  assert.equal(quiet({ verdict: { state: 'changes', auto: true } }), false);
+  assert.equal(quiet({ managed: true, status: 'done', trigger_seq: 1 }), true, 'its verdict follows in a moment');
+  assert.equal(quiet({ managed: true, status: 'done', trigger_seq: 1 }, '2026-01-01T00:00:00Z'), false, 'and if none follows, it shows');
+  assert.equal(quiet({ managed: true, status: 'done', trigger_seq: 2 }), false);
+  const asked = (meta) => renderAsked({ body: '@reader Please check', to: ['reader'], meta }, (text) => `[${text}]`, () => 'Codex');
+  assert.equal(asked({ checks: 9 }), '<details class="msg-asked"><summary>Ask Codex to check</summary>[@reader Please check]</details>');
+  assert.match(asked({ checks: 9, by_itself: true }), /Codex checks every change/);
 });

@@ -610,6 +610,7 @@
  "Check again": "もう一度確認",
  "Check for Updates": "更新を確認",
  "Check of this reply": "この返信の確認",
+ "Check stopped": "確認は停止しました",
  "Check the connection": "接続を確かめる",
  "Check the project folder. This file watcher is not running.": "プロジェクトフォルダを確認してください。このファイルの監視は動いていません。",
  "Checked by {name}": "{name}が確認済み",
@@ -1259,7 +1260,7 @@
  "Fix a bug together": "いっしょにバグを直す",
  "Fix in Worktree": "worktreeで修正",
  "Fix this first": "先に直したいところ",
- "Fixed after this check": "この確認のあとに修正されました",
+ "Fixed": "修正済み",
  "Fixer": "修正役",
  "Flaky tests, regressions, and bugs where the cause is not clear yet.": "不安定なテストやデグレ、原因がまだはっきりしないバグに。",
  "Flow chart with {n} box|Flow chart with {n} boxes": {

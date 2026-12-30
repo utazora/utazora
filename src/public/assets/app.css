@@ -1527,7 +1527,7 @@ svg.icon {
 }
 .topbar-topic { margin: 1px 0 0; }
 .topbar-sub { display: flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 12px; }
-.topbar-sub > button { flex: none; }
+.topbar-checks { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-muted); white-space: nowrap; text-overflow: ellipsis; }
 /* fitTopbar() in app.js folds what does not fit. */
 .topbar-right {
   flex: 1 1 0;
@@ -1631,7 +1631,7 @@ svg.icon {
   position: relative;
   transition: background 120ms var(--ease);
 }
-.msg-row:hover, .msg-row:focus-within, .msg-row.pinned { background: var(--bg-subtle); }
+.msg-row:hover, .msg-row:has(:focus-visible), .msg-row.pinned { background: var(--bg-subtle); }
 .msg-row:has( + .msg-row.grouped) { border-bottom-color: transparent; padding-bottom: 4px; }
 .msg-row.grouped {
   padding-top: 3px;
@@ -1779,7 +1779,7 @@ svg.icon {
   opacity: 0;
   transition: opacity 120ms var(--ease);
 }
-.msg-row:hover .msg-actions, .msg-row:focus-within .msg-actions { opacity: 1; pointer-events: auto; }
+.msg-row:hover .msg-actions, .msg-row:has(:focus-visible) .msg-actions { opacity: 1; pointer-events: auto; }
 .msg-act-btn {
   color: var(--text-secondary);
   padding: 4px 6px;

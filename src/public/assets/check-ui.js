@@ -17,10 +17,21 @@ export function pickChecker(agents, author, { room = '', last = '', makerOf = ()
 /** What a press on one of these buttons said for you. The room shows how it stands below the reply; the words are in the thread. */
 export const isSaidByButton = (m) => Boolean(m.meta?.checks || m.meta?.fixes);
 
-/** Its first sentence, and the rest for whoever wants to read it. */
-export function renderAsked(m, markdown) {
-  const end = isSaidByButton(m) ? m.body.indexOf('. ') + 1 : 0;
-  return end ? `<details class="msg-asked"><summary>${markdown(m.body.slice(0, end))}</summary>${markdown(m.body.slice(end + 1))}</details>` : '';
+/** What the room leaves out: those words, and an automatic check that found nothing. The seal says it, and both are in the thread. */
+export function isQuiet(m, find) {
+  if (isSaidByButton(m)) return true;
+  const { verdict, managed, status, trigger_seq: trigger } = m.meta || {};
+  if (verdict) return Boolean(verdict.auto && verdict.state === 'ready');
+  const asked = managed && status === 'done' && trigger && Date.now() - Date.parse(m.created_at) < 15_000 ? find(trigger)?.meta : null;
+  return Boolean(asked?.checks && asked.by_itself); // Its verdict follows in a moment.
+}
+
+/** In the thread: the button in your language, and what it told the AI for whoever wants to read it. */
+export function renderAsked(m, markdown, nameOf = (id) => id) {
+  if (!isSaidByButton(m)) return '';
+  const name = escHtml(nameOf(m.to?.[0] || m.mentions?.[0] || ''));
+  const label = m.meta.fixes ? t('Ask {name} to fix it', { name }) : m.meta.by_itself ? t('{name} checks every change', { name }) : t('Ask {name} to check', { name });
+  return `<details class="msg-asked"><summary>${label}</summary>${markdown(m.body)}</details>`;
 }
 
 const WORD = /^[\s*_#>]*(?:(?:VERDICT|RESULT)\s*:?[\s*_]*)?(?:READY|CHANGES NEEDED|NOT READY)\b[*_]*[.:,!]*[*_]*(?:[ \t]+[–—-](?=[ \t]))?\s*/i;
@@ -31,7 +42,8 @@ export const withoutVerdict = (m) => (m.meta?.verdict ? String(m.body).replace(W
 export function renderVerdict(m, markdown) {
   const rest = withoutVerdict(m);
   if (!m.meta?.verdict || rest === m.body) return '';
-  return `<p class="verdict-word">${m.meta.verdict.state === 'ready' ? t('Looks good') : t('Needs changes')}</p>${rest ? markdown(rest) : ''}`;
+  const word = { ready: t('Looks good'), changes: t('Needs changes') }[m.meta.verdict.state];
+  return (word ? `<p class="verdict-word">${word}</p>` : '') + (rest ? markdown(rest) : '') || markdown(m.body);
 }
 
 /** Which message a verdict or a fix is about: its thread often starts with another one. */
@@ -41,37 +53,42 @@ export function aboutOf(m, find) {
   return (seq && find(seq)) || null;
 }
 
+/** States of a check that ended without a verdict. */
+export const isUnclear = (check) => ['failed', 'stopped', 'edited', 'answered'].includes(check?.state);
+
 /** Below a reply: how its check stands, or the button that starts one. `checker` is there when the reply may offer it, `newest` when nothing changed after it. */
 export function renderCheck(m, { owner = true, checker = null, newest = true, nameOf = (id) => id, seal = '', nowMs = Date.now() } = {}) {
   const seq = Number(m.seq), { check, verdict } = m.meta || {};
   if (m.deleted_at) return '';
-  const row = (cls, html) => `<div class="reply-check ${cls}" role="group" tabindex="-1" aria-label="${t('Check of this reply')}">${html}</div>`;
+  const row = (cls, html) => `<div class="reply-check ${cls}" role="group" aria-label="${t('Check of this reply')}">${html}</div>`;
   const press = (attrs, label) => `<button type="button" class="btn-secondary btn-xs" ${attrs}>${label}</button>`;
-  if (verdict?.state === 'changes' && !verdict.fix && owner && verdict.author) {
-    return row('', press(`data-check-fix="${seq}"`, t('Ask {name} to fix it', { name: escHtml(nameOf(verdict.author)) })));
-  }
-  if (!check) {
-    if (!owner || !checker) return '';
-    const more = t('Choose who checks');
-    return row('', `<span class="check-start">${press(`data-check="${seq}" data-checker="${escHtml(checker.id)}"`, t('Ask {name} to check', { name: escHtml(checker.name) }))}` +
-      `<button type="button" class="btn-secondary btn-xs check-more" data-check-menu="${seq}" aria-haspopup="menu" aria-label="${more}" title="${more}">${iconSvg('chevronDown')}</button></span>`);
-  }
-  const name = escHtml(nameOf(check.by)), author = escHtml(nameOf(m.sender));
-  const said = (text, at = check.answer) => (at ? `<button type="button" class="check-said" data-jump-seq="${Number(at)}" data-jump-ch="${escHtml(m.channel)}">${text}</button>` : `<span>${text}</span>`);
   // Nothing to jump to yet: the thread has the question and shows whether it has arrived.
   const working = (text) => `<button type="button" class="check-said" data-open-thread="${Number(m.reply_to || seq)}">${text}</button>`;
+  if (verdict?.state === 'changes' && verdict.author && !verdict.reply) {
+    const author = escHtml(nameOf(verdict.author));
+    if (verdict.fix) return row('', working(t('{name} is fixing it', { name: author })));
+    return owner ? row('', press(`data-check-fix="${seq}"`, t('Ask {name} to fix it', { name: author }))) : '';
+  }
+  const more = t('Choose who checks');
+  const start = owner && checker ? `<span class="check-start">${press(`data-check="${seq}" data-checker="${escHtml(checker.id)}"`, t('Ask {name} to check', { name: escHtml(checker.name) }))}` +
+    `<button type="button" class="btn-secondary btn-xs check-more" data-check-menu="${seq}" aria-haspopup="menu" aria-label="${more}" title="${more}">${iconSvg('chevronDown')}</button></span>` : '';
+  if (!check) return start && row('', start);
+  const name = escHtml(nameOf(check.by)), author = escHtml(nameOf(m.sender));
+  const said = (text, at = check.answer) => (at ? `<button type="button" class="check-said" data-jump-seq="${Number(at)}" data-jump-ch="${escHtml(m.channel)}">${text}</button>` : `<span>${text}</span>`);
   const again = owner && newest ? press(`data-check="${seq}" data-checker="${escHtml(check.by)}"`, t('Check again')) : '';
   switch (check.state) {
     case 'asked': return row('is-asked', `${PLACE}${working(t('{name} is checking it', { name }))}`);
     case 'ready':
       if (!check.stale) return row(`is-ready${Math.abs(nowMs - Date.parse(check.at)) < 4000 ? ' is-fresh' : ''}`, `${seal}${said(t('Checked by {name}', { name }))}`);
-      return newest ? row('is-stale', `${seal}${said(t('Files changed after this check'))}${again}`) : ''; // The newer change has a line of its own.
+      if (newest) return row('is-stale', `${seal}${said(t('Files changed after this check'))}${again}`);
+      return row('is-stale', `<button type="button" class="check-said" data-jump-seq="${Number(check.answer)}" data-jump-ch="${escHtml(m.channel)}" title="${t('Files changed after this check')}" aria-label="${t('Files changed after this check')}">${seal}</button>`); // The newer change has a line of its own.
     case 'changes':
-      if (check.reply) return row('', said(check.fixed ? t('Fixed after this check') : t('{name} has answered', { name: author }), check.reply));
-      return row('', check.fix ? working(t('{name} is fixing it', { name: author })) : said(t('{name} found something to fix', { name })));
-    case 'failed': return row('', `${(check.answer ? said : working)(t('{name} could not check it', { name }))}${again}`);
-    case 'edited': return row('', `${said(t('{name} changed files itself', { name }))}${again}`);
-    default: return row('', `${said(t('{name} gave no clear answer', { name }))}${again}`);
+      if (check.reply) return row('', said(check.fixed ? t('Fixed') : t('{name} has answered', { name: author }), check.reply));
+      return row('', said(t('{name} found something to fix', { name })));
+    case 'stopped': return row('', `${(check.answer ? said : working)(t('Check stopped'))}${start}`);
+    case 'failed': return row('', `${(check.answer ? said : working)(t('{name} could not check it', { name }))}${start}`);
+    case 'edited': return row('', `${said(t('{name} changed files itself', { name }))}${start}`);
+    default: return row('', `${said(t('{name} gave no clear answer', { name }))}${start}`);
   }
 }
 

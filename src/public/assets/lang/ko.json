@@ -610,6 +610,7 @@
  "Check again": "다시 확인",
  "Check for Updates": "업데이트 확인",
  "Check of this reply": "이 답글의 확인 상태",
+ "Check stopped": "확인이 중지됨",
  "Check the connection": "연결 확인",
  "Check the project folder. This file watcher is not running.": "프로젝트 폴더를 확인하세요. 이 파일 감시가 작동하지 않아요.",
  "Checked by {name}": "{name}님이 확인함",
@@ -1259,7 +1260,7 @@
  "Fix a bug together": "함께 버그 고치기",
  "Fix in Worktree": "워크트리에서 고치기",
  "Fix this first": "이것부터 고치세요",
- "Fixed after this check": "확인 뒤에 수정됐어요",
+ "Fixed": "수정됨",
  "Fixer": "수정 담당",
  "Flaky tests, regressions, and bugs where the cause is not clear yet.": "가끔 실패하는 테스트, 다시 생긴 버그, 원인을 아직 모르는 버그.",
  "Flow chart with {n} box|Flow chart with {n} boxes": {
