@@ -9,16 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { CodexAppServerSession } from '../src/runners/adapters/codex-app-server.mjs';
 import { Keychain, memoryBackend } from '../src/runners/keychain.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { sleep, until } from './helpers/room.mjs';
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-codex.mjs');
 const TOKEN = 'ahub_test_token_asks_0123456789abcdef0123456789';
 const WORKS_FIRST = 'open and run them now, before you answer';
 const ASK = 'ASK: Where do receipts go? | Database | Files';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(check, label, timeoutMs = 15_000) {
-  for (const end = Date.now() + timeoutMs; Date.now() < end; await sleep(10)) { const v = await check(); if (v) return v; }
-  throw new Error(`timed out waiting for ${label}`);
-}
 /** Only Node to find and an empty home, so nothing of this computer's own Codex is looked at. */
 const bare = (home) => ({
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|appdata|localappdata|claude_config_dir|codex_home)$/i.test(k))),

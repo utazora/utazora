@@ -12,6 +12,7 @@ import { clockTime, renderLimitWait, renderPlanLines, renderPlanTable } from '..
 import { normalizeAgentConfig } from '../src/runners/schema.mjs';
 import { signInCommand } from '../src/runners/sign-in.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { sleep, until } from './helpers/room.mjs';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const CLI = { claude: [process.execPath, path.join(FIXTURES, 'fake-claude.mjs')], codex: [process.execPath, path.join(FIXTURES, 'fake-codex.mjs')] };
@@ -20,17 +21,6 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const NOW = Date.parse('2026-12-27T12:00:00Z');
 const seconds = (ms) => Math.floor(ms / 1000);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function until(check, label, timeoutMs = 10_000) {
-  const end = Date.now() + timeoutMs;
-  for (;;) {
-    const value = await check();
-    if (value) return value;
-    if (Date.now() > end) assert.fail(`timed out waiting for ${label}`);
-    await sleep(25);
-  }
-}
 
 /** A room with fake CLIs. `clock` moves the time the waits see, `limits` is what the CLIs report. */
 async function startRoom(t, agents = [{ id: 'ann' }]) {

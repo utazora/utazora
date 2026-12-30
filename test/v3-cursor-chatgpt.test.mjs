@@ -12,7 +12,6 @@ import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -34,23 +33,11 @@ import {
   resolveSetupClientId,
   setupClients,
 } from '../src/setup-clients.mjs';
+import { mkTmp, rmSafe } from './helpers/room.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const CLI_PATH = path.join(ROOT_DIR, 'cli.mjs');
-
-function makeTempDir(prefix = 'ahub-v36-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function rmSafe(dir) {
-  if (!dir) return;
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 120 });
-  } catch {
-    /* ignore late Windows handle cleanup */
-  }
-}
 
 function runChildAsync(args, { input = null, env = process.env, timeoutMs = 8000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -113,9 +100,9 @@ function rawHttpRequest(port, method, reqPath, headers = {}, body = null) {
 }
 
 async function startTestHub(extraOpts = {}) {
-  const dataDir = extraOpts.dataDir || makeTempDir('ahub-v36-data-');
-  const rootDir = extraOpts.rootDir || makeTempDir('ahub-v36-root-');
-  const setupHomeDir = extraOpts.setupHomeDir || makeTempDir('ahub-v36-home-');
+  const dataDir = extraOpts.dataDir || mkTmp('ahub-v36-data-');
+  const rootDir = extraOpts.rootDir || mkTmp('ahub-v36-root-');
+  const setupHomeDir = extraOpts.setupHomeDir || mkTmp('ahub-v36-home-');
   const token = extraOpts.token || `v36tok_${crypto.randomBytes(12).toString('hex')}`;
 
   const hub = createHubServer({
@@ -447,7 +434,7 @@ test('v3.6.0 applyHooksConfig & getHooksStatus for cursor preserve version:1 and
   assert.ok(SUPPORTED_HOOK_CLIENTS.includes('cursor'));
   assert.equal(resolveHooksClientId('cursor'), 'cursor');
 
-  const fakeHome = makeTempDir('ahub-cursor-hooks-');
+  const fakeHome = mkTmp('ahub-cursor-hooks-');
   try {
     const cursorDir = path.join(fakeHome, '.cursor');
     const hooksPath = path.join(cursorDir, 'hooks.json');
@@ -582,7 +569,7 @@ test('v3.6.0 ChatGPT (36th external MCP app): remote-mcp metadata, connector sni
   assert.equal(resolveSetupClientId('chatgpt-desktop'), 'chatgpt');
   assert.equal(CLIENT_ALIASES['openai-chatgpt'], 'chatgpt');
 
-  const fakeHome = makeTempDir('ahub-chatgpt-');
+  const fakeHome = mkTmp('ahub-chatgpt-');
   try {
     const listing = listSetupClients({ homeDir: fakeHome, cwd: fakeHome, detectCli: false });
     assert.equal(listing.total, 36);
@@ -688,7 +675,7 @@ test('v3.6.0 ChatGPT (36th external MCP app): remote-mcp metadata, connector sni
 // ---------------------------------------------------------------------------
 
 test('v3.6.0 GET /api/remote-access & POST /api/remote-access/origins manage HTTPS origins live, persist across restart, and block unauthorized actors', async () => {
-  const sharedDataDir = makeTempDir('ahub-remote-');
+  const sharedDataDir = mkTmp('ahub-remote-');
   const mockIfaces = () => ({
     lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
     tailscale0: [{ address: '100.64.12.34', family: 'IPv4', internal: false }],
@@ -870,7 +857,7 @@ test('A hub on 0.0.0.0 with its LAN address allowed answers there and at 127.0.0
   });
   const lan = `http://192.168.1.42:${port}`;
   const hub = createHubServer({
-    host: '0.0.0.0', port, dataDir: makeTempDir(), rootDir: makeTempDir(), setupHomeDir: makeTempDir(), token: 'lan-token-0123456789', seed: false,
+    host: '0.0.0.0', port, dataDir: mkTmp('ahub-v36-'), rootDir: mkTmp('ahub-v36-'), setupHomeDir: mkTmp('ahub-v36-'), token: 'lan-token-0123456789', seed: false,
     bridgeEnabled: false, runnersEnabled: false, allowedOrigins: [lan, `http://nas.local:${port}`],
     networkInterfacesImpl: () => ({ wlan0: [{ address: '192.168.1.42', family: 'IPv4', internal: false }] }),
     detectTailscale: async () => ({ installed: false, running: false }),

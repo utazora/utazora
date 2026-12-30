@@ -27,14 +27,10 @@ import { normalizeAgentConfig } from '../src/runners/schema.mjs';
 import { checkSignIn } from '../src/runners/sign-in.mjs';
 import { RunnerStore } from '../src/runners/store.mjs';
 import { ensureAgentWorktree, removeAgentWorktree } from '../src/runners/workspace.mjs';
+import { mkTmp, sseCollector } from './helpers/room.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TOKEN = 'ahub_test_token_v3_runners_0123456789abcdef01234567';
-
-function mkTmp(prefix) {
-  const base = process.env.AGENT_HUB_TEST_TMP || os.tmpdir();
-  return fs.mkdtempSync(path.join(base, prefix));
-}
 
 async function startHub(opts = {}) {
   const dir = mkTmp('ahub-v3-runner-');
@@ -93,76 +89,6 @@ async function startHub(opts = {}) {
   };
 
   return { hub, dir, url, owner, call, cookie, cleanup };
-}
-
-function sseCollector(url, { cookie = '' } = {}) {
-  const events = [];
-  const waiters = [];
-  const ac = new AbortController();
-  let markReady;
-  const ready = new Promise((r) => (markReady = r));
-
-  const notify = (ev) => {
-    events.push(ev);
-    for (let i = waiters.length - 1; i >= 0; i--) {
-      const w = waiters[i];
-      if (w.pred(ev)) {
-        clearTimeout(w.timer);
-        waiters.splice(i, 1);
-        w.resolve(ev);
-      }
-    }
-  };
-
-  (async () => {
-    try {
-      const res = await fetch(`${url}/events`, {
-        headers: cookie ? { cookie } : { authorization: `Bearer ${TOKEN}` },
-        signal: ac.signal,
-      });
-      markReady();
-      const dec = new TextDecoder();
-      let buf = '';
-      let evName = 'message';
-      for await (const chunk of res.body) {
-        buf += dec.decode(chunk, { stream: true });
-        let idx;
-        while ((idx = buf.indexOf('\n')) !== -1) {
-          const line = buf.slice(0, idx).replace(/\r$/, '');
-          buf = buf.slice(idx + 1);
-          if (!line) {
-            evName = 'message';
-            continue;
-          }
-          if (line.startsWith('event:')) evName = line.slice(6).trim();
-          else if (line.startsWith('data:')) {
-            try {
-              notify({ event: evName, data: JSON.parse(line.slice(5).trim()) });
-            } catch {
-              /* ignore */
-            }
-          }
-        }
-      }
-    } catch {
-      markReady();
-    }
-  })();
-
-  const waitFor = (pred, timeoutMs = 8000, label = 'sse event') => {
-    const existing = events.find(pred);
-    if (existing) return Promise.resolve(existing);
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        const i = waiters.findIndex((w) => w.resolve === resolve);
-        if (i >= 0) waiters.splice(i, 1);
-        reject(new Error(`Timed out waiting for ${label}`));
-      }, timeoutMs);
-      waiters.push({ pred, resolve, timer });
-    });
-  };
-
-  return { events, ready, waitFor, close: () => ac.abort() };
 }
 
 class MockAdapterSession extends EventEmitter {
@@ -396,7 +322,7 @@ test('managed agents in worktrees are told which port to use, and their own env 
       });
     },
   });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     const agents = { builder: { worktree: true }, custom: { worktree: true, env: { COMPOSE_PROJECT_NAME: 'mine' } }, shared: { worktree: false } };
@@ -440,7 +366,7 @@ test('an agent whose room moves to another folder is restarted there, so its fol
       return session;
     },
   });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const ask = async () => {
     const { seq } = (await owner('POST', '/api/messages', { channel: 'general', body: '@builder go' })).json.message;
@@ -730,7 +656,7 @@ test('Bug #11: local pricing & contextWindow cover all providers and trigger bud
         });
       }),
   });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     const created = await owner('POST', '/api/runner/agents', {
@@ -881,7 +807,7 @@ test('Bug #1 (updatedInput), Bug #3 (paths[] drift), auto_safe & plan mode gatin
       return activeMockSession;
     },
   });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
 
   try {
@@ -1090,7 +1016,7 @@ test('v3.0 Engine: structured timeline + run_events, live overrides without resp
     return { checkpointAfter: `refs/agent-hub/checkpoints/${info.channel}/${info.runId}_after` };
   };
 
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
 
   try {
@@ -1520,7 +1446,7 @@ test('A saved ACP reading follows its own channel and turn even when the agent r
     },
   });
   const runner = hub.runtime.runner;
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     hub.db.ensureChannel('other');
@@ -1577,7 +1503,7 @@ test('Claude context reports follow the active model across live turns and resum
     },
   });
   const runner = hub.runtime.runner;
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     const created = await owner('POST', '/api/runner/agents', { id: 'meter', provider: 'claude', model: 'sonnet', hubTools: false, contextMessages: 0 });
@@ -1999,7 +1925,7 @@ test('v3.0.3 Fix #3: Fatal auth errors deduplicate error text, evict stale sessi
     return origAfter ? origAfter(info) : null;
   };
 
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
 
   try {
@@ -2108,7 +2034,7 @@ test('A signed-out agent says once how to sign in, is not started again, and ans
     runnerCheckSignIn: checkSignIn,
     runnerSignInPollMs: 100,
   });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const add = (id, provider, fixture) =>
     owner('POST', '/api/runner/agents', { id, provider, command: [process.execPath, path.join(__dirname, 'fixtures', fixture)], hubTools: false, contextMessages: 0 });
@@ -2159,7 +2085,7 @@ test('Where the sign-in cannot be checked, the next question of a person is trie
       sess.emit('turn_end', { ok: false, resultText: '', costUsd: 0, usage: null, sessionId: 's', error: 'Invalid API key', denials: [] });
     }),
   });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const finished = (n) => sse.waitFor((e) => e.event === 'run_finished' && e.data.agent === 'grok' && turns === n, 8000, `turn ${n}`);
   try {
@@ -2308,7 +2234,7 @@ test('v3.0.3 Fix #4 & #5: Suppress empty _Interrupted._ spam and duplicate hub_p
     },
   });
 
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
 
   try {
@@ -2424,7 +2350,7 @@ async function repoWithAgents(files, agents, work, hubOpts = {}) {
       s.emit('turn_end', { ok: true, resultText: 'Done', costUsd: 0, usage: null, sessionId: 's1', error: null, denials: [] });
     }),
   });
-  const sse = sseCollector(ctx.url);
+  const sse = sseCollector(ctx.url, { token: TOKEN });
   await sse.ready;
   for (const [id, config] of Object.entries(agents)) {
     const res = await ctx.owner('POST', '/api/runner/agents', { id, provider: 'claude', cwd: repo, hubTools: false, contextMessages: 0, ...config });
@@ -2728,7 +2654,7 @@ test('v3.0.3 Fix #6: captureGitBaseline suppresses pre-existing untracked/dirty 
           s.emit('turn_end', { ok: true, resultText: 'Read-only answer', costUsd: 0.001, usage: { input_tokens: 10, output_tokens: 5 }, sessionId: 's_b', error: null, denials: [] });
         }),
     });
-    const sse = sseCollector(url);
+    const sse = sseCollector(url, { token: TOKEN });
     await sse.ready;
     try {
       assert.equal(

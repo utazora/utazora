@@ -10,10 +10,8 @@
  * Zero external dependencies. Always binds port 0 and ephemeral os.tmpdir() directories.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -41,6 +39,12 @@ import {
   normalizeRoomUrl,
   rememberRoom,
 } from '../mobile/welcome/rooms.js';
+import { initTempGitRepo, mkTmp, rmSafe, sseCollector } from './helpers/room.mjs';
+
+const REPO = {
+  'README.md': '# Invariants Repo\n',
+  'src/index.mjs': 'export const ok = true;\n',
+};
 
 // ---------------------------------------------------------------------------
 // Deterministic Seeded PRNG & Ephemeral Test Harness Helpers
@@ -66,30 +70,6 @@ function createPrng(seed = 0x5eed4321) {
       return this.next() < p;
     },
   };
-}
-
-function mkTmp(prefix = 'ahub-inv-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function rmSafe(dir) {
-  if (!dir) return;
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 120 });
-  } catch {
-    /* ignore late Windows file handle release */
-  }
-}
-
-function initTempGitRepo(dir) {
-  execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.email', 'invariants@agent-hub.local'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Utazora Invariants'], { cwd: dir, stdio: 'ignore' });
-  fs.writeFileSync(path.join(dir, 'README.md'), '# Invariants Repo\n', 'utf8');
-  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'src', 'index.mjs'), 'export const ok = true;\n', 'utf8');
-  execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['commit', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
 }
 
 class MockAdapterSession extends EventEmitter {
@@ -191,58 +171,6 @@ async function startTestHub(opts = {}) {
   };
 
   return { hub, url, port, token, ownerCookie, dataDir, rootDir, req, cleanup };
-}
-
-function sseCollector(url, { headers = {} } = {}) {
-  const events = [];
-  const ac = new AbortController();
-  let markReady;
-  const ready = new Promise((r) => {
-    markReady = r;
-  });
-
-  (async () => {
-    try {
-      const res = await fetch(`${url}/events`, { headers, signal: ac.signal });
-      const dec = new TextDecoder();
-      let buf = '';
-      let evName = 'message';
-      for await (const chunk of res.body) {
-        buf += dec.decode(chunk, { stream: true });
-        let idx;
-        while ((idx = buf.indexOf('\n')) !== -1) {
-          const line = buf.slice(0, idx).replace(/\r$/, '');
-          buf = buf.slice(idx + 1);
-          if (!line) {
-            evName = 'message';
-            continue;
-          }
-          if (line.startsWith('event:')) evName = line.slice(6).trim();
-          else if (line.startsWith('data:')) {
-            try {
-              const data = JSON.parse(line.slice(5).trim());
-              if (evName === 'ready') markReady();
-              events.push({ event: evName, data });
-            } catch {
-              /* ignore non-json SSE data */
-            }
-          }
-        }
-      }
-    } catch {
-      /* ignore stream abort */
-    } finally {
-      markReady();
-    }
-  })();
-
-  return {
-    events,
-    ready,
-    close() {
-      ac.abort();
-    },
-  };
 }
 
 async function waitFor(pred, timeoutMs = 4000, intervalMs = 25) {
@@ -1292,7 +1220,7 @@ test('INV-19 [PROVED]: routine worktree isolation fails closed on folderless/non
     assert.equal(fs.existsSync(markerFile), false, 'Command must NEVER fall back to running in default rootDir');
 
     // 2. Real git repo: duplicate slug -> 409, dirty main repo merge -> 409
-    initTempGitRepo(gitDir);
+    initTempGitRepo(gitDir, REPO);
     const wt = await createWorktree(gitDir, { agent: 'claude', slug: 'inv-wt', bootstrap: false });
     assert.equal(wt.ok, true);
     await assert.rejects(

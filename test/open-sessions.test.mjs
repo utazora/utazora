@@ -8,15 +8,10 @@ import test from 'node:test';
 import { askedAtEnd } from '../src/open-sessions.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { applyHooksConfig, getHooksStatus } from '../src/setup-clients.mjs';
+import { sleep, until } from './helpers/room.mjs';
 
 const TOKEN = 'ahub_test_token_open_0123456789abcdef0123456789';
 const SECRET = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(check, label, timeoutMs = 20_000) {
-  for (const end = Date.now() + timeoutMs; Date.now() < end; await sleep(20)) { const v = await check(); if (v) return v; }
-  throw new Error(`timed out waiting for ${label}`);
-}
-
 async function room(t, more = {}, hubMore = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'open-'));
   const claude = path.join(home, '.claude'), cwd = path.join(home, 'shop');

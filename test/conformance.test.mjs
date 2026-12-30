@@ -12,6 +12,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createHubServer } from '../src/server.mjs';
 import { matchesApprovalRule, normalizeApprovalRule } from '../src/runners/protected.mjs';
+import { sseCollector } from './helpers/room.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FAKE_CLAUDE = path.join(__dirname, 'fixtures', 'fake-claude.mjs');
@@ -67,71 +68,6 @@ async function startHub({ runnerApiAdmin = false, runnerEnv = null } = {}) {
       fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
-}
-
-function sseCollector(url, token = 'test-token-0123456789abcdef0123456789abcdef') {
-  const events = [];
-  const waiters = [];
-  const ac = new AbortController();
-  const ready = (async () => {
-    const res = await fetch(`${url}/events`, { headers: { Authorization: `Bearer ${token}` }, signal: ac.signal });
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    (async () => {
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          let idx;
-          while ((idx = buf.indexOf('\n\n')) >= 0) {
-            const raw = buf.slice(0, idx);
-            buf = buf.slice(idx + 2);
-            let event = 'message';
-            let data = '';
-            for (const line of raw.split('\n')) {
-              if (line.startsWith('event:')) event = line.slice(6).trim();
-              else if (line.startsWith('data:')) data += line.slice(5).trim();
-            }
-            if (!data) continue;
-            let parsed;
-            try {
-              parsed = JSON.parse(data);
-            } catch {
-              parsed = data;
-            }
-            const ev = { event, data: parsed };
-            events.push(ev);
-            for (let i = waiters.length - 1; i >= 0; i--) {
-              if (waiters[i].pred(ev)) {
-                const w = waiters.splice(i, 1)[0];
-                clearTimeout(w.timer);
-                w.resolve(ev);
-              }
-            }
-          }
-        }
-      } catch {
-        /* aborted on close */
-      }
-    })();
-  })();
-
-  const waitFor = (pred, ms = 12000, label = 'event') => {
-    const hit = events.find(pred);
-    if (hit) return Promise.resolve(hit);
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        const i = waiters.findIndex((w) => w.resolve === resolve);
-        if (i >= 0) waiters.splice(i, 1);
-        reject(new Error(`timed out waiting for ${label}`));
-      }, ms);
-      waiters.push({ pred, resolve, timer });
-    });
-  };
-
-  return { events, ready, waitFor, close: () => ac.abort() };
 }
 
 test('Phase 3C unit: normalizeApprovalRule & matchesApprovalRule enforce strict safety boundaries', () => {
@@ -221,7 +157,7 @@ for (const spec of ADAPTERS) {
     const workDir = fs.mkdtempSync(path.join(base, `ahub-cf-work-${spec.name}-`));
     const pinnedDir = fs.mkdtempSync(path.join(base, `ahub-cf-pin-${spec.name}-`));
     const { url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false });
-    const sse = sseCollector(url);
+    const sse = sseCollector(url, { token: 'test-token-0123456789abcdef0123456789abcdef' });
     await sse.ready;
     const cfg = spec.agentConfig(workDir, pinnedDir);
     const id = cfg.id;
@@ -325,7 +261,7 @@ for (const spec of ADAPTERS) {
 test('an AI over ACP that may edit files is asked only for those outside its folder and for its own settings', async () => {
   const workDir = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-cf-edits-'));
   const { url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: 'test-token-0123456789abcdef0123456789abcdef' });
   await sse.ready;
   try {
     await owner('POST', '/api/runner/agents', { id: 'editor', provider: 'acp', command: [process.execPath, FAKE_ACP], approvalMode: 'auto-edits', cwd: workDir, hubTools: false, contextMessages: 0 });

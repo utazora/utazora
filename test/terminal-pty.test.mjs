@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createHubServer } from '../src/server.mjs';
 import { canUpgrade, findPtyHelper, findShells } from '../src/pty-terminals.mjs';
 import { Terminal } from '../src/public/assets/term-core.js';
+import { until } from './helpers/room.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FAKE = { file: process.execPath, args: [path.join(HERE, 'fixtures', 'fake-pty.mjs')] };
@@ -19,16 +20,6 @@ const TOKEN = 'terminal-test-token-000000000000';
 const skip = canUpgrade() ? false : 'needs Node.js 22.21 or 24.9';
 const real = skip || (findPtyHelper() ? false : 'pty/ is not built here');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until(check, what, ms = 15_000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const value = await check();
-    if (value) return value;
-    if (Date.now() > end) assert.fail(`waited ${ms} ms for ${what}`);
-    await wait(15);
-  }
-}
 
 /** Windows keeps a folder busy for a moment after a program in it was ended. */
 const gone = (dir) => until(() => {

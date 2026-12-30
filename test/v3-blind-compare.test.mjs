@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createHubServer } from '../src/server.mjs';
 import { executeTool } from '../src/mcp-core.mjs';
 import { resolveCommand } from '../src/runners/env.mjs';
+import { mkTmp, sseCollector } from './helpers/room.mjs';
 
 class MockAdapterSession extends EventEmitter {
   constructor(handler, { persistent = true } = {}) {
@@ -40,11 +40,6 @@ const TOKEN = 'ahub_test_token_blind_compare_0123456789abcdef0123';
 // 1x1 transparent PNG
 const TINY_PNG_B64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-
-function mkTmp(prefix) {
-  const base = process.env.AGENT_HUB_TEST_TMP || os.tmpdir();
-  return fs.mkdtempSync(path.join(base, prefix));
-}
 
 async function startHub(opts = {}) {
   const dir = mkTmp('ahub-v3-blind-');
@@ -107,84 +102,6 @@ async function startHub(opts = {}) {
   return { hub, dir, url, owner, call, asScoped, req, cookie, cleanup };
 }
 
-function sseCollector(url, { cookie = '', bearer = TOKEN } = {}) {
-  const events = [];
-  const waiters = [];
-  const ac = new AbortController();
-  let markReady;
-  const ready = new Promise((r) => (markReady = r));
-
-  const notify = (ev) => {
-    events.push(ev);
-    for (let i = waiters.length - 1; i >= 0; i--) {
-      const w = waiters[i];
-      if (w.pred(ev)) {
-        clearTimeout(w.timer);
-        waiters.splice(i, 1);
-        w.resolve(ev);
-      }
-    }
-  };
-
-  (async () => {
-    try {
-      const res = await fetch(`${url}/events`, {
-        headers: cookie ? { cookie } : { authorization: `Bearer ${bearer}` },
-        signal: ac.signal,
-      });
-      const dec = new TextDecoder();
-      let buf = '';
-      let evName = 'message';
-      for await (const chunk of res.body) {
-        buf += dec.decode(chunk, { stream: true });
-        let idx;
-        while ((idx = buf.indexOf('\n\n')) !== -1) {
-          const frame = buf.slice(0, idx);
-          buf = buf.slice(idx + 2);
-          let dataLines = [];
-          evName = 'message';
-          for (const line of frame.split(/\r?\n/)) {
-            if (line.startsWith('event:')) evName = line.slice(6).trim();
-            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
-          }
-          if (!dataLines.length) continue;
-          let parsed = null;
-          try {
-            parsed = JSON.parse(dataLines.join('\n'));
-          } catch {
-            parsed = dataLines.join('\n');
-          }
-          if (evName === 'ready') markReady();
-          notify({ event: evName, data: parsed });
-        }
-      }
-    } catch {
-      markReady?.();
-    }
-  })();
-
-  const waitFor = (pred, timeoutMs = 4000) => {
-    const existing = events.find(pred);
-    if (existing) return Promise.resolve(existing);
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        const idx = waiters.findIndex((w) => w.timer === timer);
-        if (idx !== -1) waiters.splice(idx, 1);
-        reject(new Error(`Timed out waiting for SSE event (${events.map((e) => e.event).join(', ')})`));
-      }, timeoutMs);
-      waiters.push({ pred, resolve, timer });
-    });
-  };
-
-  const close = () => {
-    ac.abort();
-    for (const w of waiters) clearTimeout(w.timer);
-    waiters.length = 0;
-  };
-
-  return { events, ready, waitFor, close };
-}
-
 test('1-3: Blind Compare full lifecycle — creation, sealing, anti-anchoring isolation across MCP/REST/SSE, and auto-unseal', async () => {
   const { hub, url, owner, call, asScoped, cookie, cleanup } = await startHub();
   const ownerSse = sseCollector(url, { cookie });
@@ -200,7 +117,7 @@ test('1-3: Blind Compare full lifecycle — creation, sealing, anti-anchoring is
     const claudeApi = asScoped(tokClaudeRes.json.token);
     const codexApi = asScoped(tokCodexRes.json.token);
 
-    codexSse = sseCollector(url, { bearer: tokCodexRes.json.token });
+    codexSse = sseCollector(url, { token: tokCodexRes.json.token });
     await codexSse.ready;
 
     // 1. Create blind round with @claude @codex (plus noise targets human/system/all that must be excluded)

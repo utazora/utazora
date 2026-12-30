@@ -7,39 +7,21 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import { HubDB } from '../src/db.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { initTempGitRepo, mkTmp, rmSafe, sseCollector } from './helpers/room.mjs';
+
+const REPO = {
+  '.gitignore': '.env.local\nnode_modules/\n',
+  'README.md': '# Relay Gate Repo\n',
+  'app.js': 'export const v = 1;\n',
+};
 
 const TOKEN = `v34tok_${crypto.randomBytes(12).toString('hex')}`;
-
-function mkTmp(prefix = 'ahub-v34-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function rmSafe(dir) {
-  if (!dir) return;
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
-  } catch {
-    /* ignore Windows handle release lag */
-  }
-}
-
-function initTempGitRepo(dir) {
-  execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.email', 'test@agent-hub.local'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Utazora Test'], { cwd: dir, stdio: 'ignore' });
-  fs.writeFileSync(path.join(dir, '.gitignore'), '.env.local\nnode_modules/\n', 'utf8');
-  fs.writeFileSync(path.join(dir, 'README.md'), '# Relay Gate Repo\n', 'utf8');
-  fs.writeFileSync(path.join(dir, 'app.js'), 'export const v = 1;\n', 'utf8');
-  execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['commit', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
-}
 
 function createMockGhShim(dir) {
   const scriptPath = path.join(dir, 'mock-gh.mjs');
@@ -156,77 +138,6 @@ class MockAdapterSession extends EventEmitter {
     this.alive = false;
     return Promise.resolve();
   }
-}
-
-function sseCollector(url, { cookie = '' } = {}) {
-  const events = [];
-  const waiters = [];
-  const ac = new AbortController();
-  let markReady;
-  const ready = new Promise((r) => (markReady = r));
-
-  const notify = (ev) => {
-    events.push(ev);
-    for (let i = waiters.length - 1; i >= 0; i--) {
-      const w = waiters[i];
-      if (w.pred(ev)) {
-        clearTimeout(w.timer);
-        waiters.splice(i, 1);
-        w.resolve(ev);
-      }
-    }
-  };
-
-  (async () => {
-    try {
-      const res = await fetch(`${url}/events`, {
-        headers: cookie ? { Cookie: cookie } : { Authorization: `Bearer ${TOKEN}` },
-        signal: ac.signal,
-      });
-      const dec = new TextDecoder();
-      let buf = '';
-      let evName = 'message';
-      for await (const chunk of res.body) {
-        buf += dec.decode(chunk, { stream: true });
-        let idx;
-        while ((idx = buf.indexOf('\n')) !== -1) {
-          const line = buf.slice(0, idx).replace(/\r$/, '');
-          buf = buf.slice(idx + 1);
-          if (!line) {
-            evName = 'message';
-            continue;
-          }
-          if (line.startsWith('event:')) evName = line.slice(6).trim();
-          else if (line.startsWith('data:')) {
-            try {
-              const data = JSON.parse(line.slice(5).trim());
-              if (evName === 'ready') markReady();
-              notify({ event: evName, data });
-            } catch {
-              /* ignore */
-            }
-          }
-        }
-      }
-    } catch {
-      markReady();
-    }
-  })();
-
-  const waitFor = (pred, timeoutMs = 8000, label = 'sse event') => {
-    const existing = events.find(pred);
-    if (existing) return Promise.resolve(existing);
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        const i = waiters.findIndex((w) => w.resolve === resolve);
-        if (i >= 0) waiters.splice(i, 1);
-        reject(new Error(`Timed out waiting for ${label}; saw: ${events.map((e) => e.event).join(', ')}`));
-      }, timeoutMs);
-      waiters.push({ pred, resolve, timer });
-    });
-  };
-
-  return { events, ready, waitFor, close: () => ac.abort() };
 }
 
 async function startHub(opts = {}) {
@@ -670,7 +581,7 @@ test('v3.4 Hop-Ceiling Lease Visibility & 1-Click Resume: notice lists sender le
 
 test('v3.4 GET /api/needs-you aggregates all 6 buckets (relays, approvals, paused agents, expiring leases, ready blind rounds, unmerged worktrees)', async () => {
   const repoDir = mkTmp('ahub-v34-needs-git-');
-  initTempGitRepo(repoDir);
+  initTempGitRepo(repoDir, REPO);
 
   let releaseApproval = null;
   const ctx = await startHub({
@@ -913,7 +824,7 @@ test('The record of an unanswered question quotes the question', async () => {
 
 test('GET /api/needs-you counts work blocked on the owner apart from finished work, and ignores worktrees still in use', async () => {
   const repoDir = mkTmp('ahub-triage-git-');
-  initTempGitRepo(repoDir);
+  initTempGitRepo(repoDir, REPO);
   let finishTurn = null;
   const ctx = await startHub({
     rootDir: repoDir,
@@ -1115,7 +1026,7 @@ test('GET /api/needs-you holds every proposal nobody else can settle, and keeps 
 test('v3.4 GitHub Issues & PRs REST routes: list issues/PRs, PR feedback, issue worktree (single + blind), send-feedback', async () => {
   const repoDir = mkTmp('ahub-v34-gh-repo-');
   const binDir = mkTmp('ahub-v34-gh-bin-');
-  initTempGitRepo(repoDir);
+  initTempGitRepo(repoDir, REPO);
   // Seed untracked .env.local so worktree auto-bootstrap copies it
   fs.writeFileSync(path.join(repoDir, '.env.local'), 'DEMO_KEY=123\n', 'utf8');
   const mockGh = createMockGhShim(binDir);

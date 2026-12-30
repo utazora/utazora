@@ -11,17 +11,9 @@ import { MAX_ROUNDS, createChecks, printOf, verdictOf } from '../src/checks.mjs'
 import { HubDB } from '../src/db.mjs';
 import { aboutOf, isQuiet, isSaidByButton, renderAsked, renderCheck, renderVerdict } from '../src/public/assets/check-ui.js';
 import { createHubServer } from '../src/server.mjs';
+import { sleep, until } from './helpers/room.mjs';
 
 const TOKEN = 'ahub_test_token_checks_0123456789abcdef0123456789';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(check, label, timeoutMs = 45_000) { // a full Mac at GitHub took 12 s for one step
-  for (const end = Date.now() + timeoutMs; Date.now() < end; await sleep(15)) {
-    const value = await check();
-    if (value) return value;
-  }
-  throw new Error(`timed out waiting for ${label}`);
-}
-
 /** Checks without a server and without files. */
 const plain = (db, more = {}) => createChecks({
   db, human: 'human', env: process.env,

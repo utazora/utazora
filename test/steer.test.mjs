@@ -13,21 +13,13 @@ import { OpenAICompatSession } from '../src/runners/adapters/openai-compat.mjs';
 import { resolveCommand } from '../src/runners/env.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { startMockAnthropic } from './fixtures/mock-anthropic.mjs';
+import { sleep, until } from './helpers/room.mjs';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const FAKE_CLAUDE = path.join(FIXTURES, 'fake-claude.mjs');
 const FAKE_CODEX = path.join(FIXTURES, 'fake-codex.mjs');
 const TOKEN = 'ahub_test_token_steer_0123456789abcdef0123456789';
 const NEW_CLAUDE = { FAKE_CLAUDE_VERSION: '2.1.354' };
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(check, label = 'condition', timeoutMs = 12_000) {
-  for (const end = Date.now() + timeoutMs; Date.now() < end; await sleep(15)) {
-    const value = await check();
-    if (value) return value;
-  }
-  throw new Error(`timed out waiting for ${label}`);
-}
 
 /** Only Node to find and an empty home: searching this computer's own programs and AI settings holds up all rooms here. */
 const bare = (home) => ({

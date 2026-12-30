@@ -15,6 +15,7 @@ import { buildChildEnv, resolveCommand } from '../src/runners/env.mjs';
 import { looksLikeSecret, normalizeAgentConfig, redactSecrets } from '../src/runners/schema.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { startMockAnthropic } from './fixtures/mock-anthropic.mjs';
+import { sseCollector } from './helpers/room.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FAKE_CLAUDE = path.join(__dirname, 'fixtures', 'fake-claude.mjs');
@@ -276,65 +277,6 @@ test('resolveCommand finds absolute executables and refuses unknown names', () =
 
 // ---------------- E2E: managed agent through HTTP + SSE with the fake CLI ----------------
 
-function sseCollector(url) {
-  const events = [];
-  const waiters = [];
-  const ac = new AbortController();
-  const ready = (async () => {
-    const res = await fetch(`${url}/events`, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: ac.signal });
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    (async () => {
-      try {
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          let idx;
-          while ((idx = buf.indexOf('\n\n')) !== -1) {
-            const chunk = buf.slice(0, idx);
-            buf = buf.slice(idx + 2);
-            const ev = /^event: (.+)$/m.exec(chunk)?.[1];
-            const data = /^data: (.+)$/m.exec(chunk)?.[1];
-            if (!ev || !data) continue;
-            const item = { event: ev, data: JSON.parse(data) };
-            events.push(item);
-            for (const w of [...waiters]) {
-              if (w.pred(item)) {
-                waiters.splice(waiters.indexOf(w), 1);
-                w.resolve(item);
-              }
-            }
-          }
-        }
-      } catch {
-        /* aborted */
-      }
-    })();
-  })();
-  return {
-    events,
-    ready,
-    close: () => ac.abort(),
-    waitFor(pred, timeoutMs = 15000, label = 'event') {
-      const hit = events.find(pred);
-      if (hit) return Promise.resolve(hit);
-      return new Promise((resolve, reject) => {
-        const w = { pred, resolve };
-        waiters.push(w);
-        setTimeout(() => {
-          const i = waiters.indexOf(w);
-          if (i >= 0) {
-            waiters.splice(i, 1);
-            reject(new Error(`timed out waiting for ${label}; saw: ${events.map((e) => e.event).slice(-15).join(', ')}`));
-          }
-        }, timeoutMs).unref?.();
-      });
-    },
-  };
-}
-
 async function startHub(extra = {}) {
   const base = process.env.AGENT_HUB_TEST_TMP || os.tmpdir();
   const tmpDir = fs.mkdtempSync(path.join(base, 'ahub-runner-'));
@@ -430,7 +372,7 @@ test('E2E: managed Claude agent streams, asks for approval, can be interrupted, 
   const promptsFile = path.join(scratch, 'prompts.jsonl');
   const runnerEnv = { ...process.env, CLAUDECODE: '1', FAKE_CLAUDE_ARGS_FILE: argsFile, FAKE_CLAUDE_PROMPTS_FILE: promptsFile };
   const { url, call, owner, cleanup } = await startHub({ runnerEnv, runnerMaxHops: 3 });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const fakeCmd = [process.execPath, FAKE_CLAUDE];
   const lastMessageFrom = async (sender) => {
@@ -607,7 +549,7 @@ test('Identity: one handle namespace across external and managed agents, roles, 
   const scratch = fs.mkdtempSync(path.join(base, 'ahub-ident-'));
   const argsFile = path.join(scratch, 'args.jsonl');
   const { hub, url, call, owner, cleanup } = await startHub({ runnerEnv: { ...process.env, FAKE_CLAUDE_ARGS_FILE: argsFile } });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const fakeCmd = [process.execPath, FAKE_CLAUDE];
   const runsFor = (id) => sse.events.filter((e) => e.event === 'run_started' && e.data.run.agent === id).length;
@@ -762,7 +704,7 @@ test('Auth boundary: only the owner can change managed agents, retry runs or edi
 
 test('Qualified @role#instance delivery, delete-mid-run race, and Codex system prompt', async () => {
   const { url, call, cleanup } = await startHub();
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const fake = [process.execPath, FAKE_CLAUDE];
   const runsFor = (id) => sse.events.filter((e) => e.event === 'run_started' && e.data.run.agent === id).length;
@@ -826,7 +768,7 @@ test('Edits never notify: no runner, bridge file, waiter wake or new message fro
   const busDir = fs.mkdtempSync(path.join(base, 'ahub-editbus-'));
   fs.mkdirSync(path.join(busDir, 'inbox'), { recursive: true });
   const { url, call, cleanup } = await startHub({ busDir, bridgeEnabled: true });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const busFiles = (agent) => {
     try {
@@ -881,7 +823,7 @@ test('Edits never notify: no runner, bridge file, waiter wake or new message fro
 
 test('Server matches the preview: disabled or elsewhere-listening agents get an inbox mention, never a run', async () => {
   const { url, call, cleanup } = await startHub();
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const fake = [process.execPath, FAKE_CLAUDE];
   const runsFor = (id) => sse.events.filter((e) => e.event === 'run_started' && e.data.run.agent === id).length;
@@ -992,7 +934,7 @@ test('REAL claude CLI: approval round-trip against a local mock API', { skip: pr
   const workDir = fs.mkdtempSync(path.join(base, 'ahub-real-cwd-'));
   const runnerEnv = { ...process.env, MOCK_ANTHROPIC_KEY: 'mock-key-not-real', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_TELEMETRY: '1' };
   const { url, call, owner, cleanup } = await startHub({ runnerEnv });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     const created = await call('POST', '/api/runner/agents', {
@@ -1757,7 +1699,7 @@ test('Phase 2 unit: Codex app-server args & policies, ACP args & option matching
 
 test('E2E: Codex app-server handles interactive command & file approvals, guards protected actions, captures diffs, interrupts, and supports exec fallback', async () => {
   const { url, call, owner, cleanup } = await startHub();
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const fakeCodex = [process.execPath, FAKE_CODEX];
   const lastFrom = async (sender) => (await call('GET', `/api/messages?channel=general&sender=${sender}&limit=1&mark_read=false`)).json.messages[0];
@@ -1828,7 +1770,7 @@ test('E2E: Codex app-server handles interactive command & file approvals, guards
 
 test('E2E: ACP adapter (omp, agy acp, generic acp) enforces terms, isolates PI_CODING_AGENT_DIR, handles approvals, guards protected actions, and captures diffs', async () => {
   const { url, call, owner, cleanup } = await startHub({ runnerEnv: { ...process.env, TEST_OMP_KEY: 'test-omp-api-key-val' } });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const fakeAcp = [process.execPath, FAKE_ACP];
   const lastFrom = async (sender) => (await call('GET', `/api/messages?channel=general&sender=${sender}&limit=1&mark_read=false`)).json.messages[0];
@@ -1902,7 +1844,7 @@ test('Phase 2D: Prompt-injection taint guard caps yolo/auto at ask for non-owner
   const scratch = fs.mkdtempSync(path.join(base, 'ahub-taint-'));
   const argsFile = path.join(scratch, 'args.jsonl');
   const { url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false, runnerEnv: { ...process.env, FAKE_CLAUDE_ARGS_FILE: argsFile } });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const fakeCmd = [process.execPath, FAKE_CLAUDE];
   const lastFrom = async (sender) => (await call('GET', `/api/messages?channel=general&sender=${sender}&limit=1&mark_read=false`)).json.messages[0];
@@ -1947,7 +1889,7 @@ test('Phase 2D: Prompt-injection taint guard caps yolo/auto at ask for non-owner
 
 test('Phase 2D: Global pause/resume kill-switch (owner-only) and per-agent dailyBudgetUsd spend cap', async () => {
   const { url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   const fakeCmd = [process.execPath, FAKE_CLAUDE];
   try {
@@ -1998,7 +1940,7 @@ test('Phase 2D: Global pause/resume kill-switch (owner-only) and per-agent daily
 
 test('Phase 3A: Live terminal output streams via run_output SSE, redacts secrets, persists /runs/:id/output, and /api/runner/usage aggregates tokens and daily spend', async () => {
   const { url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     assert.equal((await owner('POST', '/api/runner/agents', {
@@ -2130,7 +2072,7 @@ test('Phase 3B E2E: Pinned readOnlyDirs auto-deny edits without prompting, per-a
   const repoDir = fs.mkdtempSync(path.join(base, 'ahub-wt-repo-'));
   const pinnedDir = fs.mkdtempSync(path.join(base, 'ahub-ro-pin-'));
   const { url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     // Initialize a minimal git repo with one commit for worktree isolation testing
@@ -2201,7 +2143,7 @@ test('Phase 3D: Per-run diff revert dry-run verifies, reverts cleanly, blocks do
   const base = process.env.AGENT_HUB_TEST_TMP || os.tmpdir();
   const repoDir = fs.mkdtempSync(path.join(base, 'ahub-rev-repo-'));
   const { hub, url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     // 1. Initialize a real git repo with a tracked file
@@ -2309,7 +2251,7 @@ test('Phase 4A: Memory supports project_dir scoping, supersedes_id conflict arch
     runnerApiAdmin: false,
     runnerEnv: { ...process.env, FAKE_CLAUDE_PROMPTS_FILE: promptsFile },
   });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     // 1. Save project-scoped notes for projA and projB (owner-only via REST)
@@ -2446,7 +2388,7 @@ test('Phase 4C: BYO OpenAI-compatible 429/5xx model fallback chains fail over pr
     const started = await startHub({ runnerApiAdmin: false });
     cleanup = started.cleanup;
     const { url, call, owner } = started;
-    sse = sseCollector(url);
+    sse = sseCollector(url, { token: TOKEN });
     await sse.ready;
 
     // 2a. Unit-level session fallback across 429 -> 503 -> 200
@@ -2660,7 +2602,7 @@ test('Phase 4E: Content-hash stamped claims detect file drift and auto-deny stal
   fs.writeFileSync(targetFile, 'contract Vault { uint256 x = 1; }\n', 'utf8');
 
   const { url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false });
-  const sse = sseCollector(url);
+  const sse = sseCollector(url, { token: TOKEN });
   await sse.ready;
   try {
     // 1. Claim targetFile -> automatically stamps SHA-256 content_hash

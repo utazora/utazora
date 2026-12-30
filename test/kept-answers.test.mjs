@@ -8,14 +8,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { createKeptAnswers, likeness, readAnswer, worthKeeping } from '../src/kept-answers.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { sleep, until } from './helpers/room.mjs';
 
 const TOKEN = 'ahub_test_token_kept_0123456789abcdef0123456789';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(check, label, timeoutMs = 20_000) {
-  for (const end = Date.now() + timeoutMs; Date.now() < end; await sleep(20)) { const v = await check(); if (v) return v; }
-  throw new Error(`timed out waiting for ${label}`);
-}
-
 test('only an answer that holds beyond this moment is kept, in any language', () => {
   for (const [q, a] of [
     ['Which database should we use?', 'Postgres'], ['Which payment provider fits best?', 'Stripe'], ['How should shipping costs be shown?', 'Before the checkout'],

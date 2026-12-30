@@ -12,21 +12,12 @@ import { renderBrowserInspectorPane } from '../src/public/assets/views.js';
 import { executeTool } from '../src/mcp-core.mjs';
 import { canUpgrade } from '../src/pty-terminals.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { until } from './helpers/room.mjs';
 
 const TOKEN = 'browser-live-test-token-000000000';
 const STREAM = '/api/browser/live/stream';
 const skip = !canUpgrade() ? 'needs Node.js 22.21 or 24.9' : findBrowserBinary() ? false : 'no Chrome or Edge here';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until(check, what, ms = 10_000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const value = await check();
-    if (value) return value;
-    if (Date.now() > end) assert.fail(`waited ${ms} ms for ${typeof what === 'function' ? what() : what}`);
-    await wait(15);
-  }
-}
 
 const PAGE = (body, script = '') => `<!doctype html><title>Shop</title><style>
   * { margin: 0; box-sizing: border-box; font: 16px sans-serif; } body { height: 3000px; }

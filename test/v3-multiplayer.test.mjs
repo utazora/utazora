@@ -3,42 +3,22 @@
  * and Readable SOUL.md Room Persona Memory verification suite.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import { HubDB, SOUL_PROFILE_CHAR_CAP } from '../src/db.mjs';
 import { Keychain, memoryBackend } from '../src/runners/keychain.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { initTempGitRepo, mkTmp, rmSafe, sseCollector } from './helpers/room.mjs';
 
-function mkTmp(prefix = 'ahub-v35-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function rmSafe(dir) {
-  if (!dir) return;
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
-  } catch {
-    /* ignore late Windows handle release */
-  }
-}
-
-function initTempGitRepo(dir) {
-  execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.email', 'test@agent-hub.local'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Utazora Test'], { cwd: dir, stdio: 'ignore' });
-  fs.writeFileSync(path.join(dir, '.gitignore'), '.env.local\nnode_modules/\n', 'utf8');
-  fs.writeFileSync(path.join(dir, 'README.md'), '# Multiplayer Repo\n', 'utf8');
-  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'src', 'auth.mjs'), 'export const auth = true;\n', 'utf8');
-  execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['commit', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
-}
+const REPO = {
+  '.gitignore': '.env.local\nnode_modules/\n',
+  'README.md': '# Multiplayer Repo\n',
+  'src/auth.mjs': 'export const auth = true;\n',
+};
 
 class MockAdapterSession extends EventEmitter {
   constructor(handler) {
@@ -69,77 +49,6 @@ class MockAdapterSession extends EventEmitter {
     this.alive = false;
     return Promise.resolve();
   }
-}
-
-function sseCollector(url, { cookie = '' } = {}) {
-  const events = [];
-  const waiters = [];
-  const ac = new AbortController();
-  let markReady;
-  const ready = new Promise((r) => (markReady = r));
-
-  const notify = (ev) => {
-    events.push(ev);
-    for (let i = waiters.length - 1; i >= 0; i--) {
-      const w = waiters[i];
-      if (w.pred(ev)) {
-        clearTimeout(w.timer);
-        waiters.splice(i, 1);
-        w.resolve(ev);
-      }
-    }
-  };
-
-  (async () => {
-    try {
-      const res = await fetch(`${url}/events`, {
-        headers: cookie ? { Cookie: cookie } : {},
-        signal: ac.signal,
-      });
-      const dec = new TextDecoder();
-      let buf = '';
-      let evName = 'message';
-      for await (const chunk of res.body) {
-        buf += dec.decode(chunk, { stream: true });
-        let idx;
-        while ((idx = buf.indexOf('\n')) !== -1) {
-          const line = buf.slice(0, idx).replace(/\r$/, '');
-          buf = buf.slice(idx + 1);
-          if (!line) {
-            evName = 'message';
-            continue;
-          }
-          if (line.startsWith('event:')) evName = line.slice(6).trim();
-          else if (line.startsWith('data:')) {
-            try {
-              const data = JSON.parse(line.slice(5).trim());
-              if (evName === 'ready') markReady();
-              notify({ event: evName, data });
-            } catch {
-              /* ignore */
-            }
-          }
-        }
-      }
-    } catch {
-      markReady();
-    }
-  })();
-
-  const waitFor = (pred, timeoutMs = 8000, label = 'sse event') => {
-    const existing = events.find(pred);
-    if (existing) return Promise.resolve(existing);
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        const i = waiters.findIndex((w) => w.resolve === resolve);
-        if (i >= 0) waiters.splice(i, 1);
-        reject(new Error(`Timed out waiting for ${label}; saw: ${events.map((e) => e.event).join(', ')}`));
-      }, timeoutMs);
-      waiters.push({ pred, resolve, timer });
-    });
-  };
-
-  return { events, ready, waitFor, close: () => ac.abort() };
 }
 
 async function startTestHub(extraOpts = {}) {
@@ -875,7 +784,7 @@ test('v3.5.0 teammate @mention bypasses review relay gate, resets hop count, and
 
 test('v3.5.0 POST /api/claims/:id/worktree creates bootstrapped worktree, binds claim, broadcasts SSE & posts @agent kickoff', async () => {
   const repoDir = mkTmp('ahub-v35-wt-');
-  initTempGitRepo(repoDir);
+  initTempGitRepo(repoDir, REPO);
   const ctx = await startTestHub({ rootDir: repoDir });
   const sse = sseCollector(ctx.url, { cookie: ctx.ownerCookie });
   try {

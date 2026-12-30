@@ -17,9 +17,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -29,37 +27,11 @@ import { LOCAL_CLI_CATALOG } from '../src/auto-wake.mjs';
 import { VERSION } from '../src/config.mjs';
 import { HubDB } from '../src/db.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { mkTmp, rmSafe, sleep, until } from './helpers/room.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const CLI_PATH = path.join(ROOT_DIR, 'cli.mjs');
-
-function makeTempDir(prefix = 'ahub-roster-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function rmSafe(dir) {
-  if (!dir) return;
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 120 });
-  } catch {
-    /* ignore late Windows handle release */
-  }
-}
-
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
-async function waitFor(predicate, { timeoutMs = 4000, intervalMs = 25, label = 'condition' } = {}) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const val = await predicate();
-    if (val) return val;
-    await sleep(intervalMs);
-  }
-  throw new Error(`Timed out waiting for ${label}`);
-}
 
 class FakeRunnerSession extends EventEmitter {
   constructor(provider, opts, behavior = {}) {
@@ -190,8 +162,8 @@ function openSseStream(url, headers = {}) {
 }
 
 async function startRosterHub(extraOpts = {}) {
-  const dataDir = extraOpts.dataDir || makeTempDir('ahub-roster-data-');
-  const rootDir = extraOpts.rootDir || makeTempDir('ahub-roster-root-');
+  const dataDir = extraOpts.dataDir || mkTmp('ahub-roster-data-');
+  const rootDir = extraOpts.rootDir || mkTmp('ahub-roster-root-');
   const token = extraOpts.token || `rostertok_${crypto.randomBytes(12).toString('hex')}`;
   const createdSessions = [];
 
@@ -393,9 +365,9 @@ test('v3.0.2 Kicking an agent excludes it from @all, blocks Auto-Wake & managed 
 
     // Start a long-running turn for `claude` in #general, then kick `claude` mid-run -> must interrupt cleanly!
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@claude LONG_RUNNING_GENERAL task' });
-    await waitFor(
+    await until(
       () => ctx.hub.runtime.runner.agents.get('claude')?.current?.channel === 'general',
-      { label: 'claude active run in general' },
+      'claude active run in general',
     );
     const claudeSess = ctx.createdSessions.find((s) => s.opts.config.id === 'claude');
     assert.ok(claudeSess, 'claude session created');
@@ -420,11 +392,11 @@ test('v3.0.2 Kicking an agent excludes it from @all, blocks Auto-Wake & managed 
     assert.equal(kickCursor.status, 200);
 
     // Check channel_members_updated & reachability_updated SSE events fired
-    await waitFor(
+    await until(
       () =>
         sse.events.some((e) => e.event === 'channel_members_updated' && e.data?.channel === 'general' && e.data.kicked?.includes('kimi')) &&
         sse.events.some((e) => e.event === 'reachability_updated' && e.data?.channel_roster?.channel === 'general'),
-      { label: 'SSE channel_members_updated & reachability_updated' },
+      'SSE channel_members_updated & reachability_updated',
     );
 
     // Check effective_all in #general is empty (claude, codex/codex-2, cursor, kimi all kicked),
@@ -446,7 +418,7 @@ test('v3.0.2 Kicking an agent excludes it from @all, blocks Auto-Wake & managed 
       headers: { Authorization: `Bearer ${ctx.token}` },
       signal: waitAcGeneral.signal,
     }).then((r) => r.json());
-    await waitFor(() => ctx.hub.runtime.getActiveWaiters().has('cursor'), { label: 'cursor waiter registered' });
+    await until(() => ctx.hub.runtime.getActiveWaiters().has('cursor'), 'cursor waiter registered');
 
     const claudeTurnsBefore = claudeSess.turns.length;
 
@@ -483,27 +455,27 @@ test('v3.0.2 Kicking an agent excludes it from @all, blocks Auto-Wake & managed 
     assert.equal(cursorWaitOut.woke, true, 'cursor waiter MUST still wake for @all in #other-room');
     assert.equal(cursorWaitOut.messages[0].channel, 'other-room');
 
-    await waitFor(
+    await until(
       () => {
         const msgs = ctx.hub.db.readMessages({ channel: 'other-room', limit: 20 });
         return msgs.some((m) => m.sender === 'claude') && msgs.some((m) => m.sender === 'codex-2');
       },
-      { label: 'claude and codex-2 replying in #other-room' },
+      'claude and codex-2 replying in #other-room',
     );
 
     // Direct @kimi in #other-room must auto-wake kimi cleanly!
     await ctx.req('POST', '/api/messages', { channel: 'other-room', body: '@kimi wake in other room' });
-    await waitFor(
+    await until(
       () => ctx.hub.db.readMessages({ channel: 'other-room', limit: 30 }).some((m) => m.sender === 'kimi'),
-      { label: 'kimi auto-waking in #other-room' },
+      'kimi auto-waking in #other-room',
     );
 
     // Verify kicking a running agent in #general does NOT interrupt an active run in #other-room!
     const otherSlow = await ctx.req('POST', '/api/messages', { channel: 'other-room', body: '@claude LONG_RUNNING_GENERAL in other' });
     assert.equal(otherSlow.status, 201);
-    await waitFor(
+    await until(
       () => ctx.hub.runtime.runner.agents.get('claude')?.current?.channel === 'other-room',
-      { label: 'claude active in #other-room' },
+      'claude active in #other-room',
     );
     const interruptsBefore = claudeSess.interruptedCount;
     const stopRes = ctx.hub.runtime.runner.stopChannelRunsForAgent('claude', 'general');
@@ -571,9 +543,9 @@ test('v3.0.2 Adding an agent enables @all & Auto-Wake; restricted=true limits st
 
     // Post @all in #general -> MUST auto-wake `kimi` (explicit member), and MUST NOT wake `claude` or `qwen`!
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@all hello invited kimi' });
-    await waitFor(
+    await until(
       () => ctx.hub.db.readMessages({ channel: 'general', limit: 20 }).some((m) => m.sender === 'kimi'),
-      { label: 'explicitly added kimi waking on @all' },
+      'explicitly added kimi waking on @all',
     );
     await sleep(160);
     assert.equal(
@@ -615,7 +587,7 @@ test('v3.0.2 Adding an agent enables @all & Auto-Wake; restricted=true limits st
       headers: { Authorization: `Bearer ${ctx.token}` },
       signal: codexWaitAc.signal,
     }).then((r) => r.json());
-    await waitFor(() => ctx.hub.runtime.getActiveWaiters().has('codex'), { label: 'codex waiter registered' });
+    await until(() => ctx.hub.runtime.getActiveWaiters().has('codex'), 'codex waiter registered');
 
     const kimiMsgsBefore = ctx.hub.db.readMessages({ channel: 'general', limit: 30 }).filter((m) => m.sender === 'kimi').length;
 
@@ -629,11 +601,11 @@ test('v3.0.2 Adding an agent enables @all & Auto-Wake; restricted=true limits st
 
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@claude direct mention while uninvited in restricted room' });
 
-    await waitFor(
+    await until(
       () =>
         ctx.hub.db.readMessages({ channel: 'general', limit: 30 }).filter((m) => m.sender === 'kimi').length >=
         kimiMsgsBefore + 1,
-      { label: 'invited kimi responding in restricted room' },
+      'invited kimi responding in restricted room',
     );
 
     const codexWaitResult = await codexWait;
@@ -675,7 +647,7 @@ test('SSE replay exposes a resume point even when every row on a page is exclude
     const next = db.postMessage({ sender: 'writer', channel: 'general', body: '@reader next' });
     stream = openSseStream(`${ctx.url}/events?since_seq=${since}`, headers);
     await stream.ready;
-    const marker = await waitFor(() => stream.events.find((e) => e.event === 'replay_truncated'));
+    const marker = await until(() => stream.events.find((e) => e.event === 'replay_truncated'));
     assert.equal(marker.data.replayed, 0);
     assert.equal(marker.data.scanned_through_seq, through);
     assert.equal(marker.data.latest_seq, next.seq);
@@ -683,7 +655,7 @@ test('SSE replay exposes a resume point even when every row on a page is exclude
     stream.close();
     stream = openSseStream(`${ctx.url}/events?since_seq=${marker.data.scanned_through_seq}`, headers);
     await stream.ready;
-    const message = await waitFor(() => stream.events.find((e) => e.event === 'message'));
+    const message = await until(() => stream.events.find((e) => e.event === 'message'));
     assert.equal(message.data.seq, next.seq);
   } finally {
     stream?.close();
@@ -747,12 +719,12 @@ test('v3.0.2 Auto-Wake reuses existing managed runner for (provider, role) inste
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@codex check build' });
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@claude review diff' });
 
-    await waitFor(
+    await until(
       () => {
         const msgs = ctx.hub.db.readMessages({ channel: 'general', limit: 20 });
         return msgs.some((m) => m.sender === 'codex-2') && msgs.some((m) => m.sender === 'claude-2');
       },
-      { label: 'codex-2 and claude-2 reused by auto-wake' },
+      'codex-2 and claude-2 reused by auto-wake',
     );
 
     const runnerIdsAfter = ctx.hub.runtime.runner.listAgents().map((a) => a.config.id).sort();
@@ -767,11 +739,11 @@ test('v3.0.2 Auto-Wake reuses existing managed runner for (provider, role) inste
     const wakeRes = await ctx.req('POST', '/api/agents/codex/wake', { channel: 'general', text: 'manual check' });
     assert.equal(wakeRes.status, 200);
     assert.equal(wakeRes.json.managed_id, 'codex-2');
-    await waitFor(
+    await until(
       () =>
         ctx.hub.db.readMessages({ channel: 'general', limit: 30 }).filter((m) => m.sender === 'codex-2').length >=
         codexRepliesBefore + 1,
-      { label: 'manual wakeNow codex-2 reply' },
+      'manual wakeNow codex-2 reply',
     );
     assert.deepEqual(
       ctx.hub.runtime.runner.listAgents().map((a) => a.config.id).sort(),
@@ -794,7 +766,7 @@ test('v3.0.2 Backward-compatible migration preserves live data, kick cancels pen
   assert.equal(ver.stderr, '', '--version must emit zero stderr');
 
   // 2. Simulate a pre-v3.0.2 SQLite DB without `channel_members` table or `channels.members_restricted` column
-  const dir = makeTempDir('ahub-roster-mig-');
+  const dir = mkTmp('ahub-roster-mig-');
   const dbPath = path.join(dir, 'hub.sqlite');
   try {
     const raw = new DatabaseSync(dbPath);
@@ -854,21 +826,21 @@ test('v3.0.2 Backward-compatible migration preserves live data, kick cancels pen
     await sse.ready;
 
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@kimi enter grace window' });
-    await waitFor(
+    await until(
       () => sse.events.some((e) => e.event === 'auto_wake_status' && e.data?.agent === 'kimi' && e.data?.phase === 'grace'),
-      { label: 'kimi entering grace phase' },
+      'kimi entering grace phase',
     );
 
     const kick = await ctx.req('POST', '/api/channels/general/members', { agent_id: 'kimi', action: 'kick' });
     assert.equal(kick.status, 200);
     assert.equal(kick.json.wake_cancelled, true, 'kick must cancel pending auto-wake timer');
 
-    await waitFor(
+    await until(
       () =>
         sse.events.some(
           (e) => e.event === 'auto_wake_status' && e.data?.agent === 'kimi' && e.data?.phase === 'cancelled' && e.data?.reason === 'kicked',
         ),
-      { label: 'kimi auto_wake_status cancelled with reason kicked' },
+      'kimi auto_wake_status cancelled with reason kicked',
     );
 
     await sleep(500);
@@ -928,9 +900,9 @@ test('v3.0.2 Deleted/retired managed runners never leak into reachability/member
     assert.equal(addCodex2.status, 200);
     assert.deepEqual(addCodex2.json.effective_all, ['claude', 'codex', 'codex-2']);
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@all now codex-2 is invited' });
-    await waitFor(
+    await until(
       () => ctx.hub.db.readMessages({ channel: 'general', limit: 30 }).some((m) => m.sender === 'codex-2'),
-      { label: 'explicitly invited codex-2 replying in restricted room' },
+      'explicitly invited codex-2 replying in restricted room',
     );
 
     // Part B: Delete managed runner `codex-2` -> must disappear completely from reachability, available, members, and effective_all!
@@ -1043,7 +1015,7 @@ test('v3.0.3 @all skips offline non-invited agents, enriched /members exposes of
       headers: { Authorization: `Bearer ${ctx.token}` },
       signal: waiterAc.signal,
     }).catch(() => null);
-    await waitFor(() => ctx.hub.runtime.getActiveWaiters().has('waiter-ext'), { label: 'waiter-ext registered' });
+    await until(() => ctx.hub.runtime.getActiveWaiters().has('waiter-ext'), 'waiter-ext registered');
 
     // 1. Verify enriched GET /api/channels/general/members payload & offline_count
     const membersBefore = await ctx.req('GET', '/api/channels/general/members');
@@ -1112,11 +1084,11 @@ test('v3.0.3 @all skips offline non-invited agents, enriched /members exposes of
     assert.equal(kickOff.json.offline_count, 0);
     assert.ok(kickOff.json.reachability?.agents);
 
-    await waitFor(
+    await until(
       () =>
         sse.events.some((e) => e.event === 'channel_roster_updated' && e.data?.channel === 'general' && e.data.offline_count === 0) &&
         sse.events.some((e) => e.event === 'channel_members_updated' && e.data?.channel === 'general' && e.data.offline_count === 0),
-      { label: 'SSE channel_roster_updated & channel_members_updated after kick-offline' },
+      'SSE channel_roster_updated & channel_members_updated after kick-offline',
     );
 
     // Idempotent second call kicks 0 additional agents
@@ -1129,9 +1101,9 @@ test('v3.0.3 @all skips offline non-invited agents, enriched /members exposes of
     assert.equal((await ctx.req('POST', '/api/channels', { name: 'clean-room', topic: 'Online only' })).status, 201);
     // Start a pending auto-wake grace timer for uninvited cold CLI `kimi` in #clean-room
     await ctx.req('POST', '/api/messages', { channel: 'clean-room', body: '@kimi enter grace before only-online' });
-    await waitFor(
+    await until(
       () => sse.events.some((e) => e.event === 'auto_wake_status' && e.data?.channel === 'clean-room' && e.data?.agent === 'kimi' && e.data?.phase === 'grace'),
-      { label: 'kimi entering grace in #clean-room' },
+      'kimi entering grace in #clean-room',
     );
 
     const onlyOnline = await ctx.req('POST', '/api/channels/clean-room/members/only-online', {});
@@ -1153,7 +1125,7 @@ test('v3.0.3 @all skips offline non-invited agents, enriched /members exposes of
     }
 
     // Disallowed pending kimi wake must have been cancelled!
-    await waitFor(
+    await until(
       () =>
         sse.events.some(
           (e) =>
@@ -1163,7 +1135,7 @@ test('v3.0.3 @all skips offline non-invited agents, enriched /members exposes of
             e.data?.phase === 'cancelled' &&
             e.data?.reason === 'channel_restricted',
         ),
-      { label: 'kimi grace timer cancelled by only-online' },
+      'kimi grace timer cancelled by only-online',
     );
 
     await sleep(320);
@@ -1231,9 +1203,9 @@ test('per-channel auto_notify toggle wakes 1 or multiple room AIs without @menti
       headers: { Authorization: `Bearer ${ctx.token}` },
       signal: claudeAc.signal,
     }).then((r) => r.json());
-    await waitFor(
+    await until(
       () => ctx.hub.runtime.getActiveWaiters().has('gemini') && ctx.hub.runtime.getActiveWaiters().has('claude'),
-      { label: 'gemini and claude waiters registered (1-AI test)' },
+      'gemini and claude waiters registered (1-AI test)',
     );
 
     const dmMsg = await ctx.req('POST', '/api/messages', { channel: 'dm-gemini', body: 'review the latest mockup' });
@@ -1262,9 +1234,9 @@ test('per-channel auto_notify toggle wakes 1 or multiple room AIs without @menti
       headers: { Authorization: `Bearer ${ctx.token}` },
       signal: claudeAc2.signal,
     }).then((r) => r.json());
-    await waitFor(
+    await until(
       () => ctx.hub.runtime.getActiveWaiters().has('gemini') && ctx.hub.runtime.getActiveWaiters().has('claude'),
-      { label: 'gemini and claude waiters registered (2-AI test)' },
+      'gemini and claude waiters registered (2-AI test)',
     );
 
     const pairMsg = await ctx.req('POST', '/api/messages', { channel: 'dm-gemini', body: 'what do you both think?' });
@@ -1313,7 +1285,7 @@ test('per-channel auto_notify toggle wakes 1 or multiple room AIs without @menti
     assert.deepEqual(afterOff.json.message.delivered_to, []);
 
     // 5. Legacy v4302 DB (without channels.auto_notify) upgrades cleanly on open
-    const migDir = makeTempDir('ahub-autonotify-mig-');
+    const migDir = mkTmp('ahub-autonotify-mig-');
     try {
       const migPath = path.join(migDir, 'hub.sqlite');
       const raw = new DatabaseSync(migPath);
@@ -1439,7 +1411,7 @@ test('@all with the ready AIs named starts each of them once, tells them about e
   try {
     const posted = await ctx.req('POST', '/api/messages', { channel: 'general', body: '@all how would you name this?', to: ['kimi', 'claude'] });
     assert.equal(posted.status, 201);
-    const turns = await waitFor(() => { const all = ctx.createdSessions.flatMap((s) => s.turns.map((t) => ({ id: s.opts.config.id, text: String(t.text ?? t) }))); return all.length >= 2 && all; }, { label: 'both called AIs' });
+    const turns = await until(() => { const all = ctx.createdSessions.flatMap((s) => s.turns.map((t) => ({ id: s.opts.config.id, text: String(t.text ?? t) }))); return all.length >= 2 && all; }, 'both called AIs');
     await sleep(150);
     assert.deepEqual(ctx.createdSessions.map((s) => s.opts.config.id).sort(), ['claude', 'kimi'], 'codex is ready too, but it was not named');
     assert.equal(turns.length, 2);
@@ -1449,7 +1421,7 @@ test('@all with the ready AIs named starts each of them once, tells them about e
     assert.match(told.kimi, /@claude is answering it too[^]*@claude makes them, and you change nothing/);
     const from = posted.json.message.seq;
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@claude and you?' });
-    const later = await waitFor(() => ctx.createdSessions.find((s) => s.opts.config.id === 'claude').turns[1], { label: 'the next turn' });
+    const later = await until(() => ctx.createdSessions.find((s) => s.opts.config.id === 'claude').turns[1], 'the next turn');
     assert.doesNotMatch(String(later.text ?? later), /went to everyone at once/, `only for message ${from}`);
   } finally {
     await ctx.cleanup();

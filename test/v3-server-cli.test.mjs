@@ -15,7 +15,6 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -35,43 +34,22 @@ import {
   isClientConfigured,
   setupClients,
 } from '../src/setup-clients.mjs';
+import { initTempGitRepo, mkTmp, rmSafe } from './helpers/room.mjs';
+
+const REPO = {
+  'README.md': '# Test Repo\n',
+  'app.js': 'export const version = 1;\n',
+  'package.json': JSON.stringify({ name: 'tmp-repo', scripts: { test: 'node -e "console.log(1)"', build: 'node -e "console.log(2)"' } }, null, 2),
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const CLI_PATH = path.join(ROOT_DIR, 'cli.mjs');
 const SERVER_PATH = path.join(ROOT_DIR, 'src', 'server.mjs');
 
-function makeTempDir(prefix = 'ahub-v3-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function rmSafe(dir) {
-  if (!dir) return;
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
-  } catch {
-    /* ignore late Windows file handle release */
-  }
-}
-
-function initTempGitRepo(dir) {
-  execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.email', 'test@agent-hub.local'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Utazora Test'], { cwd: dir, stdio: 'ignore' });
-  fs.writeFileSync(path.join(dir, 'README.md'), '# Test Repo\n', 'utf8');
-  fs.writeFileSync(path.join(dir, 'app.js'), 'export const version = 1;\n', 'utf8');
-  fs.writeFileSync(
-    path.join(dir, 'package.json'),
-    JSON.stringify({ name: 'tmp-repo', scripts: { test: 'node -e "console.log(1)"', build: 'node -e "console.log(2)"' } }, null, 2),
-    'utf8',
-  );
-  execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'ignore' });
-  execFileSync('git', ['commit', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
-}
-
 async function startTestHub(extraOpts = {}) {
-  const dataDir = makeTempDir('ahub-v3-data-');
-  const rootDir = extraOpts.rootDir || makeTempDir('ahub-v3-root-');
+  const dataDir = mkTmp('ahub-v3-data-');
+  const rootDir = extraOpts.rootDir || mkTmp('ahub-v3-root-');
   const token = extraOpts.token || `v3tok_${crypto.randomBytes(12).toString('hex')}`;
   const hub = createHubServer({
     host: '127.0.0.1',
@@ -190,7 +168,7 @@ test('v3.0 Desktop 5ms HMAC proof, synchronous hub.pid write, and EADDRINUSE exi
     assert.equal(bad2.proof, undefined);
 
     // Spawning src/server.mjs on an already-bound port must exit with code 1 (not 0)
-    const clashDataDir = makeTempDir('ahub-v3-clash-');
+    const clashDataDir = mkTmp('ahub-v3-clash-');
     try {
       const res = spawnSync(process.execPath, ['--no-warnings', SERVER_PATH], {
         cwd: ROOT_DIR,
@@ -219,7 +197,7 @@ test('v3.0 Desktop 5ms HMAC proof, synchronous hub.pid write, and EADDRINUSE exi
 // ---------------------------------------------------------------------------
 
 test('v3.0 DB migrations: preserve legacy claims while scoping per workspace, composite indexes, and runner_runs pruning', () => {
-  const dir = makeTempDir('ahub-v3-db-');
+  const dir = mkTmp('ahub-v3-db-');
   const dbPath = path.join(dir, 'legacy-hub.sqlite');
   try {
     // Build a synthetic v2.5 schema with global UNIQUE(scope_key) on claims + 520 runner_runs
@@ -337,8 +315,8 @@ test('v3.0 DB migrations: preserve legacy claims while scoping per workspace, co
 // ---------------------------------------------------------------------------
 
 test('v3.0 Git routes, checkpoints/rewind, channel worktree bind, channel fork & compact', async () => {
-  const repoDir = makeTempDir('ahub-v3-git-');
-  initTempGitRepo(repoDir);
+  const repoDir = mkTmp('ahub-v3-git-');
+  initTempGitRepo(repoDir, REPO);
   const ctx = await startTestHub({ rootDir: repoDir, seed: true });
   try {
     // Non-owner bearer token is denied 403 on git routes
@@ -481,8 +459,8 @@ test('v3.0 Git routes, checkpoints/rewind, channel worktree bind, channel fork &
 // ---------------------------------------------------------------------------
 
 test('v3.0 Integrated Terminal: presets, run, stop, owner-only guard & SSE term_* events', async () => {
-  const repoDir = makeTempDir('ahub-v3-term-');
-  initTempGitRepo(repoDir);
+  const repoDir = mkTmp('ahub-v3-term-');
+  initTempGitRepo(repoDir, REPO);
   const ctx = await startTestHub({ rootDir: repoDir });
   try {
     // Non-owner blocked
@@ -569,8 +547,8 @@ test('v3.0 Integrated Terminal: presets, run, stop, owner-only guard & SSE term_
 // ---------------------------------------------------------------------------
 
 test('v3.0 @file workspace search, bounded attachments & POST /api/messages overrides/attachments', async () => {
-  const repoDir = makeTempDir('ahub-v3-files-');
-  initTempGitRepo(repoDir);
+  const repoDir = mkTmp('ahub-v3-files-');
+  initTempGitRepo(repoDir, REPO);
   const ctx = await startTestHub({ rootDir: repoDir });
   try {
     // @file workspace search
@@ -695,8 +673,8 @@ test('Skills stay in the selected project across chat, HTTP, MCP and deletion', 
 });
 
 test('v3.0 Self-improving skills, USER.md/MEMORY.md profiles (caps + disk sync) & 29 MCP tools', async () => {
-  const repoDir = makeTempDir('ahub-v3-skills-');
-  const fakeHome = makeTempDir('ahub-v3-home-');
+  const repoDir = mkTmp('ahub-v3-skills-');
+  const fakeHome = mkTmp('ahub-v3-home-');
   // Seed an external ~/.hermes/skills/hermes-triage/SKILL.md to prove cross-ecosystem portability
   const hermesSkillDir = path.join(fakeHome, '.hermes', 'skills', 'hermes-triage');
   fs.mkdirSync(hermesSkillDir, { recursive: true });
@@ -843,7 +821,7 @@ test('v3.0 Self-improving skills, USER.md/MEMORY.md profiles (caps + disk sync) 
 test('Server cron starts on listen, respects opt-out and stops on close', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.UTC(2026, 0, 1) });
   for (const enabled of [true, false]) {
-    const dataDir = makeTempDir();
+    const dataDir = mkTmp('ahub-v3-');
     const hub = createHubServer({
       dataDir, rootDir: dataDir, port: 0, host: '127.0.0.1', token: 'test-cron',
       seed: false, runnersEnabled: false, autoWakeEnabled: false, bridgeEnabled: false,
@@ -1018,7 +996,7 @@ test('A requested routine worktree must exist before posting a prompt or startin
 test('An isolated command runs in its requested worktree and leaves the source tree alone', async () => {
   const ctx = await startTestHub({ automationsAutoStart: false });
   try {
-    initTempGitRepo(ctx.rootDir);
+    initTempGitRepo(ctx.rootDir, REPO);
     ctx.hub.db.updateWorkspace('default', { cwd: ctx.rootDir });
     const auto = ctx.hub.db.createAutomation({
       name: 'Check isolated folder', trigger_type: 'manual', action_type: 'command', worktree: true,
@@ -1137,7 +1115,7 @@ test('v3.0 Hermes client setup: 35th app, zero-dep YAML upsert/idempotency/unins
   assert.ok(SUPPORTED_SETUP_CLIENTS.includes('chatgpt'));
   assert.match(getClientRestartHint('hermes'), /hermes/i);
 
-  const fakeHome = makeTempDir('ahub-v3-hermes-');
+  const fakeHome = mkTmp('ahub-v3-hermes-');
   try {
     const hermesCfgPath = path.join(fakeHome, '.hermes', 'config.yaml');
     fs.mkdirSync(path.dirname(hermesCfgPath), { recursive: true });
@@ -1512,10 +1490,10 @@ test('v3.0 CLI: --version zero stderr, setup hermes, mcp-config hermes, doctor &
   assert.equal(ver.stderr, '', `Expected empty stderr from node cli.mjs --version, got: ${ver.stderr}`);
 
   // setup --client hermes --dry-run prints restart hint
-  const fakeHome = makeTempDir('ahub-v3-cli-home-');
-  const tmpRepo = makeTempDir('ahub-v3-cli-repo-');
+  const fakeHome = mkTmp('ahub-v3-cli-home-');
+  const tmpRepo = mkTmp('ahub-v3-cli-repo-');
   try {
-    initTempGitRepo(tmpRepo);
+    initTempGitRepo(tmpRepo, REPO);
 
     const setupDry = spawnSync(process.execPath, ['--no-warnings', CLI_PATH, 'setup', '--client', 'hermes', '--dry-run'], {
       cwd: tmpRepo,
@@ -1620,7 +1598,7 @@ test('Every desktop installer gets Node.js with its licence, and only from an ar
   assert.match(fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'stage-desktop-runtime.mjs'), 'utf8'), /^await stageNode\(/m);
   for (const [, , sum] of Object.values(NODE.archives).flat()) assert.match(sum, /^[0-9a-f]{64}$/);
 
-  const work = makeTempDir('ahub-desktop-node-');
+  const work = mkTmp('ahub-desktop-node-');
   try {
     const win = process.platform === 'win32';
     const program = win ? 'node.exe' : 'bin/node';
@@ -1658,7 +1636,7 @@ test('Every desktop installer gets Node.js with its licence, and only from an ar
 });
 
 test('v3.0.1 Bundled Desktop runtime: AGENT_HUB_DATA_DIR auto-creates data/token/sqlite, survives closed stdin, returns HMAC proof, zero runtime writes', async () => {
-  const sandbox = makeTempDir('ahub-v301-bundled-');
+  const sandbox = mkTmp('ahub-v301-bundled-');
   const runtimeDir = path.join(sandbox, 'resources', 'runtime');
   const dataDir = path.join(sandbox, 'appdata', 'room', 'data'); // intentionally does not exist yet
   fs.mkdirSync(runtimeDir, { recursive: true });

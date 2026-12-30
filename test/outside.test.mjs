@@ -15,6 +15,7 @@ import { outsideIdentity, renderAnswerState, renderOutsideCard } from '../src/pu
 import { renderMessageHtml, renderNeedsYouDrawer } from '../src/public/assets/views.js';
 import { createHubServer } from '../src/server.mjs';
 import { fakeDiscord, fakeSlack } from './fixtures/fake-outside.mjs';
+import { sleep, until } from './helpers/room.mjs';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const TOKEN = 'ahub_test_token_outside_0123456789abcdef0123456789ab';
@@ -23,12 +24,6 @@ const SLACK_APP = 'xapp-1-A0APP00001-fakefakefake';
 const DISCORD_BOT = ['OTAwMDAwMDAwMDAwMDAwMDAx', 'GfakeX', 'fakefakefakefakefakefakefakefakefake12'].join('.');
 const MINA = '400000000000000001';
 const DEV = '200000000000000001';
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(check, what, ms = 8000) {
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(10)) { const got = await check(); if (got) return got; }
-  throw new Error(`Never happened: ${what}`);
-}
 
 async function startHub(t, extra = {}) {
   const dir = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-outside-'));

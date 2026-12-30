@@ -19,6 +19,7 @@ import { buildPortableHandoffContext } from '../src/runners/manager.mjs';
 import { normalizeAgentConfig } from '../src/runners/schema.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { createWorktree } from '../src/worktrees.mjs';
+import { until } from './helpers/room.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -61,16 +62,6 @@ async function initGitRepo(dir, files = { 'README.md': '# repo\n' }) {
   }
   await runGit(['add', '-A'], dir);
   await runGit(['commit', '-m', 'Initial commit'], dir);
-}
-
-async function waitFor(predicate, { timeoutMs = 4000, intervalMs = 20 } = {}) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const val = await predicate();
-    if (val) return val;
-    await new Promise((r) => setTimeout(r, intervalMs));
-  }
-  throw new Error(`waitFor timed out after ${timeoutMs}ms`);
 }
 
 test('Threads search and review stay inside the owner workspace and exclude hidden messages', async () => {
@@ -898,7 +889,7 @@ test('v3.9.0 portable handoff & quota failover: schema fallbackAgents, buildPort
     assert.ok(Number.isInteger(manualJson.handoff_seq) && manualJson.handoff_seq > 0);
     assert.ok(manualJson.context_chars > 0 && manualJson.context_chars <= 4000);
 
-    const manualReply = await waitFor(async () => {
+    const manualReply = await until(async () => {
       const r = await (await fetch(`${ctx.url}/api/messages?channel=general&limit=30`, { headers: ctx.ownerHeaders })).json();
       return (r.messages || []).find((m) => m.sender === 'backup-b' && m.body.includes('Completed by @backup-b'));
     });
@@ -939,7 +930,7 @@ test('v3.9.0 portable handoff & quota failover: schema fallbackAgents, buildPort
     const scopedRes = await request({ context_id: refreshed.context_id });
     assert.equal(scopedRes.status, 200);
     const scoped = await scopedRes.json();
-    await waitFor(() => receivedPrompts.filter((p) => p.id === 'backup-b').length >= 2);
+    await until(() => receivedPrompts.filter((p) => p.id === 'backup-b').length >= 2);
     const scopedPrompt = receivedPrompts.filter((p) => p.id === 'backup-b').at(-1).promptText;
     assert.match(scopedPrompt, /ORIGINAL TASK/);
     assert.match(scopedPrompt, /Only restore the date range/);
@@ -947,7 +938,7 @@ test('v3.9.0 portable handoff & quota failover: schema fallbackAgents, buildPort
     assert.equal(scopedPrompt.split('ORIGINAL TASK').length, 2, 'no duplicate raw root');
     assert.doesNotMatch(scopedPrompt, /Other conversation|Initial goal/);
     assert.equal(db.getMessage(scoped.handoff_seq).reply_to, root.seq);
-    await waitFor(() => db.getThread(root.seq).replies.some((m) => m.sender === 'backup-b'));
+    await until(() => db.getThread(root.seq).replies.some((m) => m.sender === 'backup-b'));
     assert.equal(receivedPrompts.filter((p) => p.id === 'backup-b').length, 2);
 
     // Automatic quota failover: mention @primary-a -> fails quota-dead -> retries fallbackModels quota-dead-backup -> fails over to @backup-b!
@@ -958,13 +949,13 @@ test('v3.9.0 portable handoff & quota failover: schema fallbackAgents, buildPort
       body: JSON.stringify({ channel: 'general', body: '@primary-a please investigate quota failover' }),
     });
 
-    const failoverNotice = await waitFor(async () => {
+    const failoverNotice = await until(async () => {
       const r = await (await fetch(`${ctx.url}/api/messages?channel=general&limit=40`, { headers: ctx.ownerHeaders })).json();
       return (r.messages || []).find((m) => m.body.includes('Handed off from @primary-a to @backup-b (quota_failover)'));
     });
     assert.ok(failoverNotice, 'transparent quota_failover handoff message must be posted');
 
-    await waitFor(() => receivedPrompts.filter((p) => p.id === 'backup-b').length > beforeCount);
+    await until(() => receivedPrompts.filter((p) => p.id === 'backup-b').length > beforeCount);
     const failoverPrompt = receivedPrompts.filter((p) => p.id === 'backup-b').at(-1).promptText;
     assert.match(failoverPrompt, /please investigate quota failover/);
     assert.doesNotMatch(failoverPrompt, /Other conversation|ORIGINAL TASK/);
@@ -980,7 +971,7 @@ test('v3.9.0 portable handoff & quota failover: schema fallbackAgents, buildPort
       body: JSON.stringify({ channel: 'general', body: '@loop-c test bounce protection' }),
     });
 
-    const loopErrorMsg = await waitFor(async () => {
+    const loopErrorMsg = await until(async () => {
       const r = await (await fetch(`${ctx.url}/api/messages?channel=general&limit=60`, { headers: ctx.ownerHeaders })).json();
       return (r.messages || []).find((m) => m.sender === 'loop-d' && m.kind === 'alert' && m.body.includes('Run failed'));
     });

@@ -19,19 +19,7 @@ import {
 } from '../src/self-update.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { renderToolsSettingsTab } from '../src/public/assets/settings.js';
-
-function mkTmp(prefix = 'ahub-selfupd-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function rmSafe(dir) {
-  if (!dir) return;
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  } catch {
-    /* ignore late Windows handle release */
-  }
-}
+import { mkTmp, rmSafe } from './helpers/room.mjs';
 
 function gitSync(args, cwd) {
   return execFileSync('git', args, {

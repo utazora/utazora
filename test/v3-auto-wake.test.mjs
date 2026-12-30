@@ -19,7 +19,6 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -29,38 +28,12 @@ import { DEFAULT_ALIASES, VERSION } from '../src/config.mjs';
 import { HubDB } from '../src/db.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { applyHooksConfig, getHooksStatus } from '../src/setup-clients.mjs';
+import { mkTmp, rmSafe, sleep, until } from './helpers/room.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const CLI_PATH = path.join(ROOT_DIR, 'cli.mjs');
 const MCP_STDIO_PATH = path.join(ROOT_DIR, 'mcp-stdio.mjs');
-
-function makeTempDir(prefix = 'ahub-wake-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function rmSafe(dir) {
-  if (!dir) return;
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 120 });
-  } catch {
-    /* ignore late Windows file handle release */
-  }
-}
-
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
-async function waitFor(predicate, { timeoutMs = 4000, intervalMs = 25, label = 'condition' } = {}) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const val = await predicate();
-    if (val) return val;
-    await sleep(intervalMs);
-  }
-  throw new Error(`Timed out waiting for ${label}`);
-}
 
 /** Deterministic in-process mock RunnerSession for AutoWake integration tests (zero real CLI spawns). */
 class FakeRunnerSession extends EventEmitter {
@@ -175,9 +148,9 @@ function openSseStream(url, headers = {}) {
 }
 
 async function startWakeTestHub(extraOpts = {}) {
-  const dataDir = extraOpts.dataDir || makeTempDir('ahub-wake-data-');
-  const rootDir = extraOpts.rootDir || makeTempDir('ahub-wake-root-');
-  const setupHomeDir = extraOpts.setupHomeDir || makeTempDir('ahub-wake-home-');
+  const dataDir = extraOpts.dataDir || mkTmp('ahub-wake-data-');
+  const rootDir = extraOpts.rootDir || mkTmp('ahub-wake-root-');
+  const setupHomeDir = extraOpts.setupHomeDir || mkTmp('ahub-wake-home-');
   const token = extraOpts.token || `waketok_${crypto.randomBytes(12).toString('hex')}`;
   const createdSessions = [];
 
@@ -334,7 +307,7 @@ test('v3.0.1 CLI alias mapping & GET /api/agents/reachability truth states', asy
       headers: { Authorization: `Bearer ${ctx.token}` },
       signal: waitAc.signal,
     }).catch(() => null);
-    await waitFor(() => ctx.hub.runtime.getActiveWaiters().has('gemini'), { label: 'gemini active waiter' });
+    await until(() => ctx.hub.runtime.getActiveWaiters().has('gemini'), 'gemini active waiter');
 
     const reachRes = await ctx.req('GET', '/api/agents/reachability?channel=general');
     assert.equal(reachRes.status, 200);
@@ -393,12 +366,12 @@ test('v3.0.1 CLI alias mapping & GET /api/agents/reachability truth states', asy
     // Closing push SSE drops claude from 'push' back to 'auto_wake'
     pushSse.close();
     pushSse = null;
-    await waitFor(
+    await until(
       async () => {
         const r = await ctx.req('GET', '/api/agents/reachability');
         return r.json.agents.find((a) => a.id === 'claude')?.state === 'auto_wake';
       },
-      { label: 'claude reverting from push to auto_wake' },
+      'claude reverting from push to auto_wake',
     );
 
     waitAc.abort();
@@ -425,7 +398,7 @@ test('v3.0.1 P1 hub_wait and grace-window claim cancel Auto-Wake with zero dupli
     const waitPromise = fetch(`${ctx.url}/api/wait?agent=codex&since_seq=0&timeout=10`, {
       headers: { Authorization: `Bearer ${ctx.token}` },
     }).then((r) => r.json());
-    await waitFor(() => ctx.hub.runtime.getActiveWaiters().has('codex'), { label: 'codex waiter registered' });
+    await until(() => ctx.hub.runtime.getActiveWaiters().has('codex'), 'codex waiter registered');
 
     const post1 = await ctx.req('POST', '/api/messages', {
       channel: 'general',
@@ -447,18 +420,18 @@ test('v3.0.1 P1 hub_wait and grace-window claim cancel Auto-Wake with zero dupli
     });
     assert.equal(post2.status, 201);
 
-    await waitFor(
+    await until(
       () => sse.events.some((e) => e.event === 'auto_wake_status' && e.data?.agent === 'claude' && e.data?.phase === 'grace'),
-      { label: 'claude grace SSE event' },
+      'claude grace SSE event',
     );
 
     // External claude session claims via GET /api/messages?agent=claude
     const readRes = await ctx.req('GET', '/api/messages?agent=claude&mentions_for=claude', undefined, { asOwner: false });
     assert.equal(readRes.status, 200);
 
-    await waitFor(
+    await until(
       () => sse.events.some((e) => e.event === 'auto_wake_status' && e.data?.agent === 'claude' && e.data?.phase === 'cancelled'),
-      { label: 'claude cancelled SSE event' },
+      'claude cancelled SSE event',
     );
 
     await sleep(350);
@@ -474,7 +447,7 @@ test('v3.0.1 P1 hub_wait and grace-window claim cancel Auto-Wake with zero dupli
 // ---------------------------------------------------------------------------
 
 test('v3.0.1 P4 Auto-Wake creates auto_safe runner, coalesces bursts, reuses runner, and persists auto-wake.json', async () => {
-  const sharedDataDir = makeTempDir('ahub-wake-persist-');
+  const sharedDataDir = mkTmp('ahub-wake-persist-');
   const ctx = await startWakeTestHub({
     dataDir: sharedDataDir,
     detectedClis: ['codex', 'qwen'],
@@ -493,12 +466,12 @@ test('v3.0.1 P4 Auto-Wake creates auto_safe runner, coalesces bursts, reuses run
     assert.equal(p2.status, 201);
 
     // Wait for Auto-Wake to fire and runner to reply
-    await waitFor(
+    await until(
       () => {
         const msgs = ctx.hub.db.readMessages({ channel: 'general', limit: 20 });
         return msgs.some((m) => m.sender === 'codex' && m.body.includes('Reply from codex'));
       },
-      { timeoutMs: 4000, label: 'codex auto-wake reply' },
+      'codex auto-wake reply', 4000,
     );
 
     const wakeEvents = sse.events.filter((e) => e.event === 'auto_wake_status' && e.data?.agent === 'codex');
@@ -517,14 +490,14 @@ test('v3.0.1 P4 Auto-Wake creates auto_safe runner, coalesces bursts, reuses run
 
     // Follow-up mention reuses existing runner (no duplicate runner created, P1 handles it)
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@codex follow up check' });
-    await waitFor(() => ctx.createdSessions[0].turns.length >= 2, { label: 'second codex turn' });
+    await until(() => ctx.createdSessions[0].turns.length >= 2, 'second codex turn');
     assert.equal(ctx.hub.runtime.runner.listAgents().length, 1, 'existing codex runner must be reused');
 
     // Verify qwen (whose schema supports 'auto-edits' rather than 'auto_safe') wakes cleanly too!
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@qwen inspect util' });
-    await waitFor(
+    await until(
       () => ctx.hub.db.readMessages({ channel: 'general', limit: 30 }).some((m) => m.sender === 'qwen'),
-      { label: 'qwen auto-wake reply' },
+      'qwen auto-wake reply',
     );
     const qwenRunner = ctx.hub.runtime.runner.listAgents().find((a) => a.config.id === 'qwen');
     assert.equal(qwenRunner?.config.approvalMode, 'auto-edits');
@@ -614,12 +587,12 @@ test('v3.0.1 anti-loop guards: self/status skip, last_woken_seq, max_hops + huma
     // 2. Monotonic last_woken_seq watermark prevents re-waking same message seq
     const firstMsg = await ctx.req('POST', '/api/messages', { channel: 'general', body: '@qwen check watermark' });
     assert.equal(firstMsg.status, 201);
-    const qwenSess = await waitFor(
+    const qwenSess = await until(
       () => {
         const s = ctx.createdSessions.find((x) => x.opts.config.provider === 'qwen');
         return s && s.turns.length >= 1 ? s : null;
       },
-      { label: 'qwen first wake turn' },
+      'qwen first wake turn',
     );
     assert.equal(qwenSess.turns.length, 1);
     // Re-feeding exact same message directly into autoWake.onMessage must be ignored by watermark
@@ -633,18 +606,18 @@ test('v3.0.1 anti-loop guards: self/status skip, last_woken_seq, max_hops + huma
     await ctx.req('POST', '/api/agents', { agent: 'codex', client: 'codex-cli', status: 'online' });
     // Non-human hop #1 -> allowed
     await ctx.req('POST', '/api/messages', { channel: 'general', from: 'claude', body: '@codex hop 1' }, { asOwner: false });
-    const codexSess = await waitFor(
+    const codexSess = await until(
       () => {
         const s = ctx.createdSessions.find((x) => x.opts.config.provider === 'codex');
         return s && s.turns.length >= 1 ? s : null;
       },
-      { label: 'codex hop 1 turn' },
+      'codex hop 1 turn',
     );
     assert.equal(codexSess.turns.length, 1);
 
     // Non-human hop #2 -> allowed
     await ctx.req('POST', '/api/messages', { channel: 'general', from: 'claude', body: '@codex hop 2' }, { asOwner: false });
-    await waitFor(() => codexSess.turns.length >= 2, { label: 'codex hop 2' });
+    await until(() => codexSess.turns.length >= 2, 'codex hop 2');
 
     // Non-human hop #3 -> BLOCKED by max_hops=2!
     await ctx.req('POST', '/api/messages', { channel: 'general', from: 'claude', body: '@codex hop 3 blocked' }, { asOwner: false });
@@ -654,14 +627,14 @@ test('v3.0.1 anti-loop guards: self/status skip, last_woken_seq, max_hops + huma
     // Human message resets channel hop counter -> next agent bounce succeeds again!
     await ctx.req('POST', '/api/messages', { channel: 'general', body: 'Human checking in to reset hops' });
     await ctx.req('POST', '/api/messages', { channel: 'general', from: 'claude', body: '@codex hop after human reset' }, { asOwner: false });
-    await waitFor(() => codexSess.turns.length >= 3, { label: 'codex wake after human hop reset' });
+    await until(() => codexSess.turns.length >= 3, 'codex wake after human hop reset');
 
     // 4. Circuit breaker opens after 3 consecutive failed wakes for @kimi, then manual wakeNow resets it!
     for (let i = 1; i <= 3; i++) {
       await ctx.req('POST', '/api/messages', { channel: 'general', body: `@kimi failing run ${i}` });
-      await waitFor(
+      await until(
         () => (ctx.hub.autoWake.consecutiveFailures.get('kimi') || 0) >= i,
-        { timeoutMs: 3000, label: `kimi failure #${i}` },
+        `kimi failure #${i}`, 3000,
       );
     }
     assert.equal(ctx.hub.autoWake.circuitOpen.get('kimi'), true, 'circuit breaker must open after 3 failures');
@@ -693,11 +666,11 @@ test('v3.0.1 anti-loop guards: self/status skip, last_woken_seq, max_hops + huma
     assert.equal(manualRes.status, 200);
     assert.equal(manualRes.json.ok, true);
     assert.equal(ctx.hub.autoWake.circuitOpen.get('kimi'), undefined, 'manual wakeNow must reset circuit breaker');
-    await waitFor(
+    await until(
       () =>
         totalKimiTurns() > turnsBeforeBlocked &&
         ctx.hub.db.readMessages({ channel: 'general', limit: 40 }).some((m) => m.sender === 'kimi' && m.body.includes('OK from kimi')),
-      { label: 'kimi manual recovery turn' },
+      'kimi manual recovery turn',
     );
   } finally {
     await ctx.cleanup();
@@ -791,7 +764,7 @@ test('A named external inbox, a live waiter and a separate CLI have distinct rec
   await req('PUT', '/api/auto-wake', { per_agent: { 'atlas-qa': true } });
   const opt = await send('general');
   assert.equal(opt.delivery.delivered[0].via, 'auto_wake');
-  await waitFor(() => ctx.createdSessions.some((s) => s.turns.length), { label: 'dedicated fallback' });
+  await until(() => ctx.createdSessions.some((s) => s.turns.length), 'dedicated fallback');
   assert.deepEqual(ctx.createdSessions.map((s) => s.opts.config.id), ['atlas-qa-2']);
   assert.equal(ctx.createdSessions[0].opts.config.role, 'atlas-qa');
 });
@@ -833,7 +806,7 @@ test('A read in one room does not cancel or merge a pending wake in another room
   assert.equal(hub.autoWake.pendingTimers.size, 2);
   await req('GET', '/api/messages?agent=codex&query=docs');
   assert.deepEqual([...hub.autoWake.pendingTimers.values()].map((p) => p.channel), ['design']);
-  await waitFor(() => ctx.createdSessions.some((s) => s.turns.length), { label: 'design still receives its wake' });
+  await until(() => ctx.createdSessions.some((s) => s.turns.length), 'design still receives its wake');
   assert.equal(ctx.createdSessions[0].turns.length, 1);
   assert.match(JSON.stringify(ctx.createdSessions[0].turns[0]), /Check design/);
 });
@@ -845,7 +818,7 @@ test('A read in one room does not cancel or merge a pending wake in another room
 for (const agent of ['claude', 'gemini']) {
   test(`Truncated hook context leaves omitted mentions unread for ${agent}`, (t) => {
     const db = new HubDB(':memory:', { aliases: DEFAULT_ALIASES });
-    const dataDir = makeTempDir();
+    const dataDir = mkTmp('ahub-wake-');
     const engine = new AutoWakeEngine({ db, config: { dataDir, aliases: DEFAULT_ALIASES }, enabled: false });
     t.after(() => {
       engine.close();
@@ -1196,19 +1169,19 @@ test('v3.0.1 mcp-stdio.mjs --claude-channel negotiates 2025-11-25, declares clau
       }) + '\n',
     );
 
-    const initResp = await waitFor(() => received.find((m) => m.id === 1), { label: 'initialize response' });
+    const initResp = await until(() => received.find((m) => m.id === 1), 'initialize response');
     assert.equal(initResp.result.protocolVersion, '2025-11-25');
     assert.deepEqual(initResp.result.capabilities?.experimental?.['claude/channel'], {});
     assert.equal(initResp.result.capabilities?.experimental?.['claude/channel/permission'], undefined);
     assert.match(initResp.result.instructions || '', /<channel source="agent-hub"/);
 
     // Wait until server registers claude as active push subscriber ('push')
-    await waitFor(
+    await until(
       async () => {
         const r = await ctx.req('GET', '/api/agents/reachability');
         return r.json.agents.find((a) => a.id === 'claude')?.state === 'push';
       },
-      { timeoutMs: 3000, label: 'claude registered as push subscriber' },
+      'claude registered as push subscriber', 3000,
     );
 
     // Post a message mentioning @claude -> must emit notifications/claude/channel with strict /^[a-zA-Z0-9_]+$/ meta keys
@@ -1220,9 +1193,9 @@ test('v3.0.1 mcp-stdio.mjs --claude-channel negotiates 2025-11-25, declares clau
     assert.equal(postRes.status, 201);
     const postedSeq = postRes.json.message.seq;
 
-    const notif = await waitFor(
+    const notif = await until(
       () => received.find((m) => m.method === 'notifications/claude/channel'),
-      { timeoutMs: 3000, label: 'notifications/claude/channel push' },
+      'notifications/claude/channel push', 3000,
     );
     assert.equal(notif.jsonrpc, '2.0');
     assert.equal(notif.id, undefined);
@@ -1350,12 +1323,12 @@ test('v3.0.1 CLI hook-check, hook-watch (asyncRewake exit 2 + lockfile), install
     });
 
     // Wait for watcher1 to connect as push subscriber
-    await waitFor(
+    await until(
       async () => {
         const r = await ctx.req('GET', '/api/agents/reachability');
         return r.json.agents.find((a) => a.id === 'claude')?.state === 'push';
       },
-      { timeoutMs: 4000, label: 'hook-watch connected to SSE' },
+      'hook-watch connected to SSE', 4000,
     );
 
     // Duplicate watcher for same session must exit 0 immediately without replacing lock
@@ -1384,7 +1357,7 @@ test('v3.0.1 CLI hook-check, hook-watch (asyncRewake exit 2 + lockfile), install
     assert.match(w1Stderr, /hub_post/);
 
     // CLI install-hooks install & uninstall with --no-rewake and --home override
-    const cliHome = makeTempDir('ahub-cli-hooks-');
+    const cliHome = mkTmp('ahub-cli-hooks-');
     try {
       const instCli = await runChildAsync(
         ['--no-warnings', CLI_PATH, 'install-hooks', '--client=claude-code', '--no-rewake', `--home=${cliHome}`, `--url=${ctx.url}`, '--json'],
@@ -1454,7 +1427,7 @@ test('An AI you call answers here when its own window is idle or closed, and is 
 
     // You call Codex: it answers here, once for both of its names, under a handle that does not take over its app's.
     await say('@codex @codex-cli review this');
-    await waitFor(() => answered('codex-2'), { label: 'codex answers here' });
+    await until(() => answered('codex-2'), 'codex answers here');
     assert.equal(turns('codex-2'), 1);
 
     // Claude finishes. Now it answers too.
@@ -1463,7 +1436,7 @@ test('An AI you call answers here when its own window is idle or closed, and is 
     await say('@claude and you?');
     await sleep(200);
     assert.equal(turns('claude-2'), 0, 'it wrote here a moment ago, so its own window gets longer to pick this up');
-    await waitFor(() => answered('claude-2'), { label: 'claude answers here' });
+    await until(() => answered('claude-2'), 'claude answers here');
 
     // Files it claimed mean its window is still at work.
     await ctx.req('POST', '/api/claims', { target: 'src/page.js', owner: 'claude', paths: ['src/page.js'] });
@@ -1482,12 +1455,12 @@ test('An AI you call answers here when its own window is idle or closed, and is 
     assert.equal(turns('codex-2'), codexBefore);
     const manualWake = await ctx.req('POST', '/api/agents/codex/wake', { channel: 'general', text: 'Run CLI check' });
     assert.equal(manualWake.json.managed_id, 'codex-2');
-    await waitFor(() => turns('codex-2') > codexBefore, { label: 'started by hand' });
+    await until(() => turns('codex-2') > codexBefore, 'started by hand');
 
     // Switched on for one AI: it starts here even while its own window works, with no third copy.
     await ctx.req('PUT', '/api/auto-wake', { per_agent: { claude: true } });
     await say('@claude opted in');
-    await waitFor(() => turns('claude-2') > before, { label: 'opted-in @claude' });
+    await until(() => turns('claude-2') > before, 'opted-in @claude');
     assert.deepEqual(ctx.hub.runtime.runner.listAgents().map((a) => a.config.id).sort(), ['claude-2', 'codex-2']);
   } finally {
     await ctx.cleanup();
@@ -1522,9 +1495,9 @@ test('v3.0.3 Kicked managed runner never wakes or re-enables on @claude, and fat
     const wake1 = await ctx.req('POST', '/api/agents/claude/wake', { channel: 'general', text: 'boot claude-2' });
     assert.equal(wake1.status, 200);
     assert.equal(wake1.json.managed_id, 'claude-2');
-    await waitFor(
+    await until(
       () => ctx.hub.db.readMessages({ channel: 'general', limit: 20 }).some((m) => m.sender === 'claude-2'),
-      { label: 'claude-2 initial wake' },
+      'claude-2 initial wake',
     );
 
     // Disable and kick claude-2 in #general
@@ -1554,9 +1527,9 @@ test('v3.0.3 Kicked managed runner never wakes or re-enables on @claude, and fat
     // Part B: End-to-end fatalAuth: true opens circuit breaker IMMEDIATELY on failure #1 (not 3!) and holds the auto-created runner
     const reachEventsBefore = sse.events.filter((e) => e.event === 'reachability_updated').length;
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@kimi trigger fatal auth on turn 1' });
-    await waitFor(
+    await until(
       () => ctx.hub.autoWake.circuitOpen.get('kimi') === true,
-      { timeoutMs: 3000, label: 'kimi fatalAuth circuit breaker opened on failure #1' },
+      'kimi fatalAuth circuit breaker opened on failure #1', 3000,
     );
 
     const kimiTurnsAfter1 = ctx.createdSessions
@@ -1567,9 +1540,9 @@ test('v3.0.3 Kicked managed runner never wakes or re-enables on @claude, and fat
     const kimiState = ctx.hub.runtime.runner.listAgents().find((a) => a.config.id === 'kimi');
     assert.equal(kimiState?.state.auth_paused, true, 'fatalAuth must immediately hold the auto-created runner');
     assert.equal(kimiState?.config.enabled, true, 'it goes on after the sign-in, so it is not turned off');
-    await waitFor(
+    await until(
       () => sse.events.filter((e) => e.event === 'reachability_updated').length > reachEventsBefore,
-      { label: 'reachability_updated broadcast after fatalAuth' },
+      'reachability_updated broadcast after fatalAuth',
     );
 
     // Reachability must report auth_paused: true, state: 'manual', and how to sign in again
@@ -1594,9 +1567,9 @@ test('v3.0.3 Kicked managed runner never wakes or re-enables on @claude, and fat
     const recover = await ctx.req('POST', '/api/agents/kimi/wake', { channel: 'general', text: 'Retry after login' });
     assert.equal(recover.status, 200);
     assert.equal(recover.json.ok, true);
-    await waitFor(
+    await until(
       () => ctx.hub.db.readMessages({ channel: 'general', limit: 30 }).some((m) => m.sender === 'kimi' && m.body.includes('OK from kimi')),
-      { label: 'kimi recovery reply after manual wake' },
+      'kimi recovery reply after manual wake',
     );
   } finally {
     sse?.close();
@@ -1652,9 +1625,9 @@ test('Batch 3 hardening: delivery receipts, unknown mentions, no duplicate bare-
       okPost.json.delivery?.delivered?.some((d) => d.agent === 'opencode-2'),
       'direct mention reports opencode-2 in delivery.delivered',
     );
-    await waitFor(
+    await until(
       () => ctx.hub.db.readMessages({ channel: 'general', limit: 30 }).some((m) => m.sender === 'opencode-2' && m.body.includes('Handled by opencode-2')),
-      { label: 'opencode-2 reply' },
+      'opencode-2 reply',
     );
 
     // 4. Managed runner posting "@all" must NOT wake other managed runners via @all broadcast
@@ -1953,7 +1926,7 @@ test('v3.3.0 PreToolUse hard pre-edit file-lease enforcement for Claude Code (re
 });
 
 test('v3.3.0 applyHooksConfig & getHooksStatus install/uninstall PreToolUse lease guard and preserve user PreToolUse hooks', () => {
-  const fakeHome = makeTempDir('ahub-pretool-hooks-');
+  const fakeHome = mkTmp('ahub-pretool-hooks-');
   try {
     const claudeDir = path.join(fakeHome, '.claude');
     const settingsPath = path.join(claudeDir, 'settings.json');
@@ -2182,7 +2155,7 @@ test('An AI started by a mention gets the approval mode from Settings, or one at
     assert.throws(() => ctx.hub.db.updateHubSettings({ defaultApprovalMode: 'yolo' }));
     await ctx.req('POST', '/api/messages', { channel: 'general', body: '@codex go' });
     const codex = () => ctx.hub.runtime.runner.listAgents().find((a) => a.config.id === 'codex');
-    await waitFor(codex, { label: 'codex started' });
+    await until(codex, 'codex started');
     assert.equal(codex().config.approvalMode, 'ask');
   } finally {
     await ctx.cleanup();
@@ -2194,14 +2167,14 @@ test('an installed AI that nobody signed in to is never called ready', async () 
   const ctx = await startWakeTestHub({ detectedClis: ['claude', 'opencode'], runnerCheckSignIn: async () => { asked++; return answer; } });
   try {
     const paused = async (id) => (await ctx.req('GET', '/api/agents/reachability')).json.agents.find((a) => a.id === id)?.auth_paused;
-    await waitFor(() => paused('claude'), { label: 'claude needs a sign-in' });
+    await until(() => paused('claude'), 'claude needs a sign-in');
     assert.equal(await paused('opencode'), false, 'OpenCode answers without an account');
     assert.equal(asked, 1, 'the answer is kept for a while');
     for (const known of ctx.hub.runtime.runner.signInAnswers.values()) known.until = 0;
     assert.equal(await paused('claude'), true, 'it stays so while it is asked again');
     answer = 'signed_in';
     ctx.hub.runtime.runner.cliSignedIn({ provider: 'claude' });
-    await waitFor(async () => (await paused('claude')) === false, { label: 'claude is ready' });
+    await until(async () => (await paused('claude')) === false, 'claude is ready');
   } finally {
     await ctx.cleanup();
   }
