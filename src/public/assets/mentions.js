@@ -51,7 +51,7 @@ export function rankMentions(candidates, query, limit = 6) {
   for (const c of candidates) {
     const id = String(c.id || '').toLowerCase();
     const exact = id === q;
-    if (!id || id === 'system' || (id === 'all' && !exact)) continue;
+    if (!id || id === 'system' || (id === 'all' && !exact)) continue; // half a name never becomes a call to everyone
     const match = !q || id.startsWith(q) ? 0
       : c.group ? -1
       : word(id) || word(c.label) ? 1
@@ -68,7 +68,8 @@ export function rankMentions(candidates, query, limit = 6) {
     Number(Boolean(b.item.waiting)) - Number(Boolean(a.item.waiting)) ||
     a.item.id.localeCompare(b.item.id),
   );
-  return ranked.slice(0, limit).map((e) => e.item);
+  const everyone = q ? null : candidates.find((c) => c.id === 'all' && c.count > 1);
+  return [...ranked.slice(0, everyone ? limit - 1 : limit).map((e) => e.item), ...(everyone ? [everyone] : [])];
 }
 
 /** Role, model and current task in one line. "claude default" only says that no model was picked, so it is left out. */

@@ -2,6 +2,16 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0. After 5.1.0 the numbers started again at 0.5.1.
 
+## [Unreleased]
+
+Call every AI at once, answer the ones in your other windows too, and answer each question only once.
+
+### Added
+- **Call everyone with `@all`**: Every AI that works in the room gets the message at the same moment, and dots below it fill up as they answer. If files have to change, the first one you named changes them. The others only say what they would do.
+- **Your other windows ask here too**: A Claude Code window that waits for you, or that ended its turn with a question, is under **Needs you** with its folder. After one press on **Answer here next time**, you allow, answer or approve its plan right there, or from your phone. It still asks in its own window, and the first answer counts. A question at the end of a Codex chat shows up too.
+- **Continue a chat while its window is open**: The room works on with a copy that remembers everything. Your window keeps its own.
+- **Answer once**: What you tell an AI that asks, such as where the search index should live, is kept for the project. The next AI goes by it, says so, and does not ask again. **Only this time** throws it away. A yes or no, and anything about deleting, publishing or paying, is never kept. Your answers are in **Notes**.
+
 ## [0.6.0] - 2026-12-30
 
 One AI writes, another checks, and you see which change was checked.

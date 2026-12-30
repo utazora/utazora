@@ -15,6 +15,8 @@ const FORMATTERS = {
     return [t('You were mentioned'), t('@{agent} mentioned you in #{room}', { agent: p.sender || 'agent', room: `${p.channel || 'general'}${tail}` }), `owner-mention-${id}`];
   },
   approval: (p) => [t('Approval needed'), t('@{agent} is waiting to run {tool}', { agent: p.agent_id || 'agent', tool: p.tool_name || 'tool' }), `approval-${p.id || Date.now()}`],
+  open_session: (p) => [p.kind === 'question' ? t('A question for you') : t('Approval needed'),
+    p.folder ? t('{app} is waiting in {folder}', { app: p.app, folder: p.folder }) : t('{app} is waiting for you', { app: p.app }), `open-session-${p.id}`],
   desktop_approval: (p) => [t('Desktop approval needed'), t('@{agent} is waiting to use your desktop ({action})', { agent: p.agent, action: p.action }), `desktop-approval-${p.id}`],
   relay: (p) => [t('Relay waiting for approval'), t('@{from} → @{to} in #{room}', { from: p.from_agent, to: p.target_agent, room: p.channel }), `relay-${p.id}`],
   paused: (p) => [t('Agent paused'), t('@{agent} is on hold in #{room} after {n} agent-to-agent messages in a row', { agent: p.target, room: p.channel, n: p.maxHops }), `paused-${p.channel}-${p.target}`],

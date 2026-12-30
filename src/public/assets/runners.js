@@ -6,7 +6,8 @@ import { api, showToast } from './api.js';
 import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml as esc, renderMarkdown } from './markdown.js';
-import { agentHueClass, APPROVAL_LABELS, approvalAsk, approvalDeadline, approvalTitle, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, joinNames, memoryAuthor, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
+import { toldKept } from './open-sessions-ui.js';
+import { agentHueClass, APPROVAL_LABELS, approvalAsk, approvalDeadline, approvalTitle, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, joinNames, memoryAuthor, noteText, stepName, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
 import { readyToCall, shortName } from './ux.js';
 import { bindRecentFolders, refreshRecentFolders, rememberWorkingFolder } from './recent-folders.js';
 
@@ -799,7 +800,7 @@ const statusPill = (status) =>
 
 function activityHtml(activity = [], runId = '') {
   if (!activity.length) return '';
-  const row = (a) => `<li class="run-act run-act-${esc(a.status)}"><span class="run-act-dot" aria-hidden="true"></span><span class="run-act-name">${esc(a.name)}</span><span class="run-act-sum">${esc(a.summary || '')}</span></li>`;
+  const row = (a) => `<li class="run-act run-act-${esc(a.status)}"><span class="run-act-dot" aria-hidden="true"></span><span class="run-act-name">${stepName(a.name)}</span><span class="run-act-sum">${esc(a.summary || '')}</span></li>`;
   const earlier = activity.slice(0, -1).slice(-30);
   const fold = earlier.length
     ? detailsHtml('run-steps', `data-steps-run="${esc(runId)}"`, rs.openSteps.has(runId), tn(earlier.length, '{n} earlier step', '{n} earlier steps'), `<ul class="run-activity">${earlier.map(row).join('')}</ul>`)
@@ -830,14 +831,15 @@ function approvalVerdict(a) {
 
 function approvalHtml(a) {
   const idEsc = esc(a.id);
+  const isQuestion = a.tool_name === 'AskUserQuestion' || a.tool_name === 'requestUserInput';
   if (a.status !== 'pending') {
+    const said = isQuestion && a.status === 'allowed' ? a.note : '';
     // The seal is yours: what a rule or a timeout decided gets none.
     const mine = a.decided_by && a.decided_by === defaultHuman();
     const by = mine ? (isTeammate() ? '' : t('by you')) : a.decided_by && !['timeout', 'system'].includes(a.decided_by) ? t('by {name}', { name: `@${esc(a.decided_by)}` }) : '';
-    return `<div class="approval-card resolved approval-${esc(a.status)}" data-decided-id="${idEsc}">${mine && a.status === 'allowed' ? SEAL : ''}<strong>${approvalVerdict(a)}</strong>${by ? `<span class="proposal-by">${by}</span>` : ''}<code class="approval-sum">${esc(approvalAsk(a).what || a.tool_name)}</code></div>`;
+    return `<div class="approval-card resolved approval-${esc(a.status)}" data-decided-id="${idEsc}">${mine && a.status === 'allowed' ? SEAL : ''}<strong>${said ? t('Answered') : approvalVerdict(a)}</strong>${by ? `<span class="proposal-by">${by}</span>` : ''}${said ? `<span class="approval-sum">${esc(said)}</span>` : `<code class="approval-sum">${esc(approvalAsk(a).what || a.tool_name)}</code>`}</div>`;
   }
   const isPlan = a.tool_name === 'ExitPlanMode';
-  const isQuestion = a.tool_name === 'AskUserQuestion' || a.tool_name === 'requestUserInput';
   const questions = isQuestion && Array.isArray(a.input?.questions) ? a.input.questions : [];
   const detail = isPlan && a.input?.plan
     ? `<div class="approval-plan msg-body">${renderMarkdown(String(a.input.plan).slice(0, 12000), knownAgents())}</div>`
@@ -985,6 +987,7 @@ async function decide(id, decision, message = '', { saveRule = false, updatedInp
       decision, message, by: rs.ctx.state.currentSender || defaultHuman(),
       ...(saveRule ? { save_rule: true } : {}), ...(updatedInput ? { updatedInput } : {}),
     });
+    toldKept(res?.kept_answers);
     if (res?.saved_rule) showToast(t('Allowed & saved hub rule ({rule})', { rule: res.saved_rule.pattern }), 'success', 2600);
     return true;
   } catch (err) { showToast(err.message, 'error'); return false; }
@@ -1618,7 +1621,7 @@ async function loadMemory(id) {
   try {
     const { memory } = await api(agentUrl(id, '/memory'));
     $('acMemoryList').innerHTML = memory.length
-      ? memory.map((m) => `<li class="memory-item"><span class="memory-text">${m.scope === 'shared' ? `${pill(t('shared'))} ` : ''}${esc(m.content)}</span>`
+      ? memory.map((m) => `<li class="memory-item"><span class="memory-text">${m.scope === 'shared' ? `${pill(t('shared'))} ` : ''}${noteText(m)}</span>`
           + `${metaSpan(`${formatRelativeTime(m.created_at)}${m.source ? ` · ${memoryAuthor(m.source)}` : ''}`)}${btnHtml('ghost-icon-btn', `data-del-memory="${m.id}" aria-label="${t('Delete note')}"`, iconSvg('trash'))}</li>`).join('')
       : `<li class="mono-meta">${t('No notes yet. Agents with hub tools can also save their own.')}</li>`;
   } catch (err) { $('acMemoryList').innerHTML = `<li class="form-error">${esc(err.message)}</li>`; }

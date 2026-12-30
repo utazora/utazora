@@ -2452,6 +2452,7 @@ svg.icon {
 .check-grid { gap: 8px 18px; }
 .mono-input { font-size: 12.5px; font-family: var(--font-mono); }
 .memory-section { border-top: 1px solid var(--border); padding-top: 12px; }
+.memory-asked { color: var(--text-secondary); }
 .memory-add-row, .minted-token-actions { display: flex; gap: 6px; }
 .memory-add-row .field-input, .ch-dlg-spacer { flex: 1; }
 .memory-item {
@@ -2684,6 +2685,10 @@ svg.icon {
 .mcp-health-name, .invite-row-main, .voice-live-text {
   flex: 1;
 }
+/* The text has the whole width: from whom it is and the buttons stand below it. */
+.memory-note { align-items: center; flex-wrap: wrap; }
+.memory-note .memory-text { flex-basis: 100%; }
+.memory-note .mono-meta { flex: 1; min-width: 0; }
 .mem-archived-toggle, #changesRefresh, #threadsClose, #threadsRefresh,
 .board-jobs-compact > button, .ledger-toolbar-right, .channel-group-count {
   margin-left: auto;
@@ -5665,6 +5670,13 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
 .ny-item-desc { margin-top: 2px; color: var(--text-secondary); }
 .ny-item .btn-ghost-xs { margin: 4px 0 0 -7px; }
 .ny-item-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ny-window-item .ny-item-title .icon { display: inline-block; width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
+.ny-window-item.is-tall { grid-template-columns: minmax(0, 1fr); }
+.ny-window-item.is-tall .ny-item-actions { justify-content: flex-end; }
+.ny-window-item .qa-answer-input { width: 100%; margin-top: 6px; }
+.ny-window-item .approval-plan { margin-top: 8px; }
+.ny-window-asked { margin-top: 2px; }
+.ny-window-asked p { margin: 0; }
 .ny-list .relay-gate-card { border-width: 0; border-radius: 0; background: none; }
 .ny-list > * + .relay-gate-card { border-top: 1px solid var(--border); }
 .ny-in-use { margin: 12px 0; font-size: 12.5px; color: var(--text-secondary); }

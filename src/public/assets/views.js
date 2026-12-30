@@ -8,6 +8,7 @@ import { escHtml, previewText, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
 import { renderLimitWait } from './plan-limits.js';
 import { renderWorkRow } from './pull-row.js';
+import { openSessionItem } from './open-sessions-ui.js';
 import { outsideIdentity, renderAnswerState, senderHandle } from './outside-ui.js';
 import { aboutOf, isUnclear, renderAsked, renderCheck, renderVerdict, withoutVerdict } from './check-ui.js';
 import { ONBOARDING_STARTERS } from './starters.js';
@@ -1796,6 +1797,7 @@ export function renderCompareDeck(root, replies = [], state = {}) {
 export const renderCompareGrid = renderCompareDeck;
 
 const STEP_WORDS = [
+  [/^earlier_answer$/, (x) => t('Going by your earlier answer: {what}', { what: x })],
   [/^(?:read|view|cat|open_file|notebookread|read_file)$/i, (x) => t('Reading {what}', { what: x })],
   [/^(?:edit|write|multiedit|notebookedit|apply_patch|write_file|str_replace|file_change|replace)$/i, (x) => t('Changing {what}', { what: x })],
   [/^(?:grep|glob|search|ls|find|list_dir|search_files|codebase_search)$/i, (x) => t('Looking for {what}', { what: x })],
@@ -1823,7 +1825,7 @@ export function renderStructuredToolCards(items = [], { uiMode = 'full', open = 
     const inRaw = c.input != null ? (typeof c.input === 'string' ? c.input : JSON.stringify(c.input, null, 2)) : '';
     const outRaw = c.output != null ? (typeof c.output === 'string' ? c.output : JSON.stringify(c.output, null, 2)) : '';
     const head = `<span class="turn-tool-badge ${isErr ? 'tool-st-err' : isRun ? 'tool-st-run' : 'tool-st-ok'}">${isErr ? t('fail') : isRun ? t('running') : t('ok')}</span>
-      <strong class="turn-tool-name">${escHtml(c.name || c.tool || t('tool'))}</strong>
+      <strong class="turn-tool-name">${stepName(c.name || c.tool)}</strong>
       ${target ? `<code class="turn-tool-target">${escHtml(target.slice(0, 120))}</code>` : ''}
       ${dur > 0 ? `<span class="turn-tool-dur mono-meta">${escHtml(formatDur(dur))}</span>` : ''}`;
     if (!inRaw && !outRaw) return `<div class="turn-tool-card">${head}</div>`;
@@ -2417,6 +2419,19 @@ export function renderFindingsList(findings, presetLabels = {}, { uiMode = 'full
 /** Who saved a memory note. The hub stores "owner:human from #12" or "agent:claude". */
 export const memoryAuthor = (source = '') => /^compact/.test(source) ? t('session compaction') : source === 'api' ? t('the API') : String(source).replace(/^(?:owner|agent):/, '@');
 
+/** A question you answered once, kept for the project: { question, answer }, or null for any other note. */
+export function keptAnswer(note) {
+  const [, question, answer] = (note?.tags || []).includes('answer') && /^owner:/.test(note.source || '') && /^Question: ([^\n]*)\nAnswer: ([\s\S]*)$/.exec(note.content || '') || [];
+  return question ? { question, answer } : null;
+}
+/** What a step is called on the page. Most are tools, by their own names. */
+export const stepName = (name) => (name === 'earlier_answer' ? t('Your earlier answer') : escHtml(name || t('tool')));
+
+export function noteText(note) {
+  const kept = keptAnswer(note);
+  return kept ? `<span class="memory-asked">${escHtml(kept.question)}</span> <strong>${escHtml(kept.answer)}</strong>` : escHtml(note.content);
+}
+
 export function renderLedgerMemoryList(notes = []) {
   const list = Array.isArray(notes) ? notes : [];
   if (!list.length) {
@@ -2432,7 +2447,7 @@ export function renderLedgerMemoryList(notes = []) {
       attrs: ` data-memory-id="${nid}"`,
       headLeft: `${pill(scopeLabel)}${n.project_dir ? `<code class="scope-path-chip">${escHtml(n.project_dir)}</code>` : ''}${n.archived ? `<span class="tag-pill">${t('archived')}</span>` : ''}`,
       headRight: `<span class="mono-meta">#${nid} · ${escHtml(formatRelativeTime(n.created_at))}</span>`,
-      body: `<div class="entry-detail-line">${escHtml(n.content || '')}</div>`,
+      body: `<div class="entry-detail-line">${noteText(n)}</div>`,
       footLeft: `${n.source ? `<span>${t('Saved by {name}', { name: escHtml(memoryAuthor(n.source)) })}</span>` : ''}${n.last_used_at && n.last_used_at !== n.created_at ? `<span>${t('Last used {time}', { time: escHtml(formatRelativeTime(n.last_used_at)) })}</span>` : ''}`,
       footRight: btn('btn-secondary btn-xs', `data-owner-only="1" data-ledger-archive-mem="${nid}" data-archived="${n.archived ? '1' : '0'}"`, n.archived ? t('Restore') : t('Archive')) +
         btn('btn-danger btn-xs', `data-owner-only="1" data-ledger-del-mem="${nid}"`, t('Delete')),
@@ -2849,7 +2864,7 @@ const connectCopyBar = (label, value, { copyLabel = '', title = '', btnText = t(
 export const HOOK_APPS = {
   'claude-code': {
     app: 'Claude Code', feature: t('live @mentions and file protection'),
-    does: t('Shows new @mentions in your open Claude Code window and stops it from editing files that another AI has claimed.'),
+    does: t('Shows new @mentions in your open Claude Code window, lets you answer its questions here, and stops it from editing files that another AI has claimed.'),
   },
   cursor: { app: 'Cursor', feature: t('file protection'), does: t('Stops Cursor from editing files that another AI has claimed.') },
   antigravity: {
@@ -2869,14 +2884,15 @@ function renderConnectHooksSection(snippetId, { hooksStatus, hooksBusy, hooksRes
   const { feature, does } = HOOK_APPS[hookKey];
   const title = feature[0].toUpperCase() + feature.slice(1);
   const info = hooksInfo(hooksStatus, snippetId);
-  const installed = Boolean(info?.installed);
+  const installed = Boolean(info?.installed || info?.answersHere);
+  const answersOnly = isClaude && installed && !info.installed;
   // Claude Code hooks from before file protection only deliver @mentions.
-  const mentionsOnly = isClaude && installed && !(info.leaseGuardInstalled ?? info.events?.includes('PreToolUse'));
+  const mentionsOnly = isClaude && installed && !answersOnly && !(info.leaseGuardInstalled ?? info.events?.includes('PreToolUse'));
   const dis = hooksBusy ? ' disabled' : '';
   const hookBtn = (action, label) => btn('btn-secondary btn-sm', `title="${does}" data-setup-hooks-action="${action}" data-hooks-client="${escHtml(hookKey)}"${dis}`, label);
-  const controls = (mentionsOnly ? hookBtn('install', t('Turn On File Protection')) : '') + (installed ? hookBtn('uninstall', t('Turn Off')) : hookBtn('install', t('Turn On')));
+  const controls = (mentionsOnly ? hookBtn('install', t('Turn On File Protection')) : answersOnly ? hookBtn('install', t('Turn On')) : '') + (installed ? hookBtn('uninstall', t('Turn Off')) : hookBtn('install', t('Turn On')));
   const pillHtml = installed
-    ? `<span class="connect-hooks-pill"><span class="status-dot status-dot-green" aria-hidden="true"></span>${mentionsOnly ? t('Live @mentions only') : t('On')}</span>`
+    ? `<span class="connect-hooks-pill"><span class="status-dot status-dot-green" aria-hidden="true"></span>${mentionsOnly ? t('Live @mentions only') : answersOnly ? t('Answers only') : t('On')}</span>`
     : '';
 
   const noteHtml = hooksResult?.client !== hookKey || hooksResult.ok ? '' : `<div class="connect-hooks-feedback is-err" role="alert">${escHtml(hooksResult.error || t('The settings file was not changed.'))}</div>`;
@@ -3219,11 +3235,11 @@ export function approvalTitle(a, name) {
 }
 
 /** Inbox row: who wants what on the left, what you can do about it on the right. */
-const nyItem = (cls, attrs, { title, meta = '', body = '', actions = '' }) => `<article class="ny-item ${cls}" ${attrs}>
+export const nyItem = (cls, attrs, { title, meta = '', body = '', actions = '' }) => `<article class="ny-item ${cls}" ${attrs}>
   <div class="ny-item-main"><div class="ny-item-top"><span class="ny-item-title">${title}</span>${meta && `<span class="mono-meta">${meta}</span>`}</div>${body}</div>
   ${actions && `<div class="ny-item-actions">${actions}</div>`}
 </article>`;
-const nyText = (text) => (text ? `<div class="ny-item-desc">${escHtml(String(text))}</div>` : '');
+export const nyText = (text) => (text ? `<div class="ny-item-desc">${escHtml(String(text))}</div>` : '');
 
 const nyGroup = (title, items, extra = '') => (items.length
   ? `<section class="ny-group"><div class="ny-group-head"><h3>${title} <span class="mono-meta">${items.length}</span></h3>${extra}</div><div class="ny-list">${items.join('')}</div></section>` : '');
@@ -3249,9 +3265,10 @@ function describePause(p) {
 
 /** What the top bar says about the inbox: work blocked on the owner, else finished work, else notices. */
 export function summarizeNeedsYou(data) {
-  const { blocked = 0, review = 0, notices = 0 } = data?.counts || {};
+  const { blocked = 0, review = 0, asked = 0, notices = 0 } = data?.counts || {};
   if (blocked) return { blocked: true, label: t('Needs you · {n}', { n: blocked }) };
   if (review) return { blocked: false, label: t('{n} to review', { n: review }) };
+  if (asked) return { blocked: false, label: tn(asked, '{n} question', '{n} questions') };
   if (notices) return { blocked: false, label: plural(notices, 'notice') };
   return null;
 }
@@ -3269,7 +3286,7 @@ export function mentionsOnlyInbox({ unread_mentions = [], pending_acks = [] }, w
   };
 }
 
-export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLabel = (name) => name, drafts = null, busyIds = null } = {}) {
+export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLabel = (name) => name, drafts = null, windowDrafts = null, busyIds = null } = {}) {
   const listOf = (k) => (Array.isArray(data?.[k]) ? data[k] : []);
   const metaOf = (channel, at) => nyMeta(channel && channelLabel(channel), at);
   const act = (cls, attrs, label, busyKey = '') => btn(`${cls} btn-xs`, `${attrs}${busyKey && isBusyId(busyIds, busyKey) ? ' disabled' : ''}`, label);
@@ -3327,6 +3344,8 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
   const mentions = listOf('unread_mentions').map((m) => messageItem(m, t('{name} mentioned you', { name: nyHandle(m.sender) }), t('Open Message')));
 
   const answers = listOf('outside_answers').map((m) => messageItem(m, t('{name}’s answer for {service} is ready', { name: nyHandle(m.sender), service: { slack: 'Slack', discord: 'Discord', github: 'GitHub' }[m.service] || escHtml(String(m.service)) }), t('Open Answer')));
+
+  const windowRows = (said) => listOf('open_sessions').filter((s) => (s.kind === 'said') === said).map((s) => openSessionItem(s, { drafts: windowDrafts, busyIds }));
 
   const paused = listOf('paused_agents').map((p) => {
     const id = String(p.agent);
@@ -3403,8 +3422,9 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
   });
 
   const markRead = mentions.length > 1 ? btn('btn-ghost-xs', 'data-ny-mark-read="1"', t('Mark mentions as read')) : '';
-  const groups = nyGroup(t('Waiting on you'), [...computer, ...relays, ...tools, ...proposals, ...answers, ...acks, ...mentions, ...paused], markRead)
+  const groups = nyGroup(t('Waiting on you'), [...computer, ...relays, ...tools, ...windowRows(false), ...proposals, ...answers, ...acks, ...mentions, ...paused], markRead)
     + nyGroup(t('Ready to review'), [...blind, ...worktrees])
+    + nyGroup(t('Asked in your other windows'), windowRows(true))
     + nyGroup(t('Notices'), [...usage, ...blockedScopes, ...leases]);
   const inUse = listOf('unmerged_worktrees').filter((wt) => wt.in_progress).map((wt) => `<code>${escHtml(String(wt.branch || wt.id))}</code>`);
   return (groups || emptyBox(t('All clear'), t('No agent is waiting on you, and there is no finished work to review.'), {

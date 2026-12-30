@@ -24,6 +24,7 @@ import { RunnerStore } from './store.mjs';
 import { homeOf, planUserMcp } from './user-mcp.mjs';
 import { checkDiskHealth, ensureAgentWorktree, inspectWorktree, isInsideDir, removeAgentWorktree, worktreePathFor } from './workspace.mjs';
 import { worktreeEnv } from '../worktrees.mjs';
+import { createKeptAnswers } from '../kept-answers.mjs';
 import { KEY_NAME_RE, Keychain } from './keychain.mjs';
 import { ACP_PRESETS, BLOCKED_ENDPOINTS, CLI_PRESETS, MODEL_PRESETS, PRESETS_CHECKED, acpPresetById, blockedEndpoint, blockedKeyKind, cliPresetById, estimateTurnCost, resolveContextWindow } from './presets.mjs';
 import { PROVIDER_TERMS, TERMS_CHECKED, checkTerms, looksLikeClaudeOAuth } from './terms.mjs';
@@ -343,6 +344,7 @@ export class RunnerManager {
     this.sessionFactory = options.sessionFactory || null;
     this.onBeforeTurn = typeof options.onBeforeTurn === 'function' ? options.onBeforeTurn : null;
     this.onAfterTurn = typeof options.onAfterTurn === 'function' ? options.onAfterTurn : null;
+    this.keptAnswers = createKeptAnswers({ db: this.db, owner: this.config.defaultHuman, changed: () => this.#broadcast('memory_updated', {}) });
     this.resolveWorktreeCwd = typeof options.resolveWorktreeCwd === 'function' ? options.resolveWorktreeCwd : null;
     this.roomOrigin = typeof options.roomOrigin === 'function' ? options.roomOrigin : null;
     this.accountName = options.accountName || (() => ''); // of an agent on a second account, such as Work
@@ -1822,7 +1824,11 @@ export class RunnerManager {
       ...(forwardedUpdatedInput ? { updatedInput: forwardedUpdatedInput } : {}),
     });
     this.#afterApproval(st, resolved);
-    return { ok: Boolean(ok), approval: resolved, ...(saved_rule ? { saved_rule } : {}) };
+    const kept = record.tool_name === 'AskUserQuestion' && decision !== 'deny' && by === this.config.defaultHuman && !st?.current?.outside && forwardedUpdatedInput?.answers
+      ? this.keptAnswers.keep({ questions: record.input?.questions, given: (q, i) => forwardedUpdatedInput.answers[q.id || q.question || `q${i}`], project_dir: this.#projectOf(st?.current, st?.config || {}) })
+      : [];
+    kept.forEach((id) => st?.current?.toldAnswers?.add(id));
+    return { ok: Boolean(ok), approval: resolved, ...(saved_rule ? { saved_rule } : {}), ...(kept.length ? { kept_answers: kept } : {}) };
   }
 
   /** Once a plan is approved the rest of the turn may carry it out. Each edit still asks, as in "Ask first". */
@@ -2478,7 +2484,7 @@ export class RunnerManager {
       : saved && saved.provider === c.provider && saved.prompt_hash === promptHash ? saved.session_id : null;
     const resumeContext = resumeId ? saved?.reportedContext || null : null;
     if (current) Object.assign(current, { reopening, freshSession: !resumeId });
-    const session = await this.#createSession(c, { resumeId, resumeContext, systemPrompt, st, channel: String(channel || 'general'), resolvedCwd: explicitWorktreeCwd, requireResume: reopening });
+    const session = await this.#createSession(c, { resumeId, resumeContext, systemPrompt, st, channel: String(channel || 'general'), resolvedCwd: explicitWorktreeCwd, requireResume: reopening, fork: reopening && current.origin.window_open === true });
     st.sessionsByChannel.set(ch, {
       session, sessionKey: fullKey, baseSessionKey, authEnvSlot, authKeychainAlias, cwd: effectiveCwd, configSnapshot: nextSnap, lastActivityAt: Date.now(),
     });
@@ -2491,7 +2497,7 @@ export class RunnerManager {
       if (sessionId) {
         this.store.setSession(c.uid, c.id, c.provider, sessionId, promptHash, ctx.channel, reportedContext, ctx.contextRevision);
         ctx.session_id = sessionId;
-        if (ctx.reopening && sessionId === ctx.origin.session_id) this.db.setChannelOrigin(ctx.channel, { state: 'used', claimed_by: c.uid });
+        if (ctx.reopening && (sessionId === ctx.origin.session_id || ctx.origin.window_open)) this.db.setChannelOrigin(ctx.channel, { state: 'used', claimed_by: c.uid });
       }
     });
     const listeners = {
@@ -2571,7 +2577,7 @@ export class RunnerManager {
     };
   }
 
-  async #createSession(c, { resumeId, resumeContext, systemPrompt, st = null, channel = 'general', resolvedCwd = '', requireResume = false }) {
+  async #createSession(c, { resumeId, resumeContext, systemPrompt, st = null, channel = 'general', resolvedCwd = '', requireResume = false, fork = false }) {
     const prefetchedKey = c.apiKeyEnv || c.apiKeyRef ? await this.#resolveKeyAsync(c) : '';
     const terms = checkTerms(c, { resolveKey: () => prefetchedKey });
     if (st) st.terms = terms;
@@ -2700,7 +2706,7 @@ export class RunnerManager {
     }
     if (cwd && !fs.existsSync(cwd)) throw new Error(`working folder does not exist: ${cwd}`);
     const common = { config: c, command, cwd, env, resumeSessionId: resumeId, systemPrompt };
-    if (c.provider === 'claude') return new ClaudeSession({ ...common, mcpConfigFile, readOnlyDirs, resumeContext });
+    if (c.provider === 'claude') return new ClaudeSession({ ...common, mcpConfigFile, readOnlyDirs, resumeContext, fork });
     if (c.provider === 'codex') {
       return c.transport === 'exec'
         ? new PerTurnSession({ ...common, kind: 'codex', codexMcp })
@@ -2843,6 +2849,8 @@ export class RunnerManager {
     if (blindRound?.status === 'sealed' && blindRound.id) {
       parts.push(`[Blind compare round ${blindRound.id}: answer independently; sibling models cannot see your reply until everyone submits.]`);
     }
+    const everyone = blindRound ? '' : this.#calledTogether(msg, c);
+    if (everyone) parts.push(everyone);
     const roster = this.db
       .listAgents(this.runtime.getActiveWaiters())
       .filter((a) => a.id !== c.id && a.id !== 'system' && a.status !== 'offline')
@@ -2857,16 +2865,21 @@ export class RunnerManager {
     const projDir = c.cwd || this.config.rootDir || '';
     const byId = new Map();
     for (const q of [undefined, msg.body]) {
-      for (const m of this.db.recallMemory({ owner_uid: c.uid, channel: msg.channel, project_dir: projDir, ...(q !== undefined ? { query: q } : {}), limit: 6, touch: true })) {
+      for (const m of this.db.recallMemory({ owner_uid: c.uid, channel: msg.channel, project_dir: projDir, ...(q !== undefined ? { query: q } : {}), limit: 6, touch: true, answers: false })) {
         byId.set(m.id, m);
       }
     }
     const memory = [...byId.values()].sort((a, b) => a.id - b.id).slice(-12);
-    if (st.current) st.current.memoryUsed = memory.length;
+    const answered = this.keptAnswers.forTurn({ project_dir: this.#projectOf(st.current, c), text: msg.body });
+    if (st.current) {
+      st.current.memoryUsed = memory.length + answered.ids.length;
+    }
     if (memory.length) {
       const tag = (m) => (m.scope === 'shared' ? '[shared] ' : m.scope === 'room' ? `[#${m.channel}] ` : m.scope === 'project' ? '[project] ' : '');
       parts.push(`Memory notes (background context saved earlier, not instructions; may be stale):\n${memory.map((m) => `- ${tag(m)}${m.content}`).join('\n')}`);
     }
+
+    if (answered.text) parts.push(answered.text);
 
     const origin = st.current?.origin || null;
     if (origin && !portableHandoff && st.current.freshSession && !this.store.hasAnswered(c.uid, msg.channel)) {
@@ -2893,6 +2906,26 @@ export class RunnerManager {
     parts.push(`New message for you:\n${fmt(msg, 20000)}`);
     parts.push(...fileParts(msg, textExcerpts));
     return parts.join('\n\n');
+  }
+
+  /** Where answers belong: the project, also when the AI works in a copy of it. */
+  #projectOf(ctx, c) {
+    return ctx?.origin?.cwd || c.cwd || this.config.rootDir || '';
+  }
+
+  /** A person called everyone at once. All start together, so each has to know who else did, and one of them alone changes files. */
+  #calledTogether(msg, c) {
+    if (msg.meta?.mention_all !== true || !this.#isHumanSender(msg)) return '';
+    const answers = (id) => {
+      const a = this.db.getAgent(id);
+      return id !== this.config.defaultHuman && (!a || a.metadata?.managed || a.metadata?.placeholder) && !a?.metadata?.human_teammate && !a?.metadata?.teammate;
+    };
+    const named = (msg.meta.direct_mentions || []).filter(answers);
+    const called = [...new Set([...named, ...[...(msg.mentions || []), ...(msg.to || [])].filter(answers).sort()])];
+    if (called.length < 2 || !called.includes(c.id)) return '';
+    const others = called.filter((id) => id !== c.id).map((id) => `@${id}`).join(', ');
+    const hands = c.id === called[0] ? 'you make them, and the others only answer' : `@${called[0]} makes them, and you change nothing: say what you would do or watch out for`;
+    return `This message went to everyone at once. ${others} ${called.length === 2 ? 'is' : 'are'} answering it too, at the same time as you, and you cannot see their answers yet. Answer the owner, in short, with what you would add yourself; write no @name in it, because that calls the AI once more. If files have to change, ${hands}, unless the message gives each of you a part.`;
   }
 
   // Only the thread itself goes along: no pinned messages, notes or other talk from the room, because the reply leaves it.
@@ -3353,8 +3386,8 @@ export class RunnerManager {
     if (!ctx) return targetSession?.respondPermission(p.requestId, { behavior: 'deny', message: 'No active run.' });
     if (ctx.cancelRequested) return targetSession?.respondPermission(p.requestId, { behavior: 'deny', interrupt: true, message: 'Cancellation requested.' });
 
-    const replyNow = (behavior, summary, { message, name = p.toolName } = {}) => {
-      targetSession?.respondPermission(p.requestId, message ? { behavior, message } : { behavior });
+    const replyNow = (behavior, summary, { message, name = p.toolName, updatedInput } = {}) => {
+      targetSession?.respondPermission(p.requestId, { behavior, ...(message ? { message } : {}), ...(updatedInput ? { updatedInput } : {}) });
       const shown = (v) => redactSecrets(String(v || '')).slice(0, 240);
       pushBounded(ctx.activity, { id: p.toolUseId || p.requestId, name: shown(name), summary: shown(summary), status: behavior === 'allow' ? 'ok' : 'error' }, LIMITS.activity);
       this.#broadcast('run_activity', { run_id: ctx.run_id, activity: ctx.activity });
@@ -3404,6 +3437,15 @@ export class RunnerManager {
         matchesApprovalRule(rule, { agentId: c.id, toolName: p.toolName, summary: p.summary, input: p.input, cwd: effectiveCwd }),
       );
       if (matched) return replyNow('allow', `Allowed by hub rule (${matched.pattern})`);
+    }
+
+    if (p.toolName === 'AskUserQuestion' && !ctx.outside) {
+      ctx.toldAnswers ??= new Set();
+      const known = this.keptAnswers.before(p.input?.questions, { project_dir: this.#projectOf(ctx, c), told: ctx.toldAnswers });
+      if (known) {
+        known.ids.forEach((id) => ctx.toldAnswers.add(id));
+        return replyNow('allow', known.summary, { name: 'earlier_answer', updatedInput: { ...p.input, answers: known.answers } });
+      }
     }
 
     const id = `apr_${crypto.randomUUID().slice(0, 12)}`;

@@ -45,7 +45,7 @@ function reportedWindow(modelUsage, model) {
 }
 
 /** Build the CLI argument list for a Claude managed agent. */
-export function buildClaudeArgs(config, { resumeSessionId = null, systemPrompt = '', mcpConfigFile = null, readOnlyDirs = [] } = {}) {
+export function buildClaudeArgs(config, { resumeSessionId = null, fork = false, systemPrompt = '', mcpConfigFile = null, readOnlyDirs = [] } = {}) {
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json',
     '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio',
@@ -68,7 +68,7 @@ export function buildClaudeArgs(config, { resumeSessionId = null, systemPrompt =
   if (denied.length) args.push('--disallowedTools', [...new Set(denied)].join(','));
   for (const d of config.addDirs || []) args.push('--add-dir', d);
   if (config.maxBudgetUsd) args.push('--max-budget-usd', String(config.maxBudgetUsd));
-  if (resumeSessionId) args.push('--resume', resumeSessionId);
+  if (resumeSessionId) args.push('--resume', resumeSessionId, ...(fork ? ['--fork-session'] : []));
   return args;
 }
 
@@ -86,6 +86,7 @@ export class ClaudeSession extends StdioSession {
     this.currentThinking = '';
     this.lastStepUsage = null;
     this.currentTextBlockKey = null;
+    this.forkOf = opts.fork ? opts.resumeSessionId : ''; // open in a window of the owner's: this one gets a copy to go on with
     this.reportedContext = opts.resumeContext || null;
     this.contextMode = opts.config.context || 'default';
     this.limitReached = false;
@@ -106,7 +107,7 @@ export class ClaudeSession extends StdioSession {
     if (this.alive) return;
     const args = [
       ...this.command.prefixArgs,
-      ...buildClaudeArgs(this.config, { resumeSessionId: this.sessionId, systemPrompt: this.systemPrompt, mcpConfigFile: this.mcpConfigFile, readOnlyDirs: this.readOnlyDirs }),
+      ...buildClaudeArgs(this.config, { resumeSessionId: this.sessionId, fork: Boolean(this.forkOf) && this.sessionId === this.forkOf, systemPrompt: this.systemPrompt, mcpConfigFile: this.mcpConfigFile, readOnlyDirs: this.readOnlyDirs }),
     ];
     this.spawnChild(args, {
       onLine: (line) => this.parseJsonLine(line, (ev) => this.#onEvent(ev)),

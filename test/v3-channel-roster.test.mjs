@@ -1442,3 +1442,25 @@ test('channel roster read isolation hides restricted and kicked rooms from hub_r
     await ctx.cleanup();
   }
 });
+
+test('@all with the ready AIs named starts each of them once, tells them about each other, and one alone may change files', async () => {
+  const ctx = await startRosterHub({ detectedClis: ['claude', 'codex', 'kimi'], autoWakeGraceMs: 40 });
+  try {
+    const posted = await ctx.req('POST', '/api/messages', { channel: 'general', body: '@all how would you name this?', to: ['kimi', 'claude'] });
+    assert.equal(posted.status, 201);
+    const turns = await waitFor(() => { const all = ctx.createdSessions.flatMap((s) => s.turns.map((t) => ({ id: s.opts.config.id, text: String(t.text ?? t) }))); return all.length >= 2 && all; }, { label: 'both called AIs' });
+    await sleep(150);
+    assert.deepEqual(ctx.createdSessions.map((s) => s.opts.config.id).sort(), ['claude', 'kimi'], 'codex is ready too, but it was not named');
+    assert.equal(turns.length, 2);
+    const told = Object.fromEntries(turns.map((t) => [t.id, t.text]));
+    assert.match(told.claude, /went to everyone at once\. @kimi is answering it too[^]*you make them, and the others only answer/);
+    assert.match(told.kimi, /write no @name in it/, 'an answer calls nobody else');
+    assert.match(told.kimi, /@claude is answering it too[^]*@claude makes them, and you change nothing/);
+    const from = posted.json.message.seq;
+    await ctx.req('POST', '/api/messages', { channel: 'general', body: '@claude and you?' });
+    const later = await waitFor(() => ctx.createdSessions.find((s) => s.opts.config.id === 'claude').turns[1], { label: 'the next turn' });
+    assert.doesNotMatch(String(later.text ?? later), /went to everyone at once/, `only for message ${from}`);
+  } finally {
+    await ctx.cleanup();
+  }
+});

@@ -513,6 +513,32 @@ test('Claude reopens the original session in its folder with full memory, once; 
   } finally { await room.hub.close(); drop(home); }
 });
 
+test('a chat whose window is still open is continued as a copy, so the window keeps its own', async () => {
+  const home = tmp();
+  const project = path.join(home, 'shop'), sessions = path.join(home, 'c', 'sessions');
+  for (const dir of [project, sessions]) fs.mkdirSync(dir, { recursive: true });
+  const { id } = writeClaude(path.join(home, 'c'), project, claudeRows(project, [user('Remember marmalade'), ai('Noted.')]));
+  fs.writeFileSync(path.join(sessions, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: id, cwd: project, kind: 'interactive', entrypoint: 'cli', status: 'idle', statusUpdatedAt: Date.now() }));
+  const args = path.join(home, 'args.jsonl');
+  const start = () => startRoom(home, { setupHomeDir: home, env: { FAKE_CLAUDE_ARGS_FILE: args } });
+  let room = await start();
+  try {
+    await room.addAi({ id: 'cc', provider: 'claude' });
+    const { name } = (await room.continueWith((await room.list())[0].key)).json.channel;
+    const turn = () => logged(args).filter((l) => l.argv.includes('--output-format')).at(-1).argv, resumed = () => turn()[turn().indexOf('--resume') + 1];
+    await room.ask(name, 'cc', 'What was the word?');
+    assert.equal(resumed(), id);
+    assert.ok(turn().includes('--fork-session'));
+    assert.equal(room.hub.db.getChannelOrigin(name).state, 'used');
+
+    await room.hub.close();
+    room = await start();
+    await room.ask(name, 'cc', 'And after a restart?');
+    assert.ok(turn().includes('--resume') && resumed() !== id, 'from then on it carries on with the copy');
+    assert.ok(!turn().includes('--fork-session'), 'and never copies twice');
+  } finally { await room.hub.close(); drop(home); }
+});
+
 test('Codex reopens its thread; when a session is gone the room says so and carries on from the text', async () => {
   for (const provider of ['codex', 'claude']) {
     for (const lost of [false, true]) {

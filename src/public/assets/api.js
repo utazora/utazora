@@ -10,7 +10,8 @@ export function setUnauthorizedHandler(fn) {
 
 const toastHome = () => document.activeElement?.closest('dialog[open]') || [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
 
-export function showToast(message, variant = 'info', durationMs = 3400) {
+/** @param action { label, run }: one button in the message. */
+export function showToast(message, variant = 'info', durationMs = 3400, action = null) {
   const region = document.getElementById('toastRegion');
   if (!region) return;
   // An open dialog covers the rest of the page, so messages move into it until it closes.
@@ -22,6 +23,7 @@ export function showToast(message, variant = 'info', durationMs = 3400) {
   const el = document.createElement('div');
   el.className = `toast toast-${variant}`;
   el.textContent = message;
+  if (action) el.toastAction = action;
   region.appendChild(el);
   setTimeout(() => el.remove(), durationMs);
 }

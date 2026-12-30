@@ -5963,3 +5963,17 @@ test('A room lists the AIs that a mention starts as ready, not as missing', () =
   assert.match(html, /Ready on @mention[^]*data-[a-z-]+="claude"/);
   assert.doesNotMatch(html, /data-add-agent="claude"|No active AIs/);
 });
+
+test('@all from a person also names the AIs that are ready and were never called here, and shows them first', () => {
+  const base = room();
+  const ready = (id, more = {}) => ({ id, cli_id: id, label: `${id} CLI`, state: 'auto_wake', auto_wake: true, ...more });
+  const reachability = { agents: [ready('claude'), ready('gemini', { auth_paused: true }), ready('kimi'), ready('qwen'), ready('astra', { managed_id: 'astra' }), { id: 'cursor', state: 'manual' }] };
+  const roster = { channel: 'general', restricted: false, members: [], kicked: ['qwen'], effective_all: ['astra', 'codex', 'ops-bot'] };
+  const all = resolveRecipients('@all what do you think?', { ...base, reachability, channelRoster: roster });
+  assert.deepEqual(all.callToo, ['claude', 'kimi'], 'signed in, in the room, and not already listening');
+  assert.deepEqual(all.everyoneTargets.map((r) => r.id), ['astra', 'codex', 'ops-bot', 'claude', 'kimi']);
+  const bar = renderNotifyBar(all, {});
+  for (const id of all.everyoneTargets.map((r) => r.id)) assert.ok(bar.includes(`@${id}<`), `${id} is shown before it is called`);
+  assert.deepEqual(resolveRecipients('@codex hi', { ...base, reachability, channelRoster: roster }).callToo, []);
+  assert.deepEqual(resolveRecipients('@all hi', { ...base, reachability, channelRoster: { ...roster, restricted: true, members: ['kimi'] } }).callToo, ['kimi'], 'a closed room keeps to its members');
+});

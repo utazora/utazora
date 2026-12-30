@@ -43,7 +43,7 @@ const flag = (name) => {
 };
 const model = flag('--model') || 'default';
 const mode = flag('--permission-mode') || 'default';
-const sessionId = flag('--resume') || crypto.randomUUID();
+const sessionId = (!argv.includes('--fork-session') && flag('--resume')) || crypto.randomUUID();
 if (flag('--resume') && process.env.FAKE_LOST_SESSION === flag('--resume')) {
   process.stderr.write(`No conversation found with session ID: ${sessionId}\n`);
   process.exit(1);

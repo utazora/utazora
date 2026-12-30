@@ -1712,7 +1712,7 @@ export class HubDB {
 
   recallMemory({
     owner_uid = '', channel = '', project_dir = '', query = '', limit = 20,
-    all = false, scope = '', include_archived = false, touch = false,
+    all = false, scope = '', include_archived = false, touch = false, answers = null,
   } = {}) {
     const lim = clampLimit(limit, 20, 200);
     const ch = channel ? normalizeChannel(channel) : '';
@@ -1727,6 +1727,8 @@ export class HubDB {
       );
     }
     if (!include_archived) w.conds.push("(m.archived_at IS NULL OR m.archived_at = '')");
+    // Questions the owner answered. Only the owner's own count, whatever tags an AI puts on a note.
+    if (answers !== null) w.conds.push(`${answers ? '' : 'NOT '}(m.source LIKE 'owner:%' AND m.tags_json LIKE '%"answer"%')`);
     if (all && ch) w.and("(m.scope != 'room' OR m.channel = ?)", ch);
     if (all && normProject) w.and("(m.scope != 'project' OR m.project_dir = ?)", normProject);
     if (all && scope) w.eq('m.scope', scope);

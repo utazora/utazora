@@ -24,6 +24,7 @@ const CODEX_FILE = new RegExp(`^rollout-[0-9T-]+?-(${UUID})(?:_(${UUID}))?\\.jso
 const SESSION_KEY = new RegExp(`^(claude|codex)\\.(${UUID})\\.([0-9a-f]{12})$`, 'i');
 
 const EDGE_BYTES = 64 * 1024;
+const END_BYTES = 512 * 1024;
 const MAX_HEAD_BYTES = 1024 * 1024;
 const CHUNK_BYTES = 1024 * 1024;
 const MAX_LINE_BYTES = 32 * 1024 * 1024;
@@ -372,6 +373,43 @@ async function readMeta(entry) {
   }
 }
 
+// ---------------- How it ends ----------------
+
+/** What was said last, and whether it is the end: no step after it, and none it waits for. */
+function claudeEnding(rows) {
+  let last = true;
+  for (const row of rows.reverse()) {
+    if ((row?.type !== 'user' && row?.type !== 'assistant') || isClaudeAside(row)) continue;
+    const said = claudeSpoken(row);
+    if (said?.text) return { role: said.role, text: said.text, at: str(row.timestamp), last: last && !claudeBlocks(row).some((b) => b.type === 'tool_use' || b.type === 'server_tool_use') };
+    last = false;
+  }
+  return { role: '', text: '', at: '', last: false };
+}
+
+function codexEnding(rows) {
+  let finished = false;
+  for (const row of rows.reverse()) {
+    const event = row?.type === 'event_msg' ? str(row.payload?.type) : '';
+    if (event === 'task_complete' || event === 'turn_complete') finished = true;
+    if (event === 'turn_aborted') break;
+    const said = codexSpoken(row);
+    if (said?.text) return { role: said.role, text: said.text, at: str(row.timestamp), last: finished };
+  }
+  return { role: '', text: '', at: '', last: false };
+}
+
+async function readEnding(entry) {
+  if (entry.file.endsWith('.zst')) return null; // put away long ago
+  const { handle, size } = await openSession(entry);
+  try {
+    const rows = (await readAt(handle, Math.max(0, size - END_BYTES), Math.min(size, END_BYTES))).toString('utf8').split('\n').map(parseLine).filter(Boolean);
+    return entry.provider === 'claude' ? claudeEnding(rows) : codexEnding(rows);
+  } finally {
+    await handle.close().catch(() => {});
+  }
+}
+
 // ---------------- The whole conversation ----------------
 
 const toolStep = (name, input, id) => ({ id, name: clip(oneLine(name) || 'tool', 80), summary: clip(oneLine(redactSecrets(input)), 160), status: 'done' });
@@ -680,7 +718,41 @@ export function createPastSessions({ homes, now = Date.now }) {
     return null;
   }
 
+  async function find(key, cwd = '') {
+    const id = parseSessionKey(key);
+    if (!id) return { entry: null };
+    const wanted = key.toLowerCase();
+    // Claude Code names the folder after the project, so an open conversation is found without a walk through all of them.
+    const place = id.provider === 'claude' && cwd ? (await roots()).find((r) => r.provider === 'claude' && r.home === id.home) : null;
+    const file = place && path.join(place.root, cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id.session_id}.jsonl`);
+    const st = file && await realFolder(path.dirname(file)) ? await fsp.lstat(file).catch(() => null) : null;
+    if (st?.isFile()) return { entry: { id: id.session_id, file, provider: 'claude', home: id.home, dir: place.dir, root: place.root, key: wanted, mtimeMs: Math.floor(st.mtimeMs), size: st.size } };
+    let all = await list();
+    let entry = all.entries.find((e) => e.key === wanted);
+    if (!entry) {
+      all = await list({ fresh: true });
+      entry = all.entries.find((e) => e.key === wanted);
+    }
+    return { entry: entry || null, all };
+  }
+
   return {
+    /** The folders of one app: [{ dir, home }]. */
+    places: async (provider) => (await roots()).filter((r) => r.provider === provider),
+
+    /** Names only, newest first: conversations written to since a moment. */
+    async touchedSince(provider, since) {
+      return (await list()).entries.filter((e) => e.provider === provider && e.mtimeMs >= since).slice(0, 50).map(({ key, mtimeMs }) => ({ key, mtimeMs }));
+    },
+
+    /** How a conversation ends, or null when it is the hub's own or cannot be read. */
+    async ending(key, cwd = '') {
+      const { entry } = await find(key, cwd);
+      const row = entry ? await describe(entry) : null;
+      const ending = row && await readEnding(entry);
+      return ending ? { ...ending, text: redactSecrets(ending.text), title: row.title, folder: row.folder } : null;
+    },
+
     /** Names only: is there anything to offer? Opens no conversation. */
     async apps() {
       const apps = new Set();
@@ -720,14 +792,7 @@ export function createPastSessions({ homes, now = Date.now }) {
 
     /** One conversation in full, or null when the key names none. */
     async read(key, { signal } = {}) {
-      if (!parseSessionKey(key)) return null;
-      const wanted = key.toLowerCase();
-      let all = await list();
-      let entry = all.entries.find((e) => e.key === wanted);
-      if (!entry) {
-        all = await list({ fresh: true });
-        entry = all.entries.find((e) => e.key === wanted);
-      }
+      const { entry, all } = await find(key);
       const row = entry ? await describe(entry) : null;
       if (!row) return null;
       const findRollout = (id) => all.rollouts.get(`${entry.home}.${id}`) || null;

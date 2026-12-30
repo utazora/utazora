@@ -497,7 +497,7 @@ export const MCP_TOOLS = [
     { required: ['content'] },
   ),
   toolDef('hub_memory_recall', 'Recall Agent Memory Notes', RO_IDEM,
-    'Read the notes you can see, newest first, or search them.',
+    'Read the notes you can see, newest first, or search them. Questions the owner already answered are here too, so look before you ask one.',
     {
       agent: CALLER_AGENT,
       query: strProp('Search words.'),

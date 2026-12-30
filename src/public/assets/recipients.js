@@ -2,7 +2,7 @@
 import { t } from './i18n.js';
 import { escHtml } from './markdown.js';
 import { mentionPattern, mentionText } from './mentions.js';
-import { getAgentChannelMembership, hearsWhen, HEARS_TEXT, normalizeChannelRoster, readyToCall } from './ux.js';
+import { getAgentChannelMembership, hearsWhen, HEARS_TEXT, isAgentInChannelRoom, normalizeChannelRoster, readyToCall } from './ux.js';
 import { PROVIDER_NAMES } from './views.js';
 
 const REACH_STATES = new Set(['listening', 'push', 'auto_wake', 'manual']);
@@ -282,6 +282,11 @@ export function resolveRecipients(
 
   const everyoneRuns = everyone ? Object.values(managed).filter(eligible).length : 0;
   const everyoneTargets = everyone ? collectRoomAudience() : [];
+  // The hub starts nobody by @all alone. A person sees here who is ready, and the message then calls those by name.
+  const starts = (r) => r.state === 'auto_wake' && !managed[r.id] && !managed[lower(r.managed_id)] && !r.auth_paused && !r.budget_paused && !r.circuit_open;
+  const callToo = everyone ? reachAgents.filter((r) => r?.id && starts(r) && lower(r.id) !== senderLower && !isRemoved(findAgent(r.id))
+    && isAgentInChannelRoom(r.id, { channelRoster: roster, reachability, channel, agent: findAgent(r.id) })).map((r) => r.id) : [];
+  for (const id of callToo) if (!everyoneTargets.some((r) => lower(r.id) === lower(id))) everyoneTargets.push(describeRecipient(id));
 
   // A draft that reaches nobody: offer the AIs in this room that can answer by themselves, most recently active first.
   const unheard = !recipients.size && !everyone && !problems.length && /^\s*[^\s/]/.test(String(text || ''));
@@ -294,7 +299,7 @@ export function resolveRecipients(
 
   return {
     recipients: [...recipients.values()], directRecipients, problems, unheard, askable, unable,
-    everyone, everyoneRuns, everyoneTargets, channel, channelLabel: displayChannel, restricted,
+    everyone, everyoneRuns, everyoneTargets, callToo, channel, channelLabel: displayChannel, restricted,
   };
 }
 

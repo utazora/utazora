@@ -1165,7 +1165,7 @@ const HOOK_MATCHERS = {
 };
 
 const HOOK_MANAGED_EVENTS = {
-  'claude-code': ['PreToolUse', 'UserPromptSubmit', 'PostToolUse', 'Stop', 'SessionStart'],
+  'claude-code': ['PreToolUse', 'UserPromptSubmit', 'PostToolUse', 'Stop', 'PermissionRequest', 'SessionStart'],
   antigravity: ['PreInvocation', 'Stop'],
   cursor: ['preToolUse', 'PreToolUse'],
 };
@@ -1233,6 +1233,7 @@ export function getHooksStatus({ hubUrl = '', cliPath = '', homeDir = os.homedir
       'claude-code': {
         installed: ['PreToolUse', 'UserPromptSubmit', 'PostToolUse', 'Stop'].some((e) => claude.events.includes(e)),
         leaseGuardInstalled: claude.events.includes('PreToolUse'),
+        answersHere: claude.events.includes('PermissionRequest'),
         path: paths['claude-code'],
         includeAsyncRewake: claude.includeAsyncRewake,
         events: claude.events,
@@ -1263,6 +1264,7 @@ export function applyHooksConfig({
   cliPath = '',
   homeDir = os.homedir(),
   includeAsyncRewake = true,
+  onlyAnswers = false,
   nodePath = process.execPath,
   agent = '',
 } = {}) {
@@ -1292,7 +1294,9 @@ export function applyHooksConfig({
   if (!data.hooks || typeof data.hooks !== 'object' || Array.isArray(data.hooks)) data.hooks = {};
   if (canonicalClient === 'cursor' && data.version === undefined) data.version = 1;
 
-  for (const ev of HOOK_MANAGED_EVENTS[canonicalClient]) {
+  // One press adds only what it says. The other hooks stay as they are, on or off.
+  const answersAlone = onlyAnswers && !isUninstall && canonicalClient === 'claude-code';
+  for (const ev of answersAlone ? ['PermissionRequest'] : HOOK_MANAGED_EVENTS[canonicalClient]) {
     const { kept } = filterEventRules(data.hooks[ev], HOOK_MATCHERS[canonicalClient]);
     if (kept.length > 0) data.hooks[ev] = kept;
     else delete data.hooks[ev];
@@ -1308,11 +1312,15 @@ export function applyHooksConfig({
         ? `${baseUrl}/api/hooks/claude?agent=${encodeURIComponent(cleanAgent)}`
         : `${baseUrl}/api/hooks/claude`;
       const httpHook = { type: 'http', url, timeout: 2 };
-      pushRule('PreToolUse', { matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [{ ...httpHook }] });
-      pushRule('UserPromptSubmit', { hooks: [{ ...httpHook }] });
-      pushRule('PostToolUse', { matcher: '*', hooks: [{ ...httpHook }] });
-      pushRule('Stop', { hooks: [{ ...httpHook }] });
-      if (includeAsyncRewake !== false) {
+      // Claude Code asks in its window at the same time, so a long wait here holds nothing up.
+      pushRule('PermissionRequest', { matcher: '*', hooks: [{ ...httpHook, timeout: 43_200 }] });
+      if (!answersAlone) {
+        pushRule('PreToolUse', { matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [{ ...httpHook }] });
+        pushRule('UserPromptSubmit', { hooks: [{ ...httpHook }] });
+        pushRule('PostToolUse', { matcher: '*', hooks: [{ ...httpHook }] });
+        pushRule('Stop', { hooks: [{ ...httpHook }] });
+      }
+      if (!answersAlone && includeAsyncRewake !== false) {
         pushRule('SessionStart', {
           hooks: [{
             type: 'command',
