@@ -260,7 +260,7 @@ test('From an empty computer to an answer in the room, and only for the person a
 });
 
 test('On Windows the real PowerShell runs the installer, and Cancel ends all of it', { skip: !win }, async (t) => {
-  const SLOW = 180_000; // one start of PowerShell takes up to a minute on GitHub's machines, so the three run side by side
+  const SLOW = 180_000;
   const computer = async (scriptOf) => {
     const pc = freshComputer(t);
     fs.writeFileSync(path.join(pc.home, 'x.mjs'), '');
@@ -270,6 +270,8 @@ test('On Windows the real PowerShell runs the installer, and Cancel ends all of 
     fs.mkdirSync(newer, { recursive: true });
     fs.writeFileSync(path.join(newer, 'Microsoft.PowerShell.Utility.psd1'), "@{ ModuleVersion = '7.0.0.0'; GUID = '1da87e53-152b-403e-98dc-74d7b4d63d59'; PowerShellVersion = '7.0'; CompatiblePSEditions = @('Core'); CmdletsToExport = @('Invoke-RestMethod'); FunctionsToExport = @() }");
     pc.env.PSModulePath = path.dirname(newer);
+    // PowerShell keeps its list of modules there. Without it, it reads through all of them at each start: up to a minute on GitHub's machines.
+    for (const name of ['LOCALAPPDATA', 'ProgramFiles']) pc.env[name] = process.env[name];
     const server = http.createServer((req, res) => res.end(scriptOf(pc)));
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     t.after(() => server.close());
