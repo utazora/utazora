@@ -2,6 +2,15 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0. After 5.1.0 the numbers started again at 0.5.1.
 
+## [Unreleased]
+
+### Changed
+- **A room at rest does less**: On Windows it looked at the computer's memory twice a minute. Now it does so every five minutes, unless an AI is working.
+- **`npx` starts sooner**: The download is 3 MB instead of 12.
+
+### Fixed
+- **Rewind in two windows**: When you take messages back, they are gone from every open window at once.
+
 ## [0.7.2] - 2026-12-31
 
 Codex asks with buttons, and looks before it answers.
