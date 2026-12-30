@@ -32,18 +32,15 @@ import {
   backupFile,
   buildChatGptConnectorSnippet,
   buildClientDefinitions,
+  computeClientMutation,
   getClientRestartHint,
   listSetupClients,
-  renderContinueYaml,
-  renderGooseExtensionLines,
-  renderHermesMcpLines,
   resolveHooksClientId,
   setupClients,
 } from './src/setup-clients.mjs';
 export {
   CLIENT_GROUPS,
   buildStdioArgs,
-  computeClientMutation,
   getHooksStatus,
   isClientConfigured,
   readJsonObject,
@@ -65,10 +62,9 @@ export {
   backupFile,
   buildChatGptConnectorSnippet,
   buildClientDefinitions,
+  computeClientMutation,
   getClientRestartHint,
   listSetupClients,
-  renderContinueYaml,
-  renderHermesMcpLines,
   resolveHooksClientId,
   setupClients,
 };
@@ -848,22 +844,10 @@ function buildHttpSnippetForFormat(format, clientId, { httpUrl, tokenHint, agent
   return wrapJson('mcpServers', { url: httpUrl, headers });
 }
 
+/** What setup would write into an empty file. */
 function buildStdioSnippetForFormat(format, { nodePath, stdioArgs, agentName = 'chatgpt', port = 18790, tokenHint = '<token>' }) {
   if (format === 'remote-mcp') return buildChatGptConnectorSnippet({ agent: agentName || 'chatgpt', port, tokenHint });
-  const tomlArgs = `command = ${JSON.stringify(nodePath)}\nargs = [${stdioArgs.map((a) => JSON.stringify(a)).join(', ')}]`;
-  const handlers = {
-    'toml-codex': () => `[mcp_servers.agent-hub]\n${tomlArgs}`,
-    'toml-vibe': () => `[[mcp_servers]]\nname = "agent-hub"\ntransport = "stdio"\n${tomlArgs}`,
-    'yaml-goose': () => ['extensions:', ...renderGooseExtensionLines('agent-hub', { nodePath, stdioArgs }, 2)].join('\n'),
-    'yaml-hermes': () => ['mcp_servers:', ...renderHermesMcpLines('agent_hub', { nodePath, stdioArgs }, 2)].join('\n'),
-    'yaml-continue': () => renderContinueYaml({ nodePath, stdioArgs }).trimEnd(),
-    'json-vscode-servers': () => wrapJson('servers', { type: 'stdio', command: nodePath, args: stdioArgs }),
-    'json-opencode': () => wrapJson('mcp', { type: 'local', command: [nodePath, ...stdioArgs] }),
-    'json-zed': () => wrapJson('context_servers', { command: nodePath, args: stdioArgs, env: {} }),
-    'json-copilot-cli': () => wrapJson('mcpServers', { type: 'local', command: nodePath, args: stdioArgs, tools: ['*'] }),
-    'json-amp': () => wrapJson('amp.mcpServers', { command: nodePath, args: stdioArgs }),
-  };
-  return (handlers[format] || (() => wrapJson('mcpServers', { command: nodePath, args: stdioArgs })))();
+  return computeClientMutation({ targetPath: '', format, nodePath, stdioArgs }).preview;
 }
 
 const HTTP_SNIPPET_SECTIONS = [
