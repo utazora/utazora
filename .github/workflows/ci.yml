@@ -206,9 +206,7 @@ jobs:
         with:
           node-version: '24'
       - name: Install Linux Tauri system libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+        run: bash .github/linux-libs.sh
       - name: Cache Cargo registry and build targets
         uses: actions/cache@v6
         with:

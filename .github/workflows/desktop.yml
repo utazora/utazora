@@ -41,9 +41,7 @@ jobs:
         name: Install Apple Silicon + Intel Rust targets for Universal DMG
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
+        run: bash .github/linux-libs.sh patchelf
       - name: Cache Cargo registry and release targets
         # A run that signs saves nothing: Tauri puts the signed program where the next build would find it.
         uses: actions/cache@v6
