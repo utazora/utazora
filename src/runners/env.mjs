@@ -111,7 +111,7 @@ function collectVersionedNvmBinDirs(nvmVersionsDir) {
   } catch { return []; }
 }
 
-const WIN_HOME_BINS = [['.local', 'bin'], ['.bun', 'bin'], ['.volta', 'bin'], ['.cargo', 'bin'], ['scoop', 'shims'], ['.npm-global', 'bin'], ['.grok', 'bin'], ['.kimi-code', 'bin']];
+const WIN_HOME_BINS = [['.local', 'bin'], ['.bun', 'bin'], ['.volta', 'bin'], ['.cargo', 'bin'], ['scoop', 'shims'], ['.npm-global', 'bin'], ['.grok', 'bin'], ['.kimi-code', 'bin'], ['.opencode', 'bin']];
 const UNIX_HOME_BINS = [['.local', 'bin'], ['.npm-global', 'bin'], ['.npm', 'bin'], ['.volta', 'bin'], ['.bun', 'bin'], ['.cargo', 'bin'], ['.asdf', 'shims'], ['.mise', 'shims'], ['.grok', 'bin'], ['.kimi-code', 'bin'], ['.opencode', 'bin']];
 
 /** Standard per-OS CLI/package-manager directories often omitted from GUI-launched PATH. */

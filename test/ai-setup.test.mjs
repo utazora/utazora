@@ -60,7 +60,7 @@ test('Every command is written down with its source, runs over https and never a
     assert.match(ai.source, /^https:\/\//, ai.id);
     for (const { shell, command } of [ai.install.win32, ai.install.posix]) {
       assert.doesNotMatch(command, /sudo|runas|http:\/\//i, ai.id);
-      assert.match(command, shell === 'npm' ? /^npm install -g @[\w-]+\/[\w-]+$/ : shell === 'powershell' ? /^irm https:\S+ \| iex$/ : /^curl -fsSL https:\S+ \| (?:ba)?sh$/, ai.id);
+      assert.match(command, shell === 'npm' ? /^npm install -g @[\w-]+\/[\w-]+$/ : shell === 'powershell' ? /^irm https:\S+ \| iex$|^\$ErrorActionPreference='Stop'; \$ProgressPreference='SilentlyContinue'; mkdir ~\\\.[\w\\]+ -Force \| cd; irm https:\S+\.zip -OutFile o\.zip; Expand-Archive o\.zip \. -Force; del o\.zip$/ : /^curl -fsSL https:\S+ \| (?:ba)?sh$/, ai.id);
     }
     if (ai.signIn) assert.ok(ai.signIn.hosts.length && ai.signIn.args.every((a) => /^[a-z-]+$/.test(a)), ai.id);
   }
@@ -135,13 +135,14 @@ test('Cancel stops the program, and Install can be pressed again', async (t) => 
 test('Where npm is needed and missing, it says so and starts nothing', async (t) => {
   const pc = freshComputer(t);
   const setup = new AiSetup({ env: { ...pc.env, ProgramFiles: pc.home }, platform: 'win32' });
-  assert.equal(setup.list().find((ai) => ai.id === 'opencode').install.needs, 'Node.js');
+  assert.equal(setup.list().find((ai) => ai.id === 'copilot-cli').install.needs, 'Node.js');
+  assert.equal(setup.list().find((ai) => ai.id === 'opencode').install.needs, undefined, 'the free one needs nothing else');
   assert.equal(setup.list().find((ai) => ai.id === 'claude').install.needs, undefined);
-  await assert.rejects(setup.start('opencode', 'install'), /needs Node\.js first/);
+  await assert.rejects(setup.start('copilot-cli', 'install'), /needs Node\.js first/);
   const npm = new AiSetup({ env: pc.env, platform: 'win32', shellFor: pc.shellFor, limits: { lineMs: 20 } });
-  await npm.start('opencode', 'install');
+  await npm.start('copilot-cli', 'install');
   await until('npm', () => pc.ran()[0]);
-  assert.equal(pc.ran()[0].command, '@opencode/cli');
+  assert.equal(pc.ran()[0].command, '@github/copilot');
   await npm.close();
 });
 
@@ -241,7 +242,7 @@ test('From an empty computer to an answer in the room, and only for the person a
 
   const status = async () => (await call('GET', '/api/onboarding/status?check=1')).json;
   const app = async () => (await status()).detectedClients.find((c) => c.id === 'claude' && c.installed)?.status;
-  const jobDone = (step) => until(step, async () => { const { job } = (await call('GET', '/api/setup/ai')).json.ais.find((ai) => ai.id === 'claude'); return job?.step === step && job.state === 'done'; });
+  const jobDone = (step, id = 'claude') => until(step, async () => { const { job } = (await call('GET', '/api/setup/ai')).json.ais.find((ai) => ai.id === id); return job?.step === step && job.state === 'done'; });
   assert.equal(await app(), undefined);
   assert.equal((await call('POST', '/api/setup/ai', { id: 'claude', step: 'install' })).json.ais.find((ai) => ai.id === 'claude').job.state, 'running');
   await jobDone('install');
@@ -249,6 +250,10 @@ test('From an empty computer to an answer in the room, and only for the person a
   await call('POST', '/api/setup/ai', { id: 'claude', step: 'sign_in' });
   await jobDone('sign_in');
   assert.deepEqual(await app(), { state: 'ready', handle: 'claude' });
+  // OpenCode answers without any account: ready as soon as it is installed.
+  assert.equal((await call('POST', '/api/setup/ai', { id: 'opencode', step: 'install' })).status, 200);
+  await jobDone('install', 'opencode');
+  assert.deepEqual((await status()).detectedClients.find((c) => c.id === 'opencode')?.status, { state: 'ready', handle: 'opencode' });
   assert.equal((await call('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@claude Hi. What can you help me with here?', wake: true })).status, 201);
   await until('the answer', () => hub.db.readMessages({ channel: 'general', limit: 20 }).some((m) => m.sender === 'claude' && m.body.includes('Echo')), 20_000);
   assert.deepEqual(pages, []);

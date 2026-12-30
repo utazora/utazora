@@ -8750,6 +8750,10 @@ async function handleWebPushAction(action) {
 /** `open`: its settings are shown. Connecting from a row needs the choice only. */
 function selectConnectClient(clientId, { open = true } = {}) {
   if (!clientId) return;
+  if (clientId === 'ollama') { // it runs inside the room, so there is no app to connect
+    if (state.publicConfig.runnersEnabled) { $('connectDialog').close(); return openAgentsModal(null, 'openai-compat', 'ollama'); }
+    clientId = 'model-apis';
+  }
   accountPanel.reset();
   Object.assign(state, { connectClient: clientId, connectOpen: open, connectManualOpen: null, setupApplyResult: null, setupHooksResult: null, setupPreview: null });
   if (!state.connectAgentCustom) state.connectAgent = defaultConnectHandle(clientId);

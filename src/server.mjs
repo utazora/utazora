@@ -76,7 +76,7 @@ import { accountEnv, accountFolder } from './runners/plan-limits.mjs';
 import { ACP_PRESETS, CLI_PRESETS, MODEL_PRESETS } from './runners/presets.mjs';
 import { eligibleRecentFolders } from './runners/recent-folders.mjs';
 import { redactSecrets } from './runners/schema.mjs';
-import { canCheckSignIn, signOut } from './runners/sign-in.mjs';
+import { canCheckSignIn, needsNoSignIn, signOut } from './runners/sign-in.mjs';
 import { isInsideDir } from './runners/workspace.mjs';
 import { isOwnerEvent, roomOfEvent, teammateView } from './teammate-view.mjs';
 import { createTerminalManager, detectPresets } from './terminal.mjs';
@@ -3874,7 +3874,7 @@ function createOwnedHubServer(options, config, roomLock) {
       const second = new Set((accounts?.all() || []).flatMap((a) => accounts.usersOf(a)).map((a) => a.id));
       const facts = {
         apps, reach: autoWake ? autoWake.getReachability().agents.filter((r) => !second.has(r.managed_id)) : [], agents: db.listAgents(getActiveWaiters()),
-        signIn: (cli) => !runner ? 'unknown' : c.sp.get('check') === '1' || !canCheckSignIn(cli) ? runner.cliSignIn(cli) : null,
+        signIn: (cli) => needsNoSignIn(cli) ? 'signed_in' : !runner ? 'unknown' : c.sp.get('check') === '1' || !canCheckSignIn(cli) ? runner.cliSignIn(cli) : null,
       };
       const statuses = new Map(await Promise.all(apps.map(async (app) => [app.id, await appStatus(app, facts)])));
       const detectedClients = clients.filter((cl) => cl.detected).map((cl) => ({ ...cl, status: statuses.get(cl.id) || null }));

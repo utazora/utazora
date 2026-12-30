@@ -84,6 +84,9 @@ export function buildOpenAiTools(mcpTools = [], allowedNames = CURATED_HUB_TOOL_
     }));
 }
 
+/** "fetch failed" tells nobody that the server is not running. */
+const unreachable = (err, url) => (err?.cause?.code && /^(?:ECONN|ENOTFOUND|EHOST|ENET|EAI_|UND_ERR_CONNECT)/.test(err.cause.code)
+  ? Object.assign(new Error(`Nothing answers at ${new URL(url).host}`), { offline: true, cause: err }) : err);
 const isClientReject = (err, re) => { const s = Number(err?.httpStatus); return (s === 400 || s === 422) && re.test(String(err?.message || '')); };
 export const isToolCallUnsupportedError = (err) => isClientReject(err, /\b(tools?|tool_choice|function[_ ]?call(?:ing)?|functions?)\b|工具调用|不支持.*(工具|function)/i);
 export const isStreamOptionsUnsupportedError = (err) => isClientReject(err, /\b(stream_options|include_usage)\b/i);
@@ -275,7 +278,7 @@ export class OpenAICompatSession extends EventEmitter {
       ...(Array.isArray(tools) && tools.length > 0 ? { tools, tool_choice: 'auto' } : {}),
     };
     const url = `${String(this.config.baseUrl || '').replace(/\/+$/, '')}/chat/completions`;
-    const res = await this.fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
+    const res = await this.fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal }).catch((err) => { throw unreachable(err, url); });
     const type = String(res.headers?.get?.('content-type') || '');
     if (!res.ok) {
       const raw = await res.text().catch(() => '');
@@ -504,7 +507,7 @@ export async function testConnection({ baseUrl, model, apiKey = '', fetchImpl = 
     const r = await s.request([{ role: 'user', content: 'Reply with the single word OK.' }], { signal: ac.signal, maxTokens: 16 });
     return { ok: true, reply: r.text.trim().slice(0, 200), ms: Date.now() - started, capability: 'chat-only' };
   } catch (err) {
-    return { ok: false, error: ac.signal.aborted ? `No answer within ${Math.round(timeoutMs / 1000)} s` : err.message, ms: Date.now() - started, capability: 'chat-only' };
+    return { ok: false, error: ac.signal.aborted ? `No answer within ${Math.round(timeoutMs / 1000)} s` : err.message, ...(err.offline ? { offline: true } : {}), ms: Date.now() - started, capability: 'chat-only' };
   } finally {
     clearTimeout(timer);
   }
@@ -525,7 +528,8 @@ export async function listModels({ baseUrl, apiKey = '', fetchImpl = globalThis.
     if (err) return { error: err };
     const rows = Array.isArray(j.data) ? j.data : Array.isArray(j.models) ? j.models : [];
     return { models: rows.map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean).slice(0, 300) };
-  } catch (err) {
-    return { error: err.message };
+  } catch (caught) {
+    const err = unreachable(caught, baseUrl);
+    return { error: err.message, ...(err.offline ? { offline: true } : {}) };
   }
 }

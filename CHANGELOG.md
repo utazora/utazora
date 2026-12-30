@@ -9,6 +9,8 @@ One AI writes, another checks, and you see which change was checked.
 ### Added
 - **Ask another AI to check**: Press **Ask Codex to check** below a reply that changed files. Codex reads the change, runs the tests for it and edits nothing. If it looks good, a red seal goes on the reply. If not, one press sends what was found back to the AI that wrote it.
 - **The seal knows the files**: It turns grey when one of the checked files changes again, whoever changed it.
+- **Start without an account**: No AI on the computer yet? **OpenCode** is now on the first screen. It installs with one click and answers for free, without signing up.
+- **Ollama under its own name**: Pick it in **Add AI**. The form is filled in, its models are found by themselves, and it is called `@ollama`. If Ollama is not running, it says so.
 - **A room can check every change**: Room settings, **When an AI changes files**. A change that passes gets its seal without a word. It follows only what you asked for yourself, and after two rounds it stops and leaves the rest to you.
 
 ### Changed

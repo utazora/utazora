@@ -256,7 +256,7 @@ export async function togglePauseRunners(pause, { interrupt = false } = {}) {
   notifyRunnerChange();
   return res;
 }
-export const openAgentsModal = (agentId = null, quickProvider = null) => openAgentsDialog(agentId, quickProvider);
+export const openAgentsModal = (agentId = null, quickProvider = null, preset = null) => openAgentsDialog(agentId, quickProvider, preset);
 export async function patchManagedAgent(id, patch) {
   const { agent } = await jsonApi(agentUrl(id), 'PATCH', patch);
   upsertAgent(agent);
@@ -1176,13 +1176,18 @@ function applyPreset(id, cfg = {}) {
   $('acModelList').innerHTML = models.map((m) => optHtml(m)).join('');
   if (!cfg.model && models.length && !val('acModel')) setVal('acModel', p?.defaultModel || models[0]);
   $('acPresetNote').textContent = [p?.note, !p?.baseUrl ? t("Any OpenAI-compatible endpoint: base URL ending in /v1 (or the provider's equivalent).")
-    : rs.presets?.checked ? t('Models checked {date}; Detect models asks the server for its current list.', { date: rs.presets.checked })
+    : isLocal ? '' : rs.presets?.checked ? t('Models checked {date}; Detect models asks the server for its current list.', { date: rs.presets.checked })
       : t('Models checked recently; Detect models asks the server for its current list.')].filter(Boolean).join(' ');
   const keyEnv = p?.keyEnv || p?.envKey || '';
   if (!cfg.apiKeyEnv && keyEnv) $('acKeyEnv').placeholder = keyEnv;
   rs.preset = cleanId;
   syncKeyMode();
   syncByoCapBadge();
+  if (rs.editingId) return;
+  // A new AI on this computer is called by its own name, and its models are looked up right away.
+  const own = isLocal && cleanId !== 'custom' ? cleanId : '';
+  if (cleanHandle(val('acId')) === rs.autoHandle) suggestHandle(own || `${val('acRole')}-1`);
+  if (own) askModels();
 }
 
 function syncKeyMode() {
@@ -1196,6 +1201,7 @@ function syncKeyMode() {
       : t('Paste the key and press Save key. It goes to {store} and is never shown again.', { store: rs.presets?.keyStore || t('the OS keychain') })
     : mode === 'env' ? t('Name of an environment variable set before Utazora starts.') : t('Local servers usually need no key.');
 }
+const nameOf = (preset) => (presetFor(preset)?.label || preset).replace(/ \(local\)$/, '');
 const loadKeys = () => api('/api/runner/keys').then((r) => { rs.keys = r.keys || []; }).catch(() => { rs.keys = []; });
 function byoKeyFields() {
   const mode = val('acKeyMode');
@@ -1204,6 +1210,7 @@ function byoKeyFields() {
       : { apiKeyEnv: '', apiKeyRef: '' };
 }
 
+let askModels = () => {};
 function bindByo() {
   const probe = async (kind) => {
     const version = ++probeVersion;
@@ -1220,7 +1227,9 @@ function bindByo() {
       if (kind === 'models') {
         const ok = Boolean(r.models?.length);
         if (ok) $('acModelList').innerHTML = r.models.map((m) => optHtml(m)).join('');
-        setRes(ok ? 'ok' : 'bad', ok ? tn(r.models.length, '{n} model found: pick one in Model.', '{n} models found: pick one in Model.') : t('No model list: {reason}. Type the model id.', { reason: r.error || t('empty') }));
+        if (ok && !trimVal('acModel') && presetFor(rs.preset)?.group === 'local') setVal('acModel', r.models[0]);
+        if (r.offline && presetFor(rs.preset)?.group === 'local') setRes('bad', t('{name} is not running. Start it, then press Detect models.', { name: nameOf(rs.preset) }));
+        else setRes(ok ? 'ok' : 'bad', ok ? tn(r.models.length, '{n} model found: pick one in Model.', '{n} models found: pick one in Model.') : t('No model list: {reason}. Type the model id.', { reason: r.error || t('empty') }));
       } else {
         const { ok, reply, ms, error } = r;
         setRes(ok ? 'ok' : 'bad', ok
@@ -1230,6 +1239,7 @@ function bindByo() {
     } catch (err) { if (version === probeVersion) setRes('bad', err.message); }
   };
 
+  askModels = () => probe('models');
   for (const id of ['acBaseUrl', 'acModel', 'acKeyName', 'acKeyValue', 'acKeyEnv']) onEl(id, 'input', resetProviderTest);
   bindEvents([
     ['agentsDialog', 'close', () => { setVals([['acKeyValue', ''], ['acPresetSearch', '']]); rs.presetFilter = ''; resetProviderTest(); }],
@@ -1244,8 +1254,7 @@ function bindByo() {
       const prevKnown = new Set([prev?.defaultModel, ...(prev?.models || [])].filter(Boolean));
       const nextModels = [...new Set([next?.defaultModel, ...(next?.models || [])].filter(Boolean))];
       const localOrCustom = next?.group === 'local' || next?.isLocal === true || next?.id === 'custom' || !nextModels.length;
-      if (localOrCustom) { if ((!prevModel || prevKnown.has(prevModel)) && next?.defaultModel) setVal('acModel', next.defaultModel); }
-      else if (!prevModel || prevKnown.has(prevModel)) setVal('acModel', '');
+      if (!prevModel || prevKnown.has(prevModel)) setVal('acModel', (localOrCustom && next?.defaultModel) || '');
       applyPreset(tile.dataset.preset, {});
     }],
     ['acHubTools', 'change', syncByoCapBadge],
@@ -1293,7 +1302,7 @@ function bindByo() {
   ]);
 }
 
-async function openAgentsDialog(agentId = null, quickProvider = null) {
+async function openAgentsDialog(agentId = null, quickProvider = null, preset = null) {
   if (!rs.enabled) return;
   $('newAgentBtn').disabled = true;
   $('agentConfigForm').inert = true;
@@ -1304,7 +1313,12 @@ async function openAgentsDialog(agentId = null, quickProvider = null) {
     await loadKeys();
     renderProviderStrip();
     renderManagedList();
+    if (preset) rs.preset = preset;
     fillForm(quickProvider ? null : (agentId ? findAgent(agentId) : rs.agents[0])?.config || null, quickProvider);
+    if (preset) { // picked already: show that one, the others are a cleared search away
+      rs.presetFilter = nameOf(preset); setVal('acPresetSearch', rs.presetFilter); renderPresetTiles(preset);
+      $('acByoBox').scrollIntoView({ block: 'nearest' });
+    }
   } catch (err) { $('providerStrip').innerHTML = `<span class="form-error">${esc(err.message)}</span>`; }
   finally { $('newAgentBtn').disabled = false; $('agentConfigForm').inert = false; }
 }
@@ -1499,6 +1513,13 @@ function updateYoloVisibility(prevMode) {
   if (!needConfirm) setChk('acYoloConfirm', false);
 }
 
+/** Puts a handle into the form, or the next free one when it is used already. `rs.autoHandle` is what nobody typed. */
+function suggestHandle(handle) {
+  rs.autoHandle = handle;
+  setVal('acId', handle);
+  checkHandleField().then((r) => { if (r && !r.free && r.kind !== 'retired' && r.suggestion && val('acId') === handle) { rs.autoHandle = r.suggestion; setVal('acId', r.suggestion); checkHandleField(); } });
+}
+
 function fillForm(cfg, quickProvider = null) {
   rs.editingId = cfg?.id || null;
   rs.presetFilter = '';
@@ -1521,7 +1542,7 @@ function fillForm(cfg, quickProvider = null) {
   ]);
   $('acId').disabled = $('acProvider').disabled = Boolean(cfg);
   if (!cfg) {
-    checkHandleField().then((r) => { if (r && !r.free && r.kind !== 'retired' && r.suggestion) { setVal('acId', r.suggestion); checkHandleField(); } });
+    suggestHandle(`${role}-1`);
   } else { $('acIdHint').textContent = t('The handle and the tool cannot be changed later.'); $('acIdHint').className = 'field-hint'; }
   refreshRecentFolders();
   show('acNoChannelsWrap', Boolean(cfg?.noChannels));

@@ -1578,7 +1578,7 @@ svg.icon {
 }
 .search-input::placeholder { color: var(--text-muted); opacity: 1; }
 .search-input:focus { border-color: var(--text-secondary); }
-.search-input::-webkit-search-cancel-button { display: none; }
+.search-input::-webkit-search-cancel-button, .connect-search-input::-webkit-search-cancel-button { display: none; }
 .search-clear {
   position: absolute;
   right: 6px;
