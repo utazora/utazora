@@ -1862,6 +1862,17 @@ mod tests {
         }
     }
 
+    /// A port that nobody answers on. Outside Windows, a program that another test starts right
+    /// now holds a copy of the listener until it runs, so a closed one can still answer.
+    fn free_port() -> u16 {
+        let port = fixture_listener().local_addr().unwrap().port();
+        #[cfg(unix)]
+        while TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_ok() {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        port
+    }
+
     #[test]
     fn sha256_matches_nist_fips_180_4_vectors() {
         assert_eq!(
@@ -2003,9 +2014,7 @@ mod tests {
 
         // Live loopback check against an unused ephemeral port must report NotRunning
         // cleanly within the 750ms probe window (not Retryable(OFFLINE) on Windows!).
-        let dead = fixture_listener();
-        let port = dead.local_addr().unwrap().port();
-        drop(dead);
+        let port = free_port();
 
         let started = Instant::now();
         let res = probe_health(port, None);
@@ -2373,9 +2382,7 @@ mod tests {
     #[test]
     fn reloads_settings_on_retry_attempts() {
         let config_dir = tempfile::tempdir().unwrap();
-        let dead_listener = fixture_listener();
-        let dead_port = dead_listener.local_addr().unwrap().port();
-        drop(dead_listener);
+        let dead_port = free_port();
 
         let live_listener = fixture_listener();
         let live_port = live_listener.local_addr().unwrap().port();
@@ -2434,10 +2441,7 @@ mod tests {
 
     #[test]
     fn auto_starts_bundled_server_verifies_hmac_signs_in_and_stops_cleanly() {
-        // Reserve an ephemeral free loopback port, then release it so the auto-started hub can bind it.
-        let probe = fixture_listener();
-        let port = probe.local_addr().unwrap().port();
-        drop(probe);
+        let port = free_port();
 
         let config_dir = tempfile::tempdir().unwrap();
         let local_data_dir = tempfile::tempdir().unwrap();
@@ -2585,9 +2589,7 @@ mod tests {
 
     #[test]
     fn missing_server_in_configured_directory_returns_use_builtin_action() {
-        let probe = fixture_listener();
-        let port = probe.local_addr().unwrap().port();
-        drop(probe);
+        let port = free_port();
 
         let empty_room = tempfile::tempdir().unwrap();
         let config_dir = tempfile::tempdir().unwrap();
@@ -2615,9 +2617,7 @@ mod tests {
 
     #[test]
     fn restart_and_connect_replaces_verified_local_hub_pid() {
-        let probe = fixture_listener();
-        let port = probe.local_addr().unwrap().port();
-        drop(probe);
+        let port = free_port();
 
         let config_dir = tempfile::tempdir().unwrap();
         let local_data_dir = tempfile::tempdir().unwrap();
@@ -2760,9 +2760,7 @@ mod tests {
 
     #[test]
     fn a_room_from_before_an_update_gives_way_to_the_new_one() {
-        let probe = fixture_listener();
-        let port = probe.local_addr().unwrap().port();
-        drop(probe);
+        let port = free_port();
 
         let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -2892,9 +2890,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn auto_starts_bundled_server_from_windows_verbatim_paths() {
-        let probe = fixture_listener();
-        let port = probe.local_addr().unwrap().port();
-        drop(probe);
+        let port = free_port();
 
         let config_dir = tempfile::tempdir().unwrap();
         let local_data_dir = tempfile::tempdir().unwrap();
