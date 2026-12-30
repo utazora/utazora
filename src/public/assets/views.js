@@ -8,7 +8,8 @@ import { escHtml, previewText, renderMarkdown } from './markdown.js';
 import { agentContext, agentHueClass } from './mentions.js';
 import { renderLimitWait } from './plan-limits.js';
 import { renderWorkRow } from './pull-row.js';
-import { openSessionItem } from './open-sessions-ui.js';
+import { openSessionItem, wantsHtml } from './open-sessions-ui.js';
+import { wantsOf } from './wants.js';
 import { outsideIdentity, renderAnswerState, senderHandle } from './outside-ui.js';
 import { aboutOf, isUnclear, renderAsked, renderCheck, renderVerdict, withoutVerdict } from './check-ui.js';
 import { ONBOARDING_STARTERS } from './starters.js';
@@ -3241,21 +3242,22 @@ export function approvalTitle(a, name) {
     : tool ? t('Let {name} use {tool}?', { name, tool }) : t('{name} wants to use a tool', { name });
 }
 
+const DONE = '<span class="ny-done"';
 /** Inbox row: who wants what on the left, what you can do about it on the right. */
 export const nyItem = (cls, attrs, { title, meta = '', body = '', actions = '' }) => {
-  const id = `ny-${cls.split(' ')[0]}-${(/="([^"]*)"/.exec(attrs)?.[1] || '').replace(/[^\w-]/g, '_')}`;
-  return `<article class="ny-item ${cls}" ${attrs} aria-labelledby="${id}">
+  const id = `ny-${cls.split(' ')[0]}-${(/="([^"]*)"/.exec(attrs)?.[1] || '').replace(/[^\w-]/g, '_')}`, done = actions.startsWith(DONE);
+  return `<article class="ny-item ${cls}" ${attrs} aria-labelledby="${done ? `${id}-done ` : ''}${id}">
   <div class="ny-item-main"><div class="ny-item-top"><span class="ny-item-title" id="${id}">${title}</span>${meta && `<span class="mono-meta">${meta}</span>`}</div>${body}</div>
-  ${actions && `<div class="ny-item-actions">${actions.replaceAll('<button ', `<button aria-describedby="${id}" `)}</div>`}
+  ${actions && `<div class="ny-item-actions">${actions.replace(DONE, `${DONE} id="${id}-done"`).replaceAll('<button ', `<button aria-describedby="${id}" `)}</div>`}
 </article>`;
 };
 /** What you decided, in the place of the buttons. The row stays until the list closes, so a second press never lands on the next one. */
-export const nyDone = ({ yes, text, kept }) => `<span class="ny-done">${yes ? SEAL : ''}<strong>${text}</strong></span>${
+export const nyDone = ({ yes, text, kept }) => `${DONE}>${yes ? SEAL : ''}<strong>${text}</strong></span>${
   kept ? `<span class="ny-kept">${kept.length ? `${t('Kept for this project')}${btn('btn-ghost-xs', `data-ny-once="${kept.map(Number).join(',')}"`, t('Only this time'))}` : t('Not kept')}</span>` : ''}`;
 export const nyText = (text) => (text ? `<div class="ny-item-desc">${escHtml(String(text))}</div>` : '');
 
 const nyGroup = (title, items, extra = '') => (items.length
-  ? `<section class="ny-group"><div class="ny-group-head"><h3>${title} <span class="mono-meta">${items.filter((i) => !i.includes('class="ny-done"')).length || ''}</span></h3>${extra}</div><div class="ny-list">${items.join('')}</div></section>` : '');
+  ? `<section class="ny-group"><div class="ny-group-head"><h3>${title} <span class="mono-meta">${items.filter((i) => !i.includes(DONE)).length || ''}</span></h3>${extra}</div><div class="ny-list">${items.join('')}</div></section>` : '');
 
 /** What stopped a paused agent. A spending cap is raised in its settings; waking it would only pause it again. */
 function describePause(p) {
@@ -3343,12 +3345,13 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
         actions: act('btn-secondary', `data-ny-open-approval="${eid}"`, isPlan ? t('Open Plan') : t('Open Question')),
       });
     }
-    const { what } = approvalAsk(ap);
-    return nyItem(`ny-approval-item${ap.protected ? ' is-protected' : ''}`, `data-ny-approval-id="${eid}"`, {
+    const { cut, input } = wantsOf(ap.input, { skip: ['commandActions', 'itemId'] }), open = Boolean(windowDrafts?.get(`${ap.id}:open`));
+    if (!input.what && !input.more) input.what = approvalAsk(ap).what;
+    return nyItem(`ny-approval-item${ap.protected ? ' is-protected' : ''}${open ? ' is-tall' : ''}`, `data-ny-approval-id="${eid}"`, {
       title: `${ap.protected ? iconSvg('shield') : ''}${approvalTitle(ap, name)}`,
       meta,
-      body: `${what ? `<pre class="approval-what">${escHtml(what)}</pre>` : ''}${nyText(ap.reason)}`,
-      actions: ap.done ? nyDone(ap.done) : act('btn-danger', `data-ny-deny-tool="${eid}" data-decision="deny"`, t('Deny'), `approval:${ap.id}`) + act('btn-primary', `data-ny-approve-tool="${eid}" data-decision="allow"`, t('Allow once'), `approval:${ap.id}`),
+      body: wantsHtml(input, open) + (ap.reason === input.description ? '' : nyText(ap.reason)),
+      actions: ap.done ? nyDone(ap.done) : cut ? act('btn-secondary', `data-ny-open-approval="${eid}"`, t('Open Message')) : act('btn-danger', `data-ny-deny-tool="${eid}" data-decision="deny"`, t('Deny'), `approval:${ap.id}`) + act('btn-primary', `data-ny-approve-tool="${eid}" data-decision="allow"`, t('Allow once'), `approval:${ap.id}`),
     });
   });
 

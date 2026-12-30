@@ -5938,6 +5938,9 @@ test('Needs You shows the whole command, and says when it is a protected one', (
   assert.deepEqual([stepLine({ name: 'execute', summary: 'const r = await tools.x()' }), stepLine({ name: 'shell', summary: 'npm test' })], ['Working', 'Running npm test']);
   assert.match(card({ protected: true, reason: 'Never auto-approved.' }), /is-protected[^]*Let <strong>@claude<\/strong> do this\? It leaves your computer\.[^]*Never auto-approved\./);
   assert.match(card({ tool_name: 'Edit', input: { file_path: 'src/order.js' } }), /change this file\?[^]*<pre class="approval-what">src\/order\.js</);
+  assert.match(card({ tool_name: 'Edit', input: { file_path: 'src/order.js', old_string: 'a', new_string: 'b' } }), /order\.js<del>a<\/del><ins>b<\/ins>/, 'the change, not just its file');
+  assert.match(card({ input: { command: 'npm test', cwd: '/shop' }, reason: '' }), /npm test\ncwd: \/shop<\/pre>/);
+  assert.doesNotMatch(card({ input: { command: 'x'.repeat(30_000) } }), /data-ny-approve-tool/, 'too long for the list: it opens in the room');
 });
 
 test('Needs You shows all that another window wants, and keeps what you answered in its place', () => {
@@ -5948,16 +5951,18 @@ test('Needs You shows all that another window wants, and keeps what you answered
   assert.match(refund, /do this\? It leaves your computer\.[^]*amount: 12000\nnote: &lt;b&gt;<\/pre>/);
   assert.match(list([row({ tool_name: 'Edit', input: { kind: 'file', what: 'src/tax.js', more: '', change: [{ old: 'rate = 19\n', new: 'rate = 7\n' }], description: '' } })]), /change this file\?[^]*src\/tax\.js<del>rate = 19<\/del><ins>rate = 7<\/ins>/);
   const long = row({ input: { kind: 'command', what: `${'echo ok\n'.repeat(12)}rm -rf data`, more: '', change: [], description: '' } });
-  assert.match(list([long]), /approval-what is-folded[^]*rm -rf data<\/pre><button[^>]*aria-expanded="false">Show all/);
+  assert.match(list([long]), /approval-what is-folded[^]*rm -rf data<\/pre><button[^>]*aria-expanded="false">Show all 13 lines/);
   assert.doesNotMatch(list([long], { windowDrafts: new Map([['open_1:open', true]]) }), /is-folded/);
   assert.doesNotMatch(list([row({ cut: true })]), /data-os-answer="allow"/, 'nobody says yes to half a command');
   const done = list([row({ done: { yes: true, text: 'Allowed' } }), row({ id: 'open_2' })]);
   assert.match(done, /class="seal"[^]*<strong>Allowed<\/strong>/);
+  const [, said] = /aria-labelledby="(\S+-done) /.exec(done);
+  assert.match(done, new RegExp(`<span class="ny-done" id="${said}">`), 'a screen reader hears what you decided');
   assert.equal(done.match(/data-os-answer="allow"/g).length, 1, 'only the open one has buttons');
   assert.match(done, /Waiting on you <span class="mono-meta">1<\/span>/);
-  const question = row({ kind: 'question', questions: [{ question: 'Pay with?', multiSelect: true, options: [{ label: 'Card', description: 'Takes a day' }, { label: 'PayPal', description: '' }] }] });
+  const question = row({ kind: 'question', questions: [{ question: 'Pay with?', multiSelect: true, header: 'Checkout', options: [{ label: 'Card', description: 'Takes a day', preview: '+--+' }, { label: 'PayPal', description: '' }] }] });
   const drafts = new Map([['open_1:0', 'and invoice'], ['open_1:0:pick', ['PayPal']]]);
-  assert.match(list([question], { windowDrafts: drafts }), /Card<small>Takes a day<\/small>[^]*aria-pressed="true">PayPal[^]*value="and invoice"[^]*Skip question/, 'what was typed stays next to what was picked');
+  assert.match(list([question], { windowDrafts: drafts }), /Checkout<\/span>Pay with\?[^]*Card<small>Takes a day<\/small><code class="qa-preview">\+--\+<\/code>[^]*aria-pressed="true">PayPal[^]*value="and invoice"[^]*Skip question/, 'what was typed stays next to what was picked');
 });
 
 test('A message that named nobody offers the AIs that can answer it', () => {

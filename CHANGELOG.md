@@ -8,7 +8,7 @@ Call every AI at once, answer the ones in your other windows too, and answer eac
 
 ### Added
 - **Call everyone with `@all`**: Every AI that works in the room gets the message at the same moment, and dots below it fill up as they answer. If files have to change, one of them does it: the first you named, or else the first that can. The others only say what they would do.
-- **Your other windows ask here too**: A Claude Code window that waits for you, or that ended its turn with a question, is under **Needs you** with its folder. After one press on **Answer Claude Code here from now on**, you see the whole command or change and allow it, answer or approve a plan right there, or from your phone. It still asks in its own window, and the first answer counts. A question at the end of a Codex chat shows up too.
+- **Your other windows ask here too**: A Claude Code window that waits for you, or that ended its turn with a question, is under **Needs You** with its folder. After one press on **Answer Claude Code here from now on**, you see the whole command or change and allow it, answer or approve a plan right there, or from your phone. It still asks in its own window, and the first answer counts. A question at the end of a Codex chat shows up too.
 - **Continue a chat while its window is open**: The room works on with a copy that remembers everything. Your window keeps its own.
 - **Answer once**: What you tell an AI that asks, such as where the search index should live, is kept for the project. The next AI goes by it and says so. A new answer replaces the old one, and **Only this time** keeps nothing. A plain yes or no is not kept, nor is an answer to a question about deleting, publishing or paying. Your answers are in **Notes**.
 

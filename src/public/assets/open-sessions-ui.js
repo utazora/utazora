@@ -14,24 +14,30 @@ const isLong = (text) => LONG.test(text) || text.length > 700;
 const picksOf = (drafts, key) => drafts?.get(`${key}:pick`) || [];
 const answerOf = (drafts, key) => [picksOf(drafts, key).join(', '), (drafts?.get(key) || '').trim()].filter(Boolean).join('. ');
 
-function questionHtml(id, q, i, drafts, off) {
-  const picked = picksOf(drafts, `${id}:${i}`), told = q.options.some((o) => o.description);
-  const options = q.options.length ? `<div class="qa-options-row${told ? ' is-told' : ''}">${q.options.map((o) => {
+/** What a question is about, when it does not say so itself. */
+export const qaHead = (q) => (q.header && !String(q.question || '').toLowerCase().includes(String(q.header).toLowerCase()) ? `<span class="qa-head">${escHtml(q.header)}</span>` : '');
+export const qaTold = (o) => (o?.description ? `<small>${escHtml(o.description)}</small>` : '') + (o?.preview ? `<code class="qa-preview">${escHtml(o.preview)}</code>` : '');
+export const isTold = (options) => options.some((o) => o?.description || o?.preview);
+
+function questionHtml(id, q, i, drafts, off, cut) {
+  const asks = `<div class="qa-question-text">${qaHead(q)}${escHtml(q.question)}</div>`;
+  if (cut) return `<li class="qa-question-item">${asks}</li>`;
+  const picked = picksOf(drafts, `${id}:${i}`);
+  const options = q.options.length ? `<div class="qa-options-row${isTold(q.options) ? ' is-told' : ''}">${q.options.map((o) => {
     const on = picked.includes(o.label);
-    return `<button type="button" class="qa-opt-chip${on ? ' active' : ''}" data-os-pick="${escHtml(o.label)}" aria-pressed="${on}"${off}>${escHtml(o.label)}${o.description ? `<small>${escHtml(o.description)}</small>` : ''}</button>`;
+    return `<button type="button" class="qa-opt-chip${on ? ' active' : ''}" data-os-pick="${escHtml(o.label)}" aria-pressed="${on}"${off}>${escHtml(o.label)}${qaTold(o)}</button>`;
   }).join('')}</div>` : '';
-  return `<li class="qa-question-item" data-os-q="${i}" data-multi="${q.multiSelect ? '1' : ''}"><div class="qa-question-text">${escHtml(q.question)}</div>${options}` +
+  return `<li class="qa-question-item" data-os-q="${i}" data-multi="${q.multiSelect ? '1' : ''}">${asks}${options}` +
     `<input type="text" class="field-input compact qa-answer-input" data-os-input="${i}" value="${escHtml(drafts?.get(`${id}:${i}`) || '')}" placeholder="${options ? t('Or type your answer…') : t('Your answer…')}" aria-label="${escHtml(q.question)}" maxlength="4000"${off} /></li>`;
 }
 
 /** What a tool would do, whole: the command or file, each other value, and the change line by line. */
-function wantsHtml(s, open) {
-  const { what = '', more = '', change = [], description } = s.input;
+export function wantsHtml({ what = '', more = '', change = [], description = '' }, open) {
   const lines = (tag, text) => (text ? text.replace(/\n$/, '').split('\n').map((l) => `<${tag}>${escHtml(l) || ' '}</${tag}>`).join('') : '');
   const parts = [what && escHtml(what), more && escHtml(more)].filter(Boolean).join('\n');
   const diff = change.map((c) => lines('del', c.old) + lines('ins', c.new)).join('<hr>');
-  const long = isLong([what, more, ...change.flatMap((c) => [c.old, c.new])].join('\n'));
-  return `${parts || diff ? `<pre class="approval-what${long && !open ? ' is-folded' : ''}">${parts}${diff}</pre>` : ''}${long ? `<button type="button" class="btn-ghost-xs" data-os-unfold="1" aria-expanded="${open}">${open ? t('Show less') : t('Show all')}</button>` : ''}${nyText(description)}`;
+  const all = [what, more, ...change.flatMap((c) => [c.old, c.new])].filter(Boolean).join('\n'), long = isLong(all), n = all.split('\n').length;
+  return `${parts || diff ? `<pre class="approval-what${long && !open ? ' is-folded' : ''}">${parts}${diff}</pre>` : ''}${long ? `<button type="button" class="btn-ghost-xs" data-os-unfold="1" aria-expanded="${open}">${open ? t('Show less') : n > 11 ? t('Show all {n} lines', { n }) : t('Show all')}</button>` : ''}${nyText(description)}`;
 }
 
 /** One window that waits. `kind` is permission, plan or question (answered here), window (only there) or said (a reply that ended with a question). */
@@ -39,28 +45,29 @@ export function openSessionItem(s, { drafts = null, busyIds = null } = {}) {
   const id = escHtml(s.id), busy = Boolean(busyIds?.has(`open:${s.id}`)), off = s.done || busy ? ' disabled' : '';
   const name = escHtml(s.app);
   const meta = [s.name && s.name !== s.folder ? s.name : '', s.at && formatRelativeTime(s.at)].filter(Boolean).map((m) => escHtml(m)).join(' · ');
-  const row = (title, body, actions, cls = '') => nyItem(`ny-window-item${cls}`, `data-ny-window="${id}"`, {
+  const row = (title, body, actions, cls = '') => nyItem(`ny-window-item${cls}`, `data-ny-window="${id}" data-kind="${s.kind}"`, {
     title: `${iconSvg(s.protected ? 'shield' : MARK[s.provider] || 'terminal')}${s.folder ? `<strong>${escHtml(s.folder)}</strong> · ` : ''}${title}`, meta, body, actions: s.done ? nyDone(s.done) : actions,
   });
   // Half of something is not enough to say yes to.
   const answers = (no, yes) => act(no === t('Deny') ? 'btn-danger' : 'btn-secondary', `data-os-answer="deny"`, no, busy) + (s.cut ? '' : act('btn-primary', `data-os-answer="allow"`, yes, busy));
-  const cut = s.cut ? nyText(t('This is too long to show here. Read it in its window and answer there.')) : '';
+  const cut = s.cut ? nyText(t('There is more than can be shown here. Read it in its window and answer there.')) : '';
   if (s.kind === 'permission') {
+    const open = Boolean(drafts?.get(`${s.id}:open`));
     return row(approvalTitle({ tool_name: s.tool_name, input: { [{ command: 'command', file: 'file_path' }[s.input.kind] || 'url']: s.input.what }, protected: s.protected }, name),
-      wantsHtml(s, Boolean(drafts?.get(`${s.id}:open`))) + cut, answers(t('Deny'), t('Allow once')), s.protected ? ' is-protected' : '');
+      wantsHtml(s.input, open) + cut, answers(t('Deny'), t('Allow once')), (s.protected ? ' is-protected' : '') + (open ? ' is-tall' : ''));
   }
   if (s.kind === 'question') {
-    return row(t('{name} has a question for you', { name }), `<ul class="approval-questions qa-interactive-list">${s.questions.map((q, i) => questionHtml(s.id, q, i, drafts, off)).join('')}</ul>`,
+    return row(t('{name} has a question for you', { name }), `<ul class="approval-questions qa-interactive-list">${s.questions.map((q, i) => questionHtml(s.id, q, i, drafts, off, s.cut)).join('')}</ul>${cut}`,
       answers(t('Skip question'), t('Submit answer')), ' is-tall');
   }
   if (s.kind === 'plan') {
-    return row(t('{name} has a plan for you to approve', { name }), (s.plan ? `<div class="approval-plan msg-body">${renderMarkdown(s.plan)}</div>` : '') + cut, answers(t('Deny'), t('Approve plan')), ' is-tall');
+    return row(t('{name} has a plan for you to approve', { name }), `${s.plan ? `<div class="approval-plan msg-body">${renderMarkdown(s.plan)}</div>` : ''}${s.more ? `<pre class="approval-what">${escHtml(s.more)}</pre>` : ''}${cut}`, answers(t('Deny'), t('Approve plan')), ' is-tall');
   }
   const later = act('btn-secondary', 'data-os-later="1"', t('Not now'), busy);
   if (s.kind === 'said') {
     return row(t('{name} asked you', { name }), `<div class="ny-window-asked">${renderMarkdown(s.question)}</div>`, later + act('btn-secondary', `data-os-continue="${escHtml(s.key)}"`, t('Open as a room'), busy));
   }
-  return row(t('{name} waits for you in its window', { name }), '', later + (s.can_turn_on ? act('btn-secondary', 'data-os-turn-on="1"', t('Answer {name} here from now on', { name }), busy) : ''));
+  return row(t('{name} waits for you in its window', { name }), '', later + (s.can_turn_on ? act('btn-secondary', `data-os-turn-on="${escHtml(s.home)}"`, t('Answer {name} here from now on', { name }), busy) : ''));
 }
 
 const letGo = (ids) => api('/api/kept-answers/undo', { method: 'POST', body: JSON.stringify({ ids }) });
@@ -84,7 +91,7 @@ export function bindOpenSessions(host) {
     if (open) return open.focus();
     if (sending.has(id)) return undefined;
     sending.add(id);
-    const plan = Boolean(row.querySelector('.approval-plan')), yes = decision === 'allow';
+    const plan = row.dataset.kind === 'plan', yes = decision === 'allow';
     return host.run(`open:${id}`, async () => {
       try {
         const { kept_answers: kept } = await api('/api/open-sessions/answer', { method: 'POST', body: JSON.stringify({ id, decision, ...(inputs.length && yes ? { answers } : {}) }) });
@@ -111,7 +118,7 @@ export function bindOpenSessions(host) {
       host.drafts.set(`${keyOf(b)}:pick`, all.filter((one) => one.getAttribute('aria-pressed') === 'true').map((one) => one.dataset.osPick));
     }],
     ['[data-os-unfold]', (b) => {
-      const key = `${rowOf(b).dataset.nyWindow}:open`;
+      const { nyWindow, nyApprovalId } = b.closest('article').dataset, key = `${nyWindow || nyApprovalId}:open`;
       if (!host.drafts.delete(key)) host.drafts.set(key, true);
       host.redraw();
     }],
@@ -132,7 +139,7 @@ export function bindOpenSessions(host) {
       }, { errMsg: t('Could not open that conversation') });
     }],
     ['[data-os-turn-on]', (b) => {
-      const set = (action) => api('/api/setup/hooks', { method: 'POST', body: JSON.stringify({ client: 'claude-code', action, only: 'answers' }) }).then(host.reload);
+      const set = (action) => api('/api/setup/hooks', { method: 'POST', body: JSON.stringify({ client: 'claude-code', action, only: 'answers', home: b.dataset.osTurnOn }) }).then(host.reload);
       return host.run(`open:${rowOf(b).dataset.nyWindow}`, async () => {
         await set('install');
         showToast(t('On. Claude Code’s next question shows up here too.'), 'success', 8000, { label: t('Undo'), run: () => set('uninstall').catch((err) => showToast(err.message, 'error')) });

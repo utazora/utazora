@@ -3719,14 +3719,15 @@ function renderNeedsYouPill() {
 }
 
 let inboxFocus = null;
+const dataKey = (el) => {
+  const attr = [...(el?.attributes || [])].find((a) => a.name.startsWith('data-'));
+  return attr ? `[${attr.name}="${CSS.escape(attr.value)}"]` : null;
+};
 /** Draws a list of rows again. The focus stays on its control, or goes to the row when that is busy, or to the next row when it is gone. */
 function preserveRowFocus(container, renderFn, emptyFocus = null) {
   // A focused button that gets disabled loses the focus to the page.
   const active = document.activeElement === document.body && inboxFocus?.disabled ? inboxFocus : document.activeElement;
-  const keyOf = (el) => {
-    const attr = [...(el?.attributes || [])].find((a) => a.name.startsWith('data-'));
-    return attr ? `[${attr.name}="${CSS.escape(attr.value)}"]` : null;
-  };
+  const keyOf = dataKey;
   const scrolled = [...container.querySelectorAll('.approval-plan, .approval-what')].filter((el) => el.scrollTop).map((el) => [keyOf(el.closest('article')), el.classList[0], el.scrollTop]);
   const draw = renderFn;
   renderFn = () => {
@@ -3767,6 +3768,7 @@ function markAnswered(list, id, done) {
   if (before) before.done = { ...before.done, ...done };
   else if (at >= 0) state.answeredRows.set(key, { list, at, item: rows[at], done });
   renderNeedsYouDrawerUI();
+  inboxMovedAt = performance.now();
 }
 
 function withAnswered(data) {
@@ -3785,14 +3787,14 @@ function renderNeedsYouDrawerUI() {
   if (!dlg?.open || !body) return;
   const html = renderNeedsYouDrawer(withAnswered(state.needsYou || {}), { channelLabel: inboxRoomLabel, drafts: state.relayDrafts, windowDrafts: state.windowDrafts, busyIds: state.needsYouBusy });
   if (html === renderedInbox) return;
-  const rowsNow = () => [...body.querySelectorAll('article')].map((el) => el.getAttribute('aria-labelledby') || el.id || el.className);
+  const rowsNow = () => new Map([...body.querySelectorAll('article')].map((el) => [dataKey(el), el.getBoundingClientRect().top]));
   const before = rowsNow();
   preserveRowFocus(body, () => {
     body.innerHTML = html;
     renderedInbox = html;
   }, $('refreshNeedsYouBtn'));
   const after = rowsNow();
-  if (before.some((key, i) => after[i] !== key)) inboxMovedAt = performance.now();
+  if ([...before].some(([key, top]) => !(Math.abs(after.get(key) - top) < 8))) inboxMovedAt = performance.now();
 }
 
 async function withNeedsYouBusy(busyKey, fn, { banner = false, settings = false } = {}) {
@@ -4138,9 +4140,9 @@ function bindNeedsYouAndRelayEvents() {
   ];
   delegate('relayGateBanner', 'click', relayRoutes);
   on('needsYouDrawer', 'close', () => { state.answeredRows.clear(); renderedInbox = null; });
-  // A list that just moved under the finger does not take the press that was meant for another row.
+  // A list that just moved under the finger does not take the press that was meant for another row, nor the second half of a double click.
   $('needsYouBody')?.addEventListener('click', (e) => {
-    if (e.detail && performance.now() - inboxMovedAt < 350 && e.target.closest('.ny-item-actions, .relay-gate-actions')) { e.stopImmediatePropagation(); e.preventDefault(); }
+    if ((e.detail > 1 || (e.detail && performance.now() - inboxMovedAt < 500)) && e.target.closest('.ny-item-actions, .relay-gate-actions')) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
   delegate('needsYouBody', 'click', [
     ...relayRoutes,

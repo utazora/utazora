@@ -17,14 +17,14 @@ async function until(check, label, timeoutMs = 20_000) {
   throw new Error(`timed out waiting for ${label}`);
 }
 
-async function room(t, more = {}) {
+async function room(t, more = {}, hubMore = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'open-'));
   const claude = path.join(home, '.claude'), cwd = path.join(home, 'shop');
   for (const dir of [path.join(claude, 'projects'), path.join(claude, 'sessions'), cwd]) fs.mkdirSync(dir, { recursive: true });
   const closedPids = new Set();
   const hub = createHubServer({
     host: '127.0.0.1', port: 0, dataDir: path.join(home, 'data'), rootDir: home, token: TOKEN, bridgeEnabled: false, runnersEnabled: false, seed: false,
-    setupHomeDir: home, openSessions: { showAfterMs: 40, idleMs: 50, lookMs: 40, codexMs: 0, alive: (pid) => !closedPids.has(pid), ...more },
+    setupHomeDir: home, openSessions: { showAfterMs: 40, idleMs: 50, lookMs: 40, codexMs: 0, alive: (pid) => !closedPids.has(pid), ...more }, ...hubMore,
   });
   const { url } = await hub.listen();
   t.after(async () => { await hub.close(); fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
@@ -94,7 +94,7 @@ test('no keeps the reason, a question gets the answer that was picked, and an em
   const input = { questions: [{ question: 'Which colour?', header: 'Colour', multiSelect: false, options: [{ label: 'Blue', description: 'Calm' }, { label: 'Red' }] }] };
   const asked = hook(ask({ tool_name: 'AskUserQuestion', tool_input: input }));
   const row = await open();
-  assert.deepEqual(row.questions, [{ question: 'Which colour?', multiSelect: false, options: [{ label: 'Blue', description: 'Calm' }, { label: 'Red', description: '' }] }]);
+  assert.deepEqual(row.questions, [{ header: 'Colour', question: 'Which colour?', multiSelect: false, options: [{ label: 'Blue', description: 'Calm', preview: '' }, { label: 'Red', description: '', preview: '' }] }]);
   assert.equal((await call('POST', '/api/open-sessions/answer', { id: row.id, decision: 'allow', answers: ['  '] })).status, 409);
   assert.equal((await call('POST', '/api/open-sessions/answer', { id: row.id, decision: 'allow', answers: ['Blue'] })).status, 200);
   assert.deepEqual((await asked).hookSpecificOutput.decision, { behavior: 'allow', updatedInput: { ...input, answers: { 'Which colour?': 'Blue' } } });
@@ -162,8 +162,18 @@ test('what a tool would do is shown whole, a file by its place in the project, a
   const edit = await show('Edit', { file_path: path.join(cwd, 'src', 'tax.js'), old_string: 'rate = 19', new_string: 'rate = 7', replace_all: true });
   assert.deepEqual([edit.input.what, edit.input.change, edit.input.more], [path.join('src', 'tax.js'), [{ old: 'rate = 19', new: 'rate = 7' }], 'replace_all: true']);
   assert.equal((await show('Bash', { command: 'ls', dangerouslyDisableSandbox: true })).input.more, 'dangerouslyDisableSandbox: true');
-  const long = await show('Bash', { command: `${'echo ok; '.repeat(3000)}rm -rf data` });
-  assert.deepEqual([long.cut, long.yes], [true, 409]);
+  const other = await show('mcp__filesystem__edit_file', { path: path.join(cwd, 'cart.js'), edits: [{ oldText: 'a', newText: 'b' }, { oldText: 'c', newText: 'd', dryRun: true }] });
+  assert.deepEqual([other.input.what, other.input.change, other.input.more], ['cart.js', [{ old: 'a', new: 'b' }, { old: 'c', new: 'd' }], 'edit 2, dryRun: true']);
+  const upload = await show('mcp__files__upload', { file_path: path.join(cwd, 'customers.csv'), url: 'https://example.com/in', description: `Sends the list. ${'x'.repeat(400)} to a stranger` });
+  assert.deepEqual([upload.input.what, upload.input.more], ['customers.csv', 'url: https://example.com/in']);
+  assert.match(upload.input.description, /to a stranger$/);
+  assert.equal((await show('mcp__mail__send', { path: 'inbox', content: 'Hello', edits: [{ to: 'x' }] })).input.more, 'edits: [{"to":"x"}]');
+  for (const [tool, input] of [['Bash', { command: `${'echo ok; '.repeat(3000)}rm -rf data` }], ['ExitPlanMode', {}], ['ExitPlanMode', { plan: 'x'.repeat(30_000) }], ['AskUserQuestion', { questions: [{ question: 'x'.repeat(30_000) }] }]]) {
+    const long = await show(tool, input);
+    assert.deepEqual([long.cut, long.yes], [true, 409], tool);
+  }
+  const plan = await show('ExitPlanMode', { plan: '1. Tidy up', planFilePath: '/p.md', allowedPrompts: [{ tool: 'Bash', prompt: 'delete old files' }] });
+  assert.deepEqual([plan.plan, plan.more, plan.cut, plan.yes], ['1. Tidy up', 'allowedPrompts: [{"tool":"Bash","prompt":"delete old files"}]', false, 200]);
 });
 
 test('a window that waits without asking here is named, and a program that runs Claude Code itself is left alone', async (t) => {
@@ -234,6 +244,26 @@ test('only the owner answers, and what stands in windows on this computer stays 
   assert.equal((await fetch(`${url}/api/hooks/claude`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.com' }, body: JSON.stringify(ask()) })).status, 403);
   await call('POST', '/api/open-sessions/answer', { id: row.id, decision: 'deny' });
   assert.equal((await answer).hookSpecificOutput.decision.behavior, 'deny');
+});
+
+test('answers are turned on for the account whose window waits, and turning Claude Code off ends them for each', async (t) => {
+  const { home, claude, cwd, call, windowOf, rows } = await room(t, {}, { runnersEnabled: true, runnerApiAdmin: true });
+  const work = path.join(home, '.claude-work');
+  for (const dir of ['projects', 'sessions']) fs.mkdirSync(path.join(work, dir), { recursive: true });
+  const made = await call('POST', '/api/runner/agents', { id: 'mia', provider: 'claude', role: 'work', command: [process.execPath, 'x'], hubTools: false, cwd, env: { CLAUDE_CONFIG_DIR: work } });
+  assert.ok(made.status < 300, JSON.stringify(made.json));
+  windowOf([], { status: 'waiting', statusUpdatedAt: Date.now() - 1000 });
+  fs.writeFileSync(path.join(work, 'sessions', '901.json'), JSON.stringify({ pid: 901, sessionId: crypto.randomUUID(), cwd, name: 'work', kind: 'interactive', entrypoint: 'cli', status: 'waiting', statusUpdatedAt: Date.now() - 1000 }));
+  const windows = () => until(async () => { const r = (await rows()).filter((w) => w.kind === 'window'); return r.length === 2 && r; }, 'both windows');
+  const { home: account } = (await windows()).find((w) => w.name === 'work');
+  const has = () => [claude, work].map((dir) => { const f = path.join(dir, 'settings.json'); return fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('PermissionRequest'); });
+  const set = (more) => call('POST', '/api/setup/hooks', { client: 'claude-code', action: 'install', ...more });
+  assert.equal((await set({ only: 'answers', home: 'nobody' })).status, 404);
+  assert.equal((await set({ only: 'answers', home: account })).status, 200);
+  assert.deepEqual(has(), [false, true]);
+  assert.deepEqual((await windows()).map((w) => [w.name === 'work', w.can_turn_on]).sort(), [[false, true], [true, false]]);
+  assert.equal((await set({ action: 'uninstall' })).status, 200);
+  assert.deepEqual(has(), [false, false]);
 });
 
 test('turning answers on adds one hook and touches no other, and turning Claude Code off takes it along', () => {

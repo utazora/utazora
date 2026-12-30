@@ -32,7 +32,17 @@ const ONE_TIME = new RegExp(`(?<!\\p{L})(?:${[
   '삭제|게시|배포|전송|결제|구매|지금|오늘|다음|비밀번호',
 ].join('|')}`, 'iu');
 /** Only in the question: "the password" asks for one, "first" there is about the next step. "Mobile first" is an answer that holds. */
-const ASKS_ONCE = /(?<!\p{L})(?:proceed|continue|passwords?|tokens?|secrets?|next(?!\.?js)|first|again)(?!\p{L})/iu;
+const ASKS_ONCE = new RegExp(`(?<!\\p{L})(?:${[
+  String.raw`proceed|continue|passwords?|tokens?|secrets?|next(?!\.?js)|first|again|broken|fail(?:ing|ed)|uncommitted|affected`,
+  String.raw`(?:this|these|those) (?:change|fix|pr|pull request|commit|branch|bug|error|issue|task|test|file|page)s?|(?:pull request|pr|commit|issue) (?:title|message|name|description) (?:be|say|read)`,
+  String.raw`(?:welche\p{L}?|quel(?:le)?s?|qué|cuál|qual|hangi) (?:branch|option|task|ticket|issue|bug|error)`,
+  String.raw`arbeiten|ansatz|ansätze|aufgabe\p{L}*|fehler|beheben|variante|vorschlag|anfangen|beginnen|trabajar|enfoque|tarea|opción|arreglar|empezar|travailler|approche|tâche|corriger|commencer|trabalhar|abordagem|tarefa|opção|corrigir|começar`,
+  String.raw`çalış\p{L}*|yaklaşım\p{L}*|görev\p{L}*|seçenek\p{L}*|hata\p{L}*|düzelt\p{L}*|başla\p{L}*|làm việc|cách tiếp cận|nhiệm vụ|phương án|lỗi|bắt đầu|работать|подход\p{L}*|задач\p{L}*|вариант\p{L}*|ошибк\p{L}*|исправ\p{L}*|начать|ветк\p{L}*`,
+].join('|')})(?!\\p{L})|方案|任务|任務|选项|選項|错误|錯誤|修复|修復|开始|開始|アプローチ|タスク|選択肢|エラー|修正|作業|始め|접근|작업|옵션|오류|수정|시작`, 'iu');
+/** What says nothing about the project. "Which approach do you prefer?" can be about anything, so its answer fits no other question. */
+const VAGUE = new Set(('approach option way solution variant alternative choice choose pick idea proposal suggestion plan task issue ticket item thing job todo branch file page part piece section step point start begin go work fix bug error problem failure wrong went see saw ' +
+  'handle resolve deal change scope look time version design screenshot one two three four second third last left right middle instead better best happen done finish answer question').split(' '));
+const VAGUE_ANSWER = /^(?:the |der |die |das |el |la |le |o |a )?(?:(?:option|variante?|choice|plan|approach|ansatz|design|version|opción|opção|вариант|方案|选项)\s*(?:[a-h]|\d{1,2}|one|two|three)|[a-h]|#\d+|(?:first|second|third|last|left|right|middle|other|erste|zweite|dritte|letzte|linke|rechte|mittlere)n?(?: one| option| variante?)?|both|either|neither|all(?: of (?:them|it|these))?|none|beide|alle|keine)$/iu;
 
 const COMMON = new Set(("about also am an and any are as ask at be been but by can can't could did do does doesn't don't each for from get go had has have he how if in into is isn't it its kept keep let like located make many me more most much my need of on one onto or our out over placed please prefer put save saved shall should so some store stored take than thank thanks that the their them then there these they this those through to too under up us use used using very want was way we were what when where which while who why will with won't would you your " +
   'bitte danke gracias merci obrigado').split(' '));
@@ -46,10 +56,19 @@ const keywords = (text) => new Set(wordsOf(text)
   .filter((w, i) => (i && w === 'A') || /\d/.test(w) || (/[\u0250-\uffff]/.test(w) ? w.length > 1 : !COMMON.has(w.toLowerCase()) && !/^[ai]$/i.test(w)))
   .map((w) => w.toLowerCase()).map((w) => (/^[a-z]{4,}s$/.test(w) ? w.slice(0, -1) : w)));
 
-/** Whether an answer says something that holds beyond this moment. "No, use SQLite" does: it says more than no. */
-export function worthKeeping(question, answer) {
+const aboutSomething = (words) => [...words].some((w) => !VAGUE.has(w));
+
+/** What the picked options stand for: "Option B" means nothing to the next AI, "Option B (No cache)" does. */
+function meaning(options, answer) {
+  const picked = (Array.isArray(options) ? options : []).filter((o) => o?.label && oneLine(o.description, 300) && `, ${answer.replaceAll('. ', ', ')}, `.includes(`, ${oneLine(o.label, 400)}, `));
+  return picked.map((o) => (picked.length > 1 ? `${oneLine(o.label, 400)}: ` : '') + oneLine(o.description, 300)).join('; ');
+}
+
+/** Whether an answer says something that holds beyond this moment. "No, use SQLite" does: it says more than no. `means` is what the picked option stands for. */
+export function worthKeeping(question, answer, means = '') {
   const says = NO.test(answer) ? answer.replace(NO, '') : BARE.test(answer) ? '' : answer;
-  return keywords(question).size > 0 && says !== '' && (says === answer || keywords(says).size > 0)
+  if (VAGUE_ANSWER.test(answer.trim().replace(/[.!]$/, '')) && (!means || ONE_TIME.test(means))) return false;
+  return aboutSomething(keywords(question)) && says !== '' && (says === answer || keywords(says).size > 0)
     && (says !== answer || !YES_NO.test(question) || CHOICE.test(question)) && ![question, answer].some((s) => ONE_TIME.test(s)) && !ASKS_ONCE.test(question);
 }
 
@@ -57,7 +76,7 @@ export function worthKeeping(question, answer) {
 export function likeness(a, b) {
   const [x, y] = [keywords(a), keywords(b)];
   const [few, many] = x.size <= y.size ? [x, y] : [y, x];
-  if (!few.size || NOT.test(a) !== NOT.test(b)) return 0;
+  if (!aboutSomething(few) || NOT.test(a) !== NOT.test(b)) return 0;
   const [here, there] = [[...few].filter((w) => !many.has(w)), [...many].filter((w) => !few.has(w))];
   // Asking once too often costs a moment. The answer about the button is wrong for the title.
   if (here.length || there.some((w) => CASES.has(w) || /\d/.test(w))) return 0;
@@ -96,11 +115,11 @@ export function createKeptAnswers({ db, owner, changed = () => {} }) {
       for (const [i, q] of questions.entries()) {
         const question = textOf(q), answer = oneLine(given(q, i), 1000);
         if (q?.isSecret || !question || !answer) continue;
-        const all = recall({ project_dir }), [before] = all.filter((a) => same(question, a.question));
+        const means = meaning(q.options, answer), all = recall({ project_dir }), [before] = all.filter((a) => same(question, a.question));
         try {
-          if (worthKeeping(question, answer)) {
+          if (worthKeeping(question, answer, means)) {
             kept.push(db.saveMemory({
-              agent_id: owner, scope: 'project', project_dir, content: `Question: ${question}\nAnswer: ${answer}`, tags: [ANSWER_TAG], source: `owner:${owner}`,
+              agent_id: owner, scope: 'project', project_dir, content: `Question: ${question}\nAnswer: ${answer}${means && ` (${means})`}`, tags: [ANSWER_TAG], source: `owner:${owner}`,
               supersedes_id: before?.id ?? null,
             }).id);
             continue;
@@ -150,7 +169,7 @@ export function createKeptAnswers({ db, owner, changed = () => {} }) {
       const replies = questions.map((q, i) => [q.id || q.question || `q${i}`, found[i].length
         ? `${found[i].map((a) => `${a.answer} (the owner's answer on ${day(a.at)} to "${a.question}")`).join('; before that: ')}. The owner did not see your question now. If this settles it, go on and say in a few words that you used that answer. If it does not fit, ask the same question once more and it goes to the owner.`
         : 'Not answered yet. Ask this one again on its own, and it goes to the owner.']);
-      return { ids: used.map((a) => a.id), answers: Object.fromEntries(replies), summary: redactSecrets(used.map((a) => a.answer).join(', ')) };
+      return { ids: used.map((a) => a.id), all: found.every((f) => f.length), answers: Object.fromEntries(replies), summary: redactSecrets(used.map((a) => a.answer).join(', ')) };
     },
   };
 }

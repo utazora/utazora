@@ -1712,7 +1712,7 @@ function createOwnedHubServer(options, config, roomLock) {
   openSessions = createOpenSessions({
     // Only the room itself and a server with a home folder of its own look at windows. Another test never sees the real ones.
     past: options.waitForRoom || options.setupHomeDir ? pastSessions : null,
-    canAnswer: () => getHooksStatus(userHooksOpts()).clients['claude-code'].answersHere,
+    canAnswer: (claudeDir) => getHooksStatus({ ...userHooksOpts(), claudeDir }).clients['claude-code'].answersHere,
     store: { load: () => [readHubMetaJson('open_sessions_later')].flat().filter((id) => typeof id === 'string'), save: (ids) => writeHubMetaJson('open_sessions_later', ids) },
     changed: () => { if (!hubClosed) broadcastAttention(); },
     notify: (row) => {
@@ -4151,12 +4151,22 @@ function createOwnedHubServer(options, config, roomLock) {
       if (hookAction !== 'install' && hookAction !== 'uninstall') {
         throw new HttpError(400, `Unsupported hooks action '${hookAction}' (expected 'install' or 'uninstall')`);
       }
+      const onlyAnswers = body.only === 'answers', folders = hookClient === 'claude-code' ? await openSessions.folders() : new Map();
+      const claudeDir = onlyAnswers && body.home ? folders.get(String(body.home)) : '';
+      if (claudeDir === undefined) throw new HttpError(404, 'That account of Claude Code is not there any more');
       let result;
       try {
         result = applyHooksConfig({
-          ...userHooksOpts(), client: hookClient, action: hookAction,
-          includeAsyncRewake: body.includeAsyncRewake !== false, onlyAnswers: body.only === 'answers', nodePath: process.execPath,
+          ...userHooksOpts(), client: hookClient, action: hookAction, claudeDir,
+          includeAsyncRewake: body.includeAsyncRewake !== false, onlyAnswers, nodePath: process.execPath,
         });
+        // Off is off, for the other accounts too.
+        if (hookAction === 'uninstall' && !onlyAnswers) {
+          for (const dir of folders.values()) {
+            const other = { ...userHooksOpts(), claudeDir: dir };
+            if (getHooksStatus(other).clients['claude-code'].answersHere) applyHooksConfig({ ...other, client: hookClient, action: hookAction, onlyAnswers: true });
+          }
+        }
       } catch (err) {
         throw new HttpError(400, err?.message || 'The hooks were not changed');
       }
@@ -5315,6 +5325,7 @@ function createOwnedHubServer(options, config, roomLock) {
       // Everyone in the room can read what is kept, so only an answer about one of its projects is, and only when a window really asked.
       const ours = asked.seen && [config.rootDir, ...db.listWorkspaces({ includeArchived: true }).map((w) => w.cwd)].some((dir) => dir && asked.cwd && sameFolder(dir, asked.cwd));
       const kept = ours && decision === 'allow' && asked.kind === 'question' ? runner?.keptAnswers.keep({ questions: asked.questions, given: (_q, i) => answers?.[i], project_dir: asked.cwd }) : [];
+      runner?.passOn(kept);
       return { ok: true, ...(kept?.length ? { kept_answers: kept } : {}) };
     }),
     'POST /api/open-sessions/later': withPastSessions(async (c) => {

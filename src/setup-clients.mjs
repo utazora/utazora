@@ -1188,10 +1188,11 @@ function filterEventRules(rules, predicate) {
   return { kept, matched };
 }
 
-function resolveHooksPaths({ homeDir = os.homedir() } = {}) {
+/** `claudeDir` is the config folder of another account of Claude Code. */
+function resolveHooksPaths({ homeDir = os.homedir(), claudeDir = '' } = {}) {
   const home = homeDir || os.homedir();
   return {
-    'claude-code': path.join(home, '.claude', 'settings.json'),
+    'claude-code': path.join(claudeDir || path.join(home, '.claude'), 'settings.json'),
     antigravity: path.join(home, '.gemini', 'config', 'hooks.json'),
     cursor: path.join(home, '.cursor', 'hooks.json'),
   };
@@ -1218,8 +1219,8 @@ function inspectHookEvents(filePath, client) {
   return { events, includeAsyncRewake };
 }
 
-export function getHooksStatus({ hubUrl = '', cliPath = '', homeDir = os.homedir() } = {}) {
-  const paths = resolveHooksPaths({ homeDir });
+export function getHooksStatus({ hubUrl = '', cliPath = '', homeDir = os.homedir(), claudeDir = '' } = {}) {
+  const paths = resolveHooksPaths({ homeDir, claudeDir });
   const claude = inspectHookEvents(paths['claude-code'], 'claude-code');
   const agy = inspectHookEvents(paths.antigravity, 'antigravity');
   const cursor = inspectHookEvents(paths.cursor, 'cursor');
@@ -1263,6 +1264,7 @@ export function applyHooksConfig({
   hubUrl = 'http://127.0.0.1:18790',
   cliPath = '',
   homeDir = os.homedir(),
+  claudeDir = '',
   includeAsyncRewake = true,
   onlyAnswers = false,
   nodePath = process.execPath,
@@ -1280,7 +1282,7 @@ export function applyHooksConfig({
 
   const baseUrl = stripTrailingSlashes(hubUrl || 'http://127.0.0.1:18790');
   const resolvedCliPath = normalizePosixPath(cliPath || path.join(loadConfig().rootDir, 'cli.mjs'));
-  const targetPath = resolveHooksPaths({ homeDir })[canonicalClient];
+  const targetPath = resolveHooksPaths({ homeDir, claudeDir })[canonicalClient];
 
   let exists = true;
   let currentRaw = '';
@@ -1359,7 +1361,7 @@ export function applyHooksConfig({
     writeFileAtomically(targetPath, nextContent);
   }
 
-  const status = getHooksStatus({ hubUrl: baseUrl, cliPath: resolvedCliPath, homeDir });
+  const status = getHooksStatus({ hubUrl: baseUrl, cliPath: resolvedCliPath, homeDir, claudeDir });
   return {
     ok: true,
     client: canonicalClient,

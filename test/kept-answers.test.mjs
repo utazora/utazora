@@ -30,6 +30,16 @@ test('only an answer that holds beyond this moment is kept, in any language', ()
   ]) assert.equal(worthKeeping(q, a), false, `${q} ${a}`);
 });
 
+test('nothing is kept from a question that could be about anything, or from an answer that names nothing', () => {
+  for (const [q, a] of [['What should I work on?', 'The footer'], ['Which approach do you prefer?', 'Tailwind'], ['Which branch should I use?', 'fix-login'], ['Which file has the bug?', 'src/cart.js'], ['How should I handle the failing test?', 'Skip it'],
+    ['What should the pull request title be?', 'Fix cart total'], ['What is the scope of this change?', 'Only the header'], ['Which cache should we use?', 'Option B'], ['Which cache should we use?', 'The second one'], ['Which cache should we use?', 'both'],
+    ['Woran soll ich arbeiten?', 'Am Footer'], ['Welchen Ansatz bevorzugst du?', 'Tailwind'], ['¿En qué debo trabajar?', 'El pie'], ['Над чем мне работать?', 'Над футером']]) assert.equal(worthKeeping(q, a), false, `${q} ${a}`);
+  for (const [q, a] of [['Which CSS approach should we use?', 'Tailwind'], ['How should errors be shown to the user?', 'Below the field'], ['Which package manager should I use?', 'pnpm']]) assert.equal(worthKeeping(q, a), true, `${q} ${a}`);
+  assert.equal(worthKeeping('Which cache should we use?', 'Option B', 'One file on the disk'), true);
+  assert.equal(worthKeeping('Which cache should we use?', 'Option B', 'Delete the old one'), false);
+  assert.equal(likeness('Which approach should I take?', 'Which CSS approach should we use?'), 0);
+});
+
 test('the same question in other words is found, another question is not', () => {
   const same = [['Which database should we use?', 'What database do you want to use?'], ['Where should the search index live?', 'Where do you want the search index stored?'], ['Which license should the project have?', 'What license do you want?'], ['Welche Farbe soll der Knopf haben?', 'Welche Farbe soll der Knopf oben haben?']];
   for (const [a, b] of same) assert.ok(likeness(a, b) > 0, `${a} | ${b}: ${likeness(a, b)}`);
@@ -103,6 +113,24 @@ test('the owner answers once: the next AI gets the answer, can ask once more, an
   await until(async () => (await r.open()).length === 1, 'the question: the earlier answer does not fit any more');
   await r.answer({ q1: 'In a file' });
   assert.deepEqual((await r.notes()).map((n) => n.answer), ['In a file'], 'the newer answer counts');
+  await second.end();
+});
+
+test('an option is kept with what it stands for, and AIs that ask the same at the same moment all get the one answer', async (t) => {
+  const r = await room(t);
+  const cache = { question: 'Which cache should the shop use?', options: [{ label: 'Option A', description: 'Redis, on a server' }, { label: 'Option B', description: 'One file' }] };
+  const [first, second] = [await r.turn('claude'), await r.turn('codex')];
+  second.ask({ id: 'q1', ...cache });
+  second.ask({ id: 'q2', question: 'Which language should the docs be in?' });
+  first.ask(cache);
+  const asked = await until(async () => { const open = await r.open(); return open.length === 3 && open; }, 'three questions');
+  const mine = asked.find((a) => a.agent_id === 'claude');
+  await r.call('POST', `/api/runner/approvals/${mine.id}`, { decision: 'allow', message: 'Option B', updatedInput: { ...mine.input, answers: { [cache.question]: 'Option B' } } });
+  assert.deepEqual((await r.notes()).map((n) => n.answer), ['Option B (One file)']);
+  const [got] = await until(() => second.got.length && second.got, 'the answer for the other AI');
+  assert.match(got.updatedInput.answers.q1, /^Option B \(One file\) \(the owner's answer on/);
+  assert.deepEqual((await r.open()).map((a) => a.input.questions[0].id), ['q2'], 'the other question still waits');
+  await first.end();
   await second.end();
 });
 

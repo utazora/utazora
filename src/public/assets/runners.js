@@ -6,7 +6,7 @@ import { api, showToast } from './api.js';
 import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml as esc, renderMarkdown } from './markdown.js';
-import { toldKept } from './open-sessions-ui.js';
+import { isTold, qaHead, qaTold, toldKept } from './open-sessions-ui.js';
 import { agentHueClass, APPROVAL_LABELS, approvalAsk, approvalDeadline, approvalTitle, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, joinNames, memoryAuthor, noteText, stepName, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
 import { readyToCall, shortName } from './ux.js';
 import { bindRecentFolders, refreshRecentFolders, rememberWorkingFolder } from './recent-folders.js';
@@ -809,14 +809,13 @@ function activityHtml(activity = [], runId = '') {
 }
 
 function qaQuestionHtml(idEsc, q, qi) {
-  const question = `<div class="qa-question-text">${esc(String(q.question || q.prompt || q.header || t('Question {n}', { n: qi + 1 })))}</div>`;
+  const question = `<div class="qa-question-text">${qaHead(q)}${esc(String(q.question || q.prompt || q.header || t('Question {n}', { n: qi + 1 })))}</div>`;
   if (isTeammate()) return `<li class="qa-question-item">${question}</li>`;
   const opts = Array.isArray(q.options) ? q.options : [];
   const optBtns = opts.length
-    ? `<div class="qa-options-row${opts.some((o) => o?.description) ? ' is-told' : ''}" data-qa-multi="${q.multiSelect ? '1' : '0'}">${opts.map((opt) => {
+    ? `<div class="qa-options-row${isTold(opts) ? ' is-told' : ''}" data-qa-multi="${q.multiSelect ? '1' : '0'}">${opts.map((opt) => {
         const label = typeof opt === 'string' ? opt : opt.label || opt.value || '';
-        const desc = opt?.description ? `<small>${esc(opt.description)}</small>` : '';
-        return btnHtml('qa-opt-chip', `data-qa-pick="${idEsc}" data-qa-qidx="${qi}" data-qa-val="${esc(label)}" aria-pressed="false"`, esc(label) + desc);
+        return btnHtml('qa-opt-chip', `data-qa-pick="${idEsc}" data-qa-qidx="${qi}" data-qa-val="${esc(label)}" aria-pressed="false"`, esc(label) + qaTold(opt));
       }).join('')}</div>`
     : '';
   return `<li class="qa-question-item" data-qa-item="${qi}">${question}${optBtns}`
@@ -842,7 +841,7 @@ function approvalHtml(a) {
   const isPlan = a.tool_name === 'ExitPlanMode';
   const questions = isQuestion && Array.isArray(a.input?.questions) ? a.input.questions : [];
   const detail = isPlan && a.input?.plan
-    ? `<div class="approval-plan msg-body">${renderMarkdown(String(a.input.plan).slice(0, 12000), knownAgents())}</div>`
+    ? `<div class="approval-plan msg-body">${renderMarkdown(String(a.input.plan), knownAgents())}</div>`
     : isQuestion
       ? (questions.length ? `<ul class="approval-questions qa-interactive-list">${questions.map((q, qi) => qaQuestionHtml(idEsc, q, qi)).join('')}</ul>` : isTeammate() ? '' : `<p class="approval-hint">${t('Type your answer below and press Submit.')}</p>`)
       : '';
@@ -866,7 +865,7 @@ function approvalHtml(a) {
         ${a.can_always && !a.protected ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow_always" title="${t('Allow this until the agent starts a new session')}"`, t('Allow this session')) : ''}
         ${!a.protected ? btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="allow" data-save-rule="1" title="${t('Allow this exact command in this folder from now on. You can revoke it in Settings.')}"`, t('Always allow')) : ''}
         <input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Deny, and say what to do instead')}" maxlength="2000" />
-      </div>`}<pre>${esc(JSON.stringify(a.input || {}, null, 2).slice(0, 6000))}</pre>`);
+      </div>`}<pre>${esc(JSON.stringify(a.input || {}, null, 2))}</pre>`);
   return `<div class="approval-card ${a.protected ? 'approval-protected' : ''}" data-approval-id="${idEsc}">
     <div class="approval-head">${iconSvg('shield')}<strong>${title}</strong>${isPlan || isQuestion ? approvalDeadline(a.expires_at) : ''}</div>
     ${!isPlan && !isQuestion && ask.what ? `<pre class="approval-what">${esc(ask.what)}</pre>` : ''}${about ? `<p class="approval-hint">${esc(about)}</p>` : ''}

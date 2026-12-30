@@ -1829,7 +1829,23 @@ export class RunnerManager {
       ? this.keptAnswers.keep({ questions: record.input?.questions, given: (q, i) => forwardedUpdatedInput.answers[q.id || q.question || `q${i}`], project_dir: this.#projectOf(st?.current, st?.config || {}), handed: st?.current?.handedAnswers })
       : [];
     kept.forEach((id) => st?.current?.toldAnswers?.add(id));
+    this.passOn(kept);
     return { ok: Boolean(ok), approval: resolved, ...(saved_rule ? { saved_rule } : {}), ...(kept.length ? { kept_answers: kept } : {}) };
+  }
+
+  /** After `@all` several AIs ask the same at the same moment. The owner says it once, and the others that wait for it get that answer. */
+  passOn(kept) {
+    for (const [id, pending] of kept?.length ? [...this.pendingApprovals] : []) {
+      const record = this.store.getApproval(id), st = this.agents.get(pending.agentId), ctx = st?.current;
+      if (record?.tool_name !== 'AskUserQuestion' || ctx?.run_id !== record.run_id || ctx.outside) continue;
+      const known = this.keptAnswers.before(record.input?.questions, { project_dir: this.#projectOf(ctx, st.config), told: ctx.toldAnswers ??= new Set() });
+      if (!known?.all || !known.ids.every((one) => kept.includes(one))) continue;
+      clearTimeout(pending.timer);
+      this.pendingApprovals.delete(id);
+      known.ids.forEach((one) => { ctx.toldAnswers.add(one); (ctx.handedAnswers ??= new Set()).add(one); });
+      pending.session?.respondPermission(pending.requestId, { behavior: 'allow', updatedInput: { ...record.input, answers: known.answers } });
+      this.#afterApproval(st, this.store.resolveApproval(id, { status: 'allowed', decided_by: this.config.defaultHuman, note: known.summary }));
+    }
   }
 
   /** Once a plan is approved the rest of the turn may carry it out. Each edit still asks, as in "Ask first". */

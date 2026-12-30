@@ -9,6 +9,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { PAST_SESSION_APPS } from './past-sessions.mjs';
 import { redactSecrets } from './public/assets/redact.js';
+import { MAX_SHOWN, restOf, wantsOf } from './public/assets/wants.js';
 import { protectedReason } from './runners/protected.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,48 +34,30 @@ export function askedAtEnd(text) {
   return at >= 0 && asks(lines[at]) ? shown(lines[at], 400) : '';
 }
 
-const MAX_SHOWN = 20_000;
-const text = (v) => (typeof v === 'string' ? v : JSON.stringify(v) ?? '');
+const clean = (v) => redactSecrets(str(v)).trim();
 
-/** Everything a tool would do, for a person to judge: the command, the change to a file, and each other value by its name. */
-function wants(tool, i, cwd) {
-  const command = Array.isArray(i.command) ? i.command.join(' ') : str(i.command);
-  const file = str(i.file_path) || str(i.notebook_path), url = str(i.url);
-  const inside = file && cwd && !path.relative(cwd, file).startsWith('..') && !path.isAbsolute(path.relative(cwd, file)) ? path.relative(cwd, file) : file;
-  const edits = Array.isArray(i.edits) ? i.edits : ['old_string', 'new_string', 'content', 'new_source'].some((k) => typeof i[k] === 'string') && file ? [i] : [];
-  const change = edits.map((e) => ({ old: redactSecrets(str(e?.old_string)), new: redactSecrets(str(e?.new_string) || str(e?.content) || str(e?.new_source)) }));
-  const told = new Set(['command', 'file_path', 'notebook_path', 'url', 'description', 'timeout', ...(edits.length ? ['edits', 'old_string', 'new_string', 'content', 'new_source'] : [])]);
-  const more = redactSecrets(Object.entries(i).filter(([k, v]) => !told.has(k) && v !== undefined && v !== null && v !== '').map(([k, v]) => `${k}: ${text(v)}`).join('\n'));
-  const what = redactSecrets(command || inside || url);
-  // Half of it is not enough to say yes to.
-  const cut = [what, more, ...change.flatMap((c) => [c.old, c.new])].reduce((n, s) => n + s.length, 0) > MAX_SHOWN;
-  return {
-    cut, input: {
-      kind: command ? 'command' : file ? 'file' : url ? 'url' : '', what: what.slice(0, MAX_SHOWN), description: shown(i.description, 200),
-      ...(cut ? {} : { more, change }),
-    },
-  };
-}
-
-/** What a session wants, in the fields a person can judge it by. Secrets in it are not shown. */
+/** What a session wants, in the fields a person can judge it by. Secrets in it are not shown. `cut`: there is more, so nobody says yes to it here. */
 function askOf(tool, input, cwd) {
   const i = input && typeof input === 'object' ? input : {};
   if (tool === 'AskUserQuestion') {
-    return {
-      kind: 'question',
-      questions: (Array.isArray(i.questions) ? i.questions : []).slice(0, 4).map((q) => ({
-        question: shown(q?.question, 600), multiSelect: q?.multiSelect === true,
-        options: (Array.isArray(q?.options) ? q.options : []).slice(0, 8).map((o) => ({ label: shown(o?.label, 120), description: shown(o?.description, 300) })).filter((o) => o.label),
-      })),
-    };
+    const questions = (Array.isArray(i.questions) ? i.questions : []).map((q) => ({
+      header: clean(q?.header), question: clean(q?.question), multiSelect: q?.multiSelect === true,
+      options: (Array.isArray(q?.options) ? q.options : []).map((o) => ({ label: clean(o?.label), description: clean(o?.description), preview: redactSecrets(str(o?.preview)).trimEnd() })).filter((o) => o.label),
+    }));
+    const cut = !questions.length || questions.length > 8 || JSON.stringify(questions).length > MAX_SHOWN;
+    return { kind: 'question', cut, questions: cut ? questions.slice(0, 4).map((q) => ({ ...q, question: shown(q.question, 600), options: [] })) : questions };
   }
-  if (tool === 'ExitPlanMode') return { kind: 'plan', plan: shown(i.plan, MAX_SHOWN), cut: str(i.plan).length > MAX_SHOWN };
-  return { kind: 'permission', tool_name: shown(tool, 80), protected: protectedReason(tool, i), ...wants(tool, i, cwd) };
+  if (tool === 'ExitPlanMode') {
+    const plan = clean(i.plan), more = redactSecrets(restOf(i, ['plan', 'planFilePath']).join('\n'));
+    return { kind: 'plan', plan: plan.slice(0, MAX_SHOWN), more: more.slice(0, MAX_SHOWN), cut: !plan || plan.length + more.length > MAX_SHOWN };
+  }
+  const place = (file) => { const inside = cwd ? path.relative(cwd, file) : '..'; return inside.startsWith('..') || path.isAbsolute(inside) ? file : inside; };
+  return { kind: 'permission', tool_name: shown(tool, 200), protected: protectedReason(tool, i), ...wantsOf(input, { place }) };
 }
 
 /**
  * @param past createPastSessions(): finds a conversation and says how it ends. Without it no window is looked at.
- * @param canAnswer () => boolean, whether Claude Code's questions come here
+ * @param canAnswer (config folder) => boolean, whether the questions of the Claude Code account with that folder come here
  * @param store { load: () => string[], save: (ids) => void }, what the owner put off
  */
 export function createOpenSessions({
@@ -83,6 +66,7 @@ export function createOpenSessions({
 }) {
   const held = new Map();
   const endings = new Map();
+  const folders = new Map(); // where each account of Claude Code keeps its settings
   let seen = null;
   const putOff = () => { seen ??= new Set(store.load()); return seen; };
   let closed = false;
@@ -99,6 +83,7 @@ export function createOpenSessions({
   async function windows() {
     const out = [];
     for (const { dir, home } of past ? await past.places('claude') : []) {
+      folders.set(home, dir);
       const folder = path.join(dir, 'sessions');
       if (!(await fsp.lstat(folder).catch(() => null))?.isDirectory()) continue;
       for (const f of await fsp.readdir(folder, { withFileTypes: true }).catch(() => [])) {
@@ -148,7 +133,7 @@ export function createOpenSessions({
       if (!w.theirs || age > DAY || [...held.values()].some((h) => h.session_id === w.session_id)) continue;
       if (w.status === 'waiting' && age >= showAfterMs) {
         // Claude Code writes down what it asked only once it has the answer, so this row cannot say it.
-        next.push(rowOf(w, { id: `window:${w.session_id}:${w.since}`, kind: 'window' }));
+        next.push(rowOf(w, { id: `window:${w.session_id}:${w.since}`, kind: 'window', home: w.home }));
       } else if (w.status === 'idle' && age >= idleMs) {
         const said = saidRow(await endingOf(w), `claude.${w.session_id}.${w.home}`, true);
         if (said) next.push(rowOf(w, { ...said, name: shown(w.name, 80) || said.name }));
@@ -255,7 +240,7 @@ export function createOpenSessions({
     /** What waits in windows on this computer without having asked here. */
     async waiting() {
       if (now() - looked > lookMs / 2) await lookOnce();
-      return rows.map((r) => (r.kind === 'window' ? { ...r, can_turn_on: !canAnswer() } : r));
+      return rows.map((r) => (r.kind === 'window' ? { ...r, can_turn_on: !canAnswer(folders.get(r.home)) } : r));
     },
     /** Not again, until that session says something new. `off` false takes that back. */
     async later(id, off = true) {
@@ -267,6 +252,8 @@ export function createOpenSessions({
       if (off) { rows = rows.filter((r) => r.id !== id); changed(); } else await lookOnce();
       return true;
     },
+    /** The config folders of Claude Code's accounts by their names here. */
+    folders: async () => new Map(past ? (await past.places('claude')).map((p) => [p.home, p.dir]) : []),
     /** Whether a conversation is open in a window right now, so nobody else writes into it. */
     isOpen: async (session_id) => (await windows().catch(() => [])).some((w) => w.session_id === str(session_id).toLowerCase()),
     close() {
