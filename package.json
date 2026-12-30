@@ -61,6 +61,7 @@
     "test:property": "node --no-warnings --import ./test/tidy.mjs --test test/property-core.test.mjs test/property-stateful.test.mjs test/property-security.test.mjs",
     "test:invariants": "node --no-warnings --import ./test/tidy.mjs --test test/invariants-model.test.mjs",
     "bench": "node --no-warnings scripts/bench-perf.mjs",
+    "version": "node scripts/set-version.mjs",
     "check:repo": "node scripts/check-repo.mjs",
     "check:quality": "npm exec --yes --ignore-scripts --package=oxlint@1.97.0 -- oxlint --deny-warnings cli.mjs mcp-stdio.mjs src test scripts docs desktop/welcome mobile/welcome",
     "demo:agents": "node --no-warnings scripts/demo-agents.mjs",
