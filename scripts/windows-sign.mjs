@@ -6,6 +6,7 @@
  *
  *   node scripts/windows-sign.mjs <file>          called by Tauri, with SIGN_DIR set
  *   node scripts/windows-sign.mjs --back <batch>  takes over what SignPath sent back for a batch
+ *   node scripts/windows-sign.mjs --says <file>   prints the name and the link in a signature; Windows shows the name when it asks for permission
  *   node scripts/windows-sign.mjs --release <dir> stops a release that holds a file with any other signature than SignPath Foundation's
  */
 import crypto from 'node:crypto';
@@ -18,6 +19,28 @@ export function signatureOf(bytes) {
   const optional = bytes.readUInt32LE(0x3c) + 24, entry = optional + (bytes.readUInt16LE(optional) === 0x20b ? 112 : 96) + 4 * 8;
   const [at, size] = [bytes.readUInt32LE(entry), bytes.readUInt32LE(entry + 4)];
   return size ? bytes.subarray(at, at + size) : null;
+}
+
+/** The name and the link that a signature gives its file (SpcSpOpusInfo). */
+export function saysOf(signature) {
+  const part = (i) => {
+    const long = signature[i + 1] & 0x80 ? signature[i + 1] & 0x7f : 0, from = i + 2 + long;
+    return { tag: signature[i], from, to: from + (long ? signature.readUIntBE(i + 2, long) : signature[i + 1]) };
+  };
+  const at = signature.indexOf(Buffer.from('060a2b06010401823702010c', 'hex'));
+  if (at < 0) return [];
+  const says = [], info = part(part(at + 12).from);
+  for (let i = info.from; i < info.to; i = part(i).to) {
+    const text = part(part(i).from), bytes = Buffer.from(signature.subarray(text.from, text.to));
+    says.push(part(i).tag === 0xa0 && text.tag === 0x80 ? bytes.swap16().toString('utf16le') : bytes.toString('latin1'));
+  }
+  return says;
+}
+
+if (process.argv[2] === '--says') {
+  const signature = signatureOf(fs.readFileSync(process.argv[3]));
+  console.log(`  ${signature ? saysOf(signature).join(' | ') || 'no name in the signature' : 'not signed'}`);
+  process.exit(0);
 }
 
 if (process.argv[2] === '--release') {

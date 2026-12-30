@@ -22,7 +22,8 @@ jobs:
     env:
       # The one switch: which policy of SignPath signs the Windows files, or none. A test certificate is only for a run by hand,
       # and nothing of that run is kept. Releases are signed once the variable SIGN_RELEASES is "yes".
-      SIGN: ${{ matrix.os == 'windows-latest' && (inputs.test_signing && 'test-signing' || github.event_name == 'push' && vars.SIGN_RELEASES == 'yes' && 'release-signing') || '' }}
+      # Not just SIGN: the AppImage tool takes that name as its own order to sign.
+      SIGN_POLICY: ${{ matrix.os == 'windows-latest' && (inputs.test_signing && 'test-signing' || github.event_name == 'push' && vars.SIGN_RELEASES == 'yes' && 'release-signing') || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -46,7 +47,7 @@ jobs:
       - name: Cache Cargo registry and release targets
         # A run that signs saves nothing: Tauri puts the signed program where the next build would find it.
         uses: actions/cache@v6
-        if: env.SIGN == ''
+        if: env.SIGN_POLICY == ''
         with:
           path: &cargo |
             ~/.cargo/registry/index
@@ -57,7 +58,7 @@ jobs:
           key: &cargo-key ${{ runner.os }}-cargo-release-desktop-${{ hashFiles('desktop/Cargo.lock', 'pty/Cargo.lock') }}
           restore-keys: &cargo-keys |
             ${{ runner.os }}-cargo-release-desktop-
-      - if: env.SIGN != ''
+      - if: env.SIGN_POLICY != ''
         uses: actions/cache/restore@v6
         with:
           path: *cargo
@@ -69,14 +70,14 @@ jobs:
       - run: node scripts/prepare-desktop.mjs
       - run: node scripts/build-terminal.mjs ${{ matrix.terminal }}
       - run: node scripts/stage-desktop-runtime.mjs
-      - if: env.SIGN != ''
+      - if: env.SIGN_POLICY != ''
         shell: bash
         run: |
           echo "SIGN_DIR=$RUNNER_TEMP/sign" >> "$GITHUB_ENV"
           echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
-      - run: npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} ${{ matrix.target }} ${{ env.SIGN != '' && '--config sign.json' || '' }}
+      - run: npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} ${{ matrix.target }} ${{ env.SIGN_POLICY != '' && '--config sign.json' || '' }}
         working-directory: desktop
-      - if: env.SIGN != ''
+      - if: env.SIGN_POLICY != ''
         id: programs
         uses: actions/upload-artifact@v7
         with:
@@ -84,27 +85,27 @@ jobs:
           path: ${{ env.SIGN_DIR }}/programs/
           retention-days: 1
           if-no-files-found: error
-      - if: env.SIGN != ''
+      - if: env.SIGN_POLICY != ''
         name: Have SignPath sign the programs
         uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION }}
           project-slug: utazora
-          signing-policy-slug: ${{ env.SIGN }}
+          signing-policy-slug: ${{ env.SIGN_POLICY }}
           artifact-configuration-slug: programs
           github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
           wait-for-completion-timeout-in-seconds: 9000 # a release waits for its approval
           output-artifact-directory: ${{ env.SIGN_DIR }}/programs-signed
           parameters: |
             version: ${{ toJSON(env.VERSION) }}
-      - if: env.SIGN != ''
+      - if: env.SIGN_POLICY != ''
         name: Build the installers again, around the signed programs
         shell: bash
         run: |
           node scripts/windows-sign.mjs --back programs
           cd desktop && npx --yes @tauri-apps/cli@2.13.0 bundle --bundles ${{ matrix.bundles }} --config sign.json
-      - if: env.SIGN != ''
+      - if: env.SIGN_POLICY != ''
         id: installers
         uses: actions/upload-artifact@v7
         with:
@@ -112,21 +113,21 @@ jobs:
           path: ${{ env.SIGN_DIR }}/installers/
           retention-days: 1
           if-no-files-found: error
-      - if: env.SIGN != ''
+      - if: env.SIGN_POLICY != ''
         name: Have SignPath sign the installers
         uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION }}
           project-slug: utazora
-          signing-policy-slug: ${{ env.SIGN }}
+          signing-policy-slug: ${{ env.SIGN_POLICY }}
           artifact-configuration-slug: installers
           github-artifact-id: ${{ steps.installers.outputs.artifact-id }}
           wait-for-completion-timeout-in-seconds: 9000 # a release waits for its approval
           output-artifact-directory: ${{ env.SIGN_DIR }}/installers-signed
           parameters: |
             version: ${{ toJSON(env.VERSION) }}
-      - if: env.SIGN != ''
+      - if: env.SIGN_POLICY != ''
         run: node scripts/windows-sign.mjs --back installers
       - if: runner.os == 'Windows'
         name: Every Windows program of ours names Utazora and its version
@@ -156,14 +157,13 @@ jobs:
           if ($wrong) { throw "$wrong of them do not say Utazora $version" }
           # The setup, its uninstaller, and the app and its terminal program in both packages.
           if ($ours.Count -ne 6) { throw "$($ours.Count) programs instead of 6" }
-          if (-not $env:SIGN) { return }
+          if (-not $env:SIGN_POLICY) { return }
           # Every one of them as people get it, out of the finished installers. Windows does not trust a test certificate, but it still sees a changed file.
-          $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/*/x64/signtool.exe" | Sort-Object FullName)[-1]
           foreach ($file in $ours + @($msi)) {
             $s = Get-AuthenticodeSignature $file; $by = $s.SignerCertificate.Subject
             "$($file.Name): $($s.Status), signed by $by, time stamp $([bool]$s.TimeStamperCertificate)"
-            & $signtool verify /pa /d $file 2>&1 | Select-String 'Description' | ForEach-Object { "  $_" }
-            $good = if ($env:SIGN -eq 'release-signing') { $s.Status -eq 'Valid' -and $by -match 'CN=SignPath Foundation' -and $s.TimeStamperCertificate } else { $by -and $s.Status -in 'UnknownError', 'NotTrusted' }
+            node scripts/windows-sign.mjs --says $file.FullName
+            $good = if ($env:SIGN_POLICY -eq 'release-signing') { $s.Status -eq 'Valid' -and $by -match 'CN=SignPath Foundation' -and $s.TimeStamperCertificate } else { $by -and $s.Status -in 'UnknownError', 'NotTrusted' }
             if (-not $good) { throw "$($file.Name) is not signed as it should be" }
           }
       - if: runner.os == 'Linux'
@@ -233,7 +233,7 @@ jobs:
             if (!lines.length) throw new Error('No installers found under desktop/target/**/bundle');
             fs.writeFileSync(path.join(outDir, 'SHA256SUMS.txt'), lines.sort().join('\n') + '\n');
           "
-      - if: env.SIGN != 'test-signing'
+      - if: env.SIGN_POLICY != 'test-signing'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}

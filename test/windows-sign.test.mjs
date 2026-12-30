@@ -33,3 +33,16 @@ test('a file with a test certificate never gets into a release', (t) => {
   assert.match(release({ 'a.exe': program(test_), 'a.msi': msi(theirs) }).said, /a\.exe is signed, but not by SignPath Foundation/);
   assert.match(release({ 'a.exe': program(theirs), 'a.msi': msi(test_) }).said, /a\.msi is signed, but not by SignPath Foundation/);
 });
+
+test('the name and the link in a signature can be read, short and long', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sign-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const der = (tag, body) => Buffer.concat([Buffer.from(body.length < 128 ? [tag, body.length] : [tag, 0x82, body.length >> 8, body.length & 255]), body]);
+  const says = (name) => {
+    const info = Buffer.concat([der(0xa0, der(0x80, Buffer.from(name, 'utf16le').swap16())), der(0xa1, der(0x80, Buffer.from('https://utazora.com')))]);
+    const file = path.join(dir, 'a.exe');
+    fs.writeFileSync(file, program(Buffer.concat([Buffer.from('060a2b06010401823702010c', 'hex'), der(0x31, der(0x30, info))])));
+    return spawnSync(process.execPath, [SCRIPT, '--says', file], { encoding: 'utf8' }).stdout;
+  };
+  for (const name of ['Utazora', `Utazora ${'signed for a test '.repeat(12)}`]) assert.equal(says(name), `  ${name} | https://utazora.com\n`);
+});
