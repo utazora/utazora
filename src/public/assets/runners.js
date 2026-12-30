@@ -504,7 +504,11 @@ export function attachRunnerSSE(es) {
     rs.ctx.updateDocumentTitle();
     // In an open room the card itself asks, and a notice would only cover it.
     const { sideRooms = [], channel, view } = rs.ctx.state, told = run && ((view === 'chat' && ['all', run.channel].includes(channel)) || sideRooms.includes(run.channel));
-    if (added && !told && !isTeammate() && document.visibilityState === 'visible') showToast(t('@{agent} needs approval: {tool}', { agent: approval.agent_id, tool: approval.tool_name }), 'info', 3200);
+    if (added && !told && !isTeammate() && document.visibilityState === 'visible') {
+      const name = `@${approval.agent_id}`;
+      showToast(asksYou(approval) ? t('{name} has a question for you', { name }) : approval.tool_name === 'ExitPlanMode' ? t('{name} has a plan for you to approve', { name })
+        : t('@{agent} needs approval: {tool}', { agent: approval.agent_id, tool: approval.tool_name }), 'info', 3200);
+    }
     notifyRunnerChange();
   };
   const handlers = {

@@ -1080,6 +1080,10 @@ async function redraws({ page, post, db, url, broadcast }) {
   await page.locator('#channelList [data-ch="design"]').click();
   await card.waitFor({ state: 'detached' });
   broadcast('run_activity', { run_id: 'r1', activity: [step(1), step(2), step(3), step(4)] });
+  // What an AI asks in a room that is not open is announced as a question.
+  broadcast('run_started', { run: { run_id: 'r2', agent: 'codi', channel: 'general', status: 'running', started_at: new Date().toISOString(), activity: [] } });
+  broadcast('approval_requested', { approval: { ...approval('a5', 'AskUserQuestion', { questions: [{ question: 'Which port?' }] }), run_id: 'r2' } });
+  await page.getByText('@codi has a question for you', { exact: true }).waitFor();
   await page.locator('#channelList [data-ch="general"]').click();
   await card.getByText('3 earlier steps').waitFor();
   assert.equal(await card.locator('[data-qa-input]').inputValue(), 'web, ios, android and tv');
