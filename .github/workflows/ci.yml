@@ -40,8 +40,8 @@ jobs:
           changed="$(git diff --name-only "$base" HEAD)" && [ -n "$changed" ] || changed=scripts/unknown
           printf '%s\n' "$changed"
           code=false; rust=false
-          if grep -Eqv '^docs/|\.md$' <<< "$changed"; then code=true; fi
-          if grep -Eq '^(desktop|mobile|pty|scripts|\.github)/|^package\.json$' <<< "$changed"; then rust=true; fi
+          if grep -Eqv '^(docs|site)/|\.md$|^scripts/(build-site|check-repo)\.mjs$' <<< "$changed"; then code=true; fi
+          if grep -Eq '^(desktop|mobile|pty)/|^scripts/(prepare-|stage-desktop|desktop-node|build-(terminal|icons)|unknown)|^\.github/workflows/ci\.yml$|^package\.json$' <<< "$changed"; then rust=true; fi
           printf 'code=%s\nrust=%s\n' "$code" "$rust" | tee -a "$GITHUB_OUTPUT"
 
   repo-integrity:
@@ -92,7 +92,7 @@ jobs:
   room-ui:
     name: Room UI (${{ matrix.browser }})
     needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'push' # The pull request had both.
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.63.0-noble # Has the browsers. Installing WebKit took from half a minute to ten.
     timeout-minutes: 12
@@ -159,9 +159,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A pull request takes one Mac, because GitHub hands out few and a second one waits for minutes, and the newer Node.js on
-        # Windows. main takes every pair. Windows is slow, so two machines share its files.
-        include: ${{ fromJSON(github.event_name == 'push' && '[{"os":"ubuntu-latest","node":22},{"os":"macos-latest","node":22},{"os":"macos-latest","node":24},{"os":"windows-latest","node":22,"part":"1/2"},{"os":"windows-latest","node":22,"part":"2/2"},{"os":"windows-latest","node":24,"part":"1/2"},{"os":"windows-latest","node":24,"part":"2/2"}]' || '[{"os":"ubuntu-latest","node":22},{"os":"macos-latest","node":24},{"os":"windows-latest","node":24,"part":"1/2"},{"os":"windows-latest","node":24,"part":"2/2"}]') }}
+        # A pull request takes one Mac, because GitHub hands out few and a second one waits for minutes. main adds what the pull
+        # request did not have: the older Node.js on Windows. Windows is slow, so two machines share its files.
+        include: ${{ fromJSON(github.event_name == 'push' && '[{"os":"windows-latest","node":22,"part":"1/2"},{"os":"windows-latest","node":22,"part":"2/2"}]' || '[{"os":"ubuntu-latest","node":22},{"os":"macos-latest","node":24},{"os":"windows-latest","node":24,"part":"1/2"},{"os":"windows-latest","node":24,"part":"2/2"}]') }}
     defaults:
       run:
         shell: bash

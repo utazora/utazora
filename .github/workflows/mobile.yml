@@ -95,8 +95,10 @@ jobs:
           path: mobile-dist/android/*
           if-no-files-found: error
 
+  # Shows that the app still builds. An iPhone uses the web app, so no release waits for a Mac here.
   ios-simulator:
     name: iOS Simulator App (unsigned)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -149,7 +151,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [android, ios-simulator]
+    needs: [android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -164,7 +166,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p mobile-release
-          find mobile-artifacts -type f \( -name '*.apk' -o -name '*.zip' \) -exec cp -v {} mobile-release/ \;
+          find mobile-artifacts -type f -name '*.apk' -exec cp -v {} mobile-release/ \;
           find mobile-artifacts -type f -name 'SHA256SUMS.txt' -exec cat {} + | sort -u > mobile-release/SHA256SUMS-mobile.txt
           ls -lh mobile-release
           cat mobile-release/SHA256SUMS-mobile.txt
