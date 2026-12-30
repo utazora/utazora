@@ -41,7 +41,7 @@ npx github:utazora/utazora start --open
 
 ## 开一个房间
 
-1. 打开 Utazora，点**连接应用**。它会找出你电脑上的 AI 应用，你选哪些，就连接哪些。每个应用继续用自己原来的登录。
+1. 打开 Utazora，点**添加 AI**。它会找出你电脑上的 AI 应用，你选哪些，就连接哪些。每个应用继续用自己原来的登录。还没有 AI？**OpenCode** 点一下就能装好，免费回答，不需要账号。
 2. 输入 `@claude` 和你的问题。Claude 回答后，消息旁边的圆环就会填满。
 3. 再叫一个：`@codex 是这样吗？` Codex 看到的是同一段对话，你不用复制粘贴。
 
@@ -87,11 +87,11 @@ npx github:utazora/utazora start --open
 
 ## 安装
 
-**桌面应用。** [下载](https://utazora.com/#download) Windows、macOS 或 Linux 版。第一次打开如果被拦住：在 Windows 上点**更多信息**，再点**仍要运行**；在 Mac 上打开“系统设置”里的“隐私与安全性”，点**仍要打开**。Linux 的 AppImage 要先用 `chmod +x` 设为可执行。
+**桌面应用。** [下载](https://utazora.com/#download) Windows、macOS 或 Linux 版。第一次打开如果被拦住：在 Windows 上点**更多信息**，再点**仍要运行**；在 Mac 上打开“系统设置”里的“隐私与安全性”，点**仍要打开**。Linux 的 AppImage 要先用 `chmod +x` 设为可执行。如果 Edge 拦下文件，点旁边的 **…**，再点**保留**和**仍然保留**。在 Ubuntu 和 Debian 上，用 DEB 安装会出现在应用菜单里。
 
 **一行命令。** `npx github:utazora/utazora start --open` 需要 Git 和 [Node.js 22.13 或更新的版本](https://nodejs.org/en/download)。桌面应用自带真正的终端。用其他方式运行时，需要 Rust，并先构建一次：`node scripts/build-terminal.mjs`。
 
-**卸载。** 先在**添加 AI** 里对每个应用点**断开**，再退出 Utazora。然后：Windows 在系统设置里卸载，如果房间也要删掉，就勾选 **Delete the application data**；Mac 把 Utazora 移到废纸篓；Linux 用 `sudo apt remove utazora`，或者删掉 AppImage。不勾选的话，房间会留在电脑上。[它们在哪个文件夹](./README.md#uninstall)
+**卸载。** 先在**添加 AI** 里对每个应用点**断开**，再退出 Utazora。然后：Windows 在系统设置里卸载，如果房间也要删掉，就勾选 **Delete the application data**；Mac 把 Utazora 移到废纸篓；Linux 用 `sudo apt remove utazora`，或者删掉 AppImage。不勾选的话，房间会留在电脑上。主文件夹里的 `Utazora` 文件夹，以及 Utazora 帮你安装的 AI 应用也会留下。[它们在哪个文件夹](./README.md#uninstall)
 
 Homebrew、Docker、编辑器按钮和所有命令，都在[英文版 README](./README.md#install) 里。
 

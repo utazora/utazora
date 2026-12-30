@@ -41,7 +41,7 @@ npx github:utazora/utazora start --open
 
 ## Comece uma sala
 
-1. Abra o Utazora e clique em **Conectar apps**. Ele encontra os apps de IA do seu computador e conecta os que você escolher. Cada um continua com o próprio login.
+1. Abra o Utazora e clique em **Nova IA**. Ele encontra os apps de IA do seu computador e conecta os que você escolher. Cada um continua com o próprio login. Ainda não tem nenhum? O **OpenCode** se instala com um clique e responde de graça, sem conta.
 2. Digite `@claude` e a sua pergunta. Um anel ao lado da sua mensagem se completa quando o Claude responde.
 3. Chame mais um: `@codex isso está certo?` O Codex lê a mesma conversa, então você não precisa colar nada.
 
@@ -87,11 +87,11 @@ Para a conversa do dia a dia, fique no **Simples**. Mude para o **Completo** qua
 
 ## Instalação
 
-**App para computador.** [Baixe aqui](https://utazora.com/#download) para Windows, macOS ou Linux. Se a primeira abertura for bloqueada, no Windows clique em **Mais informações** e depois em **Executar assim mesmo**; no Mac, abra Ajustes do Sistema, entre em Privacidade e Segurança e clique em **Abrir Mesmo Assim**. No Linux, o AppImage precisa antes de `chmod +x`.
+**App para computador.** [Baixe aqui](https://utazora.com/#download) para Windows, macOS ou Linux. Se a primeira abertura for bloqueada, no Windows clique em **Mais informações** e depois em **Executar assim mesmo**; no Mac, abra Ajustes do Sistema, entre em Privacidade e Segurança e clique em **Abrir Mesmo Assim**. No Linux, o AppImage precisa antes de `chmod +x`. Se o Edge segurar o arquivo, clique em **…** ao lado dele, depois em **Manter** e **Manter mesmo assim**. No Ubuntu e no Debian, o DEB põe o Utazora no menu de aplicativos.
 
 **Uma linha.** `npx github:utazora/utazora start --open` precisa do Git e do [Node.js 22.13 ou mais novo](https://nodejs.org/en/download). O app de desktop já vem com terminais de verdade. Fora dele, compile uma vez com Rust: `node scripts/build-terminal.mjs`.
 
-**Desinstalar.** Primeiro clique em **Desconectar** em cada app, em **Nova IA**, e saia do Utazora. Depois: no Windows, desinstale o Utazora nas Configurações e marque **Delete the application data** se as suas salas também devem sair; no Mac, mova-o para o Lixo; no Linux, `sudo apt remove utazora`, ou apague o AppImage. Sem marcar, as salas ficam no computador. [Em que pasta elas estão](../../README.md#uninstall)
+**Desinstalar.** Primeiro clique em **Desconectar** em cada app, em **Nova IA**, e saia do Utazora. Depois: no Windows, desinstale o Utazora nas Configurações e marque **Delete the application data** se as suas salas também devem sair; no Mac, mova-o para o Lixo; no Linux, `sudo apt remove utazora`, ou apague o AppImage. Sem marcar, as salas ficam no computador. A pasta `Utazora` na sua pasta pessoal e os apps de IA que o Utazora instalou também ficam. [Em que pasta elas estão](../../README.md#uninstall)
 
 Homebrew, Docker, botões para editores e todos os comandos estão no [README em inglês](../../README.md#install).
 

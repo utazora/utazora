@@ -41,7 +41,7 @@ npx github:utazora/utazora start --open
 
 ## ルームを始める
 
-1. Utazoraを開いて**アプリを接続**を押します。パソコンに入っているAIアプリが並ぶので、使いたいものを選んで接続します。サインインはそれぞれのアプリのまま使えます。
+1. Utazoraを開いて**AIを追加**を押します。パソコンに入っているAIアプリが並ぶので、使いたいものを選んで接続します。サインインはそれぞれのアプリのまま使えます。まだ1つもなければ、**OpenCode**をワンクリックで入れられます。無料で、アカウントなしで答えます。
 2. `@claude`に続けて質問を書きます。Claudeが答えると、メッセージの横の輪が埋まります。
 3. もう1つ呼んでみます：`@codex これで合ってる？` Codexも同じ会話を読んでいるので、何も貼り付けなくて済みます。
 
@@ -87,11 +87,11 @@ npx github:utazora/utazora start --open
 
 ## インストール
 
-**デスクトップアプリ：** Windows、macOS、Linux版を[ダウンロード](https://utazora.com/#download)できます。最初の起動が止められたときは、Windowsでは**詳細情報**、次に**実行**を押します。Macでは「システム設定」の「プライバシーとセキュリティ」で**このまま開く**を押します。LinuxのAppImageは、先に`chmod +x`で実行できるようにします。
+**デスクトップアプリ：** Windows、macOS、Linux版を[ダウンロード](https://utazora.com/#download)できます。最初の起動が止められたときは、Windowsでは**詳細情報**、次に**実行**を押します。Macでは「システム設定」の「プライバシーとセキュリティ」で**このまま開く**を押します。LinuxのAppImageは、先に`chmod +x`で実行できるようにします。Edgeがファイルを止めたときは、横の**…**から**保存**、次に**保持する**を押します。UbuntuとDebianでは、DEBを使うとアプリのメニューに入ります。
 
 **コマンド1行：** `npx github:utazora/utazora start --open`を実行します。Gitと[Node.js 22.13以降](https://nodejs.org/en/download)が必要です。デスクトップアプリには本物のターミナルが入っています。それ以外では、Rustで一度だけビルドします：`node scripts/build-terminal.mjs`。
 
-**アンインストール：** まず**AIを追加**で、アプリごとに**接続を解除**を押し、Utazoraを終了します。そのあと、Windowsでは「設定」からアンインストールします。ルームも消すときは**Delete the application data**にチェックを入れます。MacではUtazoraをゴミ箱に入れます。Linuxでは`sudo apt remove utazora`を実行するか、AppImageを削除します。チェックを入れなければ、ルームはパソコンに残ります。[ルームのあるフォルダー](../../README.md#uninstall)
+**アンインストール：** まず**AIを追加**で、アプリごとに**接続を解除**を押し、Utazoraを終了します。そのあと、Windowsでは「設定」からアンインストールします。ルームも消すときは**Delete the application data**にチェックを入れます。MacではUtazoraをゴミ箱に入れます。Linuxでは`sudo apt remove utazora`を実行するか、AppImageを削除します。チェックを入れなければ、ルームはパソコンに残ります。ホームフォルダーの`Utazora`フォルダーと、Utazoraが入れたAIアプリも残ります。[ルームのあるフォルダー](../../README.md#uninstall)
 
 Homebrew、Docker、エディター用のボタン、すべてのコマンドは[英語のREADME](../../README.md#install)にあります。
 

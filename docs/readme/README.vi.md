@@ -41,7 +41,7 @@ npx github:utazora/utazora start --open
 
 ## Mở một phòng
 
-1. Mở Utazora và bấm **Kết nối app**. Utazora tìm các app AI trên máy và kết nối những app bạn chọn. App nào vẫn giữ đăng nhập của app đó.
+1. Mở Utazora và bấm **Thêm AI**. Utazora tìm các app AI trên máy và kết nối những app bạn chọn. App nào vẫn giữ đăng nhập của app đó. Chưa có app nào? **OpenCode** cài bằng một cú bấm và trả lời miễn phí, không cần tài khoản.
 2. Gõ `@claude` kèm câu hỏi. Cạnh tin nhắn của bạn có một vòng tròn, Claude trả lời là vòng tròn đầy lên.
 3. Gọi thêm một AI nữa: `@codex đúng vậy không?` Codex đọc cùng cuộc trò chuyện đó, nên bạn không phải dán lại gì.
 
@@ -87,11 +87,11 @@ Chat hằng ngày thì cứ để ở **Đơn giản**. Khi cần diff, pull req
 
 ## Cài đặt
 
-**App cho máy tính.** [Tải về](https://utazora.com/#download) cho Windows, macOS hoặc Linux. Nếu lần mở đầu tiên bị chặn, trên Windows bạn bấm **Thông tin thêm** (More info) rồi **Vẫn chạy** (Run anyway). Trên máy Mac, vào Cài đặt hệ thống, mở Quyền riêng tư & Bảo mật rồi bấm **Vẫn mở**. File AppImage cho Linux cần `chmod +x` trước.
+**App cho máy tính.** [Tải về](https://utazora.com/#download) cho Windows, macOS hoặc Linux. Nếu lần mở đầu tiên bị chặn, trên Windows bạn bấm **Thông tin thêm** (More info) rồi **Vẫn chạy** (Run anyway). Trên máy Mac, vào Cài đặt hệ thống, mở Quyền riêng tư & Bảo mật rồi bấm **Vẫn mở**. File AppImage cho Linux cần `chmod +x` trước. Nếu Edge giữ file lại, bấm **…** bên cạnh, chọn **Tiếp tục** (Keep) rồi **Vẫn tiếp tục** (Keep anyway). Trên Ubuntu và Debian, bản DEB đưa Utazora vào menu ứng dụng.
 
 **Một dòng lệnh.** `npx github:utazora/utazora start --open` cần có Git và [Node.js 22.13 trở lên](https://nodejs.org/en/download). Ứng dụng máy tính đã có sẵn terminal thật. Ở nơi khác, hãy dựng một lần bằng Rust: `node scripts/build-terminal.mjs`.
 
-**Gỡ cài đặt.** Trước hết, trong **Thêm AI**, bấm **Ngắt kết nối** ở từng app rồi thoát Utazora. Sau đó: trên Windows, gỡ Utazora trong Cài đặt và đánh dấu **Delete the application data** nếu muốn xóa cả các phòng; trên máy Mac, chuyển Utazora vào Thùng rác; trên Linux, chạy `sudo apt remove utazora` hoặc xóa file AppImage. Nếu không đánh dấu, các phòng vẫn ở lại trên máy. [Chúng nằm trong thư mục nào](../../README.md#uninstall)
+**Gỡ cài đặt.** Trước hết, trong **Thêm AI**, bấm **Ngắt kết nối** ở từng app rồi thoát Utazora. Sau đó: trên Windows, gỡ Utazora trong Cài đặt và đánh dấu **Delete the application data** nếu muốn xóa cả các phòng; trên máy Mac, chuyển Utazora vào Thùng rác; trên Linux, chạy `sudo apt remove utazora` hoặc xóa file AppImage. Nếu không đánh dấu, các phòng vẫn ở lại trên máy. Thư mục `Utazora` trong thư mục cá nhân và các app AI do Utazora cài cũng ở lại. [Chúng nằm trong thư mục nào](../../README.md#uninstall)
 
 Homebrew, Docker, nút cài cho trình soạn thảo và mọi lệnh khác nằm trong [README tiếng Anh](../../README.md#install).
 

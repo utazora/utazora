@@ -41,7 +41,7 @@ npx github:utazora/utazora start --open
 
 ## Einen Raum starten
 
-1. Öffne Utazora und klick auf **Apps verbinden**. Utazora findet die KI-Apps auf deinem Computer und verbindet die, die du auswählst. Jede behält ihre eigene Anmeldung.
+1. Öffne Utazora und klick auf **KI holen**. Utazora findet die KI-Apps auf deinem Computer und verbindet die, die du auswählst. Jede behält ihre eigene Anmeldung. Noch keine da? **OpenCode** ist mit einem Klick installiert und antwortet kostenlos, ohne Konto.
 2. Tippe `@claude` und deine Frage. Neben deiner Nachricht ist ein Ring. Er füllt sich, wenn Claude antwortet.
 3. Ruf eine zweite KI dazu: `@codex stimmt das?` Codex liest dasselbe Gespräch, du musst also nichts hin und her kopieren.
 
@@ -87,11 +87,11 @@ Für den Chat im Alltag reicht **Einfach**. Für Diffs, Pull Requests, Terminals
 
 ## Installieren
 
-**Desktop-App.** [Lad sie herunter](https://utazora.com/#download), für Windows, macOS oder Linux. Wird der erste Start blockiert, klick unter Windows auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Am Mac öffnest du in den Systemeinstellungen „Datenschutz & Sicherheit“ und klickst auf **Dennoch öffnen**. Das AppImage für Linux braucht vorher `chmod +x`.
+**Desktop-App.** [Lad sie herunter](https://utazora.com/#download), für Windows, macOS oder Linux. Wird der erste Start blockiert, klick unter Windows auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Am Mac öffnest du in den Systemeinstellungen „Datenschutz & Sicherheit“ und klickst auf **Dennoch öffnen**. Das AppImage für Linux braucht vorher `chmod +x`. Hält Edge die Datei zurück, klick daneben auf **…**, dann auf **Beibehalten** und **Trotzdem beibehalten**. Unter Ubuntu und Debian bringt das DEB Utazora ins App-Menü.
 
 **Eine Zeile.** `npx github:utazora/utazora start --open` braucht Git und [Node.js 22.13 oder neuer](https://nodejs.org/en/download). In der Desktop-App sind echte Terminals schon dabei. Sonst baust du sie einmal mit Rust: `node scripts/build-terminal.mjs`.
 
-**Deinstallieren.** Klick zuerst unter **KI holen** bei jeder App auf **Trennen** und beende Utazora. Danach: Unter Windows deinstallierst du Utazora in den Einstellungen und setzt den Haken bei **Delete the application data**, wenn auch deine Räume wegsollen. Am Mac legst du es in den Papierkorb. Unter Linux: `sudo apt remove utazora`, oder das AppImage löschen. Ohne den Haken bleiben deine Räume auf dem Computer. [In welchem Ordner sie liegen](../../README.md#uninstall)
+**Deinstallieren.** Klick zuerst unter **KI holen** bei jeder App auf **Trennen** und beende Utazora. Danach: Unter Windows deinstallierst du Utazora in den Einstellungen und setzt den Haken bei **Delete the application data**, wenn auch deine Räume wegsollen. Am Mac legst du es in den Papierkorb. Unter Linux: `sudo apt remove utazora`, oder das AppImage löschen. Ohne den Haken bleiben deine Räume auf dem Computer. Der Ordner `Utazora` in deinem Benutzerordner und KI-Apps, die Utazora installiert hat, bleiben auch. [In welchem Ordner sie liegen](../../README.md#uninstall)
 
 Homebrew, Docker, Buttons für Editoren und alle Befehle stehen in der [englischen README](../../README.md#install).
 

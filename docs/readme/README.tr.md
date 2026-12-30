@@ -41,7 +41,7 @@ npx github:utazora/utazora start --open
 
 ## Bir oda aç
 
-1. Utazora’yı aç, **Uygulama bağla** düğmesine bas. Bilgisayarındaki AI uygulamalarını bulur, seçtiklerini bağlar. Her biri kendi girişini kullanmaya devam eder.
+1. Utazora’yı aç, **AI ekle** düğmesine bas. Bilgisayarındaki AI uygulamalarını bulur, seçtiklerini bağlar. Her biri kendi girişini kullanmaya devam eder. Henüz hiç yok mu? **OpenCode** tek tıkla kurulur ve hesap açmadan ücretsiz yanıt verir.
 2. `@claude` yaz, ne soracaksan sor. Claude yanıt verince mesajının yanındaki halka dolar.
 3. Bir ikincisini çağır: `@codex sence doğru mu?` Codex aynı konuşmayı okur, hiçbir şey yapıştırman gerekmez.
 
@@ -87,11 +87,11 @@ Gündelik sohbet **Sade** görünümde kalır. Diff, pull request, terminal, wor
 
 ## Kurulum
 
-**Masaüstü uygulaması.** Windows, macOS veya Linux için [indir](https://utazora.com/#download). İlk açılış engellenirse Windows’ta **Ek bilgi**, sonra **Yine de çalıştır** düğmesine bas. Mac’te Sistem Ayarları’nda Gizlilik ve Güvenlik bölümünü aç, **Yine de Aç** düğmesine bas. Linux’taki AppImage için önce `chmod +x` gerekir.
+**Masaüstü uygulaması.** Windows, macOS veya Linux için [indir](https://utazora.com/#download). İlk açılış engellenirse Windows’ta **Ek bilgi**, sonra **Yine de çalıştır** düğmesine bas. Mac’te Sistem Ayarları’nda Gizlilik ve Güvenlik bölümünü aç, **Yine de Aç** düğmesine bas. Linux’taki AppImage için önce `chmod +x` gerekir. Edge dosyayı tutarsa yanındaki **…** düğmesine, sonra **Sakla** ve **Yine de sakla** seçeneklerine bas. Ubuntu ve Debian’da DEB, Utazora’yı uygulama menüne ekler.
 
 **Tek satır.** `npx github:utazora/utazora start --open` için Git ve [Node.js 22.13 veya daha yenisi](https://nodejs.org/en/download) gerekir. Masaüstü uygulamasında gerçek terminaller hazır gelir. Başka yerlerde Rust ile bir kez derle: `node scripts/build-terminal.mjs`.
 
-**Kaldırma.** Önce **AI ekle** altında her uygulama için **Bağlantıyı kes** düğmesine bas ve Utazora’dan çık. Sonra Windows’ta Ayarlar’dan kaldır; odaların da silinsin istiyorsan **Delete the application data** kutusunu işaretle. Mac’te Utazora’yı Çöp Sepeti’ne taşı. Linux’ta `sudo apt remove utazora` komutunu çalıştır ya da AppImage’ı sil. Kutuyu işaretlemezsen odaların bilgisayarda kalır. [Hangi klasörde oldukları](../../README.md#uninstall)
+**Kaldırma.** Önce **AI ekle** altında her uygulama için **Bağlantıyı kes** düğmesine bas ve Utazora’dan çık. Sonra Windows’ta Ayarlar’dan kaldır; odaların da silinsin istiyorsan **Delete the application data** kutusunu işaretle. Mac’te Utazora’yı Çöp Sepeti’ne taşı. Linux’ta `sudo apt remove utazora` komutunu çalıştır ya da AppImage’ı sil. Kutuyu işaretlemezsen odaların bilgisayarda kalır. Ev klasöründeki `Utazora` klasörü ve Utazora’nın kurduğu AI uygulamaları da kalır. [Hangi klasörde oldukları](../../README.md#uninstall)
 
 Homebrew, Docker, editör düğmeleri ve bütün komutlar [İngilizce README](../../README.md#install) dosyasında.
 

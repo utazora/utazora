@@ -41,7 +41,7 @@ npx github:utazora/utazora start --open
 
 ## 대화방 시작하기
 
-1. Utazora를 열고 **앱 연결**을 누르세요. 컴퓨터에 있는 AI 앱을 찾아서, 고른 앱을 연결해요. 로그인은 앱마다 쓰던 그대로예요.
+1. Utazora를 열고 **AI 추가**를 누르세요. 컴퓨터에 있는 AI 앱을 찾아서, 고른 앱을 연결해요. 로그인은 앱마다 쓰던 그대로예요. 아직 하나도 없다면 **OpenCode**를 클릭 한 번으로 설치하세요. 계정 없이 무료로 답해요.
 2. `@claude`와 질문을 입력하세요. Claude가 답하면 내 메시지 옆의 동그라미가 채워져요.
 3. 하나 더 불러 보세요. `@codex 이 말이 맞아?` Codex도 같은 대화를 읽으니 아무것도 붙여 넣지 않아도 돼요.
 
@@ -87,11 +87,11 @@ npx github:utazora/utazora start --open
 
 ## 설치
 
-**데스크톱 앱.** Windows, macOS, Linux용을 [다운로드하세요](https://utazora.com/#download). 처음 열 때 막히면 Windows에서는 **추가 정보**를 누른 다음 **실행**을 누르고, Mac에서는 시스템 설정의 개인정보 보호 및 보안에서 **그래도 열기**를 누르세요. Linux용 AppImage는 먼저 `chmod +x`로 실행 권한을 주세요.
+**데스크톱 앱.** Windows, macOS, Linux용을 [다운로드하세요](https://utazora.com/#download). 처음 열 때 막히면 Windows에서는 **추가 정보**를 누른 다음 **실행**을 누르고, Mac에서는 시스템 설정의 개인정보 보호 및 보안에서 **그래도 열기**를 누르세요. Linux용 AppImage는 먼저 `chmod +x`로 실행 권한을 주세요. Edge가 파일을 막으면 옆의 **…**을 누르고 **유지**, 그다음 **그래도 계속**을 누르세요. Ubuntu와 Debian에서는 DEB로 설치하면 앱 메뉴에 나타나요.
 
 **명령 한 줄.** `npx github:utazora/utazora start --open` 명령에는 Git과 [Node.js 22.13 이상](https://nodejs.org/en/download)이 필요해요. 데스크톱 앱에는 진짜 터미널이 들어 있어요. 다른 방법으로 실행할 때는 Rust로 한 번 빌드하세요: `node scripts/build-terminal.mjs`.
 
-**제거하기.** 먼저 **AI 추가**에서 앱마다 **연결 끊기**를 누르고 Utazora를 종료하세요. 그다음 Windows에서는 설정에서 제거하고, 대화방도 지우려면 **Delete the application data**에 체크하세요. Mac에서는 Utazora를 휴지통으로 옮기고, Linux에서는 `sudo apt remove utazora`를 실행하거나 AppImage를 지우세요. 체크하지 않으면 대화방은 컴퓨터에 남아요. [대화방이 있는 폴더](../../README.md#uninstall)
+**제거하기.** 먼저 **AI 추가**에서 앱마다 **연결 끊기**를 누르고 Utazora를 종료하세요. 그다음 Windows에서는 설정에서 제거하고, 대화방도 지우려면 **Delete the application data**에 체크하세요. Mac에서는 Utazora를 휴지통으로 옮기고, Linux에서는 `sudo apt remove utazora`를 실행하거나 AppImage를 지우세요. 체크하지 않으면 대화방은 컴퓨터에 남아요. 홈 폴더의 `Utazora` 폴더와 Utazora가 설치한 AI 앱도 남아요. [대화방이 있는 폴더](../../README.md#uninstall)
 
 Homebrew, Docker, 편집기 버튼, 모든 명령은 [영어 README](../../README.md#install)에 있어요.
 
