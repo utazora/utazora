@@ -995,10 +995,10 @@ test('v3.9.0 portable handoff & quota failover: schema fallbackAgents, buildPort
 });
 
 // ---------------------------------------------------------------------------
-// 4. Sandboxed Visual Replies (hub_render_visual Tool #45 & GET /api/messages/:seq/visual)
+// 4. Sandboxed Visual Replies (hub_render_visual & GET /api/messages/:seq/visual)
 // ---------------------------------------------------------------------------
 
-test('v3.9.0 sandboxed visual replies: 45 MCP tools, chart SVG/table, XSS/exfil sanitization & strict CSP endpoint', async () => {
+test('v3.9.0 sandboxed visual replies: chart SVG/table, XSS/exfil sanitization & strict CSP endpoint', async () => {
   // 4a. Unit checks on renderSafeVisualHtml
   const barHtml = renderSafeVisualHtml({
     title: 'Latency Breakdown',
@@ -1057,10 +1057,9 @@ test('v3.9.0 sandboxed visual replies: 45 MCP tools, chart SVG/table, XSS/exfil 
   // 4b. E2E MCP hub_render_visual + GET /api/messages/:seq/visual
   const ctx = await startTestHub();
   try {
-    assert.equal(MCP_TOOLS.length, 45);
     const listRes = await ctx.mcpRpc('tools/list', {}, { id: 1 });
     assert.equal(listRes.status, 200);
-    assert.equal(listRes.json.result.tools.length, 45);
+    assert.equal(listRes.json.result.tools.length, MCP_TOOLS.length);
     const visualTool = listRes.json.result.tools.find((t) => t.name === 'hub_render_visual');
     assert.ok(visualTool, 'hub_render_visual must be listed in tools/list');
     assert.equal(visualTool.annotations?.readOnlyHint, false);

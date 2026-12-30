@@ -983,7 +983,7 @@ test('Restart: a never-started request can be retried once; an interrupted one n
 });
 
 // ---------------- Opt-in: the REAL claude binary against a local mock Anthropic API ----------------
-// AGENT_HUB_TEST_REAL_CLAUDE=1 npm run test:runners
+// npm run test:real-claude
 // No credentials, no token spend: ANTHROPIC_BASE_URL points at test/fixtures/mock-anthropic.mjs.
 
 test('REAL claude CLI: approval round-trip against a local mock API', { skip: process.env.AGENT_HUB_TEST_REAL_CLAUDE !== '1' || !resolveCommand('claude') }, async () => {

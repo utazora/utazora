@@ -775,11 +775,10 @@ test('v3.0 Self-improving skills, USER.md/MEMORY.md profiles (caps + disk sync) 
     assert.equal(savedFromMsg.json.skill.id, 'audit-checklist');
     assert.ok(fs.existsSync(savedFromMsg.json.file_path));
 
-    // MCP: verify 45 tools + progressive disclosure + hub_session_start memory/skills injection
-    assert.equal(MCP_TOOLS.length, 45);
+    // MCP: all tools, progressive disclosure + hub_session_start memory/skills injection
     const mcpList = await ctx.mcpRpc('tools/list');
     assert.equal(mcpList.status, 200);
-    assert.equal(mcpList.json.result.tools.length, 45);
+    assert.equal(mcpList.json.result.tools.length, MCP_TOOLS.length);
     const toolNames = new Set(mcpList.json.result.tools.map((t) => t.name));
     assert.ok(toolNames.has('hub_skill_list'));
     assert.ok(toolNames.has('hub_skill_get'));

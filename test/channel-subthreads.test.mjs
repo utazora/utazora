@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { HubDB } from '../src/db.mjs';
-import { MCP_TOOLS, executeTool } from '../src/mcp-core.mjs';
+import { executeTool } from '../src/mcp-core.mjs';
 import { createHubServer } from '../src/server.mjs';
 import { buildChannelMenuItems } from '../src/public/assets/channel-menu.js';
 import {
@@ -346,8 +346,7 @@ test('HTTP API: temp sub-threads, pull-back merge (blind-safe & redacted), and b
   }
 });
 
-test('MCP hub_channels preserves 45 tools, defaults AI-created channels to temp sub-threads, and supports merge_back', async (t) => {
-  assert.equal(MCP_TOOLS.length, 45, 'MCP tool count must stay at 45');
+test('MCP hub_channels defaults AI-created channels to temp sub-threads, and supports merge_back', async (t) => {
 
   const dir = tempDir('ahub-sub-mcp-');
   const db = new HubDB(path.join(dir, 'hub.sqlite'));
