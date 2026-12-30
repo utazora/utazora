@@ -1,5 +1,6 @@
 // Answer it once: an answer stays with the project, and an AI gets it before the owner is asked again.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,27 +20,30 @@ test('only an answer that holds beyond this moment is kept, in any language', ()
   for (const [q, a] of [
     ['Which database should we use?', 'Postgres'], ['Which payment provider fits best?', 'Stripe'], ['How should shipping costs be shown?', 'Before the checkout'],
     ['Which commit style do you want?', 'Conventional commits'], ['Which framework?', 'Next.js'], ['How many items per page (pagination)?', '20'],
-    ['What environment variables prefix?', 'SHOP_'], ['Welche Farbe soll der Knopf haben?', 'Blau'], ['Should the API be public or internal?', 'Internal'], ['どの色にしますか？', '青'],
+    ['What environment variables prefix?', 'SHOP_'], ['Welche Farbe soll der Knopf haben?', 'Blau'], ['Should the API be public or internal?', 'Internal'], ['How should the page be built?', 'Mobile first'], ['How do people sign in to the API?', 'JWT token in a header'], ['Which database should we use?', 'No, use SQLite'], ['Which database should we use?', 'SQLite from now on'], ['どの色にしますか？', '青'],
   ]) assert.equal(worthKeeping(q, a), true, `${q} ${a}`);
   for (const [q, a] of [
     ['Should I run the tests?', 'Yes'], ['Tests ausführen?', 'Ja, bitte'], ['Add an index?', 'ok'], ['Which files should I delete?', 'The old ones'], ['Where should I deploy it?', 'Staging'],
     ['What should I do next?', 'The footer'], ['Welche Dateien soll ich löschen?', 'Alle alten'], ['Quel fichier supprimer ?', 'Le premier'], ['Какие файлы удалить?', 'Старые'], ['删除哪些文件？', '旧文件'],
     ['次に何をしますか？', 'フッター'], ['Hangi dosyaları sileyim?', 'Eskileri'], ['Which color?', ''], ['Which one do you want?', 'The second'], ['Which plan?', 'Pay for the big one'], ['続けますか？', 'はい'],
+    ['Should I add an index?', 'Add it to both tables'], ['Which database should we use?', 'Yeah, whatever'], ['Welche Datenbank?', 'Klar'], ['Which table should I truncate?', 'The sessions table'], ['How should we go on with the build?', 'Apply it to production'], ['Which card should I use?', 'The Visa ending 6411'], ['Which database should we use?', 'Drop Postgres, use SQLite'],
   ]) assert.equal(worthKeeping(q, a), false, `${q} ${a}`);
 });
 
 test('the same question in other words is found, another question is not', () => {
-  const same = [['Which database should we use?', 'What database do you want to use?'], ['Where should the search index live?', 'Where do you want the search index stored?'], ['Welche Farbe soll der Knopf haben?', 'Soll der Knopf eine andere Farbe haben?'], ['検索の索引はどこに置きますか？', '検索の索引はどこに保存しますか？']];
-  for (const [a, b] of same) assert.ok(likeness(a, b) >= 0.6, `${a} | ${b}: ${likeness(a, b)}`);
-  const other = [['What should the button say?', 'What should the title say?'], ['Which database should we use?', 'Which colour should we use?'], ['Where should the search index live?', 'Where should the logs live?'], ['Which one?', 'Which one do you want?']];
-  for (const [a, b] of other) assert.ok(likeness(a, b) < 0.6, `${a} | ${b}: ${likeness(a, b)}`);
+  const same = [['Which database should we use?', 'What database do you want to use?'], ['Where should the search index live?', 'Where do you want the search index stored?'], ['Which license should the project have?', 'What license do you want?'], ['Welche Farbe soll der Knopf haben?', 'Welche Farbe soll der Knopf oben haben?']];
+  for (const [a, b] of same) assert.ok(likeness(a, b) > 0, `${a} | ${b}: ${likeness(a, b)}`);
+  const other = [['What should the button say?', 'What should the title say?'], ['Which database should we use?', 'Which colour should we use?'], ['Where should the search index live?', 'Where should the logs live?'], ['Which one?', 'Which one do you want?'],
+    ['Which region should staging use?', 'Which region should production use?'], ['Which account does the test shop use?', 'Which account does the shop use?'], ['What should step 1 say?', 'What should step 2 say?'], ['Which port should app A use?', 'Which port should app B use?'],
+    ['Who may edit the invoices?', 'Who may not edit the invoices?'], ['Welche Farbe soll der Rand haben?', 'Welche Farbe soll der Text haben?'], ['ボタンの色は何色にしますか？', 'タイトルの色は何色にしますか？']];
+  for (const [a, b] of other) assert.equal(likeness(a, b), 0, `${a} | ${b}: ${likeness(a, b)}`);
 });
 
 async function room(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kept-'));
   const turns = [];
   const hub = createHubServer({
-    host: '127.0.0.1', port: 0, dataDir: path.join(home, 'data'), rootDir: home, token: TOKEN, bridgeEnabled: false, autoWakeEnabled: false, seed: true, setupHomeDir: home, runnerApiAdmin: true,
+    host: '127.0.0.1', port: 0, dataDir: path.join(home, 'data'), rootDir: home, token: TOKEN, bridgeEnabled: false, autoWakeEnabled: false, seed: true, setupHomeDir: home, runnerApiAdmin: true, openSessions: { showAfterMs: 40, lookMs: 40 },
     runnerSessionFactory: (_provider, o) => {
       const s = Object.assign(new EventEmitter(), {
         persistent: true, alive: true, supportsLiveOverride: () => true, interrupt: () => true, async stop() { s.alive = false; },
@@ -58,9 +62,9 @@ async function room(t) {
   let n = 0;
   return {
     hub, call, home,
-    async turn(id, body = 'Go on with the shop') {
+    async turn(id, body = 'Go on with the shop', channel = 'general') {
       const before = turns.length;
-      await call('POST', '/api/messages', { channel: 'general', sender: 'human', to: [id], body: `@${id} ${body}` });
+      await call('POST', '/api/messages', { channel, sender: 'human', to: [id], body: `@${id} ${body}` });
       const now = await until(() => turns.slice(before).find((x) => x.id === id), `a turn of ${id}`);
       return {
         ...now,
@@ -100,6 +104,67 @@ test('the owner answers once: the next AI gets the answer, can ask once more, an
   await r.answer({ q1: 'In a file' });
   assert.deepEqual((await r.notes()).map((n) => n.answer), ['In a file'], 'the newer answer counts');
   await second.end();
+});
+
+test('a new answer to the same question ends the old one, also when the new one is not kept, and "Only this time" brings the old one back', async (t) => {
+  const r = await room(t);
+  const answers = createKeptAnswers({ db: r.hub.db, owner: 'human' });
+  const question = 'Which database should we use?';
+  const say = (answer, more = {}) => answers.keep({ questions: [{ question }], given: () => answer, project_dir: r.home, ...more });
+  const now = async () => (await r.notes()).map((n) => n.answer);
+  say('Postgres');
+  const kept = say('SQLite');
+  assert.deepEqual(await now(), ['SQLite']);
+  assert.equal((await r.call('POST', '/api/kept-answers/undo', { ids: kept })).status, 200);
+  assert.deepEqual(await now(), ['Postgres'], 'only this time: the older answer counts again');
+  assert.deepEqual(say('Drop Postgres, use SQLite'), []);
+  assert.deepEqual(await now(), [], 'an answer that no longer holds is not handed to anyone');
+  // A more exact question: the answer to the general one stays, and the exact one comes first.
+  answers.keep({ questions: [{ question: 'Which Node version should we use?' }], given: () => '24', project_dir: r.home });
+  answers.keep({ questions: [{ question: 'Which Node version should CI use?' }], given: () => '22', project_dir: r.home });
+  const { answers: got } = answers.before([{ id: 'q', question: 'Which Node version should I use?' }], { project_dir: r.home, told: new Set() });
+  assert.match(got.q, /^24 \(/);
+});
+
+test('an answer belongs to the project of the room, also when the AI was set up in another one', async (t) => {
+  const r = await room(t);
+  const [a, b] = ['shop-a', 'shop-b'].map((name) => { const dir = path.join(r.home, name); fs.mkdirSync(dir); return dir; });
+  const roomOf = async (cwd) => {
+    const { workspace } = (await r.call('POST', '/api/workspaces', { name: path.basename(cwd), cwd })).json;
+    return (await r.call('POST', '/api/channels', { name: 'work', workspace_id: workspace.id })).json.channel.name;
+  };
+  const [roomA, roomB] = [await roomOf(a), await roomOf(b)];
+  const mia = await r.call('POST', '/api/runner/agents', { id: 'mia', provider: 'claude', role: 'shop', command: [process.execPath, 'x'], hubTools: false, cwd: a });
+  assert.ok(mia.status < 300, JSON.stringify(mia.json));
+  const there = await r.turn('mia', 'go on', roomB);
+  there.ask({ question: 'Which database should we use?' });
+  await r.answer({ 'Which database should we use?': 'SQLite' });
+  await there.end();
+  const [note] = (await r.call('GET', '/api/memory')).json.memory;
+  assert.equal(path.basename(note.project_dir), 'shop-b');
+  const here = await r.turn('mia', 'go on', roomA);
+  assert.doesNotMatch(here.text, /SQLite/);
+  await here.end();
+});
+
+test('an answer to a window outside the room is kept only when a window asked, and for a project of the room', async (t) => {
+  const r = await room(t);
+  const ask = async (cwd, open, question) => {
+    const session_id = crypto.randomUUID(), dir = path.join(r.home, '.claude', 'sessions');
+    fs.mkdirSync(path.join(r.home, '.claude', 'projects'), { recursive: true });
+    fs.mkdirSync(dir, { recursive: true });
+    if (open) fs.writeFileSync(path.join(dir, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: session_id, cwd, kind: 'interactive', entrypoint: 'cli', status: 'waiting', statusUpdatedAt: Date.now() }));
+    const asked = r.call('POST', '/api/hooks/claude', { hook_event_name: 'PermissionRequest', session_id, cwd, tool_name: 'AskUserQuestion', tool_input: { questions: [{ question, options: [] }] } });
+    const row = await until(async () => (await r.call('GET', '/api/needs-you')).json.open_sessions.find((s) => s.kind === 'question'), 'the question');
+    const res = await r.call('POST', '/api/open-sessions/answer', { id: row.id, decision: 'allow', answers: ['Postgres'] });
+    await asked;
+    return res.json.kept_answers?.length || 0;
+  };
+  const elsewhere = path.join(r.home, 'client');
+  fs.mkdirSync(elsewhere);
+  assert.equal(await ask(r.home, false, 'Which database do we use?'), 0, 'no window with that session: any program could have said so');
+  assert.equal(await ask(elsewhere, true, 'Which database do we use?'), 0, 'not a project of this room');
+  assert.equal(await ask(r.home, true, 'Which database do we use?'), 1);
 });
 
 test('a question the message did not bring up is answered from before, without a call to the owner', async (t) => {

@@ -621,6 +621,7 @@ const state = {
   pendingRelays: [],
   relayDrafts: new Map(),
   windowDrafts: new Map(),
+  answeredRows: new Map(),
   needsYouBusy: new Set(),
   githubIssues: null,
   githubPrs: null,
@@ -3722,11 +3723,17 @@ let inboxFocus = null;
 function preserveRowFocus(container, renderFn, emptyFocus = null) {
   // A focused button that gets disabled loses the focus to the page.
   const active = document.activeElement === document.body && inboxFocus?.disabled ? inboxFocus : document.activeElement;
-  if (!container.contains(active)) return renderFn();
   const keyOf = (el) => {
     const attr = [...(el?.attributes || [])].find((a) => a.name.startsWith('data-'));
     return attr ? `[${attr.name}="${CSS.escape(attr.value)}"]` : null;
   };
+  const scrolled = [...container.querySelectorAll('.approval-plan, .approval-what')].filter((el) => el.scrollTop).map((el) => [keyOf(el.closest('article')), el.classList[0], el.scrollTop]);
+  const draw = renderFn;
+  renderFn = () => {
+    draw();
+    for (const [key, cls, top] of scrolled) { const el = key && container.querySelector(`${key} .${cls}`); if (el) el.scrollTop = top; }
+  };
+  if (!container.contains(active)) return renderFn();
   const row = active.closest('article'), rowKey = keyOf(row), key = active === row ? null : keyOf(active);
   const at = Math.max(0, [...container.querySelectorAll('article')].indexOf(row));
   const range = active.selectionStart != null ? [active.selectionStart, active.selectionEnd] : null;
@@ -3751,17 +3758,41 @@ function inboxRoomLabel(channel) {
 }
 
 let renderedInbox = null;
+let inboxMovedAt = -Infinity;
+
+/** A row you answered keeps its place, with what you decided, until the list closes. Otherwise the next one slides under the finger. */
+function markAnswered(list, id, done) {
+  const key = `${list}:${id}`, before = state.answeredRows.get(key), rows = withAnswered(state.needsYou || {})[list] || [];
+  const at = rows.findIndex((r) => String(r.id) === String(id));
+  if (before) before.done = { ...before.done, ...done };
+  else if (at >= 0) state.answeredRows.set(key, { list, at, item: rows[at], done });
+  renderNeedsYouDrawerUI();
+}
+
+function withAnswered(data) {
+  const out = { ...data };
+  for (const { list, at, item, done } of [...state.answeredRows.values()].sort((a, b) => a.at - b.at)) {
+    const rows = (out[list] || []).filter((r) => r.id !== item.id);
+    rows.splice(at, 0, { ...item, done });
+    out[list] = rows;
+  }
+  return out;
+}
 
 function renderNeedsYouDrawerUI() {
   const dlg = $('needsYouDrawer');
   const body = $('needsYouBody');
   if (!dlg?.open || !body) return;
-  const html = renderNeedsYouDrawer(state.needsYou || {}, { channelLabel: inboxRoomLabel, drafts: state.relayDrafts, windowDrafts: state.windowDrafts, busyIds: state.needsYouBusy });
+  const html = renderNeedsYouDrawer(withAnswered(state.needsYou || {}), { channelLabel: inboxRoomLabel, drafts: state.relayDrafts, windowDrafts: state.windowDrafts, busyIds: state.needsYouBusy });
   if (html === renderedInbox) return;
+  const rowsNow = () => [...body.querySelectorAll('article')].map((el) => el.getAttribute('aria-labelledby') || el.id || el.className);
+  const before = rowsNow();
   preserveRowFocus(body, () => {
     body.innerHTML = html;
     renderedInbox = html;
   }, $('refreshNeedsYouBtn'));
+  const after = rowsNow();
+  if (before.some((key, i) => after[i] !== key)) inboxMovedAt = performance.now();
 }
 
 async function withNeedsYouBusy(busyKey, fn, { banner = false, settings = false } = {}) {
@@ -3823,13 +3854,9 @@ async function handleDecideComputerApproval(id, decision) {
   const verb = String(decision || '').toLowerCase() === 'approve' ? 'approve' : 'deny';
   await withNeedsYouBusy(`computer:${apId}`, () => withToast(async () => {
     await decideComputerApproval(apId, { decision: verb });
+    markAnswered('computer_approvals', apId, { yes: verb === 'approve', text: verb === 'approve' ? t('Allowed') : t('Denied') });
     await Promise.all([loadNeedsYou(), loadComputerUseStatus()]);
-  }, {
-    okMsg: verb === 'approve' ? t('Desktop action allowed') : t('Desktop action denied'),
-    errMsg: t('Could not answer the desktop request'),
-    variant: verb === 'approve' ? 'success' : 'info',
-    duration: 2400,
-  }));
+  }, { errMsg: t('Could not answer the desktop request') }));
 }
 
 async function handleExportComputerAudit() {
@@ -3968,9 +3995,12 @@ async function loadNeedsYou({ refresh = false } = {}) {
 function openNeedsYouDrawer() {
   const dlg = $('needsYouDrawer');
   if (!dlg) return;
-  if (!dlg.open) dlg.showModal();
+  const first = !dlg.open;
+  if (first) dlg.showModal();
   renderNeedsYouPill();
   renderNeedsYouDrawerUI();
+  const row = first && $('needsYouBody').querySelector('article');
+  if (row) { row.tabIndex = -1; row.focus({ preventScroll: true }); }
   loadNeedsYou({ refresh: true }).catch(() => {});
 }
 
@@ -4014,8 +4044,9 @@ async function handleNeedsYouToolApproval(id, decision) {
   const isDeny = decision === 'deny';
   await withNeedsYouBusy(`approval:${apId}`, () => withToast(async () => {
     await postJson(`/api/runner/approvals/${encodeURIComponent(apId)}`, { decision: isDeny ? 'deny' : 'allow', message: '', by: activeActor() });
+    markAnswered('pending_approvals', apId, { yes: !isDeny, text: isDeny ? t('Denied') : t('Allowed') });
     await loadNeedsYou();
-  }, { okMsg: isDeny ? t('Denied') : t('Allowed once'), errMsg: t('Could not answer the request'), variant: isDeny ? 'info' : 'success', duration: 2200 }));
+  }, { errMsg: t('Could not answer the request') }));
 }
 
 async function handleResumePausedAgent({ agent, channel = '', seq = '', reason = '' }) {
@@ -4106,10 +4137,16 @@ function bindNeedsYouAndRelayEvents() {
     ['[data-drop-relay]', (b) => handleDropRelay(b.dataset.dropRelay)],
   ];
   delegate('relayGateBanner', 'click', relayRoutes);
+  on('needsYouDrawer', 'close', () => { state.answeredRows.clear(); renderedInbox = null; });
+  // A list that just moved under the finger does not take the press that was meant for another row.
+  $('needsYouBody')?.addEventListener('click', (e) => {
+    if (e.detail && performance.now() - inboxMovedAt < 350 && e.target.closest('.ny-item-actions, .relay-gate-actions')) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
   delegate('needsYouBody', 'click', [
     ...relayRoutes,
     ...bindOpenSessions({
       box: $('needsYouBody'), drafts: state.windowDrafts, reload: loadNeedsYou, workspace: () => state.workspaceId || 'default',
+      answered: (id, done) => markAnswered('open_sessions', id, done), redraw: renderNeedsYouDrawerUI,
       run: (key, fn, texts) => withNeedsYouBusy(key, () => withToast(fn, texts)),
       continued: async (channel, agent) => { $('needsYouDrawer').close(); await openContinued(channel, agent); },
     }),

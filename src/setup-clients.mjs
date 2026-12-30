@@ -1294,8 +1294,8 @@ export function applyHooksConfig({
   if (!data.hooks || typeof data.hooks !== 'object' || Array.isArray(data.hooks)) data.hooks = {};
   if (canonicalClient === 'cursor' && data.version === undefined) data.version = 1;
 
-  // One press adds only what it says. The other hooks stay as they are, on or off.
-  const answersAlone = onlyAnswers && !isUninstall && canonicalClient === 'claude-code';
+  // One press changes only what it says. The other hooks stay as they are, on or off.
+  const answersAlone = onlyAnswers && canonicalClient === 'claude-code';
   for (const ev of answersAlone ? ['PermissionRequest'] : HOOK_MANAGED_EVENTS[canonicalClient]) {
     const { kept } = filterEventRules(data.hooks[ev], HOOK_MATCHERS[canonicalClient]);
     if (kept.length > 0) data.hooks[ev] = kept;

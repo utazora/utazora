@@ -3899,10 +3899,11 @@ test('Each AI you call gets a ring that fills when it answers this message', () 
   assert.deepEqual(status([say(11, 'claude', { channel: 'other' }), say(12, 'codex', { kind: 'status' }), say(13, 'codex', { deleted_at: 'x' })]), ['claude:waiting', 'codex:waiting'], 'another room, a status line or a deleted message is no answer');
   assert.deepEqual(status([say(11, 'human'), say(12, 'claude', { reply_to: 11 })]), ['claude:waiting', 'codex:waiting'], 'an answer to your next message is not an answer to this one');
   const html = renderCallRings(ask, { ...base, messages: [ask, say(11, 'claude')] });
-  assert.match(html, /<button[^>]*is-answered[^>]*data-jump-seq="11"/);
-  assert.match(html, /Waiting for Codex/);
+  assert.match(html, /<button[^>]*data-jump-seq="11"[^>]*aria-label="Claude answered\. Show the answer"><span class="call-ring is-answered[^>]*><\/span><span>Claude</);
+  assert.match(html, /aria-label="Codex has not answered yet"/);
   assert.doesNotMatch(html, /\sstyle=/i);
-  assert.match(renderCallRings(ask, { ...base, messages: [ask, say(11, 'claude'), say(12, 'codex')] }), /Both answered/);
+  assert.match(renderCallRings(ask, { ...base, messages: [ask, say(11, 'claude'), say(12, 'codex', { meta: { status: 'error' } })] }), /<span>Codex failed<\/span>/, 'one that failed keeps its place');
+  assert.match(renderCallRings({ ...ask, mentions: ['claude'] }, base), /Waiting for Claude/);
   assert.equal(renderCallRings({ ...ask, sender: 'claude' }, base), '', 'only your own calls');
 });
 
@@ -5935,8 +5936,28 @@ test('Needs You shows the whole command, and says when it is a protected one', (
   assert.ok(card().includes('git push --force origin main</pre>'), 'the end of a long command is what matters most');
   assert.match(card(), /Let <strong>@claude<\/strong> run this command\?/);
   assert.deepEqual([stepLine({ name: 'execute', summary: 'const r = await tools.x()' }), stepLine({ name: 'shell', summary: 'npm test' })], ['Working', 'Running npm test']);
-  assert.match(card({ protected: true, reason: 'Never auto-approved.' }), /is-protected[^]*Protected action: allow Bash once\?[^]*Never auto-approved\./);
+  assert.match(card({ protected: true, reason: 'Never auto-approved.' }), /is-protected[^]*Let <strong>@claude<\/strong> do this\? It leaves your computer\.[^]*Never auto-approved\./);
   assert.match(card({ tool_name: 'Edit', input: { file_path: 'src/order.js' } }), /change this file\?[^]*<pre class="approval-what">src\/order\.js</);
+});
+
+test('Needs You shows all that another window wants, and keeps what you answered in its place', () => {
+  const row = (more) => ({ id: 'open_1', kind: 'permission', app: 'Claude Code', provider: 'claude', folder: 'webshop', name: '', at: new Date().toISOString(), tool_name: 'Bash', protected: '', cut: false, input: { kind: 'command', what: 'npm test', more: '', change: [], description: '' }, ...more });
+  const list = (rows, more = {}) => renderNeedsYouDrawer({ open_sessions: rows }, more);
+  assert.match(list([row()]), /<strong>webshop<\/strong> · Let Claude Code run this command\?[^]*<pre class="approval-what">npm test<\/pre>[^]*Allow once/);
+  const refund = list([row({ tool_name: 'mcp__stripe__create_refund', protected: 'acts outside', input: { kind: '', what: '', more: 'amount: 12000\nnote: <b>', change: [], description: '' } })]);
+  assert.match(refund, /do this\? It leaves your computer\.[^]*amount: 12000\nnote: &lt;b&gt;<\/pre>/);
+  assert.match(list([row({ tool_name: 'Edit', input: { kind: 'file', what: 'src/tax.js', more: '', change: [{ old: 'rate = 19\n', new: 'rate = 7\n' }], description: '' } })]), /change this file\?[^]*src\/tax\.js<del>rate = 19<\/del><ins>rate = 7<\/ins>/);
+  const long = row({ input: { kind: 'command', what: `${'echo ok\n'.repeat(12)}rm -rf data`, more: '', change: [], description: '' } });
+  assert.match(list([long]), /approval-what is-folded[^]*rm -rf data<\/pre><button[^>]*aria-expanded="false">Show all/);
+  assert.doesNotMatch(list([long], { windowDrafts: new Map([['open_1:open', true]]) }), /is-folded/);
+  assert.doesNotMatch(list([row({ cut: true })]), /data-os-answer="allow"/, 'nobody says yes to half a command');
+  const done = list([row({ done: { yes: true, text: 'Allowed' } }), row({ id: 'open_2' })]);
+  assert.match(done, /class="seal"[^]*<strong>Allowed<\/strong>/);
+  assert.equal(done.match(/data-os-answer="allow"/g).length, 1, 'only the open one has buttons');
+  assert.match(done, /Waiting on you <span class="mono-meta">1<\/span>/);
+  const question = row({ kind: 'question', questions: [{ question: 'Pay with?', multiSelect: true, options: [{ label: 'Card', description: 'Takes a day' }, { label: 'PayPal', description: '' }] }] });
+  const drafts = new Map([['open_1:0', 'and invoice'], ['open_1:0:pick', ['PayPal']]]);
+  assert.match(list([question], { windowDrafts: drafts }), /Card<small>Takes a day<\/small>[^]*aria-pressed="true">PayPal[^]*value="and invoice"[^]*Skip question/, 'what was typed stays next to what was picked');
 });
 
 test('A message that named nobody offers the AIs that can answer it', () => {

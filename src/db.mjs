@@ -1664,7 +1664,7 @@ export class HubDB {
         if (prevNote.scope === 'private' && prevNote.owner_uid !== owner_uid) {
           throw statusError(403, `Cannot supersede private memory note #${supId} owned by another participant`);
         }
-        if (prevNote.source === 'owner' && source !== 'owner') {
+        if (/^owner(?::|$)/.test(prevNote.source) && !/^owner(?::|$)/.test(source)) {
           throw statusError(403, `Scoped agent cannot supersede owner memory note #${supId}`);
         }
         if (prevNote.scope === 'room' && prevNote.channel && agent_id) this.assertAgentAllowed(agent_id, prevNote.channel);

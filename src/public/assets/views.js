@@ -1169,8 +1169,9 @@ export function calledAgents(m, state) {
 export function renderCallRings(m, state) {
   // What happened to a message sent while an AI works has a line of its own.
   const told = state.followups?.get(Number(m.seq));
-  // An AI that failed has said so in the room.
-  const called = calledAgents(m, state).filter((c) => c.status !== 'failed' && (c.status === 'answered' || !told?.get(c.id)?.followup));
+  const all = calledAgents(m, state);
+  // An AI that failed has said so in the room. Among several it keeps its place, or it would look as if everyone had answered.
+  const called = all.filter((c) => (c.status !== 'failed' || all.length > 1) && (c.status === 'answered' || !told?.get(c.id)?.followup));
   const answered = called.filter((c) => c.status === 'answered').length;
   const human = state.publicConfig?.defaultHuman || 'human';
   // One answer needs its ring only until you write the next message.
@@ -1179,21 +1180,26 @@ export function renderCallRings(m, state) {
   const calling = new Map(wakeStatusEntriesForSeq(state, m.seq).filter((e) => ['grace', 'waking'].includes(e.phase)).map((e) => [String(e.agent).toLowerCase(), e]));
   const rings = called.map((c) => {
     const name = escHtml(c.name);
-    const text = c.status === 'answered' ? t('{name} answered', { name }) : c.status === 'working' ? t('{name} is working', { name }) : t('{name} has not answered yet', { name });
+    const text = c.status === 'answered' ? t('{name} answered', { name }) : c.status === 'failed' ? t('{name} failed', { name }) : c.status === 'working' ? t('{name} is working', { name }) : t('{name} has not answered yet', { name });
     const cls = `call-ring is-${c.status}${c.status === 'waiting' && calling.has(c.id.toLowerCase()) ? ' is-calling' : ''} ${agentHueClass(c.id)}`;
+    if (called.length > 1) {
+      const inside = `<span class="${cls}" aria-hidden="true"></span><span>${c.status === 'failed' ? text : name}</span>`;
+      return c.seq ? btn('call-name', `data-jump-seq="${Number(c.seq)}" data-jump-ch="${escHtml(m.channel)}" aria-label="${joined([text, t('Show the answer')], '. ')}"`, inside) : `<span class="call-name" role="img" aria-label="${text}">${inside}</span>`;
+    }
     return c.seq
       ? btn(cls, `data-jump-seq="${Number(c.seq)}" data-jump-ch="${escHtml(m.channel)}" title="${text}" aria-label="${joined([text, t('Show the answer')], '. ')}"`, '')
       : `<span class="${cls}" role="img" title="${text}" aria-label="${text}"></span>`;
   }).join('');
   const waiting = called.filter((c) => c.status !== 'answered');
-  const names = joinNames(waiting.map((c) => escHtml(c.name)));
-  const line = !waiting.length ? called.length === 1 ? t('{name} answered', { name: escHtml(called[0].name) }) : called.length === 2 ? t('Both answered') : t('All {n} answered', { n: called.length })
-    : waiting.every((c) => c.status === 'working') ? tn(waiting.length, '{names} is on it', '{names} are on it', { names })
+  const names = escHtml(called[0].name);
+  // With several, each ring has its name beside it and says the rest.
+  const line = called.length > 1 ? '' : !waiting.length ? t('{name} answered', { name: escHtml(called[0].name) })
+    : waiting.every((c) => c.status === 'working') ? tn(1, '{names} is on it', '{names} are on it', { names })
     : waiting.every((c) => calling.has(c.id.toLowerCase())) ? t('Calling {name}…', { name: names }) : t('Waiting for {names}', { names });
   // An AI with an open window of its own gets a few seconds to answer there.
   const held = isTeammateView(state) ? null : waiting.map((c) => calling.get(c.id.toLowerCase())).find((e) => e?.phase === 'grace' && e.grace_ms > 1000);
   const go = held ? btn('msg-own-app-btn', `data-wake-agent="${escHtml(held.agent)}" data-wake-seq="${Number(m.seq)}" data-wake-channel="${escHtml(held.channel || m.channel)}" title="${t('Its own window has a moment to answer first')}"`, t('Don’t wait')) : '';
-  return `<div class="msg-calls" role="group" aria-label="${t('Who you called')}">${rings}<span class="msg-calls-text">${line}</span>${go}</div>`;
+  return `<div class="msg-calls" role="group" aria-label="${t('Who you called')}">${rings}${line && `<span class="msg-calls-text">${line}</span>`}${go}</div>`;
 }
 
 /** An AI that Utazora knows and that is not installed. */
@@ -1810,7 +1816,7 @@ export function stepLine(step) {
   const what = previewText(String(step?.summary || step?.target || step?.path || step?.command || ''), 90);
   const words = what && STEP_WORDS.find(([re]) => re.test(name))?.[1];
   if (/^(?:execute|script)$/i.test(name)) return t('Working'); // OpenCode's script of several calls. Each one has its own step.
-  return words ? words(what) : t('Using {tool}', { tool: name.replace(/^mcp__/, '').replace(/__/g, ' · ') || t('tool') });
+  return words ? words(what) : t('Using {tool}', { tool: plainTool(name) || t('tool') });
 }
 
 export function renderStructuredToolCards(items = [], { uiMode = 'full', open = false } = {}) {
@@ -3228,21 +3234,28 @@ export function approvalAsk(a) {
 }
 
 /** `name` is HTML. */
+const plainTool = (name) => name.replace(/^mcp__/, '').replace(/__/g, ' · ');
 export function approvalTitle(a, name) {
-  const ask = approvalAsk(a), tool = escHtml(String(a.tool_name || ''));
-  return a.protected ? t('Protected action: allow {tool} once?', { tool }) : ask.command ? t('Let {name} run this command?', { name }) : ask.file ? t('Let {name} change this file?', { name })
+  const ask = approvalAsk(a), tool = escHtml(plainTool(String(a.tool_name || '')));
+  return a.protected ? t('Let {name} do this? It leaves your computer.', { name }) : ask.command ? t('Let {name} run this command?', { name }) : ask.file ? t('Let {name} change this file?', { name })
     : tool ? t('Let {name} use {tool}?', { name, tool }) : t('{name} wants to use a tool', { name });
 }
 
 /** Inbox row: who wants what on the left, what you can do about it on the right. */
-export const nyItem = (cls, attrs, { title, meta = '', body = '', actions = '' }) => `<article class="ny-item ${cls}" ${attrs}>
-  <div class="ny-item-main"><div class="ny-item-top"><span class="ny-item-title">${title}</span>${meta && `<span class="mono-meta">${meta}</span>`}</div>${body}</div>
-  ${actions && `<div class="ny-item-actions">${actions}</div>`}
+export const nyItem = (cls, attrs, { title, meta = '', body = '', actions = '' }) => {
+  const id = `ny-${cls.split(' ')[0]}-${(/="([^"]*)"/.exec(attrs)?.[1] || '').replace(/[^\w-]/g, '_')}`;
+  return `<article class="ny-item ${cls}" ${attrs} aria-labelledby="${id}">
+  <div class="ny-item-main"><div class="ny-item-top"><span class="ny-item-title" id="${id}">${title}</span>${meta && `<span class="mono-meta">${meta}</span>`}</div>${body}</div>
+  ${actions && `<div class="ny-item-actions">${actions.replaceAll('<button ', `<button aria-describedby="${id}" `)}</div>`}
 </article>`;
+};
+/** What you decided, in the place of the buttons. The row stays until the list closes, so a second press never lands on the next one. */
+export const nyDone = ({ yes, text, kept }) => `<span class="ny-done">${yes ? SEAL : ''}<strong>${text}</strong></span>${
+  kept ? `<span class="ny-kept">${kept.length ? `${t('Kept for this project')}${btn('btn-ghost-xs', `data-ny-once="${kept.map(Number).join(',')}"`, t('Only this time'))}` : t('Not kept')}</span>` : ''}`;
 export const nyText = (text) => (text ? `<div class="ny-item-desc">${escHtml(String(text))}</div>` : '');
 
 const nyGroup = (title, items, extra = '') => (items.length
-  ? `<section class="ny-group"><div class="ny-group-head"><h3>${title} <span class="mono-meta">${items.length}</span></h3>${extra}</div><div class="ny-list">${items.join('')}</div></section>` : '');
+  ? `<section class="ny-group"><div class="ny-group-head"><h3>${title} <span class="mono-meta">${items.filter((i) => !i.includes('class="ny-done"')).length || ''}</span></h3>${extra}</div><div class="ny-list">${items.join('')}</div></section>` : '');
 
 /** What stopped a paused agent. A spending cap is raised in its settings; waking it would only pause it again. */
 function describePause(p) {
@@ -3310,7 +3323,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
       title,
       meta: approvalDeadline(ca.expires_at, nowMs),
       body: `${said.startsWith(`${who} `) ? '' : nyText(said)}${btn('btn-ghost-xs', `data-computer-killswitch="1" title="${t('Denies every pending desktop action')}"`, t('Turn Off Computer Use'), 'computer:killswitch')}`,
-      actions: act('btn-danger', `data-computer-deny="${eid}"`, t('Deny'), `computer:${ca.id}`) + act('btn-primary', `data-computer-approve="${eid}"`, t('Allow once'), `computer:${ca.id}`),
+      actions: ca.done ? nyDone(ca.done) : act('btn-danger', `data-computer-deny="${eid}"`, t('Deny'), `computer:${ca.id}`) + act('btn-primary', `data-computer-approve="${eid}"`, t('Allow once'), `computer:${ca.id}`),
     });
   });
 
@@ -3333,9 +3346,9 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
     const { what } = approvalAsk(ap);
     return nyItem(`ny-approval-item${ap.protected ? ' is-protected' : ''}`, `data-ny-approval-id="${eid}"`, {
       title: `${ap.protected ? iconSvg('shield') : ''}${approvalTitle(ap, name)}`,
-      meta: ap.protected ? [name, meta].filter(Boolean).join(' · ') : meta,
+      meta,
       body: `${what ? `<pre class="approval-what">${escHtml(what)}</pre>` : ''}${nyText(ap.reason)}`,
-      actions: act('btn-danger', `data-ny-deny-tool="${eid}" data-decision="deny"`, t('Deny'), `approval:${ap.id}`) + act('btn-primary', `data-ny-approve-tool="${eid}" data-decision="allow"`, t('Allow once'), `approval:${ap.id}`),
+      actions: ap.done ? nyDone(ap.done) : act('btn-danger', `data-ny-deny-tool="${eid}" data-decision="deny"`, t('Deny'), `approval:${ap.id}`) + act('btn-primary', `data-ny-approve-tool="${eid}" data-decision="allow"`, t('Allow once'), `approval:${ap.id}`),
     });
   });
 

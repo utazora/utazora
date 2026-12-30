@@ -74,7 +74,7 @@ test('a permission asked in another window can be given here, and nothing shows 
   const [row] = await until(async () => { const r = await rows(); return r.length && r; }, 'the row');
   assert.equal(row.kind, 'permission');
   assert.equal(row.folder, 'shop');
-  assert.match(row.input.command, /^deploy --key /);
+  assert.match(row.input.what, /^deploy --key /);
   assert.doesNotMatch(JSON.stringify(row), new RegExp(SECRET), 'a key in a command is not shown');
   assert.equal((await inbox()).counts.blocked, 1);
   assert.equal((await call('GET', '/api/attention')).json.count, 1);
@@ -129,6 +129,43 @@ test('a question answered in its own window leaves the inbox: by the next hook, 
   await none();
 });
 
+test('a question answered in its window before it shows here never shows, and no late answer from here counts', async (t) => {
+  const { hook, rows, windowOf, call } = await room(t, { showAfterMs: 200, lookMs: 10_000 });
+  const w = windowOf([ai('Working on it.')], { status: 'waiting' });
+  const quick = hook(ask({ session_id: w.id }));
+  await sleep(50);
+  w.set({ status: 'busy', statusUpdatedAt: Date.now() });
+  assert.deepEqual(await quick, {}, 'the window went on, so there is nothing left to ask');
+  assert.deepEqual(await rows(), []);
+
+  w.set({ status: 'waiting', statusUpdatedAt: Date.now() });
+  const late = hook(ask({ session_id: w.id }));
+  const [row] = await until(async () => { const r = await rows(); return r.length && r; }, 'the row');
+  w.set({ status: 'busy', statusUpdatedAt: Date.now() });
+  assert.equal((await call('POST', '/api/open-sessions/answer', { id: row.id, decision: 'deny' })).status, 409);
+  assert.deepEqual(await late, {});
+});
+
+test('what a tool would do is shown whole, a file by its place in the project, and what is too long cannot be allowed', async (t) => {
+  const { hook, rows, call, cwd } = await room(t);
+  const show = async (tool_name, tool_input) => {
+    const got = hook(ask({ tool_name, tool_input }));
+    const row = await until(async () => (await rows())[0], 'the row');
+    const yes = (await call('POST', '/api/open-sessions/answer', { id: row.id, decision: 'allow' })).status;
+    if (yes !== 200) await call('POST', '/api/open-sessions/answer', { id: row.id, decision: 'deny' });
+    await got;
+    return { ...row, yes };
+  };
+  const refund = await show('mcp__stripe__create_refund', { charge: 'ch_1', amount: 12000, meta: { note: SECRET } });
+  assert.match(refund.input.more, /^charge: ch_1\namount: 12000\nmeta: /);
+  assert.doesNotMatch(JSON.stringify(refund), new RegExp(SECRET));
+  const edit = await show('Edit', { file_path: path.join(cwd, 'src', 'tax.js'), old_string: 'rate = 19', new_string: 'rate = 7', replace_all: true });
+  assert.deepEqual([edit.input.what, edit.input.change, edit.input.more], [path.join('src', 'tax.js'), [{ old: 'rate = 19', new: 'rate = 7' }], 'replace_all: true']);
+  assert.equal((await show('Bash', { command: 'ls', dangerouslyDisableSandbox: true })).input.more, 'dangerouslyDisableSandbox: true');
+  const long = await show('Bash', { command: `${'echo ok; '.repeat(3000)}rm -rf data` });
+  assert.deepEqual([long.cut, long.yes], [true, 409]);
+});
+
 test('a window that waits without asking here is named, and a program that runs Claude Code itself is left alone', async (t) => {
   const { rows, windowOf, home, inbox, hook } = await room(t);
   windowOf([ai('I will run the tests.')], { status: 'waiting', waitingFor: 'permission prompt', name: 'shop page' });
@@ -138,7 +175,7 @@ test('a window that waits without asking here is named, and a program that runs 
   const [row, ...others] = await rows();
   assert.deepEqual(others, []);
   assert.deepEqual([row.kind, row.name, row.folder, row.can_turn_on], ['window', 'shop page', 'shop', true]);
-  assert.equal((await inbox()).counts.blocked, 1);
+  assert.deepEqual([(await inbox()).counts.blocked, (await inbox()).counts.asked], [0, 1], 'nothing can be done about it here, so it does not press');
   assert.deepEqual(await hook(ask({ session_id: program.id })), {}, 'that program answers for itself');
 
   applyHooksConfig({ client: 'claude-code', homeDir: home, onlyAnswers: true, hubUrl: 'http://127.0.0.1:1' });
@@ -156,6 +193,9 @@ test('a reply that ends with a question waits quietly, goes away for good when p
   assert.deepEqual([(await inbox()).counts.blocked, (await inbox()).counts.asked], [0, 1], 'it does not press');
   assert.equal((await call('POST', '/api/open-sessions/later', { id: row.id })).json.ok, true);
   assert.deepEqual(await rows(), []);
+  await call('POST', '/api/open-sessions/later', { id: row.id, undo: true });
+  assert.deepEqual((await rows()).map((r) => r.id), [row.id], 'undo brings it back');
+  await call('POST', '/api/open-sessions/later', { id: row.id });
   fs.appendFileSync(path.join(claude, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${w.id}.jsonl`), `${JSON.stringify({ ...ai('And the footer?'), timestamp: new Date().toISOString(), cwd })}\n`);
   w.set({ status: 'idle', statusUpdatedAt: Date.now() - 500 });
   assert.equal((await until(async () => (await rows())[0], 'the new question')).question, 'And the footer?');
@@ -210,6 +250,7 @@ test('turning answers on adds one hook and touches no other, and turning Claude 
   const status = getHooksStatus({ homeDir: home }).clients['claude-code'];
   assert.deepEqual([status.answersHere, status.installed], [true, false]);
   assert.equal(put({ onlyAnswers: true }).hooks.PermissionRequest.length, 2, 'twice is once');
+  assert.deepEqual(put({ onlyAnswers: true, action: 'uninstall' }), own, 'undo takes away only what it added');
   assert.ok(put({}).hooks.PreToolUse);
   assert.deepEqual(put({ action: 'uninstall' }), own);
   fs.rmSync(home, { recursive: true, force: true });

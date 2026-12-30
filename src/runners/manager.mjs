@@ -346,6 +346,7 @@ export class RunnerManager {
     this.onAfterTurn = typeof options.onAfterTurn === 'function' ? options.onAfterTurn : null;
     this.keptAnswers = createKeptAnswers({ db: this.db, owner: this.config.defaultHuman, changed: () => this.#broadcast('memory_updated', {}) });
     this.resolveWorktreeCwd = typeof options.resolveWorktreeCwd === 'function' ? options.resolveWorktreeCwd : null;
+    this.projectFolder = options.projectFolder || null;
     this.roomOrigin = typeof options.roomOrigin === 'function' ? options.roomOrigin : null;
     this.accountName = options.accountName || (() => ''); // of an agent on a second account, such as Work
     this.baseEnv = options.env || process.env;
@@ -1825,7 +1826,7 @@ export class RunnerManager {
     });
     this.#afterApproval(st, resolved);
     const kept = record.tool_name === 'AskUserQuestion' && decision !== 'deny' && by === this.config.defaultHuman && !st?.current?.outside && forwardedUpdatedInput?.answers
-      ? this.keptAnswers.keep({ questions: record.input?.questions, given: (q, i) => forwardedUpdatedInput.answers[q.id || q.question || `q${i}`], project_dir: this.#projectOf(st?.current, st?.config || {}) })
+      ? this.keptAnswers.keep({ questions: record.input?.questions, given: (q, i) => forwardedUpdatedInput.answers[q.id || q.question || `q${i}`], project_dir: this.#projectOf(st?.current, st?.config || {}), handed: st?.current?.handedAnswers })
       : [];
     kept.forEach((id) => st?.current?.toldAnswers?.add(id));
     return { ok: Boolean(ok), approval: resolved, ...(saved_rule ? { saved_rule } : {}), ...(kept.length ? { kept_answers: kept } : {}) };
@@ -2908,9 +2909,22 @@ export class RunnerManager {
     return parts.join('\n\n');
   }
 
-  /** Where answers belong: the project, also when the AI works in a copy of it. */
+  /** Where answers belong: the project of the room, also when the AI works in a copy of it or was set up in another one. */
   #projectOf(ctx, c) {
-    return ctx?.origin?.cwd || c.cwd || this.config.rootDir || '';
+    return ctx?.origin?.cwd || (ctx?.channel && this.projectFolder?.(ctx.channel, c)) || c.cwd || this.config.rootDir || '';
+  }
+
+  /** The one who changes files when everyone is called: the first that can. Decided once, so that all of them hear the same name. */
+  #handsOf(msg, called) {
+    this.handsBySeq ??= new Map();
+    if (!this.handsBySeq.has(msg.seq)) {
+      if (this.handsBySeq.size > 100) this.handsBySeq.clear();
+      this.handsBySeq.set(msg.seq, called.find((id) => {
+        const st = this.agents.get(id);
+        return st && st.config.provider !== 'openai-compat' && !['plan', 'read-only'].includes(this.#effectiveApprovalMode(st.config, msg, st.channelOverrides?.get(msg.channel)).approvalMode) && !this.#blockReasonFor(st, msg, { isBroadcastAll: true });
+      }) || '');
+    }
+    return this.handsBySeq.get(msg.seq);
   }
 
   /** A person called everyone at once. All start together, so each has to know who else did, and one of them alone changes files. */
@@ -2924,7 +2938,8 @@ export class RunnerManager {
     const called = [...new Set([...named, ...[...(msg.mentions || []), ...(msg.to || [])].filter(answers).sort()])];
     if (called.length < 2 || !called.includes(c.id)) return '';
     const others = called.filter((id) => id !== c.id).map((id) => `@${id}`).join(', ');
-    const hands = c.id === called[0] ? 'you make them, and the others only answer' : `@${called[0]} makes them, and you change nothing: say what you would do or watch out for`;
+    const first = this.#handsOf(msg, called);
+    const hands = !first ? 'nobody makes them now: say what you would do or watch out for' : c.id === first ? 'you make them, and the others only answer' : `@${first} makes them, and you change nothing: say what you would do or watch out for`;
     return `This message went to everyone at once. ${others} ${called.length === 2 ? 'is' : 'are'} answering it too, at the same time as you, and you cannot see their answers yet. Answer the owner, in short, with what you would add yourself; write no @name in it, because that calls the AI once more. If files have to change, ${hands}, unless the message gives each of you a part.`;
   }
 
@@ -3443,7 +3458,7 @@ export class RunnerManager {
       ctx.toldAnswers ??= new Set();
       const known = this.keptAnswers.before(p.input?.questions, { project_dir: this.#projectOf(ctx, c), told: ctx.toldAnswers });
       if (known) {
-        known.ids.forEach((id) => ctx.toldAnswers.add(id));
+        known.ids.forEach((id) => { ctx.toldAnswers.add(id); (ctx.handedAnswers ??= new Set()).add(id); });
         return replyNow('allow', known.summary, { name: 'earlier_answer', updatedInput: { ...p.input, answers: known.answers } });
       }
     }

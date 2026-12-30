@@ -1722,6 +1722,9 @@ svg.icon {
 /* A ring for each AI you called. It fills with that AI's colour when the answer is there. */
 .msg-calls { display: flex; align-items: center; gap: 4px; margin-top: 7px; color: var(--text-muted); font-size: 12px; }
 .msg-calls-text { margin-left: 4px; }
+.call-name { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 6px 0 2px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; }
+button.call-name { cursor: pointer; }
+button.call-name:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
 .call-ring {
   position: relative;
   flex: none;
@@ -5673,7 +5676,24 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
 .ny-window-item .ny-item-title .icon { display: inline-block; width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
 .ny-window-item.is-tall { grid-template-columns: minmax(0, 1fr); }
 .ny-window-item.is-tall .ny-item-actions { justify-content: flex-end; }
+.ny-window-item .mono-meta { font-family: inherit; }
 .ny-window-item .qa-answer-input { width: 100%; margin-top: 6px; }
+.ny-item .approval-what.is-folded { overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.ny-item .approval-what:has(+ [aria-expanded="true"]) { max-height: 60vh; }
+.approval-what :is(ins, del) { display: block; margin: 0 -10px; padding: 0 10px 0 24px; text-decoration: none; text-indent: -14px; }
+.approval-what ins { background: var(--green-soft); }
+.approval-what del { background: var(--red-soft); }
+.approval-what ins::before { content: "+ "; color: var(--green); }
+.approval-what del::before { content: "- "; color: var(--red); }
+.approval-what hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
+.qa-options-row.is-told { display: grid; gap: 6px; }
+.qa-options-row.is-told .qa-opt-chip { padding: 7px 10px; border-radius: var(--radius-sm); text-align: left; white-space: normal; }
+.qa-opt-chip small { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 400; }
+.ny-done, .ny-kept { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+.ny-item-actions:has(.ny-done) { min-width: 132px; justify-content: flex-end; }
+.ny-done .seal { width: 18px; height: 18px; }
+.ny-kept { color: var(--text-secondary); font-size: 12px; }
+.ny-item .ny-kept .btn-ghost-xs { margin: 0; }
 .ny-window-item .approval-plan { margin-top: 8px; }
 .ny-window-asked { margin-top: 2px; }
 .ny-window-asked p { margin: 0; }
@@ -6903,6 +6923,12 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
   }
   .needs-you-pill { padding: 3px 7px; font-size: 11px; }
   .ny-item { grid-template-columns: minmax(0, 1fr); }
+  .ny-item-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .ny-item-actions > :is(button, .ny-done) { min-height: 44px; }
+  .ny-item-actions > :only-child, .ny-item-actions > .ny-kept { grid-column: 1 / -1; }
+  .ny-item .btn-ghost-xs, .ny-window-item .qa-opt-chip { min-height: 44px; }
+  .ny-window-item .qa-answer-input { min-height: 44px; font-size: 16px; }
+  .call-name { min-height: 44px; }
   .invite-row-actions { justify-content: flex-end; }
   .diff-gh-agent-field { justify-content: space-between; }
   .teammate-pill {

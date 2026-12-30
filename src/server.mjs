@@ -1355,7 +1355,14 @@ function createOwnedHubServer(options, config, roomLock) {
     return broadcastPostedMessage(message, { wake, forceWake, skipAutoWake, deferDelivery });
   }
 
+  /** Rooms opened to answer a question from another window: channel to the id of that question. It stays in Needs You until the first message there. */
+  const openedToAnswer = new Map();
+
   function broadcastPostedMessage(message, { wake = true, forceWake = false, skipAutoWake = false, deferDelivery = false } = {}) {
+    if (openedToAnswer.has(message.channel) && message.sender === config.defaultHuman) {
+      void openSessions.later(openedToAnswer.get(message.channel));
+      openedToAnswer.delete(message.channel);
+    }
     const isSealedBlindReply = message.meta?.blind_sealed === true;
     const canWake = wake && !isSealedBlindReply;
     let bus_delivered = [];
@@ -1712,7 +1719,7 @@ function createOwnedHubServer(options, config, roomLock) {
       broadcastEvent('open_session_asks', { row }, null, true);
       dispatchWebPush('approval', {
         title: `${row.kind === 'question' ? 'Question from' : 'Approval needed ·'} ${row.app}${row.folder ? ` in ${row.folder}` : ''}`,
-        body: row.questions?.[0]?.question || row.input?.command || row.input?.file_path || row.input?.url || row.tool_name || 'A plan is ready',
+        body: row.questions?.[0]?.question || row.input?.what || row.tool_name || 'A plan is ready',
         tag: `ahub-${row.id}`,
       });
     },
@@ -1746,6 +1753,7 @@ function createOwnedHubServer(options, config, roomLock) {
           session_id: sameHome && free ? origin.session_id : '', window_open: sameHome && free && origin.provider === 'claude' && await openSessions.isOpen(origin.session_id), elsewhere: free && !sameHome && origin.provider === c.provider,
         };
       },
+      projectFolder: roomFolder,
       resolveWorktreeCwd: async ({ channel, config: c }) => {
         if (!channel) return null;
         const binding = db.getChannelWorktree(channel);
@@ -5129,7 +5137,8 @@ function createOwnedHubServer(options, config, roomLock) {
       // What a window on this computer says is for the owner at this computer. A question sent here on purpose follows them anywhere.
       const elsewhere = c.actor === 'human' && isDirectLoopbackRequest(c.req) ? await openSessions.waiting() : [];
       const open_sessions = [...openSessions.held(), ...elsewhere];
-      const said = open_sessions.filter((s) => s.kind === 'said').length;
+      // What nobody can answer here does not press.
+      const said = open_sessions.filter((s) => s.kind === 'said' || s.kind === 'window').length;
       const usage = computeUsageWindowsPayload({ workspaceId: wsId });
       const { alerts: usage_alerts, generated_at: usage_generated_at } = usage;
       const paused = new Set(paused_agents.map((p) => `${p.agent}:${p.reason}_paused`));
@@ -5301,12 +5310,23 @@ function createOwnedHubServer(options, config, roomLock) {
       const { id, decision, answers, note } = await readJsonObject(c.req);
       if (decision !== 'allow' && decision !== 'deny') throw new HttpError(400, 'decision must be allow or deny');
       if (answers !== undefined && (!Array.isArray(answers) || answers.length > 8 || answers.some((a) => typeof a !== 'string'))) throw new HttpError(400, 'answers must be a list of texts');
-      const asked = openSessions.answer(String(id || ''), { decision, answers, note: String(note || '').trim().slice(0, 2000) });
+      const asked = await openSessions.answer(String(id || ''), { decision, answers, note: String(note || '').trim().slice(0, 2000) });
       if (!asked) throw new HttpError(409, 'That was already answered in its own window');
-      const kept = decision === 'allow' && asked.kind === 'question' ? runner?.keptAnswers.keep({ questions: asked.questions, given: (_q, i) => answers?.[i], project_dir: asked.cwd }) : [];
+      // Everyone in the room can read what is kept, so only an answer about one of its projects is, and only when a window really asked.
+      const ours = asked.seen && [config.rootDir, ...db.listWorkspaces({ includeArchived: true }).map((w) => w.cwd)].some((dir) => dir && asked.cwd && sameFolder(dir, asked.cwd));
+      const kept = ours && decision === 'allow' && asked.kind === 'question' ? runner?.keptAnswers.keep({ questions: asked.questions, given: (_q, i) => answers?.[i], project_dir: asked.cwd }) : [];
       return { ok: true, ...(kept?.length ? { kept_answers: kept } : {}) };
     }),
-    'POST /api/open-sessions/later': withPastSessions(async (c) => ({ ok: openSessions.later(String((await readJsonObject(c.req)).id || '')) })),
+    'POST /api/open-sessions/later': withPastSessions(async (c) => {
+      const { id, undo } = await readJsonObject(c.req);
+      return { ok: await openSessions.later(String(id || ''), undo !== true) };
+    }),
+    'POST /api/kept-answers/undo': withOwner(ownerApi('Letting go of an answer'), async (c) => {
+      const { ids } = await readJsonObject(c.req);
+      if (!Array.isArray(ids) || ids.length > 8 || ids.some((id) => !Number.isInteger(id))) throw new HttpError(400, 'ids must be a list of note ids');
+      runner?.keptAnswers.undo(ids);
+      return { ok: true };
+    }),
     'GET /api/past-sessions/apps': withPastSessions(async () => ({
       apps: db.hasConversations() ? [] : (await pastSessions.apps()).map((p) => PAST_SESSION_APPS[p]), // offered on the first run only
     })),
@@ -5315,8 +5335,10 @@ function createOwnedHubServer(options, config, roomLock) {
       const id = parseSessionKey(body.key);
       if (!id) throw new HttpError(400, 'Choose a conversation first');
       const known = db.reopenOriginRoom(id);
+      const asked = String(body.asked || '');
       if (known) {
         broadcastChannels();
+        if (asked) openedToAnswer.set(known.name, asked);
         const holder = await pickPastSessionAgent(id, db.getChannelOrigin(known.name)?.claimed_by);
         return { channel: known, created: false, agent: holder?.id || callableApp(id.provider) };
       }
@@ -5331,6 +5353,7 @@ function createOwnedHubServer(options, config, roomLock) {
         ...id, app, cwd: past.cwd, title: past.title, workspace_id: wsId, messages, agent: agent?.id || id.provider,
         topic: `Continued from ${app}${past.cwd ? ` · ${past.cwd}` : ''}`, left_out: past.gone + past.messages.length - messages.length,
       });
+      if (asked) openedToAnswer.set(result.channel.name, asked);
       if (result.created && agent?.channels.length) runner.updateAgent(agent.id, { channels: [...agent.channels, result.channel.name] });
       broadcastChannels();
       return c.json(result.created ? 201 : 200, { ...result, agent: agent?.id || callableApp(id.provider) });

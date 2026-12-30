@@ -813,10 +813,10 @@ function qaQuestionHtml(idEsc, q, qi) {
   if (isTeammate()) return `<li class="qa-question-item">${question}</li>`;
   const opts = Array.isArray(q.options) ? q.options : [];
   const optBtns = opts.length
-    ? `<div class="qa-options-row" data-qa-multi="${q.multiSelect ? '1' : '0'}">${opts.map((opt) => {
+    ? `<div class="qa-options-row${opts.some((o) => o?.description) ? ' is-told' : ''}" data-qa-multi="${q.multiSelect ? '1' : '0'}">${opts.map((opt) => {
         const label = typeof opt === 'string' ? opt : opt.label || opt.value || '';
-        const desc = typeof opt === 'object' && opt.description ? ` — ${opt.description}` : '';
-        return btnHtml('qa-opt-chip', `data-qa-pick="${idEsc}" data-qa-qidx="${qi}" data-qa-val="${esc(label)}" aria-pressed="false" title="${esc(label + desc)}"`, esc(label));
+        const desc = opt?.description ? `<small>${esc(opt.description)}</small>` : '';
+        return btnHtml('qa-opt-chip', `data-qa-pick="${idEsc}" data-qa-qidx="${qi}" data-qa-val="${esc(label)}" aria-pressed="false"`, esc(label) + desc);
       }).join('')}</div>`
     : '';
   return `<li class="qa-question-item" data-qa-item="${qi}">${question}${optBtns}`
