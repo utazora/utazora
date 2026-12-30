@@ -13,15 +13,35 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** The signature inside a Windows file, or null. A program says where it is, an MSI has a part with that name. */
+/** One part of an MSI, or null. An MSI is like a small disk: sectors, a table that says which one comes next, and a list of its parts. */
+function partOf(bytes, name) {
+  const size = 1 << bytes.readUInt16LE(30), END = 0xfffffffa; // From there on it is a mark and not a sector.
+  const sector = (n) => bytes.subarray((n + 1) * size, (n + 2) * size);
+  const numbers = (b) => Array.from({ length: b.length >> 2 }, (_, i) => b.readUInt32LE(i * 4));
+  const chain = (first, table, read) => { const all = []; for (let n = first; n < END; n = table[n]) all.push(read(n)); return Buffer.concat(all); };
+  // The header knows where the first 109 pieces of that table are, and where the list of the others starts.
+  const pieces = numbers(bytes.subarray(76, 512));
+  for (let n = bytes.readUInt32LE(68); n < END;) { const more = numbers(sector(n)); n = more.pop(); pieces.push(...more); }
+  const next = pieces.filter((n) => n < END).flatMap((n) => numbers(sector(n)));
+  const list = chain(bytes.readUInt32LE(48), next, sector), parts = [];
+  for (let at = 0; at < list.length; at += 128) parts.push({ name: list.toString('utf16le', at, at + Math.max(2, list.readUInt16LE(at + 64)) - 2), first: list.readUInt32LE(at + 116), size: list.readUInt32LE(at + 120) });
+  const part = parts.find((p) => p.name === name);
+  if (!part) return null;
+  if (part.size >= 4096) return chain(part.first, next, sector).subarray(0, part.size);
+  // Short parts share the first one, in pieces of 64 bytes with a table of their own.
+  const shared = chain(parts[0].first, next, sector), table = numbers(chain(bytes.readUInt32LE(60), next, sector));
+  return chain(part.first, table, (n) => shared.subarray(n * 64, n * 64 + 64)).subarray(0, part.size);
+}
+
+/** The signature of a Windows file itself, or null. The helpers inside an MSI have their own, which say nothing about the MSI. */
 export function signatureOf(bytes) {
-  if (bytes.readUInt16LE(0) !== 0x5a4d) return bytes.includes(Buffer.from('\u0005DigitalSignature', 'utf16le')) ? bytes : null;
+  if (bytes.readUInt16LE(0) !== 0x5a4d) return partOf(bytes, '\u0005DigitalSignature');
   const optional = bytes.readUInt32LE(0x3c) + 24, entry = optional + (bytes.readUInt16LE(optional) === 0x20b ? 112 : 96) + 4 * 8;
   const [at, size] = [bytes.readUInt32LE(entry), bytes.readUInt32LE(entry + 4)];
   return size ? bytes.subarray(at, at + size) : null;
 }
 
-/** The name and the link that a signature gives its file (SpcSpOpusInfo), one line for each signature: an MSI also holds signed helpers. */
+/** The name and the link that a signature gives its file (SpcSpOpusInfo). */
 export function saysOf(signature) {
   const part = (i) => {
     const long = signature[i + 1] & 0x80 ? signature[i + 1] & 0x7f : 0, from = i + 2 + long;
@@ -79,13 +99,15 @@ if (process.argv[2] === '--back') {
   if (files[hash]?.signed) fs.copyFileSync(path.join(dir, files[hash].signed), file);
   else if (ours && !Object.values(files).some((f) => f.signed && sha256(path.join(dir, f.signed)) === hash)) {
     const batch = installer ? 'installers' : 'programs';
-    // The program is in both installers with a different mark, so its name alone is not enough. The uninstaller comes as nst1A2B.tmp.
-    const name = installer ? path.basename(file) : `${hash.slice(0, 8)}-${path.basename(file).replace(/^nst\w+(?=\.)/, 'uninstall').replace(/\.\w+$/, '')}.exe`;
+    // SignPath writes the name of the file into the signature, and Windows shows it. So it stays, and a folder keeps the program for
+    // one installer apart from the one for the other: they differ by a mark. The uninstaller comes as nst1A2B.tmp.
+    const name = installer ? path.basename(file) : `${hash.slice(0, 8)}/${path.basename(file).replace(/^nst\w+(?=\.)/, 'uninstall').replace(/\.\w+$/, '')}.exe`;
     // An installer from the first round still holds unsigned programs.
     if (installer) for (const [old, f] of Object.entries(files)) if (f.name === name) delete files[old];
     files[hash] = { batch, name, ...(installer ? { target: file } : {}) };
-    fs.mkdirSync(path.join(dir, batch), { recursive: true });
-    fs.copyFileSync(file, path.join(dir, batch, name));
+    const to = path.join(dir, batch, name);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(file, to);
     save();
   }
 }

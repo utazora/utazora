@@ -166,6 +166,14 @@ jobs:
             $good = if ($env:SIGN_POLICY -eq 'release-signing') { $s.Status -eq 'Valid' -and $by -match 'CN=SignPath Foundation' -and $s.TimeStamperCertificate } else { $by -and $s.Status -in 'UnknownError', 'NotTrusted' }
             if (-not $good) { throw "$($file.Name) is not signed as it should be" }
           }
+          if ($env:SIGN_POLICY -eq 'release-signing') { return }
+          # The check in front of every release has to stop both of them.
+          foreach ($package in $setup, $msi) {
+            $said = (node scripts/windows-sign.mjs --release $package.DirectoryName 2>&1 | ForEach-Object { "$_" }) -join "`n"
+            if (-not $LASTEXITCODE -or $said -notmatch "Error: (.*a test certificate never goes out)") { throw "$($package.Name) with a test certificate would get into a release" }
+            $Matches[1]
+          }
+          $global:LASTEXITCODE = 0
       - if: runner.os == 'Linux'
         name: Let apt take 0.5.1 for newer than 5.1.0
         # The numbers started again. Debian has the "1:" in front of the version for that, and it has to stay from now on.
@@ -239,6 +247,23 @@ jobs:
           name: ${{ matrix.artifact }}
           path: desktop/dist-checksums/
           if-no-files-found: error
+
+  tidy:
+    # What went to SignPath is open to everyone on the page of the run, and some of it has a test certificate.
+    needs: [package]
+    if: always() && (inputs.test_signing || vars.SIGN_RELEASES == 'yes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete what went to SignPath
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name | startswith("to-sign-")) | "\(.id) \(.name)"' |
+            while read -r id name; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; echo "deleted $name"; done
 
   release:
     needs: [package]
