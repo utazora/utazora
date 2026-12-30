@@ -1,7 +1,7 @@
 # Utazora Formal Invariants, Proofs, and Counterexample Catalog
 
 **Baseline audited:** Utazora `v4.2.0` (commit `165d6c8`)  
-**Executable model checker:** [test/invariants-model.test.mjs](../test/invariants-model.test.mjs)  
+**Executable model checker:** [test/invariants-model.test.mjs](../test/invariants-model.test.mjs). INV-01 and INV-25 are in [test/property-security.test.mjs](../test/property-security.test.mjs), INV-16, INV-17 and INV-21 in [test/property-stateful.test.mjs](../test/property-stateful.test.mjs), INV-23 in [desktop/src/connection_queue.rs](../desktop/src/connection_queue.rs)  
 **Scope:** Concurrency & SQLite locking, cursor & delivery monotonicity, file-lease mutual exclusion & drift refusal, blind-compare information hiding & optimistic review concurrency, authentication/CSRF/scoped-token/teammate/channel security boundaries, multi-workspace isolation & skill storage, auto-wake delay bounds & termination, budget accounting, routine worktree isolation, file-watch timing liveness, board/upgrade safety, tamper-evident audit chains, Desktop connection queue state machine, and Mobile room-switch origin-pinning state machine.
 
 ---
@@ -41,7 +41,7 @@
 | [INV-20](#inv-20-file-watch-cooldown-liveness-under-non-monotonic-clocks) | Automation Timing | File-Watch Cooldown Liveness Under Backward Wall-Clock Jumps | **COUNTEREXAMPLE (`CE-10`)** | Live `createAutomationEngine` clock-step test | `delusional/prune-be` (`src/automations.mjs`) |
 | [INV-21](#inv-21-one-way-board-reactions-and-upgrade-safe-schedule-confirmation) | Board & Upgrades | One-Way Board Reactions (`add_only`) & Upgrade-Safe `schedule_confirmed = 0` | **PROVED** | Live `HubDB` reaction idempotence & legacy schema upgrade | N/A |
 | [INV-22](#inv-22-tamper-evident-audit-chain-integrity) | Audit & Crypto | Tamper-Evident SHA-256 Audit Chain & Timing-Safe Verification | **PROVED** | Randomized single-char mutation fuzzer | N/A |
-| [INV-23](#inv-23-desktop-connection-queue-generation-monotonicity) | Desktop Rust FSM | Connection Queue Generation Monotonicity & Single-Worker Exclusivity | **PROVED** | Exhaustive BFS over reachable queue states | N/A |
+| [INV-23](#inv-23-desktop-connection-queue-generation-monotonicity) | Desktop Rust FSM | Connection Queue Generation Monotonicity & Single-Worker Exclusivity | **PROVED** | Unit tests in `desktop/src/connection_queue.rs` | N/A |
 | [INV-24](#inv-24-mobile-room-switch-serialized-origin-pinning) | Mobile Rust+JS FSM | Serialized Origin-Pinning & Stale-Attempt Navigation Suppression | **PROVED** | Exhaustive permutation interleaving of real `rooms.js` | N/A |
 | [INV-25](#inv-25-static-asset-and-backup-download-symlink-containment) | Filesystem Security | Static Asset & Backup Download Symlink Containment | **COUNTEREXAMPLE (`CE-11`, `CE-12`)** | Live symlink escape probe (static + backup) | `delusional/speed` (`src/server.mjs`, `src/db.mjs`) |
 
@@ -514,7 +514,7 @@
        - If `r != Some(a)`: returns `Finish::Discard` without modifying `(g, r, p)`.
        - If `r == Some(a)` and `p == Some(restart)`: `g' = g + 1`, `r' = Some(Attempt { generation: g', restart })`, `p' = None`, returns `Finish::Start(next)`.
        - If `r == Some(a)` and `p == None`: `r' = None`, returns `Finish::Publish`.
-  3. Because `generation` only increments (wrapping impossible at `u64` scale), no retired attempt can ever match a future `running` slot. Verified exhaustively via BFS in `test/invariants-model.test.mjs`. $\blacksquare$
+  3. Because `generation` only increments (wrapping impossible at `u64` scale), no retired attempt can ever match a future `running` slot. The four tests in `desktop/src/connection_queue.rs` run these transitions. $\blacksquare$
 
 ---
 

@@ -809,6 +809,8 @@ describe('Bug Class #14: Auto-Wake delay clamping, clock jumps, invalid timers, 
             assert.equal(badOut[0]?.reason, 'invalid_wake_delay');
             assert.strictEqual(engine.pendingTimers.get('claude#general'), beforePending);
             assert.strictEqual(beforePending.timer, beforeTimer, 'invalid timer must not replace existing valid timer');
+            engine.updateConfig({ grace_ms: 999_999 });
+            assert.equal(engine.settings.grace_ms, 30_000, 'a setting above the limit is cut');
           } finally {
             engine.close();
           }
