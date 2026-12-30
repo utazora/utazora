@@ -6,6 +6,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { statusError } from './db.mjs';
 import { redactSecrets } from './runners/schema.mjs';
+import { rebuildFromAlphabet, stripTrailingSlashes } from './hub-url.mjs';
 
 export const WEBHOOK_KINDS = Object.freeze(['ntfy', 'discord', 'slack', 'telegram', 'generic']);
 export const WEBHOOK_EVENTS = Object.freeze(['proposal', 'blocked', 'budget', 'mention']);
@@ -22,25 +23,6 @@ const DISCORD_COLORS = { proposal: 0x3b9eff, blocked: 0xe06c4b, budget: 0xd49b35
 
 const normalizeHost = (raw) => String(raw || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
 const redactWebhookStr = (s) => redactSecrets(String(s || '')).replace(/\/bot[^/\s"]+/gi, '/bot[redacted]');
-
-function stripTrailingSlashes(raw) {
-  const s = String(raw || '');
-  let end = s.length;
-  while (end > 0 && s.charCodeAt(end - 1) === 47) end -= 1;
-  return end === s.length ? s : s.slice(0, end);
-}
-
-function rebuildFromAlphabet(raw, alphabet, maxLen = 1024) {
-  const s = String(raw || '');
-  if (s.length > maxLen) return null;
-  let out = '';
-  for (let i = 0; i < s.length; i++) {
-    const idx = alphabet.indexOf(s[i]);
-    if (idx === -1) return null;
-    out += alphabet[idx];
-  }
-  return out;
-}
 
 function sanitizeWebhookToken(raw) {
   const s = String(raw || '').trim();

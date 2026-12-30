@@ -1,5 +1,6 @@
 import { VERSION, normalizeAgent, normalizeChannel, nowIso } from './config.mjs';
 import { executeTool } from './mcp-core.mjs';
+import { stripTrailingSlashes } from './hub-url.mjs';
 
 const TEXT_JSON = ['text/plain', 'application/json'];
 const JSON_TEXT = ['application/json', 'text/plain'];
@@ -27,13 +28,6 @@ const AGENT_CARD_SKILLS = [
     ['approval', 'proposal', 'governance'], TEXT_JSON, JSON_ONLY, ['Propose schema migration and wait for approval'],
   ],
 ];
-
-function stripTrailingSlashes(raw) {
-  const s = String(raw || '');
-  let end = s.length;
-  while (end > 0 && s.charCodeAt(end - 1) === 47) end -= 1;
-  return end === s.length ? s : s.slice(0, end);
-}
 
 const rpcOk = (id, result) => ({ jsonrpc: '2.0', id, result });
 const rpcErr = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });

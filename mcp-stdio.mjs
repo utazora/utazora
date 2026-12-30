@@ -14,74 +14,11 @@ import https from 'node:https';
 import path from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import { acquireStartupLock, ensureDataDir, loadConfig, normalizeAgent, readExistingToken, rotateLogIfLarge } from './src/config.mjs';
+import { buildValidatedLocalHubUrl, parseValidatedHubUrl, sanitizeAuthToken } from './src/hub-url.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_SCRIPT = path.join(__dirname, 'src', 'server.mjs');
 
-const LOOPBACK_HOST_LITERALS = new Map([
-  ['127.0.0.1', '127.0.0.1'],
-  ['localhost', 'localhost'],
-  ['::1', '[::1]'],
-  ['[::1]', '[::1]'],
-  ['0.0.0.0', '127.0.0.1'],
-]);
-const TOKEN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~+/=-';
-
-function stripTrailingSlashes(raw) {
-  const s = String(raw || '');
-  let end = s.length;
-  while (end > 0 && s.charCodeAt(end - 1) === 47) end -= 1;
-  return end === s.length ? s : s.slice(0, end);
-}
-
-function sanitizeAuthToken(raw) {
-  const s = String(raw || '').trim();
-  if (s.length < 1 || s.length > 512) return '';
-  let out = '';
-  for (let i = 0; i < s.length; i++) {
-    const idx = TOKEN_ALPHABET.indexOf(s[i]);
-    if (idx === -1) return '';
-    out += TOKEN_ALPHABET[idx];
-  }
-  return out;
-}
-
-function buildValidatedLocalHubUrl(rawHost, rawPort) {
-  const portNum = Number(rawPort);
-  const safePort = Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535 ? portNum : 18790;
-  const hostKey = String(rawHost || '').trim().toLowerCase();
-  const literalLoopback = LOOPBACK_HOST_LITERALS.get(hostKey);
-  if (literalLoopback) return `http://${literalLoopback}:${safePort}`;
-  const parts = hostKey.split('.');
-  if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p))) {
-    const octets = parts.map((p) => Number.parseInt(p, 10));
-    if (octets.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
-      return `http://${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}:${safePort}`;
-    }
-  }
-  return `http://127.0.0.1:${safePort}`;
-}
-
-function parseValidatedHubUrl(rawUrl, fallbackUrl = 'http://127.0.0.1:18790') {
-  const candidate = stripTrailingSlashes(String(rawUrl || '').trim());
-  if (!candidate) return fallbackUrl;
-  let parsed;
-  try {
-    parsed = new URL(candidate);
-  } catch {
-    throw new Error(`Invalid Utazora URL: ${candidate}`);
-  }
-  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
-    throw new Error(`Unsupported Utazora URL: ${candidate}`);
-  }
-  const proto = parsed.protocol === 'https:' ? 'https:' : 'http:';
-  const hostKey = parsed.hostname.toLowerCase();
-  const literalLoopback = LOOPBACK_HOST_LITERALS.get(hostKey);
-  const portPart = parsed.port ? `:${Number.parseInt(parsed.port, 10)}` : '';
-  const pathPart = parsed.pathname && parsed.pathname !== '/' ? stripTrailingSlashes(parsed.pathname) : '';
-  if (literalLoopback) return `${proto}//${literalLoopback}${portPart}${pathPart}`;
-  return stripTrailingSlashes(`${parsed.origin}${pathPart}`);
-}
 
 function parseArgs(argv) {
   let agent = process.env.AGENT_HUB_AGENT || '';

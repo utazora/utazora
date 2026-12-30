@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { SUPPORTED_SETUP_CLIENTS as BASE_SETUP_CLIENTS, VERSION, loadConfig } from './config.mjs';
 import { resolveCommand } from './runners/env.mjs';
+import { stripTrailingSlashes } from './hub-url.mjs';
 
 export const SUPPORTED_SETUP_CLIENTS = BASE_SETUP_CLIENTS.includes('chatgpt')
   ? BASE_SETUP_CLIENTS
@@ -598,13 +599,6 @@ export function clientIdFromName(name) {
   const clean = String(name || '').trim().toLowerCase();
   const key = Object.keys(CLIENT_ALIASES).filter((k) => clean.startsWith(k)).sort((a, b) => b.length - a.length)[0];
   return key ? CLIENT_ALIASES[key] : null;
-}
-
-function stripTrailingSlashes(raw) {
-  const s = String(raw || '');
-  let end = s.length;
-  while (end > 0 && s.charCodeAt(end - 1) === 47) end -= 1;
-  return end === s.length ? s : s.slice(0, end);
 }
 
 function parseJsonObjectRaw(rawText, filePath) {

@@ -4,18 +4,12 @@ import path from 'node:path';
 import { DEFAULT_ALIASES, normalizeAgent, normalizeChannel, nowIso } from './config.mjs';
 import { assertResolvedHostSafe, validateWebhookUrl } from './notify.mjs';
 import { redactSecrets } from './runners/schema.mjs';
+import { stripTrailingSlashes } from './hub-url.mjs';
 
 export const TELEGRAM_TOKEN_KEY = 'telegram.bot_token';
 const DEFAULT_TELEGRAM_API_BASE = 'https://api.telegram.org';
 const TELEGRAM_BOT_TOKEN_RE = /^\d{5,15}:[A-Za-z0-9_-]{20,64}$/;
 const ALLOWED_TELEGRAM_METHODS = new Set(['getMe', 'sendMessage', 'getUpdates']);
-
-function stripTrailingSlashes(raw) {
-  const s = String(raw || '');
-  let end = s.length;
-  while (end > 0 && s.charCodeAt(end - 1) === 47) end -= 1;
-  return end === s.length ? s : s.slice(0, end);
-}
 
 function validateTelegramBotToken(raw) {
   const tok = String(raw || '').trim();
