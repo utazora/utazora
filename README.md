@@ -262,3 +262,12 @@ Thank you to [everyone building Utazora](https://github.com/utazora/utazora/grap
     </picture>
   </a>
 </p>
+
+## Code signing policy
+
+The Windows installers are not signed yet, so Windows asks before you run them. Signing is being set up: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+GitHub builds the installers from the source in this repository. Once they are signed, every release is approved by hand first.
+
+- Committer, reviewer and approver: [krutftw](https://github.com/krutftw)
+- [Privacy policy](https://utazora.com/privacy)
