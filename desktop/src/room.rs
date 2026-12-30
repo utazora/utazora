@@ -256,6 +256,7 @@ struct HealthResponse {
     pid: Option<u32>,
     version: Option<String>,
     app_gone: bool,
+    closing: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -922,6 +923,8 @@ where
     }
 
     match found {
+        // Opened again right after Quit: the room from before is still ending.
+        Ok(health) if health.closing => Err(ConnectError::retryable(OFFLINE)),
         Ok(health) => {
             if let (Some(data_dir), Some(proof)) =
                 (builtin_data_dir.as_deref(), health.proof.as_deref())
@@ -1212,21 +1215,61 @@ pub fn stop_builtin_room(settings: &Settings, runtime_paths: &RuntimePaths) {
     }
 }
 
-fn stop_room(
+/// The same for an app that is quitting: it does not wait, the room and its AIs end by themselves within seconds.
+pub fn end_builtin_room(settings: &Settings, runtime_paths: &RuntimePaths) {
+    if let (None, Some(data_dir)) = (&settings.directory, runtime_paths.builtin_data_dir()) {
+        if ask_room_to_end(settings.port, &data_dir).is_some() {
+            return;
+        }
+        if let Some(mut stop) = stop_command(settings, runtime_paths, &data_dir) {
+            let _ = stop.spawn();
+        }
+    }
+}
+
+/// Tells the room itself, signed with its token. From then on it says that it is closing, so an app that is opened again
+/// right away waits for a room of its own. None when it did not agree; `src/room-stop.mjs` is the other side.
+fn ask_room_to_end(port: u16, data_dir: &Path) -> Option<()> {
+    let token = try_read_room_token(data_dir)?;
+    let nonce = generate_nonce_hex().ok()?;
+    let wait = Duration::from_secs(1);
+    let get = format!(
+        "GET /health?nonce={nonce} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    );
+    let mut socket = dial_loopback(port, wait, wait).ok()?;
+    socket.write_all(get.as_bytes()).ok()?;
+    let (_, answer) = read_http_response(socket).ok()?;
+    let room: serde_json::Value = serde_json::from_str(answer.split_once("\r\n\r\n")?.1).ok()?;
+    let sign = |purpose: &str| {
+        let (instance, pid, start) = (&room["instance_id"], &room["pid"], &room["stop_id"]);
+        let (instance, start) = (instance.as_str()?, start.as_str()?);
+        let text = format!("agent-hub:{purpose}:{nonce}:{instance}:{port}:{pid}:{start}");
+        Some(hmac_sha256_hex(token.trim().as_bytes(), text.as_bytes()))
+    };
+    if !constant_time_eq(
+        room["owner_proof"].as_str()?.as_bytes(),
+        sign("owner")?.as_bytes(),
+    ) {
+        return None;
+    }
+    let body = serde_json::json!({ "nonce": nonce, "proof": sign("stop")? }).to_string();
+    let post = format!(
+        "POST /api/room/stop HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let mut socket = dial_loopback(port, wait, wait).ok()?;
+    socket.write_all(post.as_bytes()).ok()?;
+    matches!(read_http_response(socket), Ok((202, _))).then_some(())
+}
+
+/// Lets the room finish what it is writing and end its AIs. It gives up by itself after some seconds.
+fn stop_command(
     settings: &Settings,
     runtime_paths: &RuntimePaths,
     data_dir: &Path,
-    before: impl FnOnce(),
-) -> bool {
-    let Some((runtime_root, _)) = resolve_bundled_runtime(runtime_paths) else {
-        return false;
-    };
-    let Some(node) = find_node_binary(node_candidate_paths(), runtime_paths) else {
-        return false;
-    };
-    before();
-
-    // Lets the room finish what it is writing and end its AIs. It gives up by itself after some seconds.
+) -> Option<Command> {
+    let (runtime_root, _) = resolve_bundled_runtime(runtime_paths)?;
+    let node = find_node_binary(node_candidate_paths(), runtime_paths)?;
     let runtime_root = strip_windows_verbatim_prefix(&runtime_root);
     let mut stop = Command::new(strip_windows_verbatim_prefix(&node));
     stop.arg("--no-warnings")
@@ -1248,12 +1291,29 @@ fn stop_room(
         use std::os::windows::process::CommandExt;
         stop.creation_flags(CREATE_NO_WINDOW);
     }
+    Some(stop)
+}
+
+fn stop_room(
+    settings: &Settings,
+    runtime_paths: &RuntimePaths,
+    data_dir: &Path,
+    before: impl FnOnce(),
+) -> bool {
+    let Some(mut stop) = stop_command(settings, runtime_paths, data_dir) else {
+        return false;
+    };
+    before();
     let _ = stop.status();
     stop_verified_local_hub(settings, runtime_paths);
 
     // Windows could not remove the folder of the old app while its room ran in it. Only empty folders go.
     #[cfg(windows)]
-    if let Some(programs) = runtime_root.parent().and_then(Path::parent) {
+    if let Some(programs) = stop
+        .get_current_dir()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+    {
         let old = programs.join("Agent Hub");
         let _ = fs::remove_dir(old.join("runtime"));
         let _ = fs::remove_dir(old);
@@ -1470,6 +1530,7 @@ fn probe_health_with_timeout(
         pid,
         version,
         app_gone: health["app_gone"] == true,
+        closing: health["closing"] == true,
     })
 }
 
@@ -2468,13 +2529,33 @@ mod tests {
             vec!["checking", "verifying", "signing_in", "connected"]
         );
 
-        // The uninstaller ends the built-in room, and never one in a folder of the person's own.
+        // Quitting and uninstalling end the built-in room, and never one in a folder of the person's own.
         let own_folder = Settings {
             directory: Some(config_dir.path().to_path_buf()),
             ..guard.settings.clone()
         };
         stop_builtin_room(&own_folder, &runtime_paths);
         assert!(probe_health_with_timeout(port, None, Duration::from_secs(2)).is_ok());
+        end_builtin_room(&own_folder, &runtime_paths);
+        let room_pid = || fs::read_to_string(data_dir.join("hub.pid")).ok();
+        let first = room_pid();
+        end_builtin_room(&guard.settings, &runtime_paths);
+        assert!(
+            !probe_health(port, None).is_ok_and(|room| !room.closing),
+            "the room knows at once that it is ending"
+        );
+
+        // Opened again at once, the app gets a room of its own and not the one that is ending.
+        connect_with_retry_budget(
+            config_dir.path(),
+            false,
+            &runtime_paths,
+            MAX_CONNECT_BUDGET,
+            || true,
+            |_| {},
+        )
+        .expect("the app opens again right after Quit");
+        assert_ne!(room_pid(), first);
         stop_builtin_room(&guard.settings, &runtime_paths);
         assert!(
             !data_dir.join("hub.pid").exists(),
@@ -2786,6 +2867,7 @@ mod tests {
             pid: Some(1),
             version: Some("4.4.0".to_owned()),
             app_gone: true,
+            closing: false,
         };
         assert!(!is_our_older_room(&stranger, &data_dir, "00"));
 

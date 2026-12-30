@@ -371,7 +371,7 @@ function buildInspectorSpecs(agent, c, s, status, kitchenTitle, runs, usage) {
     c.context && c.context !== 'default' && [t('Context'), CONTEXT_SHORT[c.context] || c.context],
     [t('Approvals'), APPROVAL_LABELS[c.approvalMode] || c.approvalMode],
     [t('Session'), s?.session_id ? `${s.session_id.slice(0, 24)}${s.session_id.length > 24 ? '…' : ''}` : t('New on the next turn')],
-    [t('Working folder'), c.cwd || t('The Utazora folder'), c.cwd || ''],
+    [t('Working folder'), c.cwd || t('The project folder'), c.cwd || ''],
     s?.worktree?.exists
       ? [t('Git worktree'), `${s.worktree.branch || s.worktree.head} · ${s.worktree.dirty ? t('{n} changed', { n: s.worktree.files_changed }) : t('no changes')}`, s.worktree.path]
       : c.worktree && [t('Git worktree'), t('Created on the next turn')],

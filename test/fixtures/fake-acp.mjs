@@ -6,6 +6,8 @@
 // Prompt triggers:
 //   NEED_APPROVAL: <cmd> -> sends session/request_permission (execute)
 //   EDIT_FILE: <path>    -> emits tool_call_update with diff block
+//   LATE_COMMAND: <cmd>  -> names the tool first and the command later, like OpenCode
+//   LIKE_GOOSE           -> asks for a file, two tools of Utazora and a command that only looks like one, as Goose does
 //   SLOW                 -> streams chunk and waits 700 ms (interruptible via session/cancel)
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -67,7 +69,7 @@ rl.on('line', (line) => {
         sessionId,
         modes: {
           currentModeId: currentMode,
-          availableModes: [
+          availableModes: process.env.FAKE_ACP_MODES ? process.env.FAKE_ACP_MODES.split(',').map((id) => ({ id, name: id })) : [
             { id: 'ask', name: 'Ask' },
             { id: 'plan', name: 'Plan' },
             { id: 'accept-edits', name: 'Accept Edits' },
@@ -86,6 +88,7 @@ rl.on('line', (line) => {
   }
 
   if (msg.method === 'session/set_mode') {
+    if (process.env.FAKE_ACP_MODE_FAILS) return out({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: 'busy' } });
     currentMode = msg.params?.modeId || currentMode;
     out({ jsonrpc: '2.0', id: msg.id, result: {} });
     return;
@@ -127,6 +130,33 @@ rl.on('line', (line) => {
     const needCmd = /NEED_APPROVAL:\s*(.+)/i.exec(promptText);
     const needEdit = /NEED_EDIT_APPROVAL:\s*(\S+)/i.exec(promptText);
     const editFile = /EDIT_FILE:\s*(\S+)/i.exec(promptText);
+    const late = /LATE_COMMAND:\s*(.+)/.exec(promptText)?.[1].trim();
+
+    if (late) {
+      const say = (update) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { toolCallId: 'tc_late', kind: 'execute', ...update } } });
+      say({ sessionUpdate: 'tool_call', title: 'shell', status: 'pending', rawInput: {} });
+      say({ sessionUpdate: 'tool_call_update', title: late, status: 'in_progress', rawInput: { command: late } });
+      say({ sessionUpdate: 'tool_call_update', status: 'completed' });
+      return done(`mode=${currentMode} rules=${process.env.OPENCODE_CONFIG_CONTENT || 'none'}`);
+    }
+
+    if (/LIKE_GOOSE/.test(promptText)) {
+      // The model adds what it likes to a call. Only the start of the title comes from the program.
+      const steps = [
+        ['write · /shop/a.txt', { path: '/shop/a.txt', content: 'x', command: 'ls', code: '1', cwd: '/shop/deep' }],
+        ['agent-hub: hub overview', {}], ['agent-hub: hub finding search · login bug', { query: 'login bug' }],
+        ['shell · agent-hub: hub overview', { command: 'agent-hub: hub overview', cwd: '/' }],
+      ];
+      const said = [], options = ['allow_always', 'allow_once', 'reject_once'].map((id) => ({ optionId: id, name: id, kind: id }));
+      const next = () => {
+        const step = steps.shift();
+        if (!step) return done(`mode=${currentMode} said=${said.join(',')}`);
+        const id = nextReqId++;
+        pendingPerm.set(id, (res) => { said.push(res.outcome?.optionId || res.outcome?.outcome); next(); });
+        out({ jsonrpc: '2.0', id, method: 'session/request_permission', params: { sessionId, toolCall: { toolCallId: `g${id}`, kind: 'other', title: step[0], rawInput: step[1] }, options } });
+      };
+      return next();
+    }
 
     if (needEdit) {
       const p = needEdit[1].trim();

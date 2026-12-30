@@ -487,10 +487,22 @@ export class RunnerManager {
     const known = this.signInAnswers.get(key);
     if (known && Date.now() < known.until && !fresh) return known.answer;
     if (!canCheckSignIn(cli)) return 'unknown';
-    const entry = { until: Infinity, answer: this.checkSignIn(cli, resolveCommand(cli.command, { env: this.baseEnv }), { env: this.#envOf(cli) }) };
-    entry.answer.then((answer) => { entry.until = Date.now() + (answer === 'signed_in' ? 60_000 : 5000); });
+    const entry = { until: Infinity, said: known?.said, answer: this.checkSignIn(cli, resolveCommand(cli.command, { env: this.baseEnv }), { env: this.#envOf(cli) }) };
+    entry.answer.then((answer) => { entry.until = Date.now() + (answer === 'signed_in' ? 60_000 : 5000); entry.said = answer; });
     this.signInAnswers.set(key, entry);
     return entry.answer;
+  }
+
+  /** Whether a CLI on this computer last said that nobody is signed in to it. Asks nothing. */
+  cliSignedOut(cli) { return canCheckSignIn(cli) && this.signInAnswers.get(this.#loginKey(cli))?.said === 'signed_out'; }
+
+  /** Asks the CLIs that have not said yet, or said no a while ago. `changed` is called for each new answer. */
+  askSignIns(clis, changed) {
+    for (const cli of clis) {
+      const known = this.signInAnswers.get(this.#loginKey(cli)), out = this.cliSignedOut(cli);
+      if (!canCheckSignIn(cli) || (known && !(out && Date.now() > known.until + 15_000))) continue;
+      this.cliSignIn(cli).then((answer) => { if ((answer === 'signed_out') !== out && !this.closed) changed(); });
+    }
   }
 
   /** A sign-in inside Utazora worked. Its agents go on, also where the CLI cannot be asked. */
@@ -3377,12 +3389,14 @@ export class RunnerManager {
     }
 
     const canAutoApprove = !guard && !ctx.taintGuarded && !ctx.untrustedTrigger && p.toolName !== 'ExitPlanMode' && p.toolName !== 'AskUserQuestion';
-    if (canAutoApprove && ctx.effectiveMode === 'auto_safe') {
+    // AIs over ACP have no mode of their own for edits, so they ask for each one.
+    const editsAlone = ctx.effectiveMode === 'auto-edits' && targetSession instanceof AcpSession && EDIT_TOOL_RE.test(String(p.toolName || ''));
+    if (canAutoApprove && (ctx.effectiveMode === 'auto_safe' || editsAlone)) {
       const claimPaths = (this.db.listClaims?.({ status: 'active', owner: c.id }) || []).map((cl) => cl.file_path).filter(Boolean);
       const wtRoot = ctx.resolvedWorktreeCwd || st.worktreePath || '';
       const allowedRoots = wtRoot ? [wtRoot, ...claimPaths] : claimPaths.length ? claimPaths : [c.cwd || this.config.rootDir].filter(Boolean);
       const safeEval = evaluateAutoSafe(p.toolName, p.input, { allowedRoots, readOnlyDirs: roDirs, cwd: effectiveCwd });
-      if (safeEval.allow) return replyNow('allow', `Allowed (auto_safe: ${safeEval.reason})`);
+      if (safeEval.allow) return replyNow('allow', `Allowed (${ctx.effectiveMode}: ${safeEval.reason})`);
     }
     if (canAutoApprove && ctx.effectiveMode === 'yolo') return replyNow('allow', 'Allowed (Timed full auto)');
     if (canAutoApprove) {

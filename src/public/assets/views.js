@@ -1807,6 +1807,7 @@ export function stepLine(step) {
   const name = String(step?.name || step?.tool || '').trim();
   const what = previewText(String(step?.summary || step?.target || step?.path || step?.command || ''), 90);
   const words = what && STEP_WORDS.find(([re]) => re.test(name))?.[1];
+  if (/^(?:execute|script)$/i.test(name)) return t('Working'); // OpenCode's script of several calls. Each one has its own step.
   return words ? words(what) : t('Using {tool}', { tool: name.replace(/^mcp__/, '').replace(/__/g, ' · ') || t('tool') });
 }
 
@@ -2740,8 +2741,9 @@ export const CONNECT_APPS = [
   mkApp('gemini-cli', 'Gemini CLI', 'Gemini CLI', 'Google', ['popular', 'cli'], 'JSON', true, 'google gemini cli extension acp'),
   mkApp('vscode', 'VS Code / Copilot', 'VS Code', 'Microsoft', ['popular', 'ide'], 'JSON', true, 'microsoft vs code github copilot servers'),
   mkApp('windsurf', 'Windsurf', 'Windsurf', 'Codeium', ['popular', 'ide'], 'JSON', true, 'codeium windsurf cascade ide'),
-  mkApp('lmstudio', 'LM Studio', 'LM Studio', 'LM Studio', ['popular', 'ide'], 'JSON', true, 'lm studio local llama deepseek qwen gguf mlx'),
-  mkApp('opencode', 'OpenCode', 'OpenCode', 'OpenCode', ['popular', 'cli'], 'JSON', true, 'opencode cli acp tui'),
+  mkApp('ollama', 'Ollama', 'Ollama', 'Ollama', ['popular'], 'API', false, 'ollama free no account local private offline llama qwen gemma deepseek'),
+  mkApp('lmstudio', 'LM Studio', 'LM Studio', 'LM Studio', ['popular', 'ide'], 'JSON', true, 'lm studio free no account local private offline llama deepseek qwen gguf mlx'),
+  mkApp('opencode', 'OpenCode', 'OpenCode', 'OpenCode', ['popular', 'cli'], 'JSON', true, 'opencode cli acp tui free no account'),
   mkApp('hermes', 'Hermes Agent', 'Hermes', 'Nous Research', ['popular', 'cli'], 'YAML', true, 'nous research hermes agent yaml mcp_servers skills memory'),
   mkApp('grok', 'xAI Grok CLI', 'Grok CLI', 'xAI', ['popular', 'cli'], 'TOML', true, 'xai grok build cli toml acp grok-4.7'),
   mkApp('qwen', 'Qwen Code', 'Qwen Code', 'Alibaba', ['popular', 'china', 'cli'], 'JSON', true, 'alibaba qwen qwen3 coder dashscope china cli httpUrl'),
@@ -3672,6 +3674,12 @@ const APP_STATES = {
   manual: [3, '', t('Connect it by hand')],
   absent: [4, '', ''],
 };
+// The same words as in AI_SETUP on the server, here so that they are translated.
+const NEEDED = {
+  claude: t('With a paid Claude plan'), codex: t('With a ChatGPT plan'), opencode: t('Free, no account needed. Its free model may learn from what you write.'),
+  antigravity: t('Gemini, with a Google account'), grok: t('With the account you use for Grok'), kimi: t('With a Kimi account'),
+  'copilot-cli': t('With a Copilot plan'), qwen: t('Its sign-in needs a terminal'),
+};
 const APPS_SHOWN = 6;
 const AIS_SHOWN = 4;
 const canAnswer = (status) => Boolean(status.handle) && ['ready', 'unchecked'].includes(status.state);
@@ -3702,13 +3710,14 @@ function renderAppStatus({ id, label, status, account = null }, ai = null, { mai
     if (yours) below.push(`<span>${account ? t('Sign in with your {name} account on the page in your browser.', { name: escHtml(account.name) }) : t('Finish signing in on the page in your browser.')}</span>`);
     if (code) below.push(`<span>${t('Your code is {code}', { code: `<code>${escHtml(code)}</code>` })}${copyBtn(code)}</span>`);
     if (page) below.push(outLink('ai-page', page, t('Open the page again')));
+    else if (yours) actions.unshift(act('again', t('Open the page again'), false)); // Only the program itself can open it, so the sign-in starts anew.
   } else if (account && status.state === 'absent') {
     text = t('Not in the room');
     actions.push(btn('btn-secondary btn-xs', `data-account-enter="${escHtml(id)}"`, t('Add to room')));
   } else if (status.state === 'absent') {
     const { needs } = ai.install;
     if (ran === 'failed') { [cls, text] = ['is-bad', t('Not installed')]; below.push(`<span>${escHtml(error)}</span>`); }
-    else below.push(`<span>${escHtml(ai.account)}</span>`);
+    else below.push(`<span>${escHtml(NEEDED[id] || ai.account)}</span>`);
     if (needs) { text = t('Needs {name} first', { name: needs }); actions.push(outLink('btn-secondary btn-xs', 'https://nodejs.org/en/download', t('Get {name}', { name: needs }))); }
     else actions.push(act('install', ran === 'failed' ? t('Try again') : t('Install')));
     below.push(`<details class="ai-runs" data-fold="runs-${escHtml(id)}"><summary>${t('What this runs')}</summary><code>${escHtml(ai.install.command)}</code>${outLink('', ai.install.source, t('From {site}', { site: new URL(ai.install.source).hostname }))}</details>`);
@@ -3866,7 +3875,8 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
   const connectAllText = connecting ? t('Connecting…') : hookTargets.length && includeLockGuards ? t('Connect all with file protection') : t('Connect all');
   const connectSub = canConnect ? `<p class="onboarding-step-sub">${t('Connect all adds Utazora to the settings of these apps and backs up each file first.')}</p>` : '';
   const connectBtn = canConnect || connecting ? btn(`${next || ready ? 'btn-secondary' : 'btn-primary'} btn-sm onboarding-connect-btn`, `data-onboarding-connect-all="1"${connecting ? ' disabled' : ''}`, `<span data-connect-label>${connectAllText}</span>`) : '';
-  const chooseBtn = btn(`${canConnect || nothingLeft || offered ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-open-connect="1"', t('Choose apps'));
+  // With nothing on this computer the list above is all there is to choose from.
+  const chooseBtn = offered && !installed.length ? '' : btn(`${canConnect || nothingLeft || offered ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-open-connect="1"', t('Choose apps'));
   // An AI that answers here is all it takes to start. Its own window and those of other apps can follow.
   if (ready && !nothingLeft && !connectResult) return `<div class="onboarding-wizard">
     <section class="onboarding-step" aria-label="${t('Apps on this computer')}">${appsHtml}</section>

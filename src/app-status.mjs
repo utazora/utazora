@@ -18,7 +18,7 @@ export async function appStatus(app, { apps, reach, agents, signIn }) {
   const cli = resolveCliSpec(app.cliBin);
   const row = cli && (reach.find((r) => r.cli_id === cli.id && r.managed_id) || reach.find((r) => r.cli_id === cli.id));
   if (row) {
-    const answer = row.auth_paused ? 'signed_out' : await signIn(cli);
+    const answer = row.auth_paused && !row.signed_out ? 'signed_out' : await signIn(cli);
     if (answer === 'signed_out') return { state: 'sign_in', command: signInCommand(cli) };
     // An app that joined by itself and is busy in its own window is not started a second time.
     if (row.state === 'auto_wake' || (row.state === 'listening' && !row.external_app)) {

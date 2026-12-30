@@ -695,6 +695,12 @@ test('Bug #11: local pricing & contextWindow cover all providers and trigger bud
   );
   assert.equal(getModelPricing('llama3', { preset: 'lmstudio' }).isLocal, true);
 
+  // Free models show no price, their paid neighbours do
+  for (const model of ['opencode/big-pickle', 'opencode/deepseek-v4.1-flash-free', 'qwen/qwen3-coder:free']) {
+    assert.equal(estimateTurnCost(model, { prompt_tokens: 50_000, completion_tokens: 5_000 }, { provider: 'opencode' }), 0, model);
+  }
+  assert.ok(estimateTurnCost('opencode/gpt-5', { prompt_tokens: 50_000, completion_tokens: 5_000 }, { provider: 'opencode' }) > 0);
+
   // Paid model cost calculation with cached input discount
   const gptCost = estimateTurnCost('gpt-5', {
     prompt_tokens: 1_000_000,
@@ -777,6 +783,11 @@ test('Bug #1 (updatedInput), Bug #3 (paths[] drift), auto_safe & plan mode gatin
     evaluateAutoSafe('Edit', { file_path: roFile }, { allowedRoots: [workDir], readOnlyDirs: [roDir], cwd: workDir }).allow,
     false,
   );
+  // What decides about its own freedom is asked for, and "~" is a folder far away.
+  for (const file of ['opencode.json', 'sub/opencode.jsonc', '.opencode/agent/a.md', '.git/hooks/pre-commit', '.claude/settings.json', '~/.bashrc', '~']) {
+    assert.equal(evaluateAutoSafe('file_change', { path: file }, { allowedRoots: [workDir], cwd: workDir }).allow, false, file);
+  }
+  for (const file of ['.gitignore', '.github/a.yml', 'routes/$id.tsx']) assert.equal(evaluateAutoSafe('Write', { file_path: file }, { allowedRoots: [workDir], cwd: workDir }).allow, true, file);
   assert.equal(
     evaluateAutoSafe('Bash', { command: 'git push origin main' }, { allowedRoots: [workDir], cwd: workDir }).allow,
     false,

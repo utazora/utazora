@@ -26,12 +26,12 @@ async function agySignIn(cmd, { env }) {
   return res.ok ? 'signed_in' : res.code === 1 && /not signed in/i.test(res.stdout + res.stderr) ? 'signed_out' : 'unknown';
 }
 
-// `check` is left out where a CLI can only show its sign-in by spending a turn.
+// `check` is left out where a CLI can only show its sign-in by spending a turn. `free`: it answers without any sign-in.
 const SIGN_IN = {
   claude: { command: 'claude auth login', check: claudeSignIn, out: ['auth', 'logout'] },
   codex: { command: 'codex login', check: codexSignIn, out: ['logout'] },
   antigravity: { command: 'agy login', check: agySignIn },
-  opencode: { command: 'opencode auth login' },
+  opencode: { command: 'opencode auth login', free: true },
   kimi: { command: 'kimi login' },
   copilot: { command: 'copilot login' },
   grok: { command: 'grok login' },
@@ -52,6 +52,7 @@ function inAccountFolder(command, { provider, env }) {
 /** The terminal command that signs this CLI in, or '' when Utazora does not know one. */
 export const signInCommand = (cli) => inAccountFolder(signInOf(cli)?.command || '', cli);
 export const canCheckSignIn = (cli) => Boolean(signInOf(cli)?.check);
+export const needsNoSignIn = (cli) => Boolean(signInOf(cli)?.free);
 
 /** 'signed_in', 'signed_out' or 'unknown'. Costs no usage: a CLI that cannot tell for free stays 'unknown'. */
 export async function checkSignIn(cli, cmd, { env = process.env } = {}) {

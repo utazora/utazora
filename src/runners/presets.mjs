@@ -155,15 +155,15 @@ export const MODEL_PRESETS = [
     'https://docs.fireworks.ai/tools-sdks/openai-compatibility', 'https://fireworks.ai/terms-of-service'],
   // Local / Offline (no key required)
   ['ollama', 'Ollama (local)', 'local', 'http://127.0.0.1:11434/v1', '', [],
-    'Local Ollama server (no API key required). Tool-capable models get autonomous Hub MCP tools.',
+    'Runs on this computer, no key needed.',
     'https://docs.ollama.com/api/openai-compatibility', '',
     { alts: [['localhost', 'http://localhost:11434/v1']] }],
   ['lmstudio', 'LM Studio (local)', 'local', 'http://127.0.0.1:1234/v1', '', [],
-    'Local LM Studio server (no API key required).',
+    'Runs on this computer, no key needed.',
     'https://lmstudio.ai/docs/developer/openai-compat', '',
     { alts: [['localhost', 'http://localhost:1234/v1']] }],
   ['llamacpp', 'llama.cpp / vLLM', 'local', 'http://127.0.0.1:8080/v1', '', [],
-    'Local llama-server or vLLM OpenAI-compatible server (no API key required).',
+    'llama-server or vLLM on this computer, no key needed.',
     'https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md', '',
     { alts: [['vLLM default (8000)', 'http://127.0.0.1:8000/v1']] }],
   ['custom', 'Custom OpenAI-Compatible', 'local', '', '', [],
@@ -175,7 +175,7 @@ export const ACP_PRESETS = [
   ['grok', 'Grok CLI', 'xAI', 'grok', ['agent', 'stdio'], 'XAI_API_KEY', 'npm i -g @xai-official/grok', 'xAI Grok Build ACP v1 stdio agent.', { modelsArgs: ['models'] }],
   ['vibe', 'Mistral Vibe', 'Mistral AI', 'vibe-acp', [], 'MISTRAL_API_KEY', 'uv tool install mistral-vibe', 'Mistral Vibe dedicated ACP v1 stdio server.'],
   ['gemini-cli', 'Gemini CLI', 'Google', 'gemini', ['--acp'], 'GEMINI_API_KEY', 'npm i -g @google/gemini-cli', 'Google Gemini CLI speaking ACP v1 over stdio.'],
-  ['opencode', 'OpenCode', 'OpenCode', 'opencode', ['acp'], '', 'npm i -g opencode-ai', 'OpenCode multi-model coding agent over ACP v1 stdio.', { modelsArgs: ['models'] }],
+  ['opencode', 'OpenCode', 'OpenCode', 'opencode', ['acp'], '', 'npm i -g @opencode/cli', 'OpenCode multi-model coding agent over ACP v1 stdio.', { modelsArgs: ['models'] }],
   ['kiro', 'AWS Kiro', 'AWS', 'kiro-cli', ['acp'], '', 'curl -fsSL https://cli.kiro.dev/install | bash', 'AWS Kiro CLI (successor to Amazon Q CLI) over ACP v1 stdio.'],
   ['goose', 'Block Goose', 'Block', 'goose', ['acp'], '', 'curl -fsSL https://github.com/block/goose/releases/download/stable/download_cli.sh | bash', 'Block Goose extensible coding agent over ACP v1 stdio.'],
   ['copilot', 'GitHub Copilot CLI', 'GitHub', 'copilot', ['--acp', '--stdio'], '', 'npm i -g @github/copilot', 'GitHub Copilot CLI speaking ACP v1 over stdio.'],
@@ -302,6 +302,9 @@ function isLocalModelOpts({ preset = '', baseUrl = '', isLocal = false } = {}) {
 
 const requests1m = (model, opts) => /\[1m\]$/i.test(String(model || '').trim()) || opts.context === '1m';
 
+/** Models that say in their name that they cost nothing: those of OpenCode, and `:free` at OpenRouter. */
+const FREE_MODEL = /^opencode\/(big-pickle|.+-free)$|:free$/i;
+
 /** Look up per-1M-token USD pricing and context window for `model`. */
 export function getModelPricing(model, opts = {}) {
   const raw = String(model || '').trim();
@@ -312,6 +315,7 @@ export function getModelPricing(model, opts = {}) {
   const found = lookup ? findEntry(lookup) || (lookup.includes('/') ? findEntry(lookup.split('/').pop()) : null) : null;
   const contextWindow = Math.max(found?.contextWindow || (local ? 32_768 : 128_000), has1mSuffix ? 1_000_000 : 0);
   if (local) return { input: 0, output: 0, cachedInput: 0, contextWindow, isLocal: true, matched: Boolean(found) };
+  if (FREE_MODEL.test(lookup)) return { input: 0, output: 0, cachedInput: 0, contextWindow, isLocal: false, matched: true };
   if (found) return { input: found.input, output: found.output, cachedInput: found.cachedInput, contextWindow, isLocal: false, matched: true };
   return { input: 1.0, output: 4.0, cachedInput: 0.25, contextWindow, isLocal: false, matched: false };
 }

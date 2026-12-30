@@ -33,6 +33,7 @@ import {
 import { createRoomStop, removeOwnedPidFile } from './room-stop.mjs';
 import { exportTranscript } from './transcript.mjs';
 import { DEFAULT_FILE_LEASE_TTL_MINUTES, HubDB, extractReplayCsp } from './db.mjs';
+import { createFolder, listFolders } from './folders.mjs';
 import {
   checkoutBranch, commitChanges, createCheckpoint, diffCheckpoint, discardFiles,
   execGit, getGitDiff, getGitStatus, getPrDraft, listBranches,
@@ -76,7 +77,7 @@ import { accountEnv, accountFolder } from './runners/plan-limits.mjs';
 import { ACP_PRESETS, CLI_PRESETS, MODEL_PRESETS } from './runners/presets.mjs';
 import { eligibleRecentFolders } from './runners/recent-folders.mjs';
 import { redactSecrets } from './runners/schema.mjs';
-import { canCheckSignIn, signOut } from './runners/sign-in.mjs';
+import { canCheckSignIn, needsNoSignIn, signOut } from './runners/sign-in.mjs';
 import { isInsideDir } from './runners/workspace.mjs';
 import { isOwnerEvent, roomOfEvent, teammateView } from './teammate-view.mjs';
 import { createTerminalManager, detectPresets } from './terminal.mjs';
@@ -833,8 +834,16 @@ function createOwnedHubServer(options, config, roomLock) {
   }
   if (initialSettings.maxHops) config.runners.maxHops = initialSettings.maxHops;
 
+  function firstFolder(folder = config.workDir) {
+    if (!isBundledRuntime) return config.rootDir;
+    if (folder === config.workDir) try { fs.mkdirSync(folder, { recursive: true }); } catch { return config.dataDir; }
+    return folder;
+  }
   if (options.seed !== false) {
-    db.seedWorkspace(isBundledRuntime ? { ...config, rootDir: config.dataDir } : config);
+    // Before you choose a project folder, the AIs work in a folder that you can find, not next to the room's database.
+    const chosen = db.getWorkspace('default')?.cwd || '';
+    if (isBundledRuntime && chosen === config.dataDir && !db.hasRuns()) db.updateWorkspace('default', { cwd: '' });
+    db.seedWorkspace({ ...config, rootDir: firstFolder(db.getWorkspace('default')?.cwd || config.workDir) });
   }
 
   const sseClients = new Map();
@@ -1616,6 +1625,22 @@ function createOwnedHubServer(options, config, roomLock) {
     return isBundledRuntime && isPathInsideRoot(path.resolve(cwd), path.resolve(config.rootDir)) ? fallback : cwd;
   }
 
+  const sameFolder = (a, b) => path.relative(a, b) === '';
+  /** The folder of the room, when that is another one than the AI would start in. An AI that you gave a folder of its own stays there. */
+  function roomFolder(channel, agent) {
+    const starts = agent.cwd || config.rootDir;
+    if (agent.cwd && !db.listWorkspaces({ includeArchived: true }).some((w) => w.cwd && sameFolder(w.cwd, agent.cwd))) return '';
+    const folder = db.getWorkspace(db.getChannel(channel)?.workspace_id || 'default')?.cwd || '';
+    return folder && !sameFolder(folder, starts) ? folder : '';
+  }
+
+  /** The AIs of a project go along when its folder changes. */
+  async function moveProject(from, to) {
+    if (!from || !to || sameFolder(from, to)) return;
+    for (const agent of managedConfigs()) if (agent.cwd && sameFolder(agent.cwd, from)) runner.updateAgent(agent.id, { cwd: to });
+    if (sameFolder(from, config.workDir)) await fsp.rmdir(from).catch(() => {}); // goes only when nothing is in it
+  }
+
   // A folderless project owns its own commands. It must never borrow the default project's folder.
   function skillStorage(wsId) {
     const ws = db.getWorkspace(wsId);
@@ -1704,8 +1729,11 @@ function createOwnedHubServer(options, config, roomLock) {
         if (!channel) return null;
         const binding = db.getChannelWorktree(channel);
         if (!binding?.worktree_path) {
-          const project = c.worktree ? '' : db.getChannelOrigin(channel)?.cwd;
-          return project ? (await eligibleRecentFolders([project], config.runners.protectedFolders))[0] || null : null;
+          if (c.worktree) return null;
+          const project = db.getChannelOrigin(channel)?.cwd;
+          if (project) return (await eligibleRecentFolders([project], config.runners.protectedFolders))[0] || null;
+          const folder = roomFolder(channel, c);
+          return folder && (await fsp.stat(folder).then((s) => s.isDirectory(), () => false)) ? folder : null;
         }
         try { return (await fsp.stat(binding.worktree_path)).isDirectory() ? binding.worktree_path : null; } catch { return null; }
       },
@@ -1758,6 +1786,7 @@ function createOwnedHubServer(options, config, roomLock) {
     onInstalled: () => { clearPresetBinaryCache(); autoWake.listDetectedClis({ refresh: true }); autoWake.broadcastReachability(); },
     onSignedIn: (cli, id) => {
       runner?.cliSignedIn(cli);
+      autoWake.broadcastReachability();
       try { accounts?.signedIn(id); } catch (err) { console.warn('[accounts] the new AI could not join', err?.message); }
     },
     accounts: () => (accounts?.all() || []).map((a) => ({ id: a.id, of: a.provider, label: a.label, cli: accounts.cliOf(a) })),
@@ -2421,6 +2450,7 @@ function createOwnedHubServer(options, config, roomLock) {
   const withNoTeammate = (msg, fn) => (c, m) => { c.forbidTeammate(msg); return fn(c, m); };
   const withNoScoped = (msg, fn) => (c, m) => { c.forbidScoped(msg); return fn(c, m); };
 
+  const withFolders = (fn) => withLocalOwner('Folders can only be picked by the owner', 'Folders can only be picked on the computer running Utazora', fn);
   const withPastSessions = (fn) => withLocalOwner(
     'Conversations from your other apps are only for the owner',
     'Conversations from your other apps can only be opened on the computer running Utazora', fn,
@@ -3015,6 +3045,7 @@ function createOwnedHubServer(options, config, roomLock) {
         return jsonDone(200, {
           ok: true, service: 'agent-hub', version: VERSION, ui_hash: uiBuildHash, preset: config.preset,
           started_at: startedAt, latest_seq: db.getLatestSeq(), fts: db.ftsAvailable, pid: process.pid, instance_id: instance, ...proof,
+          ...(hubClosed || roomStop?.accepted() ? { closing: true } : {}), // Somebody quit the app and opened it again at once: it waits for this one to end.
         });
       }
       if (pathname === '/.well-known/agent-card.json' || pathname === '/.well-known/agent.json') {
@@ -3822,8 +3853,10 @@ function createOwnedHubServer(options, config, roomLock) {
   }
 
   // ---------------- Exact Authenticated REST Route Table (O(1) dispatch) ----------------
-  const reachabilityRoute = (c) =>
-    autoWake.getReachability({ workspaceId: c.sp.get('workspace_id') || null, channel: c.sp.get('channel') || null });
+  const reachabilityRoute = (c) => {
+    if (c.actor === 'human' && !c.boundAgent && isDirectLoopbackRequest(c.req)) autoWake.askSignIns();
+    return autoWake.getReachability({ workspaceId: c.sp.get('workspace_id') || null, channel: c.sp.get('channel') || null });
+  };
   const setupDefs = (setupOpts) => buildClientDefinitions({
     homeDir: setupOpts.homeDir || os.homedir(), cwd: setupOpts.cwd,
     platform: process.platform, appDataDir: setupOpts.appDataDir, env: setupOpts.env,
@@ -3874,7 +3907,7 @@ function createOwnedHubServer(options, config, roomLock) {
       const second = new Set((accounts?.all() || []).flatMap((a) => accounts.usersOf(a)).map((a) => a.id));
       const facts = {
         apps, reach: autoWake ? autoWake.getReachability().agents.filter((r) => !second.has(r.managed_id)) : [], agents: db.listAgents(getActiveWaiters()),
-        signIn: (cli) => !runner ? 'unknown' : c.sp.get('check') === '1' || !canCheckSignIn(cli) ? runner.cliSignIn(cli) : null,
+        signIn: (cli) => needsNoSignIn(cli) ? 'signed_in' : !runner ? 'unknown' : c.sp.get('check') === '1' || !canCheckSignIn(cli) ? runner.cliSignIn(cli) : null,
       };
       const statuses = new Map(await Promise.all(apps.map(async (app) => [app.id, await appStatus(app, facts)])));
       const detectedClients = clients.filter((cl) => cl.detected).map((cl) => ({ ...cl, status: statuses.get(cl.id) || null }));
@@ -4091,13 +4124,14 @@ function createOwnedHubServer(options, config, roomLock) {
         baseUrl: `http://${localHost}:${serverPort}`, rootDir: process.env.AGENT_HUB_DISPLAY_ROOT || config.rootDir,
         defaultHuman: config.defaultHuman,
         thisComputer: c.actor === 'human' && isDirectLoopbackRequest(c.req),
-        ownFolder: c.actor === 'human' && isDirectLoopbackRequest(c.req) ? config.dataDir : '', // where AIs work until a project folder is chosen
+        ownFolder: c.actor === 'human' && isDirectLoopbackRequest(c.req) // where AIs work until a project folder is chosen
+          ? [config.dataDir, config.workDir].find((dir) => dir === db.getWorkspace('default')?.cwd) || config.workDir : '',
         currentActor: c.auth.actor === 'teammate'
           ? { role: 'teammate', handle: c.auth.boundAgent, displayName: c.auth.displayName || c.auth.boundAgent }
           : { role: 'owner', handle: config.defaultHuman, displayName: config.defaultHuman },
         bridgeEnabled: Boolean(bridge?.enabled), runnersEnabled: Boolean(runner), aliases: config.aliases,
         ftsAvailable: db.ftsAvailable, projects: db.listProjects(), workspaces: db.listWorkspaces(),
-        defaultApprovalMode: s.defaultApprovalMode || 'ask', autoUpdateClis: Boolean(s.autoUpdateClis),
+        defaultApprovalMode: s.defaultApprovalMode || 'auto_safe', autoUpdateClis: Boolean(s.autoUpdateClis),
         a2aCardUrl: '/.well-known/agent-card.json', mcpProtocolVersions: SUPPORTED_MCP_VERSIONS,
       };
     },
@@ -5205,6 +5239,9 @@ function createOwnedHubServer(options, config, roomLock) {
       });
     }),
 
+    'GET /api/folders': withFolders((c) => listFolders(c.sp.get('path'))),
+    'POST /api/folders': withFolders(async (c) => createFolder((await readJsonObject(c.req)).path)),
+
     // What the owner said in other apps. The list goes to them, on this computer, and to nobody else.
     'GET /api/past-sessions': withPastSessions(async (c) => {
       const gone = new AbortController();
@@ -5694,9 +5731,14 @@ function createOwnedHubServer(options, config, roomLock) {
     ['PATCH', /^\/api\/workspaces\/([^/]+)$/, withOwner(ownerWeb('Updating a session'), async (c, m) => {
       const wsId = decodeParam(m[1], 'Malformed workspace id').toLowerCase();
       const body = await readJsonBody(c.req);
-      const updated = db.updateWorkspace(wsId, { name: body.name, cwd: body.cwd, description: body.description, archived: body.archived });
+      const from = db.getWorkspace(wsId)?.cwd || '';
+      const cwd = wsId === 'default' && isBundledRuntime && body.cwd !== undefined && !String(body.cwd).trim() ? firstFolder() : body.cwd;
+      const updated = db.updateWorkspace(wsId, { name: body.name, cwd, description: body.description, archived: body.archived });
       if (!updated) throw new HttpError(404, `Session '${wsId}' not found`);
-      if (body.cwd !== undefined) await syncAutomations({ workspace_id: wsId, action: 'workspace_updated' });
+      if (body.cwd !== undefined) {
+        await moveProject(from, updated.cwd);
+        await syncAutomations({ workspace_id: wsId, action: 'workspace_updated' });
+      }
       return { workspace: updated, workspaces: broadcastWorkspaces() };
     })],
     ['DELETE', /^\/api\/workspaces\/([^/]+)$/, withOwner(ownerWeb('Deleting a session'), async (_c, m) => {

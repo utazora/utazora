@@ -1430,6 +1430,7 @@ test('BYO test connection: only a real reply succeeds; 200 JSON errors, stream e
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = (route) => `http://127.0.0.1:${server.address().port}/${route}`;
+  const gone = base('ok');
   try {
     const ok = await testConnection({ baseUrl: base('ok'), model: 'm', apiKey: 'test-key-123' });
     assert.equal(ok.ok, true);
@@ -1454,8 +1455,13 @@ test('BYO test connection: only a real reply succeeds; 200 JSON errors, stream e
     }
     assert.deepEqual((await listModels({ baseUrl: base('ok') })).models, ['model-a', 'model-b']);
   } finally {
-    server.close();
+    await new Promise((r) => { server.close(r); server.closeAllConnections(); });
   }
+  // A server that is not running is called that, not "fetch failed".
+  const { host } = new URL(gone);
+  assert.deepEqual(await listModels({ baseUrl: gone }), { error: `Nothing answers at ${host}`, offline: true });
+  const off = await testConnection({ baseUrl: gone, model: 'm' });
+  assert.deepEqual([off.ok, off.error, off.offline], [false, `Nothing answers at ${host}`, true]);
 });
 
 // ---------------- Accounts & terms: official CLIs under the user's login, BYO keys in the keychain ----------------

@@ -14,7 +14,7 @@ import { createHubServer } from '../src/server.mjs';
 
 const TOKEN = 'ahub_test_token_checks_0123456789abcdef0123456789';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(check, label, timeoutMs = 12_000) {
+async function until(check, label, timeoutMs = 45_000) { // a full Mac at GitHub took 12 s for one step
   for (const end = Date.now() + timeoutMs; Date.now() < end; await sleep(15)) {
     const value = await check();
     if (value) return value;

@@ -2188,3 +2188,21 @@ test('An AI started by a mention gets the approval mode from Settings, or one at
     await ctx.cleanup();
   }
 });
+
+test('an installed AI that nobody signed in to is never called ready', async () => {
+  let answer = 'signed_out', asked = 0;
+  const ctx = await startWakeTestHub({ detectedClis: ['claude', 'opencode'], runnerCheckSignIn: async () => { asked++; return answer; } });
+  try {
+    const paused = async (id) => (await ctx.req('GET', '/api/agents/reachability')).json.agents.find((a) => a.id === id)?.auth_paused;
+    await waitFor(() => paused('claude'), { label: 'claude needs a sign-in' });
+    assert.equal(await paused('opencode'), false, 'OpenCode answers without an account');
+    assert.equal(asked, 1, 'the answer is kept for a while');
+    for (const known of ctx.hub.runtime.runner.signInAnswers.values()) known.until = 0;
+    assert.equal(await paused('claude'), true, 'it stays so while it is asked again');
+    answer = 'signed_in';
+    ctx.hub.runtime.runner.cliSignedIn({ provider: 'claude' });
+    await waitFor(async () => (await paused('claude')) === false, { label: 'claude is ready' });
+  } finally {
+    await ctx.cleanup();
+  }
+});

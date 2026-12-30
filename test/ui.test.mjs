@@ -5,6 +5,7 @@ import { blindDraftPlan, renderHearSwitch, renderNotifyBar, resolveRecipients } 
 import { ONBOARDING_STARTERS, starterDraft, starterParticipants } from '../src/public/assets/starters.js';
 import { renderMarkdown } from '../src/public/assets/markdown.js';
 import { CLI_TOOL_SPECS } from '../src/runners/cli-tools.mjs';
+import { AI_SETUP } from '../src/runners/ai-setup.mjs';
 import { PROVIDERS } from '../src/runners/schema.mjs';
 import { agentContext, mentionAtCursor, rankMentions, sessionInstructions, suggestWindowHandle } from '../src/public/assets/mentions.js';
 import { buildFeedbackDraft, feedbackEnvironment } from '../src/public/assets/feedback.js';
@@ -54,7 +55,7 @@ import {
   renderCallRings,
   calledAgents,
   renderMissionCard,
-  renderNeedsYouDrawer,
+  renderNeedsYouDrawer, stepLine,
   renderOnboardingWizard,
   renderStarterParticipants,
   renderPlaybookCards,
@@ -2004,6 +2005,7 @@ test('v2.5.0 1-Click Auto-Connect Modal: Claude Desktop first, 1-click bar, clos
   const shown = (opts) => [...renderConnectAppGrid(opts).matchAll(/data-client="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(shown({ listed: ['codex', 'cursor'] }).length, CONNECT_APPS.length - 2, 'an app with its own row is not shown twice');
   assert.deepEqual(shown({ listed: ['codex', 'cursor'], query: 'cursor' }), ['cursor'], 'but a search finds it');
+  assert.deepEqual(shown({ query: 'free' }).sort(), ['lmstudio', 'ollama', 'opencode'], 'a search finds what costs nothing');
   assert.match(renderConnectAppGrid({ query: 'no <such> app' }), /&lt;such&gt;[^]*data-connect-reset/);
 
   // 2. A quiet dot on what is set up
@@ -4388,10 +4390,14 @@ test('Your AI Apps: each AI has one button, and one next step for the whole scre
   const render = (aiSetup, detectedClients = [], more = {}, opts) => renderOnboardingWizard({ aiSetup, detectedClients, isFreshRoom: true, unconnectedCount: 0, ...more }, opts);
   const primary = (html) => [...html.matchAll(/<button[^>]*btn-primary[^>]*>([\s\S]*?)<\/button>/g)].map((m) => visibleText(m[1]));
   const ids = ['claude', 'codex', 'agy', 'grok', 'kimi', 'qwen'];
+  // What each AI needs is translated, and says the same as the list it comes from.
+  const real = visibleText(render(AI_SETUP.map((a) => ai(a.id, a.name, { account: 'not translated' }))));
+  for (const a of AI_SETUP) assert.ok(real.includes(a.account), a.id);
+  assert.doesNotMatch(real, /not translated/);
 
   // A new computer: four AIs to pick from, the rest folded, the real command one click away.
   const fresh = render(ids.map((id) => ai(id, id)));
-  assert.match(visibleText(fresh), /^Pick an AI to start with claude Install With a paid claude plan What this runs irm https:\/\/claude\.example\/i \| iex From docs\.claude\.example codex /);
+  assert.match(visibleText(fresh), /^Pick an AI to start with claude Install With a paid Claude plan What this runs irm https:\/\/claude\.example\/i \| iex From docs\.claude\.example codex /);
   assert.equal(fresh.split('data-fold="moreAis"')[1].match(/data-ai-install="/g).length, 2);
   assert.doesNotMatch(fresh, /No AI apps found|data-ai-sign-in|data-ai-hello/);
 
@@ -5928,6 +5934,7 @@ test('Needs You shows the whole command, and says when it is a protected one', (
   const card = (more) => renderNeedsYouDrawer({ pending_approvals: [{ id: 'a1', agent_id: 'claude', channel: 'general', tool_name: 'Bash', input: { command }, summary: command.slice(0, 60), created_at: new Date().toISOString(), ...more }] }, {});
   assert.ok(card().includes('git push --force origin main</pre>'), 'the end of a long command is what matters most');
   assert.match(card(), /Let <strong>@claude<\/strong> run this command\?/);
+  assert.deepEqual([stepLine({ name: 'execute', summary: 'const r = await tools.x()' }), stepLine({ name: 'shell', summary: 'npm test' })], ['Working', 'Running npm test']);
   assert.match(card({ protected: true, reason: 'Never auto-approved.' }), /is-protected[^]*Protected action: allow Bash once\?[^]*Never auto-approved\./);
   assert.match(card({ tool_name: 'Edit', input: { file_path: 'src/order.js' } }), /change this file\?[^]*<pre class="approval-what">src\/order\.js</);
 });

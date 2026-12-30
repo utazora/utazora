@@ -559,7 +559,7 @@ function templateHtml(tpl) {
     + field(t('Room'), `<select id="wfRoomMode" class="field-select compact"><option value="new"${inNew ? ' selected' : ''}>${t('New room')}</option><option value="current"${inNew ? '' : ' selected'}>${t('This room (#{room})', { room: esc(here) })}</option></select>`)
     + (inNew ? field(t('Room name'), `<input id="wfChannelName" type="text" class="field-input compact" value="${esc(wf.channelName)}" placeholder="${esc(tpl.defaultChannel)}" maxlength="64" autocomplete="off" />`) : '')
     + '</div>'
-    + field(t('Folder the agents work in'), `<input id="wfCwdInput" type="text" class="field-input compact" value="${esc(wf.cwd)}" placeholder="${t('The Utazora folder')}" autocomplete="off" />`)
+    + field(t('Folder the agents work in'), `<input id="wfCwdInput" type="text" class="field-input compact" value="${esc(wf.cwd)}" placeholder="${t('The project folder')}" autocomplete="off" />`)
     + '</div></details></div>'
     + `</div>${footer('wfCancelBtn', 'wfLaunchBtn', launchLabel())}`;
 }

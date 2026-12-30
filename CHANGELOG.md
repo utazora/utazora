@@ -9,13 +9,29 @@ One AI writes, another checks, and you see which change was checked.
 ### Added
 - **Ask another AI to check**: Press **Ask Codex to check** below a reply that changed files. Codex reads the change, runs the tests for it and edits nothing. If it looks good, a red seal goes on the reply. If not, one press sends what was found back to the AI that wrote it.
 - **The seal knows the files**: It turns grey when one of the checked files changes again, whoever changed it.
+- **Start without an account**: No AI on the computer yet? **OpenCode** is now on the first screen. It installs with one click and answers for free, without signing up.
+- **Ollama under its own name**: Pick it in **Add AI**. The form is filled in, its models are found by themselves, and it is called `@ollama`. If Ollama is not running, it says so.
+- **Pick your project folder by clicking**: Press the folder below the name of the room, then click through your folders, or type a new name to make one. Projects your other AI apps worked in lately are on top.
 - **A room can check every change**: Room settings, **When an AI changes files**. A change that passes gets its seal without a word. It follows only what you asked for yourself, and after two rounds it stops and leaves the rest to you.
 
 ### Changed
 - **AIs read less, so they cost less**: What an AI gets back from the room has no empty fields and no copy of what it just wrote. Joining a busy room took 74,000 characters and now takes 14,000. The list of the room's tools, which an AI reads in every turn, is a fifth shorter.
 - **A long message is cut in an overview**: The AI sees how much is missing and how to read the rest.
+- **Closing the window asks once**: Keep Utazora running, or quit? It used to stay in the background without a word.
+- **One default for every AI**: An AI you set up in **Agents** starts with **Auto-Safe**, like one you call by name. It edits in its own folder and asks before commands and before anything outside.
 
 ### Fixed
+- **The AIs go where your project is**: When you choose another project folder, the AIs in the room work there from the next message on. They used to stay in the old one. An AI you gave a folder of its own stays in it.
+- **A new room has a folder you can find**: Until you choose a project, the AIs work in `Utazora` in your home folder. They used to work next to the room's own database and token.
+- **Free models show no price.**
+- **Ask first holds for OpenCode and Goose too**: Both run everything without asking unless they are told otherwise. They now ask in the room, as the setting says, whatever a project's or an agent's own settings allow. What you forbid in OpenCode stays forbidden. A change to such settings, like `opencode.json` or a Git hook, always asks.
+- **Auto-edit files works for OpenCode and Goose**: They edit in their own folder without a question for each file.
+- **Quit ends everything**: The room and its AIs stop with the app, and it opens again at once.
+- **The chat stays with the answer**: It could stop following while an AI was writing, and your own message could end up out of sight. The page no longer jumps at each step either.
+- **Steps say what ran**: They name the command, where some only said "shell", and count changed lines right.
+- **An AI that nobody signed in to is no longer called ready.** If you closed its sign-in page, one press opens it again.
+- **An AI without an API key** can be changed and saved again.
+- **Ask Codex to check** also appears when the second AI joins after the change.
 - **Changed files on every reply**: Replies of Claude Code did not say which files they changed. They do now, as those of Codex did.
 - **Files in a new folder** are listed one by one, and so is a later edit of a file that Git does not know yet. A big project no longer goes without its list because Git took a few seconds.
 

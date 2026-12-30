@@ -14,6 +14,8 @@ import { signInCommand } from './sign-in.mjs';
 
 const irm = (url) => ({ shell: 'powershell', command: `irm ${url} | iex` });
 const curl = (url, shell = 'bash') => ({ shell: 'sh', command: `curl -fsSL ${url} | ${shell}` });
+/** For a vendor without a script for Windows: its own download, unpacked where its script puts it on the other systems. */
+const zip = (url, dir) => ({ shell: 'powershell', command: `$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; mkdir ${dir} -Force | cd; irm ${url} -OutFile o.zip; Expand-Archive o.zip . -Force; del o.zip` });
 const npm = (name) => ({ shell: 'npm', command: `npm install -g ${name}` });
 const QWEN_FILES = 'https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation';
 
@@ -36,6 +38,12 @@ export const AI_SETUP = Object.freeze([
     install: { win32: irm('https://chatgpt.com/codex/install.ps1'), posix: curl('https://chatgpt.com/codex/install.sh', 'sh'), env: { CODEX_NON_INTERACTIVE: '1' } },
     // Asked through its app server, which hands over the address instead of opening a page.
     signIn: { args: ['app-server', '--stdio'], hosts: ['auth.openai.com', 'chatgpt.com'], appServer: true },
+  },
+  {
+    // Answers with its free models before anybody signs in. The vendor says that they may learn from what is written.
+    id: 'opencode', cli: 'opencode', name: 'OpenCode', call: 'OpenCode', account: 'Free, no account needed. Its free model may learn from what you write.',
+    source: 'https://opencode.ai/docs/',
+    install: { win32: zip('https://opencode.ai/update/api/latest/cli/opencode/opencode-windows-x64-baseline.zip', '~\\.opencode\\bin'), posix: curl('https://opencode.ai/v2/install') },
   },
   {
     id: 'antigravity', cli: 'agy', name: 'Antigravity', call: 'Antigravity', account: 'Gemini, with a Google account',
@@ -65,11 +73,6 @@ export const AI_SETUP = Object.freeze([
     id: 'qwen', cli: 'qwen', name: 'Qwen Code', call: 'Qwen', account: 'Its sign-in needs a terminal',
     source: 'https://github.com/QwenLM/qwen-code#readme',
     install: { win32: irm(`${QWEN_FILES}/install-qwen-standalone.ps1`), posix: curl(`${QWEN_FILES}/install-qwen-standalone.sh`) },
-  },
-  {
-    id: 'opencode', cli: 'opencode', name: 'OpenCode', call: 'OpenCode', account: 'Its sign-in needs a terminal',
-    source: 'https://opencode.ai/docs/',
-    install: { win32: npm('@opencode/cli'), posix: curl('https://opencode.ai/v2/install') },
   },
 ]); // Not Gemini CLI: Google moved its free and personal plans to Antigravity in June 2026.
 

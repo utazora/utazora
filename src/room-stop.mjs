@@ -14,6 +14,7 @@ export function createRoomStop({ token, instance, port, pid, readPid }) {
   const sign = (purpose, nonce) => roomStopProof(token, purpose, { nonce, instance, port, pid, startId });
   let accepted = false;
   return {
+    accepted: () => accepted,
     health(nonce) {
       return { stop_id: startId, owner_proof: sign('owner', nonce) };
     },

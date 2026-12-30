@@ -321,3 +321,27 @@ for (const spec of ADAPTERS) {
     }
   });
 }
+
+test('an AI over ACP that may edit files is asked only for those outside its folder and for its own settings', async () => {
+  const workDir = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-cf-edits-'));
+  const { url, call, owner, cleanup } = await startHub({ runnerApiAdmin: false });
+  const sse = sseCollector(url);
+  await sse.ready;
+  try {
+    await owner('POST', '/api/runner/agents', { id: 'editor', provider: 'acp', command: [process.execPath, FAKE_ACP], approvalMode: 'auto-edits', cwd: workDir, hubTools: false, contextMessages: 0 });
+    const files = [path.join(workDir, 'a.txt'), path.join(workDir, 'opencode.json'), path.join(os.tmpdir(), 'b.txt')];
+    for (const [i, file] of files.entries()) {
+      await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: `@editor NEED_EDIT_APPROVAL: ${file}` });
+      const count = (name) => sse.events.filter((e) => e.event === name).length;
+      await sse.waitFor((e) => (e.event === 'run_finished' && count('run_finished') > i) || (e.event === 'approval_requested' && count('approval_requested') === i), 15000, file);
+      const open = (await call('GET', '/api/runner/approvals')).json.approvals.filter((a) => a.status === 'pending');
+      assert.equal(open.length, i ? 1 : 0, file);
+      if (i) await owner('POST', `/api/runner/approvals/${open[0].id}`, { decision: 'deny' });
+      await sse.waitFor((e) => e.event === 'run_finished' && count('run_finished') > i, 15000, `${file} is done`);
+    }
+  } finally {
+    sse.close();
+    await cleanup();
+    fs.rmSync(workDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});

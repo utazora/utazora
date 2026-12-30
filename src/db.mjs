@@ -5186,6 +5186,10 @@ export class HubDB {
   // ---------------- Rooms continued from another app ----------------
 
   /** Has anyone but the app itself written here? */
+  hasRuns() {
+    return this.hasTable('runner_runs') && Boolean(this._stmt('SELECT 1 FROM runner_runs LIMIT 1').get());
+  }
+
   hasConversations() {
     return Boolean(this._stmt("SELECT 1 FROM messages WHERE sender <> 'system' LIMIT 1").get());
   }
