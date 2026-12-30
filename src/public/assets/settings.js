@@ -11,7 +11,7 @@ import { READY } from './lang/ready.js';
 const SETTINGS_TABS = [['general', t('General')], ['looks', t('Appearance')], ['tools', t('AI Tools & Updates')], ['safety', t('Safety & Approvals')], ['connections', t('Connections')], ['webhooks', t('Messages & Alerts')], ['data', t('Data & Backups')]];
 const UPDATE_INTERVALS = [[6, t('Every 6 hours')], [12, t('Every 12 hours')], [24, t('Daily (24 hours)')], [168, t('Weekly (7 days)')]];
 const UPDATE_PROVIDERS = ['claude', 'codex', 'antigravity'].map((id) => [id, PROVIDER_NAMES[id]]);
-const APPROVAL_MODES = ['ask', 'auto_safe', 'auto-edits', 'plan', 'read-only'].map((id) => [id, id === 'ask' ? t('{mode} (recommended)', { mode: APPROVAL_LABELS[id] }) : APPROVAL_LABELS[id]]);
+const APPROVAL_MODES = ['ask', 'auto_safe', 'auto-edits', 'plan', 'read-only'].map((id) => [id, id === 'auto_safe' ? t('{mode} (recommended)', { mode: APPROVAL_LABELS[id] }) : APPROVAL_LABELS[id]]);
 const INVITE_TTLS = [['24', t('24h')], ['168', t('7 days')], ['720', t('30 days')], ['0', t('No expiry')]];
 const WEBHOOK_PROVIDERS = [['ntfy', 'ntfy'], ['discord', 'Discord'], ['slack', 'Slack'], ['telegram', 'Telegram'], ['generic', t('Generic JSON')]];
 const WEBHOOK_EVENTS = [['proposal', t('Proposals')], ['blocked', t('Blocked scopes')], ['budget', t('Budget alerts')], ['mention', t('Mentions of you')]];
@@ -333,7 +333,7 @@ export function renderSafetySettingsTab({
     <form class="settings-card" data-settings-safety-form="1">
       <h3>${escHtml(t('Defaults & Limits'))}</h3>
       <div class="form-grid two-col">
-        <label class="field-label"><span>${t('Default approval mode for new agents')}</span><select class="field-select" name="defaultApprovalMode">${optTags(settings.defaultApprovalMode ? APPROVAL_MODES : [['', t('Called AIs: Auto-Safe, others: Ask first')], ...APPROVAL_MODES], settings.defaultApprovalMode || '')}</select></label>
+        <label class="field-label"><span>${t('Default approval mode for new agents')}</span><select class="field-select" name="defaultApprovalMode">${optTags(APPROVAL_MODES, settings.defaultApprovalMode || 'auto_safe')}</select></label>
         <label class="field-label"><span>${t('Agent-to-agent messages in a row before a pause (1–20)')}</span><input class="field-input mono-input" type="number" name="maxHops" min="1" max="20" value="${Number(settings.maxHops || 4)}" /></label>
       </div>
       <div class="form-actions"><button type="submit" class="btn-primary btn-xs">${t('Save')}</button></div>

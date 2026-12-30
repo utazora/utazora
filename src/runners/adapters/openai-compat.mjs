@@ -85,7 +85,7 @@ export function buildOpenAiTools(mcpTools = [], allowedNames = CURATED_HUB_TOOL_
 }
 
 /** "fetch failed" tells nobody that the server is not running. */
-const unreachable = (err, url) => (err?.cause?.code && /^(?:ECONN|ENOTFOUND|EHOST|ENET|EAI_|UND_ERR_CONNECT)/.test(err.cause.code)
+const unreachable = (err, url) => (err?.cause?.code && /^(?:ECONN|ENOTFOUND|EHOST|ENET|EAI_|UND_ERR_(?:CONNECT|SOCKET))/.test(err.cause.code)
   ? Object.assign(new Error(`Nothing answers at ${new URL(url).host}`), { offline: true, cause: err }) : err);
 const isClientReject = (err, re) => { const s = Number(err?.httpStatus); return (s === 400 || s === 422) && re.test(String(err?.message || '')); };
 export const isToolCallUnsupportedError = (err) => isClientReject(err, /\b(tools?|tool_choice|function[_ ]?call(?:ing)?|functions?)\b|工具调用|不支持.*(工具|function)/i);

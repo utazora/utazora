@@ -72,6 +72,7 @@ import { prReviewMessage } from './pr-review.js';
 import { filesInScope, renderDiffDrawer, renderProjectScriptsBar, safeHttpUrl } from './diff-drawer.js';
 import { bindSwarmGraphEvents, renderSwarmGraph } from './graph.js';
 import { createFolderPicker } from './folder-picker.js';
+import { createFollower } from './follow.js';
 import { hydrateIcons, iconSvg } from './icons.js';
 import { createThreadLibrary } from './thread-library.js';
 import { bindGitChanges } from './git-changes.js';
@@ -339,6 +340,13 @@ const resetHtmlCache = (target) => {
   const node = el(target);
   if (node) lastHtmlCache.delete(node);
 };
+/** The X of the desktop app's window. The app asks the first time, and takes this address for the answer. */
+function bindLeaving() {
+  let answer = 'stay';
+  window.addEventListener('utazora-close', (e) => { e.preventDefault(); answer = 'stay'; if (!$('leaveDialog').open) $('leaveDialog').showModal(); });
+  for (const [id, said] of [['leaveKeep', 'keep'], ['leaveQuit', 'quit']]) onClick(id, () => { answer = said; $('leaveDialog').close(); });
+  bindDialog('leaveDialog', 'closeLeaveBtn', { onClose: () => window.location.assign(`/window/${answer}`) });
+}
 function bindDialog(dlgId, ...args) {
   const dlg = el(dlgId);
   if (!dlg) return;
@@ -1286,6 +1294,15 @@ function syncTopChecks(ch = state.channels.find((c) => c.name === state.channel)
   setText('topChecks', checker && t('{name} checks every change', { name: checker }));
   setHidden('topChecks', !checker);
   return checker;
+}
+
+let whoChecks = '';
+/** An AI that joins can check the newest change, so the button below that change comes with it. */
+function syncWhoChecks() {
+  const now = handoverAgents(state.channel === 'all' ? '' : state.channel).map((a) => `${a.id} ${a.name}`).join('\n');
+  if (now === whoChecks) return;
+  whoChecks = now;
+  if (state.view === 'chat' && state.messages.some((m) => Number(m.meta?.diff_files) > 0)) renderMessages();
 }
 
 function updateHeader() {
@@ -3347,31 +3364,7 @@ function isGroupedMsg(prev, m) {
   return !Number.isNaN(prevMs) && !Number.isNaN(curMs) && curMs - prevMs < 3 * 60 * 1000 && sameLocalDay(prev.created_at, m.created_at);
 }
 
-// Remember the last laid-out end. A resize can change both the viewport and the content.
-let chatEnd = 0, chatWidth = 0, followingChat = false;
-const endOfChat = (pane) => pane.scrollHeight - pane.clientHeight;
-function shouldFollowChat(pane) {
-  // Width changes rewrap the feed and can move the browser's scroll anchor.
-  // Otherwise check the offset directly, even before a pending scroll event.
-  if (endOfChat(pane) - pane.scrollTop <= 2) return true;
-  if (state.unreadBelow) return false;
-  return Math.abs(chatEnd - pane.scrollTop) <= 2 ||
-    (followingChat && (pane.clientWidth !== chatWidth || pane.scrollTop > chatEnd));
-}
-
-function setFollowing(pane, follow) {
-  followingChat = follow;
-  pane.classList.toggle('is-following', follow);
-}
-
-function syncChatScroll(pane, follow) {
-  // Other views still receive posts, but the hidden pane reports zero dimensions.
-  if (!pane.clientHeight) return;
-  setFollowing(pane, follow);
-  chatWidth = pane.clientWidth;
-  chatEnd = endOfChat(pane);
-  if (follow) pane.scrollTop = chatEnd;
-}
+const chat = createFollower($('viewChat'), () => state.unreadBelow > 0);
 
 function finishFeedPaint(feedLen, { nearBottom = false, stickToBottom = false, welcomeOnly = false } = {}) {
   setHidden('loadOlderWrap', !state.hasMoreMessages || state.messages.length === 0);
@@ -3382,7 +3375,7 @@ function finishFeedPaint(feedLen, { nearBottom = false, stickToBottom = false, w
   if (state.findInThread?.open) applyFindInThreadHighlights({ scroll: false });
   if (nearBottom) {
     const pane = $('viewChat');
-    if (!welcomeOnly) syncChatScroll(pane, true);
+    if (!welcomeOnly) chat.settle(true);
     else if (stickToBottom) pane.scrollTop = 0;
     state.unreadBelow = 0;
     setHidden('jumpBottomBtn', true);
@@ -3390,8 +3383,7 @@ function finishFeedPaint(feedLen, { nearBottom = false, stickToBottom = false, w
 }
 
 function renderMessages({ stickToBottom = false } = {}) {
-  const pane = $('viewChat');
-  const nearBottom = stickToBottom || shouldFollowChat(pane);
+  const nearBottom = stickToBottom || chat.follows();
   const feed = visibleFeedMessages();
   const welcomeOnly = !feed.length && isFirstRunRoom();
   keepTyping($('messageList'), () => { $('messageList').innerHTML = welcomeOnly ? '' : renderMessageFeed(feed, messageRenderState()); });
@@ -3411,8 +3403,7 @@ function appendMessageToFeed(msg, { stickToBottom = false } = {}) {
   ) {
     return renderMessages({ stickToBottom });
   }
-  const pane = $('viewChat');
-  const nearBottom = stickToBottom || shouldFollowChat(pane);
+  const nearBottom = stickToBottom || chat.follows();
   // It has answered since, so there is nothing left to retry.
   if (msg.meta?.run_id) for (const m of state.messages) if (m.sender === msg.sender && m.meta?.recovery && m.seq !== msg.seq) listEl.querySelector(`[data-failed-retry="${CSS.escape(String(m.meta.run_id))}"]`)?.remove();
   listEl.insertAdjacentHTML('beforeend', renderMessageHtml(msg, messageRenderState(), { grouped: isGroupedMsg(prev, msg) }));
@@ -3434,12 +3425,12 @@ function patchMessageInFeed(updated) {
   const idx = feed.findIndex((m) => m.seq === updated.seq);
   if (idx === -1) return renderMessages({ stickToBottom: false });
   // A row that grows or shrinks at the end of the room must not end the following.
-  const pane = $('viewChat'), follow = shouldFollowChat(pane);
+  const follow = chat.follows();
   const prevNode = row.previousElementSibling;
   const blockedGrouping = prevNode?.classList.contains('date-divider') || prevNode?.classList.contains('unread-divider');
   const grouped = !blockedGrouping && isGroupedMsg(idx > 0 ? feed[idx - 1] : null, updated);
   keepTyping($('messageList'), () => { row.outerHTML = renderMessageHtml(updated, messageRenderState(), { grouped }); });
-  if (follow) syncChatScroll(pane, true);
+  if (follow) chat.settle(true);
   if (state.speakingSeq != null) syncReadAloudUI();
   if (state.findInThread?.open) applyFindInThreadHighlights({ scroll: false });
 }
@@ -6955,7 +6946,7 @@ async function loadMessages({ beforeSeq = null, appendOlder = false } = {}) {
     state.messages = [...(data.messages || []).filter((m) => !seen.has(m.seq)), ...state.messages];
     renderMessages({ stickToBottom: false });
     pane.scrollTop = prevTop + pane.scrollHeight - prevHeight;
-    syncChatScroll(pane, false);
+    chat.settle(false);
   } else {
     state.messages = data.messages || [];
     const unfiltered = !isFeedFiltered();
@@ -7269,7 +7260,7 @@ function connectSSE() {
     if (wasDropped) {
       for (const fn of [loadOverview, loadMessages, loadUnreadCounts, loadNeedsYou, loadReachability]) fn().catch(() => {});
       sideRooms.refresh();
-    }
+    } else loadReachability(); // What changed while the page was still connecting, such as an AI that turned out to be signed out.
   });
 
   es.addEventListener('message', (ev) => {
@@ -7303,9 +7294,8 @@ function connectSSE() {
     }
 
     if (matchesCurrentFeedFilter(msg) && !state.messages.some((m) => m.seq === msg.seq)) {
-      const pane = $('viewChat');
       const welcomeOnly = !$('messageList').childElementCount && !$('playbookStrip').classList.contains('hidden');
-      const nearBottom = welcomeOnly || shouldFollowChat(pane);
+      const nearBottom = welcomeOnly || chat.follows();
       state.messages.push(msg);
       const shown = isFeedFiltered() || !isQuiet(msg, findLoadedMessageBySeq);
       if (shown) appendMessageToFeed(msg, { stickToBottom: nearBottom });
@@ -7442,7 +7432,7 @@ function connectSSE() {
     const changed = present(state.agents) !== present(d.agents);
     state.agents = agentsForViewer(d.agents);
     scheduleSseBurstPaint({ agentControls: true, roster: true, board: true, radar: true, kitchenInspector: true });
-    if (changed) loadChannelMembers().catch(() => {}); // who can answer in this room
+    if (changed) loadChannelMembers().then(syncWhoChecks).catch(() => {}); // who can answer in this room
   });
   es.addEventListener('channel_renamed', (ev) => {
     const d = JSON.parse(ev.data);
@@ -8015,6 +8005,7 @@ async function sendCurrentMessage() {
     state.replyTo = null;
     setHidden('replyBanner', true);
     hideMentionPopup();
+    if (state.view === 'chat') chat.settle(true);
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
@@ -8971,6 +8962,7 @@ const APP_ROW_ACTIONS = {
   '[data-ai-install]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiInstall, 'install')),
   '[data-ai-sign-in]': (b) => runAiStep(b, () => startAiSetup(b.dataset.aiSignIn, 'sign_in')),
   '[data-ai-cancel]': (b) => runAiStep(b, () => cancelAiSetup(b.dataset.aiCancel)),
+  '[data-ai-again]': (b) => runAiStep(b, async () => { await cancelAiSetup(b.dataset.aiAgain); return startAiSetup(b.dataset.aiAgain, 'sign_in'); }),
   '[data-ai-hello]': (b) => sayHello(b),
   '[data-account-enter]': (b) => accountPanel.enter(b.dataset.accountEnter),
 };
@@ -10405,7 +10397,7 @@ function bindSettingsDialog() {
       await withToast(async () => {
         const res = await patchJson('/api/settings', { defaultApprovalMode: safetyForm.querySelector('[name="defaultApprovalMode"]')?.value ?? 'ask', maxHops: Number(safetyForm.querySelector('[name="maxHops"]')?.value || 4) });
         if (state.settingsData) Object.assign(state.settingsData, { settings: res.settings, effective: res.effective });
-        state.publicConfig.defaultApprovalMode = res.settings.defaultApprovalMode || 'ask';
+        state.publicConfig.defaultApprovalMode = res.settings.defaultApprovalMode || 'auto_safe';
         settingsCardSaved('[data-settings-safety-form]');
         renderSettingsModal();
         showToast(t('Saved'), 'success');
@@ -10617,7 +10609,7 @@ function sharedMsgCardHandlers({ getChannel = composerChannel, getRootSeq = () =
     '[data-copy-code]': (b) => copyToClipboard(b.closest('.code-block-wrap')?.querySelector('pre code')?.textContent || '', t('Code block copied')),
     '[data-copy-msg]': (b) => copyMsg(Number(b.dataset.copyMsg)),
     // Someone who unfolds code at the end of the chat wants to read on from there, not from the new end.
-    ...replyHandlers(() => { if (!sideRooms.hold()) syncChatScroll($('viewChat'), false); }),
+    ...replyHandlers(() => { if (!sideRooms.hold()) chat.settle(false); }),
     '[data-read-aloud-seq]': (b) => toggleReadAloud(Number(b.dataset.readAloudSeq)),
     '[data-copy-prompt-link-seq]': (b) => copyPromptLinkBySeq(Number(b.dataset.copyPromptLinkSeq)),
     '[data-decide-seq]': (b) => {
@@ -10828,6 +10820,7 @@ function bindEvents() {
   bindDialog('visualDialog', 'closeVisualDialogBtn', { onClose: () => $('visualDialogBody')?.replaceChildren() });
   bindDialog('screenshotDialog', null, { onClose: () => $('fullScreenshot').replaceChildren() });
   bindDialog('turnActionDialog', 'closeTurnActionBtn');
+  bindLeaving();
   bindSettingsDialog();
   bindWorkspaceDialog();
   bindChannelDialog();
@@ -11104,26 +11097,20 @@ function bindEvents() {
     clearSeenMentions();
     updateDocumentTitle();
   }
-  onClick('jumpBottomBtn', () => { syncChatScroll(chatPane, true); markVisibleEndRead(); });
+  onClick('jumpBottomBtn', () => { chat.settle(true); markVisibleEndRead(); });
   on(window, 'focus', () => checks.refresh());
-  const readOnReturn = () => { if (!document.hidden && state.view === 'chat' && !state.unreadBelow && shouldFollowChat(chatPane)) markVisibleEndRead(); };
+  const readOnReturn = () => { if (!document.hidden && state.view === 'chat' && chat.follows()) markVisibleEndRead(); };
   on(window, 'focus', readOnReturn);
   on(document, 'visibilitychange', readOnReturn);
   chatPane.addEventListener('scroll', () => {
     if (state.view !== 'chat' || !chatPane.clientHeight) return;
-    // A resize can clamp to an intermediate end before the composer finishes laying out.
-    const end = endOfChat(chatPane);
-    if (end - chatPane.scrollTop <= 2) {
-      chatEnd = end;
-      setFollowing(chatPane, true);
-      if (state.unreadBelow || hasUnreadHere()) markVisibleEndRead();
-    } else setFollowing(chatPane, shouldFollowChat(chatPane));
+    if (chat.scrolled() && (state.unreadBelow || hasUnreadHere())) markVisibleEndRead();
   }, { passive: true });
   function followChatResize() {
     if (state.view !== 'chat' || !chatPane.clientHeight) return;
     const hasPosts = $('messageList').childElementCount || $('liveRuns').childElementCount;
-    const follow = Boolean(hasPosts) && !state.unreadBelow && shouldFollowChat(chatPane);
-    syncChatScroll(chatPane, follow);
+    const follow = Boolean(hasPosts) && chat.follows();
+    chat.settle(follow);
     if (follow && hasUnreadHere()) markVisibleEndRead();
   }
   if (typeof ResizeObserver === 'function') {
@@ -12535,10 +12522,11 @@ initRunners({
     if (sideRooms.focus(ch)) return;
     if (state.view !== 'chat' || (state.channel !== 'all' && state.channel !== ch)) await selectChannel(ch);
   },
-  afterAgentsChanged: () => { loadOverview().catch(() => {}); loadNeedsYou(); },
+  afterAgentsChanged: () => { loadOverview().then(syncWhoChecks).catch(() => {}); loadNeedsYou(); },
   onRunnerStateChanged() {
     const snap = runnerSnapshot();
     if (state.view === 'chat') syncTopChecks();
+    syncWhoChecks();
     for (const run of Array.isArray(snap?.liveRuns) ? snap.liveRuns : Array.isArray(snap?.live) ? snap.live : []) {
       if (run?.agent) clearWakeStatusForAgent(run.agent, run.channel || '', Infinity, { deferPaint: true });
     }

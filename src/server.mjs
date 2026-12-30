@@ -3044,6 +3044,7 @@ function createOwnedHubServer(options, config, roomLock) {
         return jsonDone(200, {
           ok: true, service: 'agent-hub', version: VERSION, ui_hash: uiBuildHash, preset: config.preset,
           started_at: startedAt, latest_seq: db.getLatestSeq(), fts: db.ftsAvailable, pid: process.pid, instance_id: instance, ...proof,
+          ...(hubClosed ? { closing: true } : {}), // Somebody quit the app and opened it again at once: it waits for this one to end.
         });
       }
       if (pathname === '/.well-known/agent-card.json' || pathname === '/.well-known/agent.json') {
@@ -4127,7 +4128,7 @@ function createOwnedHubServer(options, config, roomLock) {
           : { role: 'owner', handle: config.defaultHuman, displayName: config.defaultHuman },
         bridgeEnabled: Boolean(bridge?.enabled), runnersEnabled: Boolean(runner), aliases: config.aliases,
         ftsAvailable: db.ftsAvailable, projects: db.listProjects(), workspaces: db.listWorkspaces(),
-        defaultApprovalMode: s.defaultApprovalMode || 'ask', autoUpdateClis: Boolean(s.autoUpdateClis),
+        defaultApprovalMode: s.defaultApprovalMode || 'auto_safe', autoUpdateClis: Boolean(s.autoUpdateClis),
         a2aCardUrl: '/.well-known/agent-card.json', mcpProtocolVersions: SUPPORTED_MCP_VERSIONS,
       };
     },

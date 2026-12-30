@@ -488,9 +488,17 @@ export class RunnerManager {
     if (known && Date.now() < known.until && !fresh) return known.answer;
     if (!canCheckSignIn(cli)) return 'unknown';
     const entry = { until: Infinity, answer: this.checkSignIn(cli, resolveCommand(cli.command, { env: this.baseEnv }), { env: this.#envOf(cli) }) };
-    entry.answer.then((answer) => { entry.until = Date.now() + (answer === 'signed_in' ? 60_000 : 5000); });
+    entry.answer.then((answer) => { entry.until = Date.now() + (answer === 'signed_in' ? 60_000 : 5000); entry.said = answer; });
     this.signInAnswers.set(key, entry);
     return entry.answer;
+  }
+
+  /** Whether a CLI on this computer last said that nobody is signed in to it. Asks it when that is not known yet or was a while ago, and calls `changed` if the answer is another one. */
+  cliSignedOut(cli, changed) {
+    if (!canCheckSignIn(cli)) return false;
+    const known = this.signInAnswers.get(this.#loginKey(cli)), out = known?.said === 'signed_out';
+    if (!known || (out && Date.now() > known.until + 15_000)) this.cliSignIn(cli).then((answer) => { if ((answer === 'signed_out') !== out && !this.closed) changed(); });
+    return out;
   }
 
   /** A sign-in inside Utazora worked. Its agents go on, also where the CLI cannot be asked. */

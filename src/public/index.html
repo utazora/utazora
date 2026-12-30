@@ -2199,6 +2199,22 @@
   </dialog>
 
   <!-- TURN ACTION MODAL (Rewind / Fork / Save as Skill / New Worktree) -->
+  <dialog id="leaveDialog" class="modal-dialog" aria-labelledby="leaveHeading">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="leaveHeading">Keep Utazora running?</h2>
+          <p class="modal-desc tight">Your AIs go on working without the window. Open Utazora again to come back.</p>
+        </div>
+        <button type="button" id="closeLeaveBtn" class="ghost-icon-btn" aria-label="Close dialog"><span data-icon="close"></span></button>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="leaveQuit" class="btn-secondary btn-sm">Quit</button>
+        <button type="button" id="leaveKeep" class="btn-primary btn-sm" autofocus>Keep running</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="turnActionDialog" class="modal-dialog" aria-labelledby="turnActionTitle">
     <div class="modal-card">
       <div class="modal-head">

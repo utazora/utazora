@@ -1,6 +1,7 @@
 // Generic Agent Client Protocol (ACP v1) stdio adapter for Oh My Pi (`omp acp`),
 // Antigravity (`agy acp`), and custom ACP stdio agents (Gemini CLI, OpenCode, Goose, ...).
 import { estimateTurnCost, resolveContextWindow } from '../presets.mjs';
+import { openCodeAsks } from '../opencode-rules.mjs';
 import { StdioSession, emitToolResult, emitUsageEvent, extractTextContent, normalizePlanItems, toolDuration, wrapSystemPrompt } from './shared.mjs';
 import { summarizeToolInput } from './summaries.mjs';
 
@@ -19,31 +20,37 @@ export function pickAcpPermissionOption(options = [], decision = {}) {
   return byKind('reject_once') || byKind('reject_always') || list.find((o) => /reject|deny/i.test(String(o?.kind || o?.optionId || ''))) || null;
 }
 
+const bare = (title, ...names) => !title || names.includes(title.toLowerCase());
+const linesOf = (text) => (text ? String(text).replace(/\r?\n$/, '').split(/\r?\n/) : []);
+
 function normalizeAcpToolCall(toolCall = {}) {
   const kind = String(toolCall.kind || '').toLowerCase();
   const title = String(toolCall.title || '').trim();
   const rawInput = toolCall.rawInput && typeof toolCall.rawInput === 'object' ? toolCall.rawInput : {};
   const cmd = rawInput.command ?? rawInput.cmd ?? '';
+  if (rawInput.code && !cmd) return { toolName: 'script', input: rawInput, summary: summarizeToolInput('script', { code: rawInput.code }) }; // OpenCode's `execute`: a script of tool calls, each with its own question
   if (kind === 'execute' || kind === 'shell' || kind === 'bash' || cmd) {
     const input = { ...rawInput, command: cmd || title };
-    return { toolName: 'shell', input, summary: summarizeToolInput('shell', input) || title };
+    return { toolName: 'shell', input, summary: bare(title, 'shell', kind) ? cmd && summarizeToolInput('shell', input) : summarizeToolInput('shell', input) || title };
   }
   const paths = Array.isArray(toolCall.locations) ? toolCall.locations.map((l) => l.path).filter(Boolean) : [];
   if (kind === 'edit' || kind === 'write' || kind === 'delete') {
     const input = { ...rawInput, ...(paths.length ? { paths } : {}) };
     return { toolName: 'file_change', input, summary: summarizeToolInput('file_change', input) || title };
   }
-  const name = title || kind || 'tool';
-  return { toolName: name, input: rawInput, summary: summarizeToolInput(name, rawInput) || title };
+  const named = String(toolCall.name || '').trim(); // OpenCode's question has it; its title is the address or the path
+  const name = { webfetch: 'WebFetch', websearch: 'WebSearch' }[named] || named || title || kind || 'tool';
+  return { toolName: name, input: rawInput, summary: summarizeToolInput(name, rawInput) || (title === name ? '' : title) };
 }
 
 function formatAcpDiffBlock(block) {
   const filePath = String(block.path || 'file');
-  const oldLines = String(block.oldText ?? '').split(/\r?\n/);
-  const newLines = String(block.newText ?? '').split(/\r?\n/);
-  const out = [`--- a/${filePath}`, `+++ b/${filePath}`, `@@ -1,${oldLines.length} +1,${newLines.length} @@`];
-  if (block.oldText != null) for (const l of oldLines) out.push(`-${l}`);
-  if (block.newText != null) for (const l of newLines) out.push(`+${l}`);
+  const oldLines = linesOf(block.oldText);
+  const newLines = linesOf(block.newText);
+  const range = (lines) => `${lines.length ? 1 : 0},${lines.length}`;
+  const out = [`--- a/${filePath}`, `+++ b/${filePath}`, `@@ -${range(oldLines)} +${range(newLines)} @@`];
+  for (const l of oldLines) out.push(`-${l}`);
+  for (const l of newLines) out.push(`+${l}`);
   return out.join('\n');
 }
 
@@ -88,6 +95,7 @@ export class AcpSession extends StdioSession {
 
   start() {
     if (this.alive) return;
+    if (this.config.preset === 'opencode' || /(?:^|[\\/])opencode(?:\.(?:exe|cmd))?$/i.test(this.command.file)) this.env = openCodeAsks(this.env, this.cwd);
     this.initialized = false;
     this.sessionReady = false;
     this.spawnChild([...this.command.prefixArgs, ...buildAcpArgs(this.provider, this.config)], {
@@ -103,7 +111,7 @@ export class AcpSession extends StdioSession {
 
   async #setModeIfMatched(approvalMode) {
     if (!approvalMode || !this.availableModes.length) return;
-    const re = approvalMode === 'plan' || approvalMode === 'read-only' ? /plan|read[-_]?only/i : approvalMode === 'auto-edits' ? /accept[-_]?edits|auto[-_]?edits|edit/i : /ask|default|code|normal/i;
+    const re = approvalMode === 'plan' || approvalMode === 'read-only' ? /plan|read[-_]?only/i : approvalMode === 'auto-edits' ? /accept[-_]?edits|auto[-_]?edits|edit/i : /ask|default|code|normal|^approve$/i; // `approve` is what Goose calls it
     const wanted = this.availableModes.map((m) => String(m.id || '')).find((id) => re.test(id)) || null;
     if (wanted && wanted !== this.currentModeId) {
       await this.#request('session/set_mode', { sessionId: this.sessionId, modeId: wanted }, 5000).then(() => { this.currentModeId = wanted; }).catch(() => {});
@@ -285,7 +293,7 @@ export class AcpSession extends StdioSession {
     const allowAlways = options.find((o) => o?.kind === 'allow_always');
     this.pendingPermissions.set(key, { id: msg.id, options, toolCall: params.toolCall || {} });
     this.emit('permission', {
-      requestId: key, toolName: norm.toolName, input: norm.input, summary: norm.summary,
+      requestId: key, toolName: norm.toolName, input: norm.input, summary: norm.summary || String(params.toolCall?.title || ''),
       reason: params.toolCall?.title || '', suggestions: allowAlways ? [{ optionId: allowAlways.optionId }] : [], toolUseId: params.toolCall?.toolCallId || null,
     });
   }
@@ -332,13 +340,18 @@ export class AcpSession extends StdioSession {
       return this.emit('tool', { id, name: norm.toolName, input: norm.input, summary: norm.summary });
     }
     if (kind === 'tool_call_update') {
+      // Some name the tool first and say later what it does.
+      if (update.toolCallId && this.toolTitles.has(update.toolCallId) && (update.rawInput || update.title)) {
+        const norm = normalizeAcpToolCall(update);
+        if (norm.summary) this.emit('tool', { id: update.toolCallId, name: this.toolTitles.get(update.toolCallId), input: norm.input, summary: norm.summary, update: true });
+      }
       const textBlocks = [];
       let fileEdit = null;
       for (const block of Array.isArray(update.content) ? update.content : []) {
         if (block?.type === 'diff') {
           this.turnDiffs.push(formatAcpDiffBlock(block));
           this.emit('diff', { diff: this.turnDiffs.join('\n'), source: 'acp' });
-          fileEdit = { path: String(block.path || ''), additions: block.newText != null ? String(block.newText).split(/\r?\n/).length : 0, deletions: block.oldText != null ? String(block.oldText).split(/\r?\n/).length : 0 };
+          fileEdit = { path: String(block.path || ''), additions: linesOf(block.newText).length, deletions: linesOf(block.oldText).length };
         } else if (block) textBlocks.push(block);
       }
       const outText = extractTextContent(textBlocks, { nested: true });

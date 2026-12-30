@@ -25,12 +25,14 @@ use std::{
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent},
     window::Color,
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 const OBSIDIAN_BG: Color = Color(13, 14, 17, 255);
 const REVEAL_SAFETY_TIMEOUT: Duration = Duration::from_millis(1200);
+/// What the window's X does is asked once. This file says that the answer is in.
+const CLOSE_ANSWERED_FILE: &str = "close-answered";
 
 struct DesktopState {
     config_dir: PathBuf,
@@ -40,6 +42,8 @@ struct DesktopState {
     current_port: Arc<AtomicU16>,
     close_to_tray: Arc<AtomicBool>,
     quitting: Arc<AtomicBool>,
+    close_answered: AtomicBool,
+    close_asking: AtomicBool,
     connections: Arc<ConnectionQueue>,
     tray_available: AtomicBool,
     pending_restart: Arc<AtomicBool>,
@@ -81,6 +85,82 @@ fn is_room_url(url: &tauri::Url, port: u16) -> bool {
         && url.port_or_known_default() == Some(port)
         && url.username().is_empty()
         && url.password().is_none()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CloseAnswer {
+    Keep,
+    Quit,
+    Hide,
+    Stay,
+}
+
+/// The page answers with an address that is never opened.
+fn close_answer(url: &tauri::Url, port: u16) -> Option<CloseAnswer> {
+    if !is_room_url(url, port) {
+        return None;
+    }
+    match url.path() {
+        "/window/keep" => Some(CloseAnswer::Keep),
+        "/window/quit" => Some(CloseAnswer::Quit),
+        "/window/hide" => Some(CloseAnswer::Hide),
+        "/window/stay" => Some(CloseAnswer::Stay),
+        _ => None,
+    }
+}
+
+/// Asks in the page whether the room goes on without its window. A page that does not know the
+/// question answers with hide, and a second press on the X while it is open hides the window too.
+fn ask_before_close(window: &WebviewWindow, state: &DesktopState) -> bool {
+    if state.close_answered.load(Ordering::Acquire) || state.close_asking.load(Ordering::Acquire) {
+        return false;
+    }
+    let port = state.current_port.load(Ordering::Acquire);
+    let asked = window.url().is_ok_and(|url| is_room_url(&url, port))
+        && window
+            .eval("if(window.dispatchEvent(new Event('utazora-close',{cancelable:true})))location.assign('/window/hide')")
+            .is_ok();
+    state.close_asking.store(asked, Ordering::Release);
+    asked
+}
+
+fn remember_close_answer(state: &DesktopState) {
+    state.close_answered.store(true, Ordering::Release);
+    if let Err(error) = std::fs::write(state.config_dir.join(CLOSE_ANSWERED_FILE), b"") {
+        eprintln!("Utazora could not remember what the X does: {error}");
+    }
+}
+
+/// Only an answer to a question that is open counts, so a link in a message cannot close the app.
+fn take_close_answer(app: &AppHandle, answer: CloseAnswer) {
+    let Some(state) = app.try_state::<DesktopState>() else {
+        return;
+    };
+    if !state.close_asking.swap(false, Ordering::AcqRel) {
+        return;
+    }
+    match answer {
+        CloseAnswer::Stay => {}
+        CloseAnswer::Quit => {
+            if let Ok(mut settings) = Settings::load(&state.config_dir, state.sandbox) {
+                settings.close_to_tray = false;
+                if let Err(error) = settings.save(&state.config_dir, state.sandbox) {
+                    eprintln!("{error}");
+                }
+            }
+            state.close_to_tray.store(false, Ordering::Release);
+            remember_close_answer(&state);
+            handle_tray_action(app, tray::TrayAction::Quit);
+        }
+        CloseAnswer::Keep | CloseAnswer::Hide => {
+            if answer == CloseAnswer::Keep {
+                remember_close_answer(&state);
+            }
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.hide();
+            }
+        }
+    }
 }
 
 fn is_external_http_url(url: &tauri::Url, room_port: u16) -> bool {
@@ -464,6 +544,7 @@ fn save_room_config(
     state
         .close_to_tray
         .store(next.close_to_tray, Ordering::Release);
+    remember_close_answer(&state);
     tray::set_connection_state(&app, tray::ConnectionState::Connecting, Some(next.port));
     Ok(build_config_view(&state, &next))
 }
@@ -507,6 +588,14 @@ fn runtime_paths(app: &AppHandle, local_data_dir: &std::path::Path) -> room::Run
             .ok()
             .map(|p| room::strip_windows_verbatim_prefix(&p)),
         local_data_dir: Some(local_data_dir.to_path_buf()),
+    }
+}
+
+fn end_room_with_app(app: &AppHandle) {
+    if let Some(state) = app.try_state::<DesktopState>() {
+        if let Ok(settings) = Settings::load(&state.config_dir, state.sandbox) {
+            room::end_builtin_room(&settings, &state.runtime_paths);
+        }
     }
 }
 
@@ -597,6 +686,8 @@ fn main() {
                 current_port: current_port.clone(),
                 close_to_tray: close_to_tray.clone(),
                 quitting: quitting.clone(),
+                close_answered: AtomicBool::new(config.join(CLOSE_ANSWERED_FILE).exists()),
+                close_asking: AtomicBool::new(false),
                 connections: Arc::new(ConnectionQueue::default()),
                 tray_available: AtomicBool::new(false),
                 pending_restart,
@@ -613,6 +704,7 @@ fn main() {
                 "Utazora"
             };
             let nav_port = current_port.clone();
+            let nav_app = app.handle().clone();
             let new_win_port = current_port.clone();
 
             let mut builder =
@@ -636,6 +728,11 @@ fn main() {
                     })
                     .on_navigation(move |url| {
                         let port = nav_port.load(Ordering::Acquire);
+                        if let Some(answer) = close_answer(url, port) {
+                            let app = nav_app.clone();
+                            std::thread::spawn(move || take_close_answer(&app, answer));
+                            return false;
+                        }
                         if welcome(url) || is_room_url(url, port) {
                             return true;
                         }
@@ -803,7 +900,8 @@ fn main() {
                             && !state.quitting.load(Ordering::Acquire)
                             && state.close_to_tray.load(Ordering::Acquire)
                             && state.tray_available.load(Ordering::Acquire)
-                            && win_for_events.hide().is_ok()
+                            && (ask_before_close(&win_for_events, &state)
+                                || win_for_events.hide().is_ok())
                         {
                             api.prevent_close();
                         }
@@ -834,8 +932,14 @@ fn main() {
             }
             Ok(())
         })
-        .run(context)
-        .expect("Utazora could not open its window");
+        .build(context)
+        .expect("Utazora could not open its window")
+        .run(|app, event| {
+            // Quit means quit. With the window only closed, the room and its AIs go on in the notification area.
+            if let RunEvent::Exit = event {
+                end_room_with_app(app);
+            }
+        });
 }
 
 #[cfg(test)]
@@ -882,6 +986,13 @@ mod tests {
 
         assert!(is_room_url(&room, 18790));
         assert!(!is_room_url(&room, 18791));
+
+        let answer = |url: &str| close_answer(&tauri::Url::parse(url).unwrap(), 18790);
+        assert_eq!(answer("http://127.0.0.1:18790/window/quit"), Some(CloseAnswer::Quit));
+        assert_eq!(answer("http://127.0.0.1:18790/window/keep"), Some(CloseAnswer::Keep));
+        assert_eq!(answer("http://127.0.0.1:18790/window/other"), None);
+        assert_eq!(answer("http://127.0.0.1:18791/window/quit"), None);
+        assert_eq!(answer("https://example.com/window/quit"), None);
         assert!(!is_room_url(&other_local, 18790));
 
         assert!(is_external_http_url(&external, 18790));

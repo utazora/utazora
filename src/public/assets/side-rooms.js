@@ -4,6 +4,7 @@ import { api, showToast } from './api.js';
 import { createActionMenu } from './channel-menu.js';
 import { iconSvg } from './icons.js';
 import { t, tn } from './i18n.js';
+import { createFollower } from './follow.js';
 import { escHtml } from './markdown.js';
 import { agentHueClass } from './mentions.js';
 import { renderHearSwitch, renderNotifyBar } from './recipients.js';
@@ -205,15 +206,15 @@ export function createSideRooms(ctx) {
     const room = {
       name, node, pane: q('.side-feed'), list: q('.message-list'), live: q('.live-runs'), older: q('.load-older-wrap'), pill: q('.jump-bottom-pill'),
       form: q('form'), box: q('textarea'), popup: q('.mention-popup'), bar: q('.notify-bar'), banner: q('.reply-banner'),
-      messages: [], stale: true, loaded: false, busy: false, request: 0, frame: 0, end: -9, below: 0, fresh: false, answer: 0, replyTo: null, files: new Set(), roster: null, reachability: null,
+      messages: [], stale: true, loaded: false, busy: false, request: 0, frame: 0, below: 0, fresh: false, answer: 0, replyTo: null, files: new Set(), roster: null, reachability: null,
     };
+    room.follower = createFollower(room.pane, () => room.below > 0);
     label(room);
     rooms.set(name, room);
     room.box.value = getChannelDraft(state.drafts, name, state.workspaceId);
     for (const part of [room.pane, room.list, room.live]) { roomOfNode.set(part, room); sizes?.observe(part); }
     room.pane.addEventListener('scroll', () => {
-      if (endOf(room.pane) - room.pane.scrollTop <= 2) { room.end = room.pane.scrollTop; reachedEnd(room); }
-      room.pane.classList.toggle('is-following', follows(room));
+      if (room.follower.scrolled()) reachedEnd(room);
     }, { passive: true });
     routes.bind(room);
     return room;
@@ -284,14 +285,8 @@ export function createSideRooms(ctx) {
   const paintSoon = (room) => { room.frame ||= requestAnimationFrame(() => paint(room)); };
 
   // A column follows its end until somebody scrolls away from there, like the open room.
-  const endOf = (pane) => pane.scrollHeight - pane.clientHeight;
-  const follows = (room) => endOf(room.pane) - room.pane.scrollTop <= 2 || Math.abs(room.end - room.pane.scrollTop) <= 2;
-  function settle(room, follow) {
-    if (!room.pane.clientHeight) return;
-    room.pane.classList.toggle('is-following', follow);
-    if (follow) room.pane.scrollTop = endOf(room.pane);
-    room.end = follow ? endOf(room.pane) : -9;
-  }
+  const follows = (room) => room.follower.follows();
+  const settle = (room, follow) => room.follower.settle(follow);
   function reachedEnd(room) {
     room.below = 0;
     room.pill.classList.add('hidden');

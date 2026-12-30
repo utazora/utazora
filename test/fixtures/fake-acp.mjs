@@ -6,6 +6,7 @@
 // Prompt triggers:
 //   NEED_APPROVAL: <cmd> -> sends session/request_permission (execute)
 //   EDIT_FILE: <path>    -> emits tool_call_update with diff block
+//   LATE_COMMAND: <cmd>  -> names the tool first and the command later, like OpenCode
 //   SLOW                 -> streams chunk and waits 700 ms (interruptible via session/cancel)
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -67,7 +68,7 @@ rl.on('line', (line) => {
         sessionId,
         modes: {
           currentModeId: currentMode,
-          availableModes: [
+          availableModes: process.env.FAKE_ACP_MODES ? process.env.FAKE_ACP_MODES.split(',').map((id) => ({ id, name: id })) : [
             { id: 'ask', name: 'Ask' },
             { id: 'plan', name: 'Plan' },
             { id: 'accept-edits', name: 'Accept Edits' },
@@ -127,6 +128,15 @@ rl.on('line', (line) => {
     const needCmd = /NEED_APPROVAL:\s*(.+)/i.exec(promptText);
     const needEdit = /NEED_EDIT_APPROVAL:\s*(\S+)/i.exec(promptText);
     const editFile = /EDIT_FILE:\s*(\S+)/i.exec(promptText);
+    const late = /LATE_COMMAND:\s*(.+)/.exec(promptText)?.[1].trim();
+
+    if (late) {
+      const say = (update) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { toolCallId: 'tc_late', kind: 'execute', ...update } } });
+      say({ sessionUpdate: 'tool_call', title: 'shell', status: 'pending', rawInput: {} });
+      say({ sessionUpdate: 'tool_call_update', title: late, status: 'in_progress', rawInput: { command: late } });
+      say({ sessionUpdate: 'tool_call_update', status: 'completed' });
+      return done(`mode=${currentMode} rules=${process.env.OPENCODE_CONFIG_CONTENT || 'none'}`);
+    }
 
     if (needEdit) {
       const p = needEdit[1].trim();

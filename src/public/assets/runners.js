@@ -620,8 +620,8 @@ function watchRunCards(runs) {
     for (const { target, isIntersecting } of entries) {
       const card = [...rs.cards.values()].find((c) => c.el === target);
       if (!card || card.inView === isIntersecting) continue;
-      card.inView = isIntersecting;
       changed = true;
+      if (target.isConnected) card.inView = isIntersecting; // A card that was drawn anew has not left the view.
     }
     if (changed) renderRoomIndicators();
   }, { root: $('viewChat'), rootMargin: '-24px 0px' });
@@ -1168,7 +1168,7 @@ function applyPreset(id, cfg = {}) {
   const isLocal = p?.group === 'local' || p?.isLocal === true;
   setVals([
     ['acKeyValue', ''], ['acKeyEnv', cfg.apiKeyEnv || ''], ['acBaseAlt', current || '__custom'], ['acBaseUrl', current || ''],
-    ['acKeyMode', cfg.apiKeyRef ? 'keychain' : cfg.apiKeyEnv ? 'env' : isLocal ? 'none' : 'keychain'],
+    ['acKeyMode', cfg.apiKeyRef ? 'keychain' : cfg.apiKeyEnv ? 'env' : isLocal || cfg.uid ? 'none' : 'keychain'],
     ['acKeyName', cfg.apiKeyRef ? cfg.apiKeyRef.slice(9) : p?.id && p.id !== 'custom' ? p.id : ''],
   ]);
   show('acBaseUrlWrap', val('acBaseAlt') === '__custom' || !p?.baseUrl);
@@ -1457,6 +1457,7 @@ function applyProviderToForm(pid, cfg = {}) {
   ).join('');
 
   const [isClaude, isByo, isOmp, isAcp] = ['claude', 'openai-compat', 'omp', 'acp'].map((k) => pid === k);
+  if (isByo) $('acApprovalModes').querySelector('.mode-desc').textContent = t('It answers in the room. It cannot change files or run commands.');
   const userMcp = isClaude || pid === 'codex' || pid === 'antigravity' || isAcp || isOmp;
   const showEndpoint = isByo || isClaude || isOmp || isAcp;
   const transportOpts = TRANSPORT_OPTS[pid] || [];

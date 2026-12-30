@@ -1633,6 +1633,7 @@ export class AutoWakeEngine {
       const answersHere = externalApp && this.#answersHere(id, rec.dbAgent, Boolean(cliId), claimOwners);
       const effectiveManaged = exactManaged || (!externalApp || answersHere ? managed : null);
       const authPaused = Boolean(effectiveManaged?.state?.auth_paused || (rec.dbAgent?.metadata?.managed && rec.dbAgent?.metadata?.auth_paused));
+      const signedOut = Boolean(rec.cli?.found && !managed && !externalApp && this.runnerManager?.cliSignedOut?.(rec.cli, () => this.broadcastReachability()));
       const budgetPaused = Boolean(effectiveManaged?.state?.budget_paused);
       const isExternalUnopted = externalApp && !answersHere && !this.#isExplicitPerAgentOptIn(id) && !exactManaged;
 
@@ -1682,7 +1683,7 @@ export class AutoWakeEngine {
         named_external: externalApp && !resolveCliSpec(id),
         waiter_active: waiterActive,
         status,
-        auth_paused: authPaused,
+        auth_paused: authPaused || signedOut,
         budget_paused: budgetPaused,
         ...(agentsPaused || (externalApp && wakeable && this.runnerManager?.paused) ? { agents_paused: true } : {}),
         ...(rec.cli_aliases?.length ? { cli_aliases: rec.cli_aliases } : {}),

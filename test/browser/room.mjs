@@ -169,6 +169,28 @@ async function feedGrowth({ page, url, db, post, broadcast }) {
   await pane.evaluate(el => { el.scrollTop = el.scrollHeight; });
   await stream('Third chunk');
   await atLatest(page);
+
+  // A line that goes away for a moment moves the view up. That is nobody scrolling back.
+  await page.evaluate(() => {
+    const last = document.querySelector('#messageList > :last-child'), pane = document.getElementById('viewChat');
+    last.style.display = 'none';
+    const end = pane.scrollTop;
+    last.style.display = '';
+    const more = document.createElement('div');
+    more.style.height = '90px';
+    document.getElementById('liveRuns').append(more);
+    return end;
+  });
+  await settleLayout(page);
+  await atLatest(page);
+
+  // What you write yourself is where you want to be.
+  await pane.evaluate(el => { el.scrollTop -= 400; });
+  await settleLayout(page);
+  await page.locator('#msgInput').fill('My own words');
+  await page.locator('#msgInput').press('Enter');
+  await list.getByText('My own words').waitFor();
+  await atLatest(page);
 }
 
 async function assertFits(page) {
@@ -1872,6 +1894,30 @@ async function pausedAgents({ page, post, url }) {
   assert.equal(await page.getByText('Build mode').count(), 0);
 }
 
+/** The desktop app asks the page before it closes for the first time. A second AI brings the button for a check with it. */
+async function closeAndJoin({ page, post, db, url }) {
+  await post('/api/onboarding/dismiss', {});
+  await post('/api/runner/agents', { id: 'writer', provider: 'claude' });
+  db.postMessage({ channel: 'general', sender: 'writer', kind: 'chat', body: 'The prices are in.', meta: { managed: true, status: 'done', diff_files: 1 } });
+  await page.setViewportSize({ width: 1180, height: 760 });
+  await page.goto(url);
+  await page.getByText('The prices are in.').waitFor();
+  assert.equal(await page.locator('[data-check]').count(), 0);
+  await post('/api/runner/agents', { id: 'reader', provider: 'codex' });
+  await page.locator('[data-check][data-checker="reader"]').waitFor();
+
+  await page.route('**/window/*', (route) => route.abort()); // The app takes the address and stays on the page.
+  const pressX = () => page.evaluate(() => !window.dispatchEvent(new Event('utazora-close', { cancelable: true })));
+  for (const [id, answer] of [['leaveKeep', 'keep'], ['leaveQuit', 'quit'], ['closeLeaveBtn', 'stay']]) {
+    assert.ok(await pressX(), 'the page takes the question');
+    const said = page.waitForRequest((r) => r.url().includes('/window/'));
+    await page.locator(`#${id}`).click();
+    assert.equal(new URL((await said).url()).pathname, `/window/${answer}`);
+    await page.goto(url);
+    await page.locator('#msgInput').waitFor();
+  }
+}
+
 /** A new user with Claude Code signed in and Codex signed out: what the first screen says, and what a question to Codex does. */
 const signIn = { codex: 'signed_out' };
 const signedOutCli = (root) => ({
@@ -1915,6 +1961,8 @@ async function signedOut({ page, url, root, db }) {
   await page.locator('#onboardingDialog').waitFor({ state: 'hidden' });
 
   const box = page.locator('#msgInput'), list = page.locator('#messageList');
+  await box.fill('@codex hello');
+  await page.locator('#notifyBar').getByText('needs sign-in').waitFor();
   await box.fill('@claude @codex what is this?');
   await box.press('Enter');
   await list.getByText('Codex CLI is not signed in.').waitFor();
@@ -1954,6 +2002,7 @@ for (const engine of [chromium, webkit].filter((e) => !process.env.ROOM_BROWSER 
   test(`${engine.name()} • say who answers in the room of the thread`, t => withRoom(t, engine, threadOfAnotherRoom, 'full'));
   test(`${engine.name()} • start after an update with the mentions that are really unread`, t => withRoom(t, engine, firstStartAfterUpdate, 'full'));
   test(`${engine.name()} • resume paused agents and keep a planning agent in Plan`, t => withRoom(t, engine, pausedAgents, 'full', { runnersEnabled: true }));
+  test(`${engine.name()} • ask before the window closes, and offer a check when an AI joins`, t => withRoom(t, engine, closeAndJoin, 'simple', { runnersEnabled: true }));
   test(`${engine.name()} • keep unsent text in the room it was typed in`, { timeout: 35_000 },
     t => withRoom(t, engine, unsentText, 'full', { runnersEnabled: true }));
   test(`${engine.name()} • write to the room next to the browser panel`, t => withRoom(t, engine, browserBesideChat, 'full'));

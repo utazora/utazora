@@ -3709,6 +3709,7 @@ function renderAppStatus({ id, label, status, account = null }, ai = null, { mai
     if (yours) below.push(`<span>${account ? t('Sign in with your {name} account on the page in your browser.', { name: escHtml(account.name) }) : t('Finish signing in on the page in your browser.')}</span>`);
     if (code) below.push(`<span>${t('Your code is {code}', { code: `<code>${escHtml(code)}</code>` })}${copyBtn(code)}</span>`);
     if (page) below.push(outLink('ai-page', page, t('Open the page again')));
+    else if (yours) actions.unshift(act('again', t('Open the page again'), false)); // Only the program itself can open it, so the sign-in starts anew.
   } else if (account && status.state === 'absent') {
     text = t('Not in the room');
     actions.push(btn('btn-secondary btn-xs', `data-account-enter="${escHtml(id)}"`, t('Add to room')));
@@ -3873,7 +3874,8 @@ export function renderOnboardingWizard(onboardingState = {}, opts = {}) {
   const connectAllText = connecting ? t('Connecting…') : hookTargets.length && includeLockGuards ? t('Connect all with file protection') : t('Connect all');
   const connectSub = canConnect ? `<p class="onboarding-step-sub">${t('Connect all adds Utazora to the settings of these apps and backs up each file first.')}</p>` : '';
   const connectBtn = canConnect || connecting ? btn(`${next || ready ? 'btn-secondary' : 'btn-primary'} btn-sm onboarding-connect-btn`, `data-onboarding-connect-all="1"${connecting ? ' disabled' : ''}`, `<span data-connect-label>${connectAllText}</span>`) : '';
-  const chooseBtn = btn(`${canConnect || nothingLeft || offered ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-open-connect="1"', t('Choose apps'));
+  // With nothing on this computer the list above is all there is to choose from.
+  const chooseBtn = offered && !installed.length ? '' : btn(`${canConnect || nothingLeft || offered ? 'btn-secondary' : 'btn-primary'} btn-sm`, 'data-onboarding-open-connect="1"', t('Choose apps'));
   // An AI that answers here is all it takes to start. Its own window and those of other apps can follow.
   if (ready && !nothingLeft && !connectResult) return `<div class="onboarding-wizard">
     <section class="onboarding-step" aria-label="${t('Apps on this computer')}">${appsHtml}</section>
