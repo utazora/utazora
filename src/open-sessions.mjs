@@ -5,6 +5,7 @@
 //   Claude Code writes one small file per open window (<config folder>/sessions/<process id>.json) that says whether it
 //   works, waits or is done. Only that file is opened, read only. Files of other kinds in that folder never are.
 import crypto from 'node:crypto';
+import { constants } from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { PAST_SESSION_APPS } from './past-sessions.mjs';
@@ -79,6 +80,15 @@ export function createOpenSessions({
 
   // ---------------- Windows ----------------
 
+  /** Null when the file is gone, too large, or half written: the next look gets it. */
+  async function windowFile(file) {
+    const handle = await fsp.open(file, constants.O_RDONLY | (constants.O_NOFOLLOW || 0)).catch(() => null);
+    try {
+      const st = await handle?.stat();
+      return st?.isFile() && st.size <= WINDOW_FILE_BYTES ? JSON.parse(await handle.readFile('utf8')) : null;
+    } catch { return null; } finally { await handle?.close(); }
+  }
+
   /** Every Claude Code window that is open now. */
   async function windows() {
     const out = [];
@@ -88,11 +98,7 @@ export function createOpenSessions({
       if (!(await fsp.lstat(folder).catch(() => null))?.isDirectory()) continue;
       for (const f of await fsp.readdir(folder, { withFileTypes: true }).catch(() => [])) {
         if (!f.isFile() || !WINDOW_FILE.test(f.name)) continue;
-        const file = path.join(folder, f.name);
-        const st = await fsp.lstat(file).catch(() => null);
-        if (!st?.isFile() || st.size > WINDOW_FILE_BYTES) continue;
-        let w;
-        try { w = JSON.parse(await fsp.readFile(file, 'utf8')); } catch { continue; } // half written: the next look gets it
+        const w = await windowFile(path.join(folder, f.name));
         if (!w || !UUID.test(w.sessionId) || !Number.isInteger(w.pid) || w.pid <= 0 || `${w.pid}.json` !== f.name || !alive(w.pid)) continue;
         out.push({
           home, session_id: w.sessionId.toLowerCase(), cwd: str(w.cwd), name: str(w.name), status: str(w.status),
