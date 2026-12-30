@@ -44,8 +44,9 @@ jobs:
         run: bash .github/linux-libs.sh patchelf
       - name: Cache Cargo registry and release targets
         # A run that signs saves nothing: Tauri puts the signed program where the next build would find it.
+        # Nor does a release: nobody else can read what a tag saved. It reads what a run on main left, started by hand.
         uses: actions/cache@v6
-        if: env.SIGN_POLICY == ''
+        if: env.SIGN_POLICY == '' && github.ref_type != 'tag'
         with:
           path: &cargo |
             ~/.cargo/registry/index
@@ -56,7 +57,7 @@ jobs:
           key: &cargo-key ${{ runner.os }}-cargo-release-desktop-${{ hashFiles('desktop/Cargo.lock', 'pty/Cargo.lock') }}
           restore-keys: &cargo-keys |
             ${{ runner.os }}-cargo-release-desktop-
-      - if: env.SIGN_POLICY != ''
+      - if: env.SIGN_POLICY != '' || github.ref_type == 'tag'
         uses: actions/cache/restore@v6
         with:
           path: *cargo
