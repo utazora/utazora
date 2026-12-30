@@ -21,25 +21,27 @@ export function signatureOf(bytes) {
   return size ? bytes.subarray(at, at + size) : null;
 }
 
-/** The name and the link that a signature gives its file (SpcSpOpusInfo). */
+/** The name and the link that a signature gives its file (SpcSpOpusInfo), one line for each signature: an MSI also holds signed helpers. */
 export function saysOf(signature) {
   const part = (i) => {
     const long = signature[i + 1] & 0x80 ? signature[i + 1] & 0x7f : 0, from = i + 2 + long;
     return { tag: signature[i], from, to: from + (long ? signature.readUIntBE(i + 2, long) : signature[i + 1]) };
   };
-  const at = signature.indexOf(Buffer.from('060a2b06010401823702010c', 'hex'));
-  if (at < 0) return [];
-  const says = [], info = part(part(at + 12).from);
-  for (let i = info.from; i < info.to; i = part(i).to) {
-    const text = part(part(i).from), bytes = Buffer.from(signature.subarray(text.from, text.to));
-    says.push(part(i).tag === 0xa0 && text.tag === 0x80 ? bytes.swap16().toString('utf16le') : bytes.toString('latin1'));
+  const all = new Set(), id = Buffer.from('060a2b06010401823702010c', 'hex');
+  for (let at = signature.indexOf(id); at >= 0; at = signature.indexOf(id, at + 12)) {
+    const says = [], info = part(part(at + 12).from);
+    for (let i = info.from; i < info.to; i = part(i).to) {
+      const text = part(part(i).from), bytes = Buffer.from(signature.subarray(text.from, text.to));
+      says.push(part(i).tag === 0xa0 && text.tag === 0x80 ? bytes.swap16().toString('utf16le') : bytes.toString('latin1'));
+    }
+    if (says.length) all.add(says.join(' | '));
   }
-  return says;
+  return [...all];
 }
 
 if (process.argv[2] === '--says') {
   const signature = signatureOf(fs.readFileSync(process.argv[3]));
-  console.log(`  ${signature ? saysOf(signature).join(' | ') || 'no name in the signature' : 'not signed'}`);
+  console.log(`  ${signature ? saysOf(signature).join('\n  ') || 'no name in the signature' : 'not signed'}`);
   process.exit(0);
 }
 
