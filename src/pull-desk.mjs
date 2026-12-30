@@ -44,7 +44,7 @@ export function createPullDesk({ db, human, options, forge, room }) {
       channel: note.channel, sender: human, to: [agent], reply_to: note.seq, kind: 'chat',
       subject: byItself ? `${capital(work.kind)} ${work.number} · started by itself` : '',
       body: note.body.length > FITS_IN_THREAD ? `${text}\n\n${note.body}` : text,
-      meta: { actor: 'human', human: true, pull_work: true, ...(byItself ? { by_itself: true } : {}) }, wake: true, client: 'web',
+      meta: { actor: 'human', human: true, pull_work: true, ...(checker ? { own_checker: true } : {}), ...(byItself ? { by_itself: true } : {}) }, wake: true, client: 'web',
     });
     if (checker) watch.awaitWork({ seq: note.seq, channel: note.channel, doer: agent, checker, kind: work.kind, number: work.number });
     const updated = db.patchMessageMeta(note.seq, { work: { ...work, agent, checker } });

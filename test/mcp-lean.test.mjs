@@ -57,6 +57,13 @@ test('catching up on a long room stays readable: the newest whole, the older one
   assert.ok(root.body.length > 4900, 'and there is the rest');
 });
 
+test('a message with a picture says so', async (t) => {
+  const { db, use } = room(t);
+  db.postMessage({ channel: 'general', sender: 'codex', body: 'See', screenshots: [{ mime: 'image/png', image: Buffer.from('89504e470d0a1a0a', 'hex') }] });
+  const { messages } = await use('hub_read', { channel: 'general', since_seq: 0 });
+  assert.equal(messages.at(-1).screenshots, 1);
+});
+
 test('a cut never splits a word or an emoji, and a little too long is not cut', () => {
   assert.equal(shorten('a'.repeat(120), 100, 1).length, 120);
   assert.match(shorten('seven77 '.repeat(20), 101, 7), /^(seven77 ){11}seven77… \[65 more characters: hub_thread seq 7\]$/);

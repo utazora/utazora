@@ -1789,6 +1789,7 @@ function createOwnedHubServer(options, config, roomLock) {
   if (typeof origBroadcastRunner === 'function') {
     runtime.broadcastEvent = (type, payload, workspaceId = null, ownerOnly = false) => {
       if (type === 'run_started' || type === 'run_finished') keepAwake?.sync();
+      if (type === 'run_finished' || type === 'run_queue') checks?.onRuns(payload);
       if (type === 'approval_requested') {
         const ap = payload?.approval || payload || {};
         dispatchWebPush('approval', {
@@ -3463,10 +3464,18 @@ function createOwnedHubServer(options, config, roomLock) {
       callable: (raw) => {
         const id = agentName(raw || '');
         const row = id && db.getAgent(id);
-        const known = runner?.agents.has(id) || (row && !row.metadata?.removed_at) || autoWake?.getReachability().agents.some((a) => a.id === id && a.state === 'auto_wake');
+        const known = runner?.agents.has(id) ? runner.agents.get(id).config.enabled : (row && !row.metadata?.removed_at && !row.metadata?.retired_at) || autoWake?.getReachability().agents.some((a) => a.id === id && a.state === 'auto_wake');
         return id && known ? id : '';
       },
       checkerOf: (channel) => { const ch = db.getChannel(channel); return ch && !ch.archived ? ch.checker || '' : ''; },
+      // Only one that has worked in this room, and rather one of another maker.
+      another: (channel, author) => {
+        const makerOf = (id) => runner?.agents.get(id)?.config.provider;
+        const here = db.recentSenders(channel).filter((id) => id !== author && makerOf(id));
+        return here.find((id) => makerOf(id) !== makerOf(author)) || here[0] || '';
+      },
+      // An AI in its own app never says that it gave up.
+      owes: (id, seq) => runner?.owes(id, seq) ?? true,
       folderOf: (m) => (m.meta?.run_id && runner?.runFolder(m.meta.run_id)) || '',
       changesOf: (m) => (m.meta?.run_id && (runner?.changesOf(m.meta.run_id) ?? runner?.store.getRunDiff(m.meta.run_id))) || null,
       elsewhere: (id, folder) => {
@@ -5945,7 +5954,7 @@ function createOwnedHubServer(options, config, roomLock) {
     })],
     ['POST', /^\/api\/checks\/fix$/, withOwner(ownerApi('Having work fixed'), async (c) => {
       const body = await readJsonBody(c.req);
-      return c.created({ ok: true, message: checks.fix(body.seq) });
+      return c.created({ ok: true, message: await checks.fix(body.seq) });
     })],
     ['POST', /^\/api\/checks\/refresh$/, withOwner(ownerApi('Having work checked'), async (c) => {
       const body = await readJsonBody(c.req);

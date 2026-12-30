@@ -22,7 +22,7 @@ const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) =
 const RUN_RECORDS = new Set([
   'actor', 'approvals', 'automation_id', 'by_itself', 'channel', 'check', 'checks', 'checkpoint_after', 'checkpoint_before', 'context_pct', 'cost_usd', 'delivery_checked',
   'diff_added', 'diff_deleted', 'diff_file_list', 'diff_files', 'diff_shared', 'direct_mentions', 'duration_ms', 'error_detail', 'fallback_from', 'fallback_reason', 'fixes',
-  'hop', 'managed', 'manual_wake', 'memory_used', 'mention_all', 'model', 'overrides', 'plan', 'provider', 'recovery', 'relay_approved',
+  'hop', 'managed', 'manual_wake', 'memory_used', 'mention_all', 'model', 'overrides', 'own_checker', 'plan', 'provider', 'recovery', 'relay_approved',
   'requested_model', 'run_id', 'scoped_token', 'screenshot', 'screenshot_count', 'taint_guarded', 'thinking', 'thinking_summary',
   'timeline', 'tools', 'trigger_seq', 'turn_overrides', 'usage', 'usage_live', 'verdict', 'visual_html',
 ]);
@@ -66,7 +66,8 @@ function leanMessage(m, { max = Infinity, body = true } = {}) {
     replies: m.reply_count || '',
     proposal_status: m.kind === 'proposal' ? m.proposal_status : '',
     meta: leanMeta(m.meta),
-    ...(m.screenshots ? { screenshots: m.screenshots } : {}),
+    // Without the list of its pictures a message at least says how many there are.
+    ...(m.screenshots ? { screenshots: m.screenshots } : m.meta?.screenshot ? { screenshots: m.meta.screenshot_count || 1 } : {}),
     ...(body ? { body: max === Infinity ? m.body : shorten(m.body, max, seq) } : {}),
   });
 }

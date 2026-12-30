@@ -376,6 +376,11 @@ export class RunnerStore {
     return this.#all("SELECT trigger_seq FROM runner_runs WHERE joined_run = ? AND followup = 'read' ORDER BY rowid", runId).map((r) => r.trigger_seq).filter(Boolean);
   }
 
+  isUnanswered(uid, seq) {
+    return Boolean(this.#get("SELECT 1 FROM runner_runs WHERE instance_uid = ? AND trigger_seq = ? AND status IN ('queued', 'running', 'awaiting_approval')", uid, seq)
+      || this.#get("SELECT 1 FROM runner_limit_waits WHERE instance_uid = ? AND trigger_seq = ? AND status = 'waiting'", uid, seq));
+  }
+
   // Prefer a live attempt over previous retries. Two live rows signal ambiguous fan-out.
   taskRunsForMessage(seq) {
     return this.#all(`SELECT id, agent_id, channel, status, error_kind, started_at, ended_at FROM runner_runs

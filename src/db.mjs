@@ -2015,6 +2015,11 @@ export class HubDB {
     return exists;
   }
 
+  /** Who wrote in a room lately, the last one first. */
+  recentSenders(name, limit = 200) {
+    return [...new Set(this._stmt('SELECT sender FROM messages WHERE channel = ? ORDER BY seq DESC LIMIT ?').all(normalizeChannel(name), limit).map((r) => r.sender))];
+  }
+
   updateChannel(name, { topic, archived, kind, parent_channel, auto_notify, checker } = {}) {
     const ch = normalizeChannel(name);
     const existing = this._stmt('SELECT * FROM channels WHERE name = ?').get(ch);

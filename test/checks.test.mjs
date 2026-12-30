@@ -1,4 +1,4 @@
-// "Have it checked": one AI looks at what another one changed. The verdict holds for the files as they were, and two AIs
+// One AI looks at what another one changed. The verdict holds for the files as they were, and two AIs
 // that check each other by themselves always stop.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { suite, test } from 'node:test';
-import { MAX_ROUNDS, printOf, verdictOf } from '../src/checks.mjs';
+import { MAX_ROUNDS, createChecks, printOf, verdictOf } from '../src/checks.mjs';
+import { HubDB } from '../src/db.mjs';
+import { aboutOf, isSaidByButton, renderCheck, renderVerdict } from '../src/public/assets/check-ui.js';
 import { createHubServer } from '../src/server.mjs';
 
 const TOKEN = 'ahub_test_token_checks_0123456789abcdef0123456789';
@@ -19,6 +21,12 @@ async function until(check, label, timeoutMs = 12_000) {
   }
   throw new Error(`timed out waiting for ${label}`);
 }
+
+/** Checks without a server and without files. */
+const plain = (db, more = {}) => createChecks({
+  db, human: 'human', env: process.env,
+  room: { post: (m) => ({ message: db.postMessage(m), delivery: { undelivered: m.to.includes('nobody-home') ? [{ agent: 'nobody-home', reason: 'offline_no_auto_wake' }] : [] } }), changed() {}, callable: (id) => id || '', checkerOf: () => '', another: () => '', owes: () => true, folderOf: () => '', changesOf: () => null, elsewhere: () => false, ...more },
+});
 
 /** A room with `writer`, who changes app.js on every turn, and `reader`, who says what `answers` holds. */
 async function room(t, { answers = [], reader = null } = {}) {
@@ -133,6 +141,40 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     await until(() => r.from('writer').length === 2, 'the fix');
     assert.equal(r.message(meta.check.answer).meta.verdict.fix, fix.json.message.seq);
     assert.equal(r.from('reader').length, 1, 'the second look waits for you');
+    await until(() => r.message(change.seq).meta.check.fixed, 'the finding to be closed');
+    assert.equal(r.message(change.seq).meta.check.reply, r.from('writer').at(-1).seq);
+  });
+
+  test('a fix that failed can be asked for again', async (t) => {
+    const db = new HubDB(':memory:');
+    t.after(() => db.close());
+    const checks = plain(db);
+    const work = db.postMessage({ channel: 'general', sender: 'writer', body: 'Done.' });
+    const asked = await checks.ask(work.seq, { checker: 'reader' });
+    const found = db.postMessage({ channel: 'general', sender: 'reader', body: 'CHANGES NEEDED', reply_to: asked.seq });
+    checks.onMessage(found);
+    await checks.idle();
+    const reply = async (meta, body = 'x') => {
+      const fix = await checks.fix(found.seq);
+      assert.equal(db.getMessage(work.seq).meta.check.fix, fix.seq);
+      checks.onMessage(db.postMessage({ channel: 'general', sender: 'writer', body, reply_to: fix.seq, meta: { managed: true, trigger_seq: fix.seq, ...meta } }));
+      await checks.idle();
+      return db.getMessage(work.seq).meta.check;
+    };
+    assert.equal((await reply({ status: 'error' })).reply, undefined);
+    assert.equal(db.getMessage(found.seq).meta.verdict.fix, 0, 'the button is back');
+    const { fixed, reply: seq } = await reply({ status: 'done' }, 'That is no mistake, because ...');
+    assert.ok(seq && fixed === false, 'an answer without a change is no fix');
+  });
+
+  test('when the checker of a room changes files itself, another AI of the room looks', async (t) => {
+    const r = await room(t);
+    await r.owner('POST', '/api/messages', { channel: 'general', sender: 'human', body: '@reader hello' });
+    await until(() => r.from('reader').length === 1, 'the hello');
+    await r.owner('PATCH', '/api/channels/general', { checker: 'writer' });
+    const change = await r.change();
+    await r.settled(change.seq, 'ready');
+    assert.equal(r.message(change.seq).meta.check.by, 'reader');
   });
 
   test('a checker who edits gets no seal', async (t) => {
@@ -140,6 +182,59 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     const change = await r.change();
     await r.owner('POST', '/api/checks', { seq: change.seq, checker: 'reader' });
     await r.settled(change.seq, 'edited');
+  });
+
+  test('a check that never gets its answer says so, and a second try still counts', async (t) => {
+    const db = new HubDB(':memory:');
+    t.after(() => db.close());
+    let owes = true;
+    const checks = plain(db, { owes: () => owes });
+    const work = db.postMessage({ channel: 'general', sender: 'writer', body: 'Done.' });
+    const check = () => db.getMessage(work.seq).meta.check;
+    const [one, two] = await Promise.all([1, 2].map(() => checks.ask(work.seq, { checker: 'reader' })));
+    assert.equal(one.seq, two.seq, 'pressed twice is asked once');
+    assert.equal(one.delivery_mode, 'queue', 'it must not slip into what the checker is doing');
+    checks.onRuns();
+    await checks.idle();
+    assert.equal(check().state, 'asked');
+    owes = false; // stopped before it said a word
+    checks.onRuns({ trigger_seq: one.seq, message_seq: null });
+    await checks.idle();
+    assert.equal(check().state, 'failed');
+    checks.onMessage(db.postMessage({ channel: 'general', sender: 'reader', body: 'READY', reply_to: work.seq, meta: { managed: true, status: 'done', trigger_seq: one.seq } }));
+    await checks.idle();
+    assert.equal(check().state, 'ready');
+
+    await checks.ask(work.seq, { checker: 'nobody-home' });
+    assert.equal(check().state, 'failed', 'and at once when nobody gets it');
+  });
+
+  test('only what the person asked for is checked by itself', async (t) => {
+    const asked = async (from, { reply = {} } = {}) => {
+      const db = new HubDB(':memory:');
+      t.after(() => db.close());
+      const checks = plain(db, { checkerOf: () => 'reader' });
+      const q = db.postMessage({ channel: 'general', sender: 'human', body: '@writer change it', ...from });
+      const work = db.postMessage({ channel: 'general', sender: 'writer', body: 'Done.', reply_to: q.seq, meta: { managed: true, status: 'done', trigger_seq: q.seq, diff_file_list: ['app.js'], ...reply } });
+      checks.onMessage(work);
+      await checks.idle();
+      return db.getMessage(work.seq).meta.check?.by || '';
+    };
+    const mine = { meta: { actor: 'human', human: true } };
+    assert.equal(await asked(mine), 'reader');
+    assert.equal(await asked({ sender: 'sam', meta: { actor: 'teammate', human_teammate: true } }), '', 'an invited teammate would get the rights of the person');
+    assert.equal(await asked({ sender: 'reader', meta: { managed: true } }), '', 'two AIs that call each other would never stop');
+    assert.equal(await asked({ meta: { ...mine.meta, own_checker: true } }), '', 'a hand-over brings its own checker');
+    assert.equal(await asked(mine, { reply: { diff_shared: true } }), '', 'another AI in the same folder made the change');
+    assert.equal(await asked(mine, { reply: { diff_shared: true, timeline: [{ type: 'tool', name: 'Edit' }] } }), 'reader');
+  });
+
+  test('an answer that calls the author sends the findings back itself', async (t) => {
+    const r = await room(t, { answers: ['CHANGES NEEDED @writer app.js:2 is wrong'] });
+    const change = await r.change();
+    await r.owner('POST', '/api/checks', { seq: change.seq, checker: 'reader' });
+    await until(() => r.message(change.seq).meta.check.fixed, 'the fix');
+    assert.equal(r.from('human').filter((m) => m.meta.fixes).length, 0, 'nothing is asked twice');
   });
 
   test('a room that always checks starts by itself and stops after two rounds', async (t) => {
@@ -150,10 +245,12 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     await sleep(400);
     assert.equal(r.from('reader').length, MAX_ROUNDS);
     assert.equal(r.from('writer').length, MAX_ROUNDS, 'the last word is yours');
-    assert.equal(r.message(change.seq).meta.check.round, 1);
+    const { check } = r.message(change.seq).meta;
+    assert.equal(check.round, 1);
+    assert.ok(check.fixed && check.reply === r.from('writer').at(-1).seq, 'the first finding is closed');
     const mine = r.from('human').filter((m) => m.meta.by_itself);
     assert.equal(mine.length, 3, 'two checks and one fix');
-    assert.ok(mine.every((m) => m.subject === 'Started by itself'));
+    assert.ok(mine.every((m) => m.subject === 'Automatic check'));
 
     await r.owner('PATCH', '/api/channels/general', { checker: '' });
     await r.change();
@@ -173,7 +270,7 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     assert.equal((await r.owner('POST', '/api/checks', { seq: mine.seq, checker: 'reader' })).status, 404);
   });
 
-  test('an AI in its own app answers in the thread, and a restart in between changes nothing', async (t) => {
+  test('an AI in its own app answers in the thread, and its first word is not the verdict', async (t) => {
     const r = await room(t);
     r.hub.db.upsertAgent({ id: 'outsider', display_name: 'Outsider' });
     const change = await r.change();
@@ -187,6 +284,19 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     await r.settled(change.seq, 'ready');
   });
 
+  test('an open question outlives a restart', async (t) => {
+    const db = new HubDB(':memory:');
+    t.after(() => db.close());
+    const work = db.postMessage({ channel: 'general', sender: 'writer', body: 'Done.' });
+    const before = plain(db);
+    const asked = await before.ask(work.seq, { checker: 'reader' });
+    await before.close();
+    const after = plain(db);
+    after.onMessage(db.postMessage({ channel: 'general', sender: 'reader', body: 'READY', reply_to: asked.seq }));
+    await after.idle();
+    assert.equal(db.getMessage(work.seq).meta.check.state, 'ready');
+  });
+
   test('a missing file is part of what was checked', async (t) => {
     const dir = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'ahub-print-'));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -196,4 +306,43 @@ suite('one AI checks what another one changed', { concurrency: 4 }, () => {
     fs.writeFileSync(path.join(dir, 'b'), '');
     assert.notEqual(await printOf(dir, ['a', 'b']), before);
   });
+});
+
+test('the line below a reply says how its check stands and offers the one next step', () => {
+  const names = { reader: 'Codex', writer: 'Claude' };
+  const line = (meta, options = {}) => renderCheck({ seq: 7, channel: 'general', sender: 'writer', meta }, { nameOf: (id) => names[id] || id, seal: '<seal>', ...options });
+  const text = (html) => html.replace('<seal>', '[seal] ').replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const check = (state, more = {}) => ({ check: { by: 'reader', state, ask: 8, answer: 9, ...more } });
+  const codex = { id: 'reader', name: 'Codex' };
+
+  assert.equal(line({}), '');
+  assert.equal(text(line({}, { checker: codex })), 'Ask Codex to check');
+  assert.equal(line({}, { checker: codex, owner: false }), '', 'an invited teammate cannot spend');
+  assert.equal(text(line(check('asked', { answer: undefined }))), 'Codex is checking it');
+  assert.equal(text(line(check('ready'))), '[seal] Checked by Codex');
+  assert.equal(text(line(check('ready', { stale: true }))), '[seal] Files changed after this check Check again');
+  assert.equal(line(check('ready', { stale: true }), { newest: false }), '', 'the newer change has a line of its own');
+  assert.equal(text(line(check('changes'))), 'Codex found something to fix');
+  assert.equal(text(line(check('changes', { fix: 10 }))), 'Claude is fixing it');
+  assert.equal(text(line(check('changes', { fix: 10, reply: 11, fixed: true }))), 'Fixed after this check');
+  assert.equal(text(line(check('changes', { fix: 10, reply: 11, fixed: false }))), 'Claude has answered');
+  assert.equal(text(line(check('failed', { answer: undefined }))), 'Codex could not check it Check again');
+  assert.equal(text(line(check('answered'))), 'Codex gave no clear answer Check again');
+  assert.equal(text(line({ verdict: { of: 5, state: 'changes', author: 'writer' } })), 'Ask Claude to fix it');
+  assert.equal(line({ verdict: { of: 5, state: 'changes', author: 'writer', fix: 10 } }), '');
+  assert.doesNotMatch(line(check('ready'), { nameOf: () => '<img src=x>' }), /<img/);
+});
+
+test('a verdict reads as words, names what it is about, and the request stays in the thread', () => {
+  const verdict = (body, state = 'changes') => renderVerdict({ body, meta: { verdict: { of: 3, state } } }, (text) => `[${text}]`);
+  assert.equal(verdict('CHANGES NEEDED: app.js:2 is wrong'), '<p class="verdict-word">Needs changes</p>[app.js:2 is wrong]');
+  assert.equal(verdict('**READY.** I ran the tests.', 'ready'), '<p class="verdict-word">Looks good</p>[I ran the tests.]');
+  assert.equal(verdict('READY', 'ready'), '<p class="verdict-word">Looks good</p>');
+  assert.equal(verdict('I looked.\nREADY', 'ready'), '', 'the word further down stays where it is');
+  assert.equal(renderVerdict({ body: 'READY to go', meta: {} }, String), '');
+
+  const room = [{ seq: 3, sender: 'writer' }, { seq: 4, meta: { checks: 3 } }, { seq: 5, meta: { trigger_seq: 4, verdict: { of: 3 } } }, { seq: 6, meta: { fixes: { seq: 5 } } }, { seq: 7, meta: { trigger_seq: 6 } }];
+  const find = (seq) => room.find((m) => m.seq === seq);
+  assert.deepEqual([5, 7, 3].map((seq) => aboutOf(find(seq), find)?.seq ?? null), [3, 5, null]);
+  assert.deepEqual(room.filter(isSaidByButton).map((m) => m.seq), [4, 6]);
 });

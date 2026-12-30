@@ -11,7 +11,7 @@ const KEEP = 200;
 const NAMED_FILES = 12;
 const MAX_HASHED = 5 * 1024 * 1024;
 const STORE = 'checks_v1';
-const BY_ITSELF = 'Started by itself';
+const BY_ITSELF = 'Automatic check';
 
 const VERDICT = /^(?:VERDICT|RESULT)?[\s:]*(READY|CHANGES NEEDED|NOT READY)\b/;
 const named = (files) => files.slice(0, NAMED_FILES).map((f) => `\`${f}\``).join(', ') + (files.length > NAMED_FILES ? ` and ${files.length - NAMED_FILES} more` : '');
@@ -23,6 +23,10 @@ export function verdictOf(text) {
   const m = lines.length && (VERDICT.exec(lines[0].toUpperCase()) || lines.map((l) => VERDICT.exec(l)).find(Boolean));
   return m ? (m[1] === 'READY' ? 'ready' : 'changes') : '';
 }
+
+/** When two AIs worked in one folder at once, Git cannot tell whose change it was. There a run has to show an edit of its own. */
+const EDITS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
+const wrote = (m) => !m.meta?.diff_shared || Boolean(m.meta.timeline?.some((e) => e.file_edit || EDITS.has(e.name)));
 
 const changedFiles = (m) => (Array.isArray(m?.meta?.diff_file_list) ? m.meta.diff_file_list : []).map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean);
 
@@ -41,6 +45,7 @@ export async function printOf(root, files) {
 
 /**
  * `room`: post(message), changed(message), callable(raw) => a handle that can be called or '', checkerOf(channel) => handle or '',
+ * another(channel, author) => a second AI of this room or '', owes(agent, seq) => whether that AI still has to answer that message,
  * folderOf(message) => where its files are, changesOf(message) => what its run changed (or a promise of it), elsewhere(agent, folder) => whether
  * that AI works in another folder.
  */
@@ -49,7 +54,7 @@ export function createChecks({ db, human, room, env }) {
   const put = db.db.prepare('INSERT INTO hub_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
   let saved = {};
   try { saved = JSON.parse(meta.get(STORE)?.value || '{}'); } catch { /* starts empty */ }
-  const asks = new Map(saved.asks || []); // the number of the question => { of, by, round, seal }
+  const asks = new Map(saved.asks || []); // the number of a question => { of, by, round, seal, auto, open }, or { of, by, fix, open } when the author was asked to fix it
   const seals = new Map(saved.seals || []); // the number of the checked reply => { root, files, print }: the files as they were when the check began
   let closed = false;
   let work = Promise.resolve();
@@ -60,6 +65,8 @@ export function createChecks({ db, human, room, env }) {
   }
   /** One after another: a verdict and an edit that arrive together must not overtake each other. */
   const later = (job) => { work = work.then(() => (closed ? null : job())).catch(() => {}); return work; };
+  /** The same, for a caller who waits for the result. */
+  const inTurn = (job) => { const done = work.then(job); work = done.catch(() => {}); return done; };
 
   function patch(seq, value) {
     const updated = db.patchMessageMeta(seq, value);
@@ -68,6 +75,34 @@ export function createChecks({ db, human, room, env }) {
   }
 
   const isAi = (m) => Boolean(m && !m.deleted_at && !m.meta?.outside && ![human, 'system'].includes(m.sender));
+
+  const isOwn = (m) => Boolean(m && m.sender === human && m.meta?.actor === 'human' && !m.meta.source);
+  /** Whether the person set this reply off, directly or through a check. Only then may more start by itself: what an invited teammate or another AI asked for
+   * would get the person's rights that way, and two AIs that call each other would never stop. */
+  function isMine(m) {
+    const from = db.getMessage(m?.meta?.trigger_seq);
+    return isOwn(from) || Boolean(from?.meta?.verdict && from.meta.verdict.of < m.seq && isMine(db.getMessage(from.meta.verdict.of)));
+  }
+
+  /** Nobody works on this question any more. The entry stays, because a second try answers the same question. */
+  function giveUp(n, a) {
+    a.open = false;
+    const check = db.getMessage(a.of)?.meta?.check, verdict = a.fix ? db.getMessage(a.fix)?.meta?.verdict : null;
+    if (verdict?.fix === n) patch(a.fix, { verdict: { ...verdict, fix: 0 } });
+    if (check?.fix === n) patch(a.of, { check: { ...check, fix: 0 } });
+    else if (check?.ask === n && check.state === 'asked') patch(a.of, { check: { ...check, state: 'failed' } });
+  }
+  /** Finds the questions that were stopped, taken off the queue, lost in a restart or never delivered. */
+  function sweep() {
+    const lost = [...asks].filter(([n, a]) => a.open && !room.owes(a.by, n));
+    for (const [n, a] of lost) giveUp(n, a);
+    if (lost.length) save();
+  }
+  function send(message, a) {
+    const { message: sent, delivery } = room.post({ ...message, sender: human, to: [a.by], kind: 'chat', delivery_mode: 'queue', wake: true, client: 'web' });
+    asks.set(sent.seq, { ...a, open: true });
+    return { sent, missed: () => { if (delivery?.undelivered?.some((u) => u.agent === a.by) || !room.owes(a.by, sent.seq)) { giveUp(sent.seq, asks.get(sent.seq)); save(); } } };
+  }
 
   async function filesOf(m) {
     const all = (await room.changesOf(m))?.files?.map((f) => f.path);
@@ -81,16 +116,24 @@ export function createChecks({ db, human, room, env }) {
   }
 
   async function ask(seq, { checker, byItself = false, round = 1 }) {
-    const m = db.getMessage(Number(seq));
-    if (!isAi(m) || m.meta?.blind_sealed) throw statusError(404, 'There is nothing to check in this message.');
+    const find = () => {
+      const found = db.getMessage(Number(seq));
+      if (!isAi(found) || found.meta?.blind_sealed || !db.getChannel(found.channel)) throw statusError(404, 'There is nothing to check in this message.');
+      return found;
+    };
+    let m = find();
     const by = room.callable(checker);
     if (!by) throw statusError(400, 'Choose an AI in this room.');
     if (by === m.sender) throw statusError(400, 'Choose another AI to check the work.');
+    const { check } = m.meta || {};
+    if (check?.state === 'asked' && check.by === by && asks.get(check.ask)?.open) return db.getMessage(check.ask); // pressed twice
     const seal = await sealFor(m);
+    m = find(); // Reading the files took a moment.
+    if (byItself && !room.checkerOf(m.channel)) return null;
     const files = seal?.files || changedFiles(m), folder = room.folderOf(m);
-    const { message } = room.post({
-      channel: m.channel, sender: human, to: [by], reply_to: m.reply_to ?? m.seq, kind: 'chat',
-      subject: byItself ? BY_ITSELF : '',
+    for (const [n, a] of asks) if (a.of === m.seq) asks.delete(n);
+    const { sent, missed } = send({
+      channel: m.channel, reply_to: m.reply_to ?? m.seq, subject: byItself ? BY_ITSELF : '',
       body: [
         // Without the @, so that the one who wrote it is not called as well.
         `@${by} Please check what ${m.sender} ${files.length ? 'changed' : 'says'} in #${m.seq}.`,
@@ -98,14 +141,13 @@ export function createChecks({ db, human, room, env }) {
         files.length ? 'Read the changes and run the tests that cover them, but edit nothing.' : 'Look it up where you can, but edit nothing.',
         'Start your answer with READY or CHANGES NEEDED. Then name only what is wrong or risky, with file and line.',
       ].filter(Boolean).join(' '),
-      meta: { actor: 'human', human: true, checks: m.seq, ...(byItself ? { by_itself: true } : {}) }, wake: true, client: 'web',
-    });
-    for (const [n, a] of asks) if (a.of === m.seq) asks.delete(n);
-    asks.set(message.seq, { of: m.seq, by, round, seal });
+      meta: { actor: 'human', human: true, checks: m.seq, ...(byItself ? { by_itself: true } : {}) },
+    }, { of: m.seq, by, round, seal, auto: byItself });
     seals.delete(m.seq);
     save();
-    patch(m.seq, { check: { by, state: 'asked', ask: message.seq, round } });
-    return message;
+    patch(m.seq, { check: { by, state: 'asked', ask: sent.seq, round } });
+    missed();
+    return sent;
   }
 
   /** Sends the findings back to the AI that wrote the change. */
@@ -114,34 +156,59 @@ export function createChecks({ db, human, room, env }) {
     const verdict = answer?.meta?.verdict;
     const m = verdict?.state === 'changes' ? db.getMessage(verdict.of) : null;
     if (!isAi(answer) || !isAi(m)) throw statusError(404, 'There is nothing to fix in this message.');
+    if (verdict.fix && asks.get(verdict.fix)?.open) return db.getMessage(verdict.fix); // pressed twice
     if (!room.callable(m.sender)) throw statusError(400, 'Choose an AI in this room.');
-    const { message } = room.post({
-      channel: m.channel, sender: human, to: [m.sender], reply_to: m.reply_to ?? m.seq, kind: 'chat', subject: byItself ? BY_ITSELF : '',
+    const { sent, missed } = send({
+      channel: m.channel, reply_to: m.reply_to ?? m.seq, subject: byItself ? BY_ITSELF : '',
       body: `@${m.sender} Please fix what ${answer.sender} found in #${answer.seq}, then say what you changed. If a point is wrong, say why instead.`,
-      meta: { actor: 'human', human: true, fixes: { seq: answer.seq, round: verdict.round }, ...(byItself ? { by_itself: true } : {}) }, wake: true, client: 'web',
-    });
-    patch(answer.seq, { verdict: { ...verdict, fix: message.seq } });
-    return message;
+      meta: { actor: 'human', human: true, fixes: { seq: answer.seq, round: verdict.round }, ...(byItself ? { by_itself: true } : {}) },
+    }, { of: m.seq, by: m.sender, fix: answer.seq });
+    waitForFix(answer, sent.seq);
+    missed();
+    return sent;
+  }
+
+  /** The author works on what `answer` found, asked by message `n`. */
+  function waitForFix(answer, n) {
+    const { verdict } = db.getMessage(answer.seq).meta, check = db.getMessage(verdict.of)?.meta?.check;
+    for (const [other, a] of asks) if (a.fix === answer.seq && other !== n) asks.delete(other);
+    save();
+    patch(answer.seq, { verdict: { ...verdict, fix: n } });
+    if (check?.answer === answer.seq) patch(verdict.of, { check: { ...check, fix: n } });
   }
 
   /** The question this message answers, if any. An AI in its own app answers in the thread, without a run. */
   function askOf(m) {
     if (m.meta?.managed) return asks.has(m.meta.trigger_seq) ? m.meta.trigger_seq : 0;
-    if (!verdictOf(m.body)) return 0;
+    const says = verdictOf(m.body);
     for (const [n, a] of [...asks].reverse()) {
-      const q = a.by === m.sender ? db.getMessage(n) : null;
+      const q = a.by === m.sender && (says || a.fix) ? db.getMessage(n) : null;
       if (q && q.channel === m.channel && m.seq > n && [n, a.of, q.reply_to].includes(m.reply_to)) return n;
     }
     return 0;
   }
 
+  /** The author has answered: what was found is fixed, or was no mistake. */
+  async function settleFix(m, { of, fix: answerSeq }) {
+    const fixed = Boolean((await filesOf(m)).length) && wrote(m);
+    const check = db.getMessage(of)?.meta?.check;
+    if (check?.answer === answerSeq) patch(of, { check: { ...check, reply: m.seq, fixed } });
+  }
+
   async function settle(m, askSeq) {
-    const { of, by, round, seal } = asks.get(askSeq);
-    if (m.meta?.limit) return; // It answers by itself once its plan allows it again.
+    const asked = asks.get(askSeq);
+    if (!asked || m.meta?.limit) return; // It answers by itself once its plan allows it again.
+    const { of, by, round, seal, auto } = asked;
     const checked = db.getMessage(of);
-    asks.delete(askSeq);
-    if (checked?.meta?.check?.ask !== askSeq) return save();
     const failed = ['error', 'interrupted'].includes(m.meta?.status);
+    asks.delete(askSeq);
+    if (failed) asks.set(askSeq, { ...asked, open: false }); // Its second try answers the same question.
+    if (asked.fix) {
+      if (failed) giveUp(askSeq, asks.get(askSeq));
+      save();
+      return failed ? null : settleFix(m, asked);
+    }
+    if (checked?.meta?.check?.ask !== askSeq) return save();
     let state = failed ? 'failed' : verdictOf(m.body) || 'answered';
     // Whoever edits while checking has made a change that nobody checked. What running the tests leaves behind is no edit.
     const did = await room.changesOf(m);
@@ -152,8 +219,14 @@ export function createChecks({ db, human, room, env }) {
     if (state === 'ready' && seal && !stale) seals.set(of, seal);
     save();
     patch(of, { check: { by, state, ask: askSeq, answer: m.seq, round, at: new Date().toISOString(), ...(stale ? { stale } : {}) } });
-    // An answer that calls the author has already sent it back.
-    if (state === 'changes' && round < MAX_ROUNDS && room.checkerOf(m.channel) === by && !m.mentions?.includes(checked.sender)) fix(m.seq, { byItself: true });
+    if (state !== 'changes') return;
+    if (m.mentions?.includes(checked.sender)) { // An answer that calls the author has already sent it back.
+      if (!room.owes(checked.sender, m.seq)) return;
+      asks.set(m.seq, { of, by: checked.sender, fix: m.seq, open: true });
+      return waitForFix(m, m.seq);
+    }
+    const always = room.checkerOf(m.channel);
+    if (round < MAX_ROUNDS && always && (auto || always === by) && isMine(checked)) fix(m.seq, { byItself: true });
   }
 
   /** Ends the verdicts whose files are no longer the same. */
@@ -168,8 +241,10 @@ export function createChecks({ db, human, room, env }) {
     }
   }
 
+  later(sweep); // What the last start of the app left open.
   return {
-    ask, fix,
+    ask: (seq, how) => inTurn(() => ask(seq, how)),
+    fix: (seq) => inTurn(() => fix(seq)),
     /** Called for every new message, once it is in the room. */
     onMessage(m) {
       if (closed || !isAi(m)) return;
@@ -182,10 +257,19 @@ export function createChecks({ db, human, room, env }) {
       if (closed || !isAi(m) || !m.meta?.managed) return;
       if (seals.size) later(() => recheck());
       const from = db.getMessage(m.meta.trigger_seq)?.meta;
-      const checker = from?.checks || m.meta.status !== 'done' || m.meta.blind_round_id ? '' : room.checkerOf(m.channel);
-      if (!checker || checker === m.sender || !room.callable(checker)) return;
+      let checker = from?.checks || from?.own_checker || m.meta.status !== 'done' || m.meta.blind_round_id || !wrote(m) || !isMine(m) ? '' : room.checkerOf(m.channel);
+      if (checker === m.sender) checker = room.another(m.channel, m.sender); // Nobody checks their own work.
+      if (!checker || !room.callable(checker)) return;
       const round = (from?.fixes?.round || from?.verdict?.round || 0) + 1;
       if (round <= MAX_ROUNDS) later(() => ask(m.seq, { checker, byItself: true, round }));
+    },
+    /** A run has ended or a queue has changed. `message_seq` is what the AI posted itself when it had nothing to add at the end. */
+    onRuns({ trigger_seq: n, message_seq: at } = {}) {
+      if (closed || ![...asks.values()].some((a) => a.open)) return;
+      later(() => {
+        const m = at && asks.get(n)?.open ? db.getMessage(at) : null;
+        return m && !m.meta?.managed ? settle(m, n) : sweep();
+      });
     },
     /** For the room on screen: files also change without any AI. */
     refresh: (channel) => later(() => recheck([...seals.keys()].filter((seq) => db.getMessage(seq)?.channel === channel))),

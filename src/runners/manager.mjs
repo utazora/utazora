@@ -3534,6 +3534,12 @@ export class RunnerManager {
     return record.done;
   }
 
+  /** Whether this agent still has to answer a message: waiting, at work, or until its plan allows it again. Null for an AI that runs elsewhere. */
+  owes(id, seq) {
+    const uid = this.agents.get(id)?.config.uid;
+    return uid ? this.store.isUnanswered(uid, seq) : this.db.getAgent(id)?.metadata?.retired_at ? false : null;
+  }
+
   /** What this run changed, while Git is still finding out. Null once that is known, or when the AI said it itself. */
   changesOf(runId) { return [...this.folderRecords].find((r) => r.runId === runId)?.done ?? null; }
 

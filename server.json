@@ -9,11 +9,11 @@
     "id": "1472760710"
   },
   "websiteUrl": "https://utazora.com/",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/utazora/utazora:0.5.2",
+      "identifier": "ghcr.io/utazora/utazora:0.6.0",
       "transport": {
         "type": "stdio"
       },

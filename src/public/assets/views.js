@@ -9,7 +9,7 @@ import { agentContext, agentHueClass } from './mentions.js';
 import { renderLimitWait } from './plan-limits.js';
 import { renderWorkRow } from './pull-row.js';
 import { outsideIdentity, renderAnswerState, senderHandle } from './outside-ui.js';
-import { renderAsked, renderCheck } from './check-ui.js';
+import { aboutOf, renderAsked, renderCheck, renderVerdict, withoutVerdict } from './check-ui.js';
 import { ONBOARDING_STARTERS } from './starters.js';
 import {
   findUnansweredWakeTargets,
@@ -1339,12 +1339,14 @@ export function renderMessageHtml(
     : compareAgents.length >= 2 ? `<span class="tag-pill tag-kind-handoff">${tn(compareAgents.length, 'Compare · {n} agent', 'Compare · {n} agents')}</span>` : '';
 
   const imported = m.meta?.imported; // A conversation from another app is one thread, and reads as a plain chat in its room.
+  const about = !inThread && aboutOf(m, (seq) => (state.messages || []).find((o) => o.seq === seq)); // What a verdict or a fix is about, in place of the start of its thread.
+  const quoted = about ? { sender: about.sender, preview: withoutVerdict(about) } : m.reply_preview;
   const replyQuote = !inThread && m.reply_to && !imported && !m.meta?.checks && !m.meta?.fixes // those name their message themselves
     ? btn(
         'reply-quote',
         `data-open-thread="${m.reply_to}"`,
-        `<span>↳ #${m.reply_to}${m.reply_preview ? ` ${escHtml(senderHandle(m.reply_preview.sender))}` : ''}</span>` +
-        (m.reply_preview?.preview ? `<span class="reply-quote-text">${escHtml(previewText(m.reply_preview.preview))}</span>` : ''),
+        `<span>↳ #${about ? about.seq : m.reply_to}${quoted ? ` ${escHtml(senderHandle(quoted.sender))}` : ''}</span>` +
+        (quoted?.preview ? `<span class="reply-quote-text">${escHtml(previewText(quoted.preview))}</span>` : ''),
       )
     : '';
   const files = (m.files || []).filter((f) => !String(m.body || '').includes(` title=${f}\n`)); // that one stands over its lines already
@@ -1438,7 +1440,8 @@ export function renderMessageHtml(
     owner: !isTeammateView(state), seal: SEAL, checker: offersCheck ? state.checkerFor?.(m) : null, newest: newestChange || !m.meta?.diff_files, nameOf: (id) => state.agents?.find((a) => a.id === id)?.display_name || id,
   });
 
-  const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderAsked(m, (text) => renderMarkdown(text, knownAgents)) || renderMarkdown(m.body, knownAgents)}</div>`;
+  const markdown = (text) => renderMarkdown(text, knownAgents);
+  const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderAsked(m, markdown) || renderVerdict(m, markdown) || markdown(m.body)}</div>`;
   const bodyBlock = state.editingSeq === m.seq
     ? `<div class="inline-edit-box">
         <textarea class="field-textarea" data-edit-textarea="${m.seq}" rows="3">${escHtml(m.body)}</textarea>
@@ -1537,7 +1540,7 @@ export function renderMessageHtml(
 
 const isTeammateView = (state) => state?.publicConfig?.currentActor?.role === 'teammate';
 const isAiMessage = (m, state) => Boolean(m.sender && !m.meta?.outside && m.sender !== 'system' && m.sender !== (state?.publicConfig?.defaultHuman || 'human'));
-const canCheck = (m, state) => !isTeammateView(state) && !m.deleted_at && !m.meta?.blind_sealed && isAiMessage(m, state);
+const canCheck = (m, state) => !isTeammateView(state) && !m.deleted_at && !m.meta?.blind_sealed && !m.meta?.verdict && isAiMessage(m, state);
 
 /** What the "…" button on a message offers: everything not worth a button on every row. */
 const turnRefAttrs = (meta) => `data-checkpoint-from="${escHtml(meta?.checkpoint_before || '')}" data-checkpoint-to="${escHtml(meta?.checkpoint_after || '')}"`;
@@ -1552,7 +1555,7 @@ export function renderMessageMenu(m, state = {}, { inThread = false } = {}) {
   const undoInBar = checkpoint || Number(m.meta?.diff_files || 0) > 0;
   const full = state.uiMode !== 'simple';
   const work = [
-    menuItem(canCheck(m, state) && state.checkerFor?.(m), `data-check-menu="${seq}"`, t('Have it checked…')),
+    menuItem(canCheck(m, state) && state.checkerFor?.(m), `data-check-menu="${seq}"`, t('Ask for a check…')),
     // A reply that lists its changed files has this button in its own line.
     menuItem(full && owner && !sealed && m.meta?.checkpoint_before && m.meta?.checkpoint_after && !m.meta?.diff_files, `data-open-turn-diff ${turnRefAttrs(m.meta)} data-dev-only="1"`, t('View diff')),
     menuItem(owner && !inThread && !sealed && isAiMessage(m, state), `data-quick-handoff-seq="${seq}" data-quick-handoff-sender="${escHtml(m.sender)}" data-quick-handoff-ch="${escHtml(m.channel)}"`, t('Hand off to another agent…')),

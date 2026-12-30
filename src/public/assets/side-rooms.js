@@ -9,6 +9,7 @@ import { agentHueClass } from './mentions.js';
 import { renderHearSwitch, renderNotifyBar } from './recipients.js';
 import { computeTextareaRows, getChannelDraft, loadSideRooms, saveSideRooms, takeOldSecondRoom } from './ux.js';
 import { renderMessageFeed } from './views.js';
+import { isSaidByButton } from './check-ui.js';
 
 const MAX_ROOMS = 4; // with the open one
 const MIN_WIDTH = 280;
@@ -271,7 +272,7 @@ export function createSideRooms(ctx) {
     room.frame = 0;
     if (!room.loaded) return;
     const follow = stick || follows(room);
-    const html = renderMessageFeed(room.messages, {
+    const html = renderMessageFeed(room.messages.filter((m) => !isSaidByButton(m)), {
       ...ctx.renderState(), channel: room.name, messages: room.messages, search: '', kindFilter: 'all', pinnedOnly: false, mentionsOnly: false, unreadDividerSeq: null,
       editingSeq: state.editingIn === room.list.id ? state.editingSeq : null,
     });
@@ -323,7 +324,7 @@ export function createSideRooms(ctx) {
     if (seen) {
       if (room.messages.length > 200) { room.messages.splice(0, 100); room.older.classList.remove('hidden'); }
       ctx.markRead(room.name);
-    } else if (!follows(room)) {
+    } else if (!follows(room) && !isSaidByButton(msg)) {
       room.below++;
       room.pill.lastElementChild.textContent = tn(room.below, '{n} new message', '{n} new messages');
       room.pill.classList.remove('hidden');

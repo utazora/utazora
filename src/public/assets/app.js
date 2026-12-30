@@ -77,7 +77,7 @@ import { bindGitChanges } from './git-changes.js';
 import { askText, fileRef } from './file-tools.js';
 import { createFileViewer } from './file-viewer.js';
 import { bindPulls } from './pull-requests.js';
-import { bindChecks, pickChecker } from './check-ui.js';
+import { bindChecks, isSaidByButton, pickChecker } from './check-ui.js';
 import { bindTalk, spokenLanguage, whyNoAnswer } from './talk.js';
 import { openAnswerReview, reviewAnswers } from './answer-review.js';
 import { renderMcpInspector } from './inspector.js';
@@ -1293,6 +1293,10 @@ function updateHeader() {
     setText('topTitle', ch?.archived ? t('#{room} (archived)', { room }) : `#${room}`);
     const { name: folder } = projectFolder();
     setText('topTopic', folder && (!ch?.topic || ch.topic === 'Chat with your connected AIs in one place') ? t('Folder: {name}', { name: folder }) : ch?.topic || t('Chat with your connected AIs in one place'));
+    // Each change costs a second answer then, so the room says it.
+    const by = !ch?.archived && state.agents.find((a) => a.id === ch?.checker), checker = by ? by.display_name || by.id : '';
+    setText('topChecks', checker && t('{name} checks every change', { name: checker }));
+    setHidden('topChecks', !checker);
     const pinCount = ch?.pinned_count || 0;
     setText('pinnedBtnLabel', pinCount > 0 ? t('Pinned ({n})', { n: pinCount }) : t('Pinned'));
   }
@@ -1374,7 +1378,7 @@ function openChannelDialog(name, focusField = null) {
   setHidden('chDlgConfirm', true);
   setText('chDlgErr', '');
   $('channelDialog').showModal();
-  $(focusField === 'topic' || isGeneral ? 'chDlgTopic' : 'chDlgName').focus();
+  $(focusField === 'checker' ? 'chDlgChecker' : focusField === 'topic' || isGeneral ? 'chDlgTopic' : 'chDlgName').focus();
 }
 
 function showChannelConfirm(mode) {
@@ -3283,7 +3287,7 @@ function renderRoster() {
 
 function visibleFeedMessages() {
   const noFilters = !state.search.trim() && !state.pinnedOnly && !state.mentionsOnly && (!state.kindFilter || state.kindFilter === 'all');
-  return state.messages.filter((m) => !(
+  return state.messages.filter((m) => !(noFilters && isSaidByButton(m)) && !(
     noFilters && m.seq === 1 && m.sender === 'system' && m.subject === 'Welcome to Utazora' &&
     m.body?.startsWith('Your private room for chatting with your AI tools is ready.') &&
     !m.pinned && !m.edited_at && !m.reply_count
@@ -3391,10 +3395,17 @@ function patchMessageInFeed(updated) {
   const feed = visibleFeedMessages();
   const idx = feed.findIndex((m) => m.seq === updated.seq);
   if (idx === -1) return renderMessages({ stickToBottom: false });
+  // A row that grows or shrinks at the end of the room must not end the following.
+  const pane = $('viewChat'), follow = shouldFollowChat(pane), hadFocus = row.querySelector('.reply-check')?.contains(document.activeElement);
   const prevNode = row.previousElementSibling;
   const blockedGrouping = prevNode?.classList.contains('date-divider') || prevNode?.classList.contains('unread-divider');
   const grouped = !blockedGrouping && isGroupedMsg(idx > 0 ? feed[idx - 1] : null, updated);
   keepTyping($('messageList'), () => { row.outerHTML = renderMessageHtml(updated, messageRenderState(), { grouped }); });
+  if (hadFocus && document.activeElement === document.body) {
+    const now = $('messageList').querySelector(`.msg-row[data-seq="${Number(updated.seq)}"]`);
+    (now?.querySelector('.reply-check') || now?.querySelector('button'))?.focus({ preventScroll: true });
+  }
+  if (follow) syncChatScroll(pane, true);
   if (state.speakingSeq != null) syncReadAloudUI();
   if (state.findInThread?.open) applyFindInThreadHighlights({ scroll: false });
 }
@@ -6924,6 +6935,7 @@ async function loadMessages({ beforeSeq = null, appendOlder = false } = {}) {
     renderChannels();
     renderMessages({ stickToBottom: true });
     checkSeenMentions();
+    checks?.refresh();
   }
   updateHeader();
 }
@@ -7261,8 +7273,9 @@ function connectSSE() {
       const welcomeOnly = !$('messageList').childElementCount && !$('playbookStrip').classList.contains('hidden');
       const nearBottom = welcomeOnly || shouldFollowChat(pane);
       state.messages.push(msg);
-      appendMessageToFeed(msg, { stickToBottom: nearBottom });
-      if (nearBottom) {
+      const shown = isFeedFiltered() || !isSaidByButton(msg);
+      if (shown) appendMessageToFeed(msg, { stickToBottom: nearBottom });
+      if (nearBottom || !shown) {
         if (state.view === 'chat' && !document.hidden && !isFeedFiltered()) state.lastReadByChannel = saveLastRead(window.localStorage, msg.channel, msg.seq, state.workspaceId);
       } else {
         state.unreadBelow += 1;
@@ -10623,6 +10636,7 @@ function bindEvents() {
     setChecker: async (channel, checker) => { await jsonApi('PATCH', `/api/channels/${encodeURIComponent(channel)}`, { checker }); await refreshChannels(); },
   });
   bindTalkWindow();
+  onClick('topChecks', () => openChannelDialog(state.channel, 'checker'));
   onClick('pullsBtn', () => { closeMobileOverflowMenu(); pulls.open(); });
   onClick('changesBtn', () => { closeMobileOverflowMenu(); showGitChanges(); });
   threadLibrary = createThreadLibrary({
