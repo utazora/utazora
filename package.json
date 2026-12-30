@@ -40,7 +40,7 @@
     "pty/build.rs",
     "pty/src/",
     "scripts/",
-    "docs/",
+    "docs/*.md",
     "test/fixtures/",
     "LICENSE",
     "README.md",
