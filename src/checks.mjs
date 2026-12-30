@@ -1,6 +1,7 @@
 // "Have it checked": one AI looks at what another one changed, edits nothing and says whether it is right.
 // The verdict stays on the checked reply. It holds for the files as they were, so a later edit ends it.
 import crypto from 'node:crypto';
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { resolveGitRoot, statusError } from './git.mjs';
@@ -30,15 +31,23 @@ const wrote = (m) => !m.meta?.diff_shared || Boolean(m.meta.timeline?.some((e) =
 
 const changedFiles = (m) => (Array.isArray(m?.meta?.diff_file_list) ? m.meta.diff_file_list : []).map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean);
 
+/** Opened once, so size and content belong to the same file. Without waiting, or a named pipe would hold everything up. */
+async function contentOf(file) {
+  const open = await fs.open(file, constants.O_RDONLY | (constants.O_NONBLOCK || 0)).catch((err) => (err.code === 'ENOENT' ? 'gone' : 'closed'));
+  if (typeof open === 'string') return open;
+  try {
+    const st = await open.stat();
+    if (!st.isFile()) return 'gone';
+    return st.size > MAX_HASHED ? `${st.size} ${st.mtimeMs}` : await open.readFile();
+  } catch { return 'closed'; } finally { await open.close().catch(() => {}); }
+}
+
 /** One value for the content of these files. A missing file counts as such. */
 export async function printOf(root, files) {
   const hash = crypto.createHash('sha256');
   for (const f of [...files].sort()) {
-    const full = path.resolve(root, f);
-    const st = await fs.stat(full).catch(() => null);
     hash.update(`\n${f}\n`);
-    if (!st?.isFile()) hash.update('gone');
-    else hash.update(st.size > MAX_HASHED ? `${st.size} ${st.mtimeMs}` : await fs.readFile(full).catch(() => 'closed'));
+    hash.update(await contentOf(path.resolve(root, f)));
   }
   return hash.digest('hex');
 }
