@@ -55,7 +55,7 @@ import {
   renderCallRings,
   calledAgents,
   renderMissionCard,
-  renderNeedsYouDrawer,
+  renderNeedsYouDrawer, stepLine,
   renderOnboardingWizard,
   renderStarterParticipants,
   renderPlaybookCards,
@@ -5934,6 +5934,7 @@ test('Needs You shows the whole command, and says when it is a protected one', (
   const card = (more) => renderNeedsYouDrawer({ pending_approvals: [{ id: 'a1', agent_id: 'claude', channel: 'general', tool_name: 'Bash', input: { command }, summary: command.slice(0, 60), created_at: new Date().toISOString(), ...more }] }, {});
   assert.ok(card().includes('git push --force origin main</pre>'), 'the end of a long command is what matters most');
   assert.match(card(), /Let <strong>@claude<\/strong> run this command\?/);
+  assert.deepEqual([stepLine({ name: 'execute', summary: 'const r = await tools.x()' }), stepLine({ name: 'shell', summary: 'npm test' })], ['Working', 'Running npm test']);
   assert.match(card({ protected: true, reason: 'Never auto-approved.' }), /is-protected[^]*Protected action: allow Bash once\?[^]*Never auto-approved\./);
   assert.match(card({ tool_name: 'Edit', input: { file_path: 'src/order.js' } }), /change this file\?[^]*<pre class="approval-what">src\/order\.js</);
 });

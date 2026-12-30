@@ -111,7 +111,7 @@ test('Goose is put in the mode that asks', async (t) => {
 
 test('what Goose wants to do is judged by its own tool, not by what the model adds', async (t) => {
   const ask = async (config) => {
-    const asked = [], { end } = await turn(t, 'LIKE_GOOSE', { ...config, onPermission: (e, session) => { asked.push([e.toolName, e.input]); session.respondPermission(e.requestId, { behavior: 'deny' }); } });
+    const asked = [], { end } = await turn(t, 'LIKE_GOOSE', { ...config, onPermission: (e, session) => { asked.push([e.toolName, e.input]); assert.equal(e.reason, '', 'the question already shows what it is'); session.respondPermission(e.requestId, { behavior: 'deny' }); } });
     return { asked, said: /said=(.*)$/.exec(end.resultText)[1] };
   };
   const goose = await ask({ preset: 'goose' });

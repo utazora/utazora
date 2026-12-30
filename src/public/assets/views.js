@@ -1807,6 +1807,7 @@ export function stepLine(step) {
   const name = String(step?.name || step?.tool || '').trim();
   const what = previewText(String(step?.summary || step?.target || step?.path || step?.command || ''), 90);
   const words = what && STEP_WORDS.find(([re]) => re.test(name))?.[1];
+  if (/^(?:execute|script)$/i.test(name)) return t('Working'); // OpenCode's script of several calls. Each one has its own step.
   return words ? words(what) : t('Using {tool}', { tool: name.replace(/^mcp__/, '').replace(/__/g, ' · ') || t('tool') });
 }
 

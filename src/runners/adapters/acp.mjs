@@ -318,7 +318,7 @@ export class AcpSession extends StdioSession {
     this.pendingPermissions.set(key, { id: msg.id, options, toolCall: params.toolCall || {} });
     this.emit('permission', {
       requestId: key, toolName: norm.toolName, input: norm.input, summary: norm.summary || String(params.toolCall?.title || ''),
-      reason: params.toolCall?.title || '', suggestions: allowAlways ? [{ optionId: allowAlways.optionId }] : [], toolUseId: params.toolCall?.toolCallId || null,
+      reason: '', suggestions: allowAlways ? [{ optionId: allowAlways.optionId }] : [], toolUseId: params.toolCall?.toolCallId || null,
     });
   }
 
