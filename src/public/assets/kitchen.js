@@ -173,7 +173,7 @@ export function renderKitchenBar({
     : '';
   const isPlan = Boolean(planMode || c.approvalMode === 'plan');
   const planToggle = btn(`kitchen-plan-pill${isPlan ? ' is-plan' : ''}`, {
-    'data-toggle-plan-mode': c.id, 'aria-pressed': String(isPlan), title: t('Toggle Plan (read-only) vs Build mode (press Tab on empty composer)'),
+    'data-toggle-plan-mode': c.id, 'aria-pressed': String(isPlan), title: t('Switch between Plan (read-only) and Build (Alt+P)'),
   }, isPlan ? t('Plan') : t('Build'));
   const ctxPill = renderContextMeter(c.id, context);
 

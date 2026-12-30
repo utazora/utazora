@@ -301,6 +301,17 @@ async function startHub(extra = {}) {
   return { hub, url, call, owner, tmpDir, cleanup: async () => { await hub.close(); fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } };
 }
 
+test('A program that was just installed is found by the next search, though each folder of PATH is listed only once per go', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ahub-path-late-')), look = () => resolveCommand('latecli', { env: { PATH: dir }, platform: 'win32', includeStandardDirs: false });
+  try {
+    assert.equal(look(), null);
+    const file = path.join(dir, 'latecli.exe');
+    fs.writeFileSync(file, Buffer.from([0x4d, 0x5a, 0x00, 0x00]));
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(look(), { file, prefixArgs: [] });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('Run event pages retain the newest events after completion and page back across sequence gaps', async (t) => {
   const { hub, owner, cleanup } = await startHub();
   t.after(cleanup);

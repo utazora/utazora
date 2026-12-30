@@ -188,6 +188,20 @@ function resolveWindowsShim(file, platform) {
   return null;
 }
 
+// Windows is slow to say that a file isn't there, and a search asks for up to four per folder of PATH. So each folder is listed once,
+// for all programs looked for in the same go. The next go lists it again, so a program that was just installed is found.
+const folderNames = new Map();
+function mayHold(dir, name) {
+  if (!folderNames.size) setImmediate(() => folderNames.clear());
+  if (!folderNames.has(dir)) {
+    let names = null;
+    try { names = new Set(fs.readdirSync(dir).map((n) => n.toLowerCase())); }
+    catch (err) { if (err.code === 'ENOENT' || err.code === 'ENOTDIR') names = new Set(); } // one that can't be listed may still hold it
+    folderNames.set(dir, names);
+  }
+  return folderNames.get(dir)?.has(name.toLowerCase()) ?? true;
+}
+
 /** Resolve a bare or explicit command name to `{ file, prefixArgs }` spawnable with `shell: false`, or null. */
 export function resolveCommand(name, { env = process.env, platform = process.platform, includeStandardDirs = true } = {}) {
   if (!name) return null;
@@ -203,6 +217,7 @@ export function resolveCommand(name, { env = process.env, platform = process.pla
   const exts = extsFor(false);
   for (const dir of dirs) {
     for (const ext of exts) {
+      if (platform === 'win32' && !mayHold(dir, name + ext)) continue;
       const r = resolveWindowsShim(path.join(dir, name + ext), platform);
       if (r) return r;
     }

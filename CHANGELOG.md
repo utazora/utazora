@@ -7,10 +7,14 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 ### Changed
 - **A room at rest does less**: On Windows it looked at the computer's memory twice a minute. Now it does so every five minutes, unless an AI is working.
 - **`npx` starts sooner**: The download is 3 MB instead of 12.
+- **Opens faster on Windows**: The search for installed AI programs could hold the room up for a second each time the page opened. Now it looks into each program folder once.
+- **Opens where you left off**: The app starts in the room you used last.
+- **Plan and Build have a shortcut**: Alt+P, or your own keys. Tab in an empty message box moves on again, as everywhere else.
 
 ### Fixed
 - **Rewind in two windows**: When you take messages back, they are gone from every open window at once.
 - **A room with an underscore in its name**, as Docker Compose makes them, can be reached from the command line too.
+- **The Edit button under Settings, Safety & Approvals** was broken into pieces in Russian, Chinese and other languages.
 
 ## [0.7.2] - 2026-12-31
 

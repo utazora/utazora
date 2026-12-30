@@ -428,6 +428,8 @@ function preserveFocus(container, selector, renderFn) {
   next.focus();
   if (range) try { next.setSelectionRange(...range); } catch { /* not a text field */ }
 }
+const LAST_ROOM = 'ahub_last_room_v1';
+const lsGet = (key) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
 function lsSet(key, val) {
   try {
     localStorage.setItem(key, val);
@@ -731,6 +733,7 @@ const state = {
   },
   isPopoutMode: false,
   requestedInitialChannel: '',
+  feedOpened: false,
   pinnedChannels: loadPinnedChannels(window.localStorage),
   pinnedGroupOpen: true,
   tempGroupOpen: false,
@@ -7002,6 +7005,7 @@ async function loadMessages({ beforeSeq = null, appendOlder = false } = {}) {
 
   const data = await api(`/api/messages?${qs}`);
   if (request !== feedRequest || workspaceId !== state.workspaceId || channel !== state.channel) return;
+  if (!state.isPopoutMode && channel !== lsGet(LAST_ROOM)) lsSet(LAST_ROOM, channel);
   rememberRoomAuthors(data.messages || []);
   state.latestSeq = Math.max(state.latestSeq, data.latest_seq || 0);
   state.hasMoreMessages = Boolean(data.has_more);
@@ -11813,15 +11817,6 @@ function bindEvents() {
   };
   on('msgInput', 'keydown', (e) => {
     if (e.isComposing || e.keyCode === 229 || suggestionKey(e)) return;
-    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && state.uiMode !== 'simple' && !isTeammateSession() && !$('msgInput').value.trim() && $('mentionPopup').classList.contains('hidden')) {
-      const chef = resolveActiveChef('', { selectedChefId: state.selectedChefId, managedAgents: runnerSnapshot().agents });
-      if (chef) {
-        e.preventDefault();
-        const next = togglePlanMode(chef.config.id, composerChannel());
-        showToast(next ? t('Plan mode (read-only)') : t('Build mode'), 'info', 1600);
-        return repaintKitchenBar();
-      }
-    }
     if (e.key === 'ArrowUp' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !$('msgInput').value && $('mentionPopup').classList.contains('hidden')) {
       const lastSeq = findLastEditableSeq(state.messages, state.currentSender || state.publicConfig.defaultHuman);
       if (lastSeq != null) {
@@ -12338,6 +12333,12 @@ function bindEvents() {
   onClick('reconnectNowBtn', () => bootstrap());
   window.addEventListener('resize', () => applyRightPanelWidth());
 
+  function switchPlanMode() {
+    const chef = resolveActiveChef($('msgInput').value, { selectedChefId: state.selectedChefId, managedAgents: runnerSnapshot().agents });
+    if (!chef) return showToast(t('No agent to change.'), 'info', 1800);
+    showToast(togglePlanMode(chef.config.id, composerChannel()) ? t('Plan mode (read-only)') : t('Build mode'), 'info', 1600);
+    repaintKitchenBar();
+  }
   async function cycleActiveRunnerSetting(field) {
     if (state.uiMode === 'simple') return;
     const snap = runnerSnapshot();
@@ -12379,6 +12380,7 @@ function bindEvents() {
     { id: 'cycle-model', combo: 'mod+shift+m', label: t('Next model'), category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('model') },
     { id: 'cycle-effort', combo: 'mod+shift+e', label: t('Next reasoning effort'), category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('effort') },
     { id: 'cycle-mode', combo: 'mod+shift+a', label: t('Next permission mode'), category: 'Composer', allowInInput: true, when: ownerFull, run: () => cycleActiveRunnerSetting('approvalMode') },
+    { id: 'plan-mode', combo: 'alt+p', label: t('Switch between Plan and Build'), category: 'Composer', allowInInput: true, when: () => ownerFull() && state.view === 'chat', run: () => switchPlanMode() },
     { id: 'inspector', combo: 'mod+shift+l', label: t('MCP Inspector'), category: 'Tools', allowInInput: true, when: () => state.uiMode !== 'simple' && !isTeammateSession(), run: () => toggleInspectorDialog() },
     { id: 'sound', combo: 'mod+alt+m', label: t('Sounds'), category: 'Tools', allowInInput: true, when: noOpenDialog, run: () => toggleSoundCues() },
     { id: 'stop-all', combo: 'mod+shift+x', label: t('Stop all agents'), category: 'Tools', allowInInput: true, when: () => noOpenDialog() && !isTeammateSession(), run: () => stopAllRunningAgents() },
@@ -12467,8 +12469,11 @@ async function bootstrap(attempt = 1) {
     await loadPublicConfig();
     await loadOverview();
     await handOverReadPositions().catch(() => {});
-    if (state.requestedInitialChannel) {
-      const req = state.requestedInitialChannel;
+    // A link names its room. Without one, the app opens where you were last, unless that room is archived or gone.
+    const last = state.feedOpened ? '' : lsGet(LAST_ROOM);
+    state.feedOpened = true;
+    const req = state.requestedInitialChannel || (last === 'all' || workspaceChannels().some((c) => c.name === last && !c.archived) ? last : '');
+    if (req) {
       state.requestedInitialChannel = '';
       if (req === 'all') state.channel = 'all';
       else {

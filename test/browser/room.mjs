@@ -1300,9 +1300,11 @@ async function unsentText({ page, post, url }) {
   await inRoom('team');
   await holds('@builder ');
 
-  for (const [name, text] of [['team', '@builder '], ['design', 'Only for design'], ['general', 'Only for general']]) {
-    await page.locator(`#channelList [data-ch="${name}"]`).click();
-    await inRoom(name);
+  for (const [name, text] of [['team', '@builder '], ['design', 'Only for design'], ['', 'Only for design'], ['general', 'Only for general']]) {
+    // The app opens again in the room it was left in.
+    if (name) await page.locator(`#channelList [data-ch="${name}"]`).click();
+    else await page.reload();
+    await inRoom(name || 'design');
     await holds(text);
   }
 
@@ -1953,13 +1955,16 @@ async function pausedAgents({ page, post, url }) {
   await bar.locator('[data-insert-mention="planner"]').waitFor();
   await box.fill('');
 
-  const pressTab = async () => {
+  const pressKeys = async () => {
     const saved = page.waitForResponse((r) => r.url().includes('/overrides'));
-    await box.press('Tab');
+    await box.press('Alt+p');
     return (await (await saved).json()).overrides;
   };
-  assert.equal((await pressTab()).planMode, true);
-  assert.equal(await pressTab(), null);
+  assert.equal((await pressKeys()).planMode, true);
+  assert.equal(await pressKeys(), null);
+  // Tab in an empty box moves on, as everywhere else.
+  await box.press('Tab');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'msgInput');
   assert.equal(await page.locator('[data-toggle-plan-mode]').innerText(), 'Plan');
   assert.equal(await page.getByText('Build mode').count(), 0);
 }

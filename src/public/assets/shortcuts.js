@@ -9,7 +9,7 @@ const GROUPS = [[t('Navigation'), ['Navigation']], [t('Messages'), ['Messaging',
 /** Keys the app needs where they are. They are in the list, but not to change. */
 const FIXED = [
   ['enter', t('Send')], ['shift+enter', t('New line')], ['escape', t('Close or cancel')], ['arrowup', t('Edit your last message, in an empty box')],
-  ['tab', t('Switch between Plan and Build, in an empty box'), 'data-owner-only="1" data-dev-only="1"'], ['mod+enter', t('Save an edited message')],
+  ['mod+enter', t('Save an edited message')],
 ];
 const WRITING = new Set(['enter', 'tab', ' ', 'escape', 'backspace', 'delete', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'home', 'end', 'pageup', 'pagedown']);
 // What the keys do already, as whole sentences: {keys} is filled in when one is shown.

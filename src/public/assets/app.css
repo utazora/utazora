@@ -3452,7 +3452,9 @@ button.call-name:hover { color: var(--text-primary); background: var(--bg-surfac
 .settings-perm-table { table-layout: fixed; min-width: 600px; }
 .settings-perm-table th:first-child { width: 16%; }
 .settings-perm-table th:nth-child(3), .settings-perm-table th:nth-child(4) { width: 23%; }
-.settings-perm-table th:last-child { width: 58px; }
+.settings-perm-table th:last-child { width: 104px; }
+.settings-perm-table td:last-child { text-align: right; }
+.settings-perm-table .btn-xs, .settings-card-head > button { flex-shrink: 0; white-space: nowrap; }
 .settings-perm-table td { overflow-wrap: anywhere; }
 .settings-perm-table td {
   text-align: left;
