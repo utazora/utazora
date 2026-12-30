@@ -1133,6 +1133,16 @@ async function redraws({ page, post, db, url, broadcast }) {
   broadcast('approval_resolved', { approval: { ...approval('a7', 'AskUserQuestion', {}), run_id: 'r4', status: 'denied', decided_by: 'human' } });
   await page.locator('#channelList [data-ch="general"]').click();
 
+  broadcast('run_started', { run: { run_id: 'r5', agent: 'codi', channel: 'design', status: 'running', started_at: new Date().toISOString(), activity: [step(1)] } });
+  await page.locator('#channelList [data-ch="all"]').click();
+  const working = page.locator('.run-card[data-run-id="r5"]');
+  await working.getByText('Working').waitFor();
+  broadcast('approval_requested', { approval: { ...approval('a8', 'AskUserQuestion', { questions: [{ question: 'Which font?' }] }), run_id: 'r5', channel: 'design' } });
+  await working.locator('[data-card-room]').getByText('#design', { exact: true }).waitFor();
+  broadcast('run_finished', { run_id: 'r5', agent: 'codi', channel: 'design', status: 'done' });
+  broadcast('approval_resolved', { approval: { ...approval('a8', 'AskUserQuestion', {}), run_id: 'r5', status: 'denied', decided_by: 'human' } });
+  await page.locator('#channelList [data-ch="general"]').click();
+
   // Another prompt is queued while one is being changed.
   const queue = (...texts) => broadcast('run_queue', { agent_id: 'codi', queue: texts.map((text, i) => ({ id: `q${i}`, text, mode: 'queue', channel: 'general' })) });
   const strip = page.locator('#promptQueueStrip');

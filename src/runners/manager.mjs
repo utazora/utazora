@@ -2289,6 +2289,7 @@ export class RunnerManager {
       const owner = this.db.getAgent(role);
       if (owner && !owner.metadata?.placeholder && !owner.metadata?.retired_at && !owner.metadata?.removed_at) continue;
       const pool = roles.get(role).filter((st) => eligible(st, false));
+      for (const st of pool) overheard.delete(st);
       if (pool.length && !pool.some((st) => targets.has(st))) targets.add(pickLeastBusy(pool));
     }
 
@@ -3925,15 +3926,16 @@ export class RunnerManager {
 
       // What it asked and nobody answered is in its reply: for the other AIs, for a chat outside this app, and for later. If it says nothing else, so is the rest.
       const mine = ctx.approvals.filter(staysOpen).map((a) => this.store.getApproval(a.id) || a), open = mine.filter((a) => a.status === 'pending');
-      const unanswered = status === 'done' && !rawBody ? mine : mine.filter((a) => a.status === 'pending' || a.decided_by === 'system');
+      const hubPosts = status === 'done' && !ctx.interrupted && typeof this.db.readMessages === 'function'
+        ? this.db.readMessages({ channel: ctx.channel, since_seq: ctx.startedSeq ?? 0, sender: c.id, limit: 50 }).filter((m) => !m.meta?.managed) : [];
+      const unanswered = status === 'done' && !rawBody && !hubPosts.length ? mine : mine.filter((a) => a.status === 'pending' || a.decided_by === 'system');
       const asks = redactSecrets(questionText([...ctx.asked, ...unanswered.map((a) => a.input.questions)].flat()));
 
       let suppressPost = false;
       let linkedHubPost = null;
       if (status === 'interrupted' && !rawBody && !asks) {
         suppressPost = true;
-      } else if (status === 'done' && !ctx.interrupted && typeof this.db.readMessages === 'function') {
-        const hubPosts = this.db.readMessages({ channel: ctx.channel, since_seq: ctx.startedSeq ?? 0, sender: c.id, limit: 50 }).filter((m) => !m.meta?.managed);
+      } else {
         const lastHubPost = hubPosts.at(-1);
         if (lastHubPost && (!ctx.outside || lastHubPost.reply_to === (ctx.msg.reply_to ?? ctx.msg.seq)) && isDuplicateOfHubPost(rawBody, lastHubPost)) { suppressPost = true; linkedHubPost = lastHubPost; }
       }

@@ -102,7 +102,7 @@ async function room(t, { ids = ['cx'], steers = '1' } = {}) {
     skip: (card) => decide(card, { decision: 'deny' }),
     from: (sender, channel = 'general') => hub.db.readMessages({ channel, sender, limit: 50 }),
     reply: (n = 1, id = 'cx') => until(() => r.from(id)[n - 1], `answer ${n} of ${id}`),
-    idle: (id = 'cx') => until(() => !r.runner.agents.get(id).current && !r.runner.agents.get(id).queue.length, `${id} to be done`),
+    idle: (id = 'cx') => until(() => { const { current, ending, queue } = r.runner.agents.get(id); return !current && !ending && !queue.length; }, `${id} to be done`),
     working: (id = 'cx') => until(() => r.runner.agents.get(id).current?.session?.canSteer, `${id} to work`),
     runs: () => r.runner.store.listRuns({ limit: 50 }).length,
     decided: (id) => { const a = r.runner.store.getApproval(id); return [a.status, a.decided_by, a.note]; },
@@ -165,6 +165,17 @@ suite('its question in the room', { concurrency: 6 }, () => {
     assert.deepEqual([(await r.reply()).body, (await r.reply()).meta.asks], [QUESTION, undefined]);
   });
 
+  test('is not said again when it is settled and Codex posted its result with a tool', async (t) => {
+    const r = await room(t, { steers: '' });
+    r.hold();
+    await r.say(`@cx JUST ${ASK}`);
+    await r.skip(await r.card());
+    r.db.postMessage({ channel: 'general', sender: 'cx', body: 'Done. The notes are in files now.' });
+    r.release();
+    await r.idle();
+    assert.deepEqual(r.from('cx').map((m) => m.body), ['Done. The notes are in files now.']);
+  });
+
   test('leaves nothing out of the reply that its thoughts could not hold', async (t) => {
     const r = await room(t);
     await r.say(`@cx LONG ${ASK}`);
@@ -220,15 +231,15 @@ suite('its question in the room', { concurrency: 6 }, () => {
     await r.reply(3);
     await r.program('@cx The nightly build is done.');
     await r.reply(4);
-    await r.owner('PATCH', '/api/runner/agents/cx', { trigger: 'channel' });
+    await r.owner('PATCH', '/api/runner/agents/cx', { trigger: 'channel', role: 'keeper' });
     await r.say('@cy hello');
     await r.reply(1, 'cy');
     await r.reply(5);
     await r.idle();
     assert.deepEqual((await r.open()).map((a) => a.id), [card.id], 'not by a routine in the owner’s name, a program with the token, or what the owner tells another AI');
-    await r.say('@cx Files, like last time', { reply_to: (await r.reply()).seq, overrides: { planMode: true } });
+    await r.say('Files, like last time', { to: ['keeper'], reply_to: (await r.reply()).seq, overrides: { planMode: true } });
     const read = await r.reply(6);
-    assert.match(read.body, /@cx Files, like last time Your question to the owner is closed now\. If this message does not answer it and you still have to know, ask again\.$/);
+    assert.match(read.body, /Files, like last time Your question to the owner is closed now\. If this message does not answer it and you still have to know, ask again\.$/);
     assert.deepEqual([await r.open(), r.decided(card.id)], [[], ['allowed', 'human', 'Files, like last time']]);
   });
 

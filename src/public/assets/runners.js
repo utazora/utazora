@@ -788,13 +788,17 @@ export function renderLiveRuns() {
   for (const feed of feeds) mountRunCards(feed);
   // While its card is open, a question is not shown a second time in the reply it came with.
   for (const el of document.querySelectorAll('[data-asks]')) el.hidden = el.dataset.asks.split(' ').some((id) => rs.approvals.has(id));
-  // In All rooms a card says which one it is from.
+  nameCardRooms();
+  renderRoomIndicators();
+}
+
+/** In All rooms a card says which one it is from. */
+function nameCardRooms() {
   for (const el of document.querySelectorAll('[data-card-room]')) {
     const { channel = '' } = rs.approvals.get(el.dataset.cardRoom) || {};
     el.hidden = !channel || rs.ctx.state.channel !== 'all';
     el.textContent = `#${rs.ctx.state.channels?.find((c) => c.name === channel)?.display_name || channel}`;
   }
-  renderRoomIndicators();
 }
 
 function mountRunCards({ el, runs, failed }) {
@@ -981,6 +985,7 @@ function patchCard(runId) {
     pressSeal(next, run);
     if (next) cardMeta.set(next, { run, uiMode: rs.ctx?.state?.uiMode || 'full' });
   }
+  nameCardRooms();
 }
 
 function patchMarkdownBlocks(container, html) {
