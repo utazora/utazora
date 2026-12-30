@@ -412,7 +412,6 @@ const safeNotify = (fn, arg) => {
 export function createComputerUseManager({
   db = null,
   onApprovalChanged = null,
-  onAuditEntry = null,
   driver = null,
   approvalTimeoutMs = DEFAULT_APPROVAL_TIMEOUT_MS,
 } = {}) {
@@ -467,7 +466,6 @@ export function createComputerUseManager({
     auditLog.push(entry);
     if (auditLog.length > MAX_AUDIT_ENTRIES) auditLog.splice(0, auditLog.length - MAX_AUDIT_ENTRIES);
     writeHubMeta(db, COMPUTER_AUDIT_META_KEY, auditLog);
-    safeNotify(onAuditEntry, clonePlain(entry));
     return entry;
   }
 

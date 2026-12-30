@@ -266,7 +266,6 @@ test('Gap 2: RunnerManager prepares background brief at >=78% and auto-rotates c
 
   const ctx1 = manager.channelContext('general');
   assert.equal(ctx1.contexts[0].precompacted_ready, true, 'background summary should be prepared at 82%');
-  assert.ok(events.some((e) => e.type === 'context_precompacted' && e.payload.agent === 'coder'));
 
   // Turn 2: hits 95% -> arms auto-rotate
   const msg2 = db.postMessage({ channel: 'general', sender: 'human', body: '@coder build step 2' });
@@ -274,8 +273,6 @@ test('Gap 2: RunnerManager prepares background brief at >=78% and auto-rotates c
   await waitForRuns(2);
   await new Promise((r) => setTimeout(r, 40));
 
-  const preEvent2 = events.filter((e) => e.type === 'context_precompacted').at(-1);
-  assert.equal(preEvent2?.payload?.auto_rotate_armed, true, 'auto-rotate should arm at 95%');
 
   // Turn 3: auto-rotates BEFORE sending turn, injecting prepared summary into a fresh session!
   const msg3 = db.postMessage({ channel: 'general', sender: 'human', body: '@coder build step 3' });

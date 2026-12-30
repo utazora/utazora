@@ -95,7 +95,7 @@ export function readAnswer(note) {
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const line = (a) => `- "${a.question}" The owner's answer on ${day(a.at)}: ${a.answer}`;
 
-export function createKeptAnswers({ db, owner, changed = () => {} }) {
+export function createKeptAnswers({ db, owner }) {
   const recall = (more) => db.recallMemory({ limit: 200, answers: true, ...more }).map(readAnswer).filter(Boolean);
   const textOf = (q) => oneLine(q?.question || q?.prompt || q?.header, 400);
   const alike = (question, list) => {
@@ -110,7 +110,6 @@ export function createKeptAnswers({ db, owner, changed = () => {} }) {
      */
     keep({ questions, given, project_dir, handed = null }) {
       const kept = [];
-      let gone = 0;
       if (!project_dir || !Array.isArray(questions)) return kept;
       for (const [i, q] of questions.entries()) {
         const question = textOf(q), answer = oneLine(given(q, i), 1000);
@@ -125,9 +124,8 @@ export function createKeptAnswers({ db, owner, changed = () => {} }) {
             continue;
           }
         } catch { /* it looks like a key: that is never kept */ }
-        for (const a of all.filter((one) => one === before || (handed?.has(one.id) && likeness(question, one.question) > 0))) { db.archiveMemoryNote(a.id); gone += 1; }
+        for (const a of all.filter((one) => one === before || (handed?.has(one.id) && likeness(question, one.question) > 0))) db.archiveMemoryNote(a.id);
       }
-      if (kept.length || gone) changed(kept);
       return kept;
     },
 
@@ -139,7 +137,6 @@ export function createKeptAnswers({ db, owner, changed = () => {} }) {
         db.deleteMemoryNote(id);
         if (note.supersedes_id) db.archiveMemoryNote(note.supersedes_id, false);
       }
-      changed([]);
     },
 
     /** The answers that go along with a message: the ones that fit it first, then the newest. */

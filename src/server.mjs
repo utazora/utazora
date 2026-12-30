@@ -1538,7 +1538,6 @@ function createOwnedHubServer(options, config, roomLock) {
       }
       broadcastAttention();
     },
-    onAuditEntry: (entry) => broadcastEvent('computer_audit_entry', entry, null, true),
   });
 
   telegramBridge = new TelegramBridge({
@@ -3929,7 +3928,6 @@ function createOwnedHubServer(options, config, roomLock) {
         const updated = computerUse.setEnabled(body.enabled, {
           requireApprovalForRead: body.requireApprovalForRead, actor: config.defaultHuman || 'human',
         });
-        broadcastEvent('computer_status_updated', updated, null, true);
         return updated;
       },
     ),
@@ -4050,7 +4048,6 @@ function createOwnedHubServer(options, config, roomLock) {
     'POST /api/onboarding/dismiss': withOwner(ownerApi('Dismissing onboarding'), async (c) => {
       await readOptionalJson(c.req);
       const saved = writeOnboardingMeta({ ...readOnboardingMeta(), dismissed: true, dismissed_at: nowIso() });
-      broadcastEvent('onboarding_updated', { dismissed: true }, null, true);
       return { ok: true, dismissed: true, dismissed_at: saved.dismissed_at };
     }),
 
@@ -4669,7 +4666,6 @@ function createOwnedHubServer(options, config, roomLock) {
         created_by: createdBy,
       });
       const enrichedSecret = { ...secret, has_value: (await keychainGet(`secret.${normName}`)) != null };
-      broadcastEvent('secrets_updated', { name: normName, rotated });
       let announcement = null;
       if (body.announce === true) {
         const unrestricted = !secret.allowed_agents.length || secret.allowed_agents.includes('*');
@@ -4809,7 +4805,6 @@ function createOwnedHubServer(options, config, roomLock) {
         effectiveCwd = config.dataDir;
         profile = db.saveMemoryProfile({ ...saveOpts, workspaceCwd: config.dataDir });
       }
-      broadcastEvent('memory_updated', { profile: profile.scope, workspace_id: wsId });
       return { ok: true, profile, profiles: db.getMemoryProfiles(wsId, { dataDir: config.dataDir, workspaceCwd: effectiveCwd }) };
     }),
 
@@ -4850,7 +4845,6 @@ function createOwnedHubServer(options, config, roomLock) {
       db.saveTelegramConfig({ ...body, has_token_hint: nextHasToken });
       telegramBridge.reload();
       const st = telegramBridge.getStatus();
-      broadcastEvent('telegram_updated', st, null, true);
       return { ok: true, ...st, telegram: st };
     }),
     'POST /api/bridges/telegram/test': withOwner(ownerApi('Testing Telegram bridge'), async (c) => {
@@ -4931,7 +4925,6 @@ function createOwnedHubServer(options, config, roomLock) {
       if (clearToken) { secretKeychain.delete(WEBHOOK_TOKEN_KEY); nextHasToken = false; }
       else if (nextToken) { secretKeychain.set(WEBHOOK_TOKEN_KEY, nextToken); nextHasToken = true; }
       const masked = toPublicWebhook(db.saveWebhookConfig({ ...nextCfg, has_token_hint: nextHasToken }), nextHasToken);
-      broadcastEvent('webhooks_updated', masked, null, true);
       return { ok: true, ...masked, webhook: masked };
     }),
     'POST /api/webhooks/test': withOwner(ownerApi('Testing push webhooks'), async (c) => {
@@ -5005,7 +4998,6 @@ function createOwnedHubServer(options, config, roomLock) {
       const created = db.createParticipantToken({
         agent_id: body.agent_id || body.agent || '', label: body.label || '', created_by: config.defaultHuman,
       });
-      broadcastEvent('tokens_updated', { id: created.record.id, agent_id: created.record.agent_id }, null, true);
       return c.created(created);
     }),
 
@@ -5229,7 +5221,6 @@ function createOwnedHubServer(options, config, roomLock) {
         supersedes_id: body.supersedes_id ?? null, content: body.content, tags: body.tags || [],
         source: `owner:${config.defaultHuman}${body.from_seq ? ` from #${Number(body.from_seq)}` : ''}`,
       });
-      broadcastEvent('memory_updated', { id: note.id });
       return c.created({ note });
     }),
 
@@ -5669,7 +5660,6 @@ function createOwnedHubServer(options, config, roomLock) {
       const deleted = db.deleteSecretMeta(normName, config.defaultHuman);
       await keychainDelete(`secret.${normName}`);
       if (!deleted) throw new HttpError(404, `Secret "${normName}" not found`);
-      broadcastEvent('secrets_updated', { name: normName, deleted: true });
       return { ok: true, deleted: true, name: normName };
     })],
 
@@ -5850,7 +5840,6 @@ function createOwnedHubServer(options, config, roomLock) {
     ['DELETE', /^\/api\/tokens\/(\d+)$/, withOwner(ownerWeb('Revoking scoped agent tokens'), (_c, m) => {
       const record = db.revokeParticipantToken(Number(m[1]));
       if (!record) throw new HttpError(404, 'Scoped token not found');
-      broadcastEvent('tokens_updated', { id: record.id, revoked: true }, null, true);
       return { ok: true, record };
     })],
 
@@ -5908,13 +5897,11 @@ function createOwnedHubServer(options, config, roomLock) {
       const body = await readJsonBody(c.req);
       const note = db.archiveMemoryNote(Number(m[1]), body.archived !== false);
       if (!note) throw new HttpError(404, 'note not found');
-      broadcastEvent('memory_updated', { id: note.id, archived: note.archived });
       return { note };
     })],
     ['DELETE', /^\/api\/memory\/(\d+)$/, withOwner('deleting notes is limited to the owner', (_c, m) => {
       const id = Number(m[1]);
       if (!db.deleteMemoryNote(id)) throw new HttpError(404, 'note not found');
-      broadcastEvent('memory_updated', { id, deleted: true });
       return { ok: true };
     })],
 
@@ -6057,7 +6044,6 @@ function createOwnedHubServer(options, config, roomLock) {
           content: redactSecrets(summaryText).slice(0, 2000), tags: ['compaction'], source: `compact:${ch.name}`,
         });
       }
-      broadcastEvent('memory_updated', { channel: ch.name, compacted: true });
       return { ok: true, channel: ch.name, summary: summaryText, compacted, note };
     })],
     ['PATCH', /^\/api\/channels\/([^/]+)\/relay-mode$/, withOwner(ownerApi('Changing channel relay mode'), async (c, m) => {

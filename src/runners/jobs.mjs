@@ -176,7 +176,6 @@ export class JobSupervisor {
       if (!dropped) break;
       rt.bytes = Math.max(0, rt.bytes - String(dropped.text || '').length);
     }
-    this.broadcast('job_log', { job_id: id, ...entry }, true);
   }
 
   #flushLogs(id, rt) {

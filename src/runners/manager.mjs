@@ -369,7 +369,7 @@ export class RunnerManager {
     this.sessionFactory = options.sessionFactory || null;
     this.onBeforeTurn = typeof options.onBeforeTurn === 'function' ? options.onBeforeTurn : null;
     this.onAfterTurn = typeof options.onAfterTurn === 'function' ? options.onAfterTurn : null;
-    this.keptAnswers = createKeptAnswers({ db: this.db, owner: this.config.defaultHuman, changed: () => this.#broadcast('memory_updated', {}) });
+    this.keptAnswers = createKeptAnswers({ db: this.db, owner: this.config.defaultHuman });
     this.resolveWorktreeCwd = typeof options.resolveWorktreeCwd === 'function' ? options.resolveWorktreeCwd : null;
     this.projectFolder = options.projectFolder || null;
     this.roomOrigin = typeof options.roomOrigin === 'function' ? options.roomOrigin : null;
@@ -1336,9 +1336,6 @@ export class RunnerManager {
       shouldAutoRotate: Boolean(preEval?.shouldAutoRotate),
     };
     this.precompacted.set(key, entry);
-    this.#broadcast('context_precompacted', {
-      agent: c.id, channel, context_pct: entry.contextPct, prepared_at: entry.prepared_at, auto_rotate_armed: entry.shouldAutoRotate,
-    });
     return entry;
   }
 
@@ -4568,7 +4565,6 @@ export class RunnerManager {
     if (!res.ok) throw new RunnerHttpError(res.status || 409, res.error || 'revert failed');
     const updated = { ...diff, reverted_at: res.reverted_at };
     this.store.updateRun(runId, { diff_json: JSON.stringify(updated) });
-    this.#broadcast('run_diff_reverted', { run_id: runId, agent: run.agent_id, reverted_at: res.reverted_at });
     return { ok: true, run_id: runId, reverted_at: res.reverted_at, diff: redactDiffForDisplay(updated) };
   }
 
@@ -4941,7 +4937,6 @@ export class RunnerManager {
       from_agent: cleanFrom || null, to_agent: cleanTo, channel: ch.name, trigger_reason: cleanReason,
       handoff_seq: posted.message.seq, run_id: enq?.run_id || null, context_chars: handoffContext.length,
     };
-    this.#broadcast('runner_handoff', summary);
     return { ok: Boolean(enq?.queued), queued: Boolean(enq?.queued), ...summary, ...(enq?.reason ? { reason: enq.reason } : {}) };
   }
 

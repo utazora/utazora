@@ -117,6 +117,12 @@ async function firstMessage({ page, url, post }) {
   await pane.evaluate(el => { el.scrollTop = el.scrollHeight; });
   await jump.waitFor({ state: 'hidden' });
   await atLatest(page);
+
+  // Another window takes messages back: they go here too.
+  const { message } = await (await send(11)).json();
+  await page.locator('#messageList').getByText('Message 11 about').first().waitFor({ state: 'attached' });
+  await post('/api/git/checkpoints/rewind', { channel: 'general', mode: 'chat', up_to_seq: message.seq - 1 });
+  await page.locator('#messageList').getByText('Message 11 about').first().waitFor({ state: 'detached' });
 }
 
 async function feedGrowth({ page, url, db, post, broadcast }) {

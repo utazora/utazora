@@ -7509,6 +7509,12 @@ function connectSSE() {
     if (state.channel === d.from) { state.channel = d.to; loadMessages(); }
     roomRenamed(d.from, d.to);
   });
+  // Messages were taken back, here or in another window.
+  es.addEventListener('channel_rewound', (ev) => {
+    const { channel } = JSON.parse(ev.data);
+    if ([channel, 'all'].includes(state.channel)) loadMessages();
+    sideRooms.refresh(channel);
+  });
   es.addEventListener('channel_deleted', (ev) => {
     const d = JSON.parse(ev.data);
     syncPinnedChannelDelete(d.name);
