@@ -182,6 +182,37 @@ test('RAM Guard adaptive policy hibernates idle sessions, throttles swarms, and 
   assert.equal(rOff.snapshot.mode, 'off');
 });
 
+test('RAM Guard looks seldom while nothing is open, and not at all when it is off', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let time = 1_000_000, looks = 0, used = 20;
+  const open = [];
+  const guard = createRamGuard({
+    runner: { getSessionFootprintInventory: () => open }, mode: 'balanced', now: () => time, intervalMs: 30_000,
+    probeImpl: async () => { looks += 1; return { physical: { total_bytes: 100, available_bytes: 100 - used, used_pct: used }, commit: null, cgroup: null, processes: [], warnings: [] }; },
+  });
+  const pass = async (minutes) => {
+    looks = 0;
+    for (let i = 0; i < minutes * 2; i += 1) { time += 30_000; t.mock.timers.tick(30_000); await new Promise(setImmediate); }
+    return looks;
+  };
+  t.after(guard.stop);
+  guard.start();
+  assert.equal(await pass(1), 1, 'one look at the start');
+  assert.equal(await pass(20), 4, 'one in five minutes');
+  open.push({ agent_id: 'codex', pid: 7 });
+  assert.equal(await pass(2), 4, 'each time while an AI is open');
+  used = 96;
+  await pass(1);
+  open.length = 0;
+  assert.equal(await pass(2), 4, 'and while it holds something back, so that it lets go soon');
+  used = 20;
+  await pass(1);
+  assert.equal(await pass(4), 0);
+  guard.setConfig({ mode: 'off' });
+  open.push({ agent_id: 'codex', pid: 7 });
+  assert.equal(await pass(20), 0);
+});
+
 test('Voice PTT, pronunciation aliases, and spoken @agent routing', () => {
   const aliases = parseAliasLines('# comment\nastrid -> @astra\ncode x => @codex\nsonnet ->\n');
   assert.deepEqual(aliases, [

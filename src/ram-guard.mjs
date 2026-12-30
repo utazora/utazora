@@ -12,6 +12,7 @@ export const RAM_MODES = Object.freeze(['balanced', 'eco', 'off']);
 export const RAM_THRESHOLDS = Object.freeze({ elevated: 80, high: 90, critical: 95 });
 const MIN_TICK_MS = 5_000;
 const PROBE_CACHE_TTL_MS = 8_000;
+const IDLE_LOOK_MS = 5 * 60_000; // On Windows a look starts PowerShell and takes about a second of processor time.
 const MAX_RECENT_ACTIONS = 20;
 
 const round1 = (n) => (Number.isFinite(n) ? Math.round(n * 10) / 10 : null);
@@ -499,12 +500,14 @@ export function createRamGuard({
     return snap;
   }
 
+  /** An AI or a browser of this room is open. */
+  const hasManagedOrBrowser = () => Boolean(
+    (typeof runner?.getSessionFootprintInventory === 'function' && runner.getSessionFootprintInventory().length > 0) ||
+    (typeof browserCdp?.getPid === 'function' && browserCdp.getPid()),
+  );
+
   async function snapshot({ refresh = false, includeTrees = true } = {}) {
-    const hasManagedOrBrowser = Boolean(
-      (typeof runner?.getSessionFootprintInventory === 'function' && runner.getSessionFootprintInventory().length > 0) ||
-      (typeof browserCdp?.getPid === 'function' && browserCdp.getPid()),
-    );
-    const probe = await runProbe({ refresh, wantTrees: Boolean(includeTrees && hasManagedOrBrowser) });
+    const probe = await runProbe({ refresh, wantTrees: includeTrees && hasManagedOrBrowser() });
     return buildSnapshotFromProbe(probe);
   }
 
@@ -688,6 +691,9 @@ export function createRamGuard({
     if (timer) return;
     const ms = Math.max(MIN_TICK_MS, Number(intervalMs) || 30_000);
     timer = setInterval(() => {
+      if (activeMode === 'off') return;
+      const calm = !activeMemoryPaused && activeConcurrencyCap === null && !hasManagedOrBrowser();
+      if (calm && cachedProbe && now() - cachedProbe.at < IDLE_LOOK_MS) return;
       void enforce().catch(() => {});
     }, ms);
     timer.unref?.();
