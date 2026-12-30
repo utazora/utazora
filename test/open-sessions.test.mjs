@@ -102,7 +102,6 @@ test('no keeps the reason, a question gets the answer that was picked, and an em
 
 test('a question answered in its own window leaves the inbox: by the next hook, by the window going on, or by it closing', async (t) => {
   const { hook, rows, windowOf } = await room(t);
-  const one = async (p, init) => { const got = hook(p, init).catch(() => 'gone'); await until(async () => (await rows()).some((r) => r.kind === 'permission'), 'the row'); return got; };
   const none = () => until(async () => !(await rows()).some((r) => r.kind === 'permission'), 'an empty inbox');
 
   const first = ask();
@@ -123,9 +122,10 @@ test('a question answered in its own window leaves the inbox: by the next hook, 
   await none();
 
   const quit = new AbortController();
-  void one(ask(), { signal: quit.signal });
+  const closed = hook(ask(), { signal: quit.signal }).catch((err) => err.name);
   await until(async () => (await rows()).some((r) => r.kind === 'permission'), 'the row');
   quit.abort();
+  assert.equal(await closed, 'AbortError');
   await none();
 });
 
