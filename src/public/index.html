@@ -162,6 +162,7 @@
             </div>
             <div class="topbar-sub">
               <p id="topTopic" class="topbar-topic">Loading…</p>
+              <button type="button" id="topFolder" class="check-said topbar-checks hidden" data-choose-folder="1" data-owner-only="1"></button>
               <button type="button" id="topChecks" class="check-said topbar-checks hidden" data-owner-only="1"></button>
             </div>
           </div>
@@ -1227,24 +1228,27 @@
       <div class="modal-head">
         <div>
           <h2 id="wsDlgTitle">New Session</h2>
-          <p id="wsDlgDesc" class="modal-desc tight">Each session has its own rooms, notes and AIs, so projects stay apart.</p>
+          <p id="wsDlgDesc" class="modal-desc tight" data-ws-session>Each session has its own rooms, notes and AIs, so projects stay apart.</p>
         </div>
         <button type="button" id="closeWorkspaceBtn" class="ghost-icon-btn" aria-label="Close session dialog">
           <span data-icon="close"></span>
         </button>
       </div>
       <div class="form-grid two-col">
-        <label class="field-label">
+        <label class="field-label" data-ws-session>
           <span>Session name</span>
           <input id="wsNameInput" class="field-input" type="text" required maxlength="64" placeholder="e.g. Client API" />
         </label>
-        <label class="field-label">
-          <span>Project folder (optional)</span>
-          <input id="wsCwdInput" class="field-input mono-input" type="text" maxlength="500" placeholder="Full path to the project" list="wsFolders" />
-          <datalist id="wsFolders"></datalist>
-        </label>
+        <div class="field-label">
+          <label for="wsCwdInput" data-ws-session>Project folder (optional)</label>
+          <div class="ws-folder-line">
+            <input id="wsCwdInput" class="field-input mono-input" type="text" maxlength="500" placeholder="Full path to the project" aria-label="Project folder" autocomplete="off" spellcheck="false" />
+            <button type="button" id="wsBrowseBtn" class="btn-secondary btn-xs" data-ws-session>Browse</button>
+          </div>
+        </div>
       </div>
-      <label class="field-label">
+      <div id="wsFolderList" class="ws-folder-list hidden"></div>
+      <label class="field-label" data-ws-session>
         <span>Description (optional)</span>
         <input id="wsDescInput" class="field-input" type="text" maxlength="240" placeholder="What this session works on…" />
       </label>
@@ -1561,8 +1565,8 @@
             <div class="field-label" id="acCwdWrap">
               <label for="acCwd">Working folder</label>
               <div class="model-input-row">
-                <input id="acCwd" class="field-input mono-input flex-1" type="text" placeholder="The Utazora folder" />
-                <button id="acHubFolder" type="button" class="btn-secondary btn-xs">Utazora folder</button>
+                <input id="acCwd" class="field-input mono-input flex-1" type="text" placeholder="The project folder" />
+                <button id="acHubFolder" type="button" class="btn-secondary btn-xs">Project folder</button>
               </div>
               <div class="folder-shortcuts">
                 <select id="acRecentFolders" class="field-select hidden" aria-label="Recent working folders"></select>

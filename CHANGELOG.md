@@ -11,6 +11,7 @@ One AI writes, another checks, and you see which change was checked.
 - **The seal knows the files**: It turns grey when one of the checked files changes again, whoever changed it.
 - **Start without an account**: No AI on the computer yet? **OpenCode** is now on the first screen. It installs with one click and answers for free, without signing up.
 - **Ollama under its own name**: Pick it in **Add AI**. The form is filled in, its models are found by themselves, and it is called `@ollama`. If Ollama is not running, it says so.
+- **Pick your project folder by clicking**: Press the folder below the name of the room, then click through your folders, or type a new name to make one. Projects your other AI apps worked in lately are on top.
 - **A room can check every change**: Room settings, **When an AI changes files**. A change that passes gets its seal without a word. It follows only what you asked for yourself, and after two rounds it stops and leaves the rest to you.
 
 ### Changed
@@ -18,6 +19,9 @@ One AI writes, another checks, and you see which change was checked.
 - **A long message is cut in an overview**: The AI sees how much is missing and how to read the rest.
 
 ### Fixed
+- **The AIs go where your project is**: When you choose another project folder, the AIs in the room work there from the next message on. They used to stay in the old one. An AI you gave a folder of its own stays in it.
+- **A new room has a folder you can find**: Until you choose a project, the AIs work in `Utazora` in your home folder. They used to work next to the room's own database and token.
+- **Free models show no price.**
 - **Changed files on every reply**: Replies of Claude Code did not say which files they changed. They do now, as those of Codex did.
 - **Files in a new folder** are listed one by one, and so is a later edit of a file that Git does not know yet. A big project no longer goes without its list because Git took a few seconds.
 

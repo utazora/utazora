@@ -1377,7 +1377,7 @@ export class AutoWakeEngine {
 
     const cli = resolved.cli;
     if (!cli || !resolved.cliFound) throw new Error(`No detected local CLI for @${targetId}`);
-    const workspaceCwd = this.db?.getWorkspace?.(wsId)?.cwd || this.config?.rootDir || process.cwd();
+    const workspaceCwd = this.db?.getWorkspace?.(wsId)?.cwd || this.db?.getWorkspace?.('default')?.cwd || this.config?.rootDir || process.cwd();
     let desiredId = targetId;
     let reclaim = false;
     if (typeof this.runnerManager.checkHandle === 'function') {

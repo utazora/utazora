@@ -1673,7 +1673,9 @@ test('v3.0.1 Bundled Desktop runtime: AGENT_HUB_DATA_DIR auto-creates data/token
   delete childEnv.AGENT_HUB_TOKEN;
   delete childEnv.AGENT_HUB_CONFIG;
   delete childEnv.AGENT_HUB_URL;
+  const workDir = path.join(sandbox, 'home', 'Utazora'); // where the AIs work until a project folder is chosen
   childEnv.AGENT_HUB_DATA_DIR = dataDir;
+  childEnv.AGENT_HUB_WORK_DIR = workDir;
   childEnv.AGENT_HUB_HOST = '127.0.0.1';
   childEnv.AGENT_HUB_PORT = String(port);
   childEnv.AGENT_HUB_RUNNERS = '0';
@@ -1780,22 +1782,24 @@ test('v3.0.1 Bundled Desktop runtime: AGENT_HUB_DATA_DIR auto-creates data/token
       body: JSON.stringify({ scope: 'workspace', content: 'Bundled workspace notes', syncDisk: true }),
     });
     assert.equal(memMdRes.status, 200);
-    assert.ok(fs.existsSync(path.join(dataDir, '.agent-hub', 'MEMORY.md')));
+    assert.ok(fs.existsSync(path.join(workDir, '.agent-hub', 'MEMORY.md')));
+    const info = await (await fetch(`${baseUrl}/api/config/public`, { headers: { Cookie: cookie } })).json();
+    assert.deepEqual([info.workspaces[0].cwd, info.ownFolder], [workDir, workDir], 'the AIs do not start next to the database and the token');
 
     const skillRes = await fetch(`${baseUrl}/api/skills`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
         name: 'bundled-skill',
-        description: 'Stored strictly in data dir',
+        description: 'Stored next to the work',
         prompt: 'Check status cleanly.',
       }),
     });
     assert.equal(skillRes.status, 201);
     const skillJson = await skillRes.json();
     assert.ok(
-      path.resolve(skillJson.file_path).toLowerCase().startsWith(path.resolve(dataDir).toLowerCase()),
-      `Expected skill file under AGENT_HUB_DATA_DIR, got ${skillJson.file_path}`,
+      path.resolve(skillJson.file_path).toLowerCase().startsWith(path.resolve(workDir).toLowerCase()),
+      `Expected skill file under AGENT_HUB_WORK_DIR, got ${skillJson.file_path}`,
     );
 
     const backupRes = await fetch(`${baseUrl}/api/backups`, {

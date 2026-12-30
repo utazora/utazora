@@ -302,6 +302,9 @@ function isLocalModelOpts({ preset = '', baseUrl = '', isLocal = false } = {}) {
 
 const requests1m = (model, opts) => /\[1m\]$/i.test(String(model || '').trim()) || opts.context === '1m';
 
+/** Models that say in their name that they cost nothing: those of OpenCode, and `:free` at OpenRouter. */
+const FREE_MODEL = /^opencode\/(big-pickle|.+-free)$|:free$/i;
+
 /** Look up per-1M-token USD pricing and context window for `model`. */
 export function getModelPricing(model, opts = {}) {
   const raw = String(model || '').trim();
@@ -312,6 +315,7 @@ export function getModelPricing(model, opts = {}) {
   const found = lookup ? findEntry(lookup) || (lookup.includes('/') ? findEntry(lookup.split('/').pop()) : null) : null;
   const contextWindow = Math.max(found?.contextWindow || (local ? 32_768 : 128_000), has1mSuffix ? 1_000_000 : 0);
   if (local) return { input: 0, output: 0, cachedInput: 0, contextWindow, isLocal: true, matched: Boolean(found) };
+  if (FREE_MODEL.test(lookup)) return { input: 0, output: 0, cachedInput: 0, contextWindow, isLocal: false, matched: true };
   if (found) return { input: found.input, output: found.output, cachedInput: found.cachedInput, contextWindow, isLocal: false, matched: true };
   return { input: 1.0, output: 4.0, cachedInput: 0.25, contextWindow, isLocal: false, matched: false };
 }

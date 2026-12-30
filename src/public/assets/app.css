@@ -7835,6 +7835,11 @@ input.switch:disabled { opacity: 0.45; cursor: default; }
 .fv-empty { margin: 0; padding: 12px 8px; color: var(--text-muted); font-size: 12.75px; }
 .fv-group { margin: 14px 8px 5px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .fv-group:first-child { margin-top: 4px; }
+.ws-folder-line { display: flex; align-items: center; gap: 6px; }
+.ws-folder-line > input { flex: 1; min-width: 0; }
+.ws-folder-list { --fv-mark: color-mix(in srgb, var(--text-primary) 8%, transparent); height: min(340px, 44vh); padding: 6px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.ws-folder-list .is-up { color: var(--text-secondary); }
+.is-picking .form-grid { grid-template-columns: 1fr; }
 .fv-crumbs { padding: 4px 8px 8px; color: var(--text-secondary); font-size: 12.5px; overflow-wrap: anywhere; }
 .fv-crumbs [aria-current] { color: var(--text-primary); font-weight: 600; }
 .fv-row { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 30px; padding: 4px 8px; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-primary); font: 13px/1.4 var(--font-sans); text-align: left; }

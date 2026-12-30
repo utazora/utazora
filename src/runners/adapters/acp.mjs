@@ -187,7 +187,8 @@ export class AcpSession extends StdioSession {
         const availableModels = rawModels
           .map((m) => (typeof m === 'string' ? { id: m, label: m } : (() => { const id = String(m?.modelId || m?.id || m?.value || '').trim(); return id ? { id, label: String(m?.name || m?.label || id).trim() } : null; })()))
           .filter(Boolean);
-        if (res?.models?.currentModelId && !this.config.model) this.activeModel = String(res.models.currentModelId);
+        const current = res?.models?.currentModelId || modelOpt?.currentValue;
+        if (current && !this.config.model) this.activeModel = String(current);
         if (this.config.model) await this.#applyModel(this.config.model);
         if (this.config.effort) await this.#applyEffort(this.config.effort);
 

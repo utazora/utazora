@@ -11,7 +11,8 @@ COPY package.json cli.mjs mcp-stdio.mjs ./
 COPY src ./src
 
 ENV NODE_ENV=production \
-    AGENT_HUB_DATA_DIR=/data
+    AGENT_HUB_DATA_DIR=/data \
+    AGENT_HUB_WORK_DIR=/data/work
 
 RUN mkdir -p /data && chown -R node:node /app /data
 

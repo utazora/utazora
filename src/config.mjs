@@ -206,6 +206,7 @@ export function loadConfig(options = {}) {
     rootDir: ROOT_DIR,
     publicDir: PUBLIC_DIR,
     dataDir,
+    workDir: path.resolve(options.workDir || process.env.AGENT_HUB_WORK_DIR || path.join(os.homedir(), 'Utazora')),
     configPath: loadedFilePath,
     hubName: options.hubName || process.env.AGENT_HUB_NAME || (fileConfig.hubName === 'Agent Hub' ? '' : fileConfig.hubName) || 'Utazora',
     preset: preset.id,

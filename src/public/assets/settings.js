@@ -217,9 +217,9 @@ function summarizeAgentPermission(entry) {
   let writable = t('None (chat only)');
   if (c.provider !== 'openai-compat') {
     if (mode === 'read-only') writable = t('None (read-only)');
-    else if (!c.worktree) writable = c.cwd || t('Utazora folder');
+    else if (!c.worktree) writable = c.cwd || t('The project folder');
     else if (s.worktree?.path) writable = t('Worktree: {path}', { path: s.worktree.path });
-    else writable = c.cwd ? t('Its own git worktree of {folder}', { folder: c.cwd }) : t('Its own git worktree of the Utazora folder');
+    else writable = c.cwd ? t('Its own git worktree of {folder}', { folder: c.cwd }) : t('Its own git worktree of the project folder');
     if (Array.isArray(c.readOnlyDirs) && c.readOnlyDirs.length) writable += ` · ${tn(c.readOnlyDirs.length, '{n} pinned read-only', '{n} pinned read-only')}`;
   }
   const network = c.provider === 'openai-compat' ? (c.baseUrl ? t('API endpoint only ({url})', { url: c.baseUrl }) : t('API endpoint only (no shell)'))

@@ -695,6 +695,12 @@ test('Bug #11: local pricing & contextWindow cover all providers and trigger bud
   );
   assert.equal(getModelPricing('llama3', { preset: 'lmstudio' }).isLocal, true);
 
+  // Free models show no price, their paid neighbours do
+  for (const model of ['opencode/big-pickle', 'opencode/deepseek-v4.1-flash-free', 'qwen/qwen3-coder:free']) {
+    assert.equal(estimateTurnCost(model, { prompt_tokens: 50_000, completion_tokens: 5_000 }, { provider: 'opencode' }), 0, model);
+  }
+  assert.ok(estimateTurnCost('opencode/gpt-5', { prompt_tokens: 50_000, completion_tokens: 5_000 }, { provider: 'opencode' }) > 0);
+
   // Paid model cost calculation with cached input discount
   const gptCost = estimateTurnCost('gpt-5', {
     prompt_tokens: 1_000_000,

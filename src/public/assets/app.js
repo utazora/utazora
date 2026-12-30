@@ -71,6 +71,7 @@ import { openFeedback } from './feedback.js';
 import { prReviewMessage } from './pr-review.js';
 import { filesInScope, renderDiffDrawer, renderProjectScriptsBar, safeHttpUrl } from './diff-drawer.js';
 import { bindSwarmGraphEvents, renderSwarmGraph } from './graph.js';
+import { createFolderPicker } from './folder-picker.js';
 import { hydrateIcons, iconSvg } from './icons.js';
 import { createThreadLibrary } from './thread-library.js';
 import { bindGitChanges } from './git-changes.js';
@@ -1116,20 +1117,36 @@ async function selectWorkspace(nextWsId, { load = true } = {}) {
   }
 }
 
-let wsDlgMode = 'create';
+let wsDlgMode = 'create', wsPicking = false;
 
 /** Folders of your earlier sessions with Claude Code and other apps, to pick from instead of typing a path. */
-async function suggestFolders() {
-  if (!state.publicConfig.thisComputer || $('wsFolders').children.length) return;
-  const { sessions = [] } = await api('/api/past-sessions').catch(() => ({}));
-  $('wsFolders').replaceChildren(...[...new Set(sessions.map((s) => s.cwd).filter(Boolean))].slice(0, 12).map((value) => Object.assign(document.createElement('option'), { value })));
+/** Where your other AI apps worked lately. */
+let recentProjects = null;
+const recentFolders = () => (recentProjects ||= api('/api/past-sessions').then(({ sessions = [] }) => [...new Set(sessions.map((s) => s.cwd).filter(Boolean))].slice(0, 5), () => []));
+
+const folderPicker = createFolderPicker({
+  input: $('wsCwdInput'), box: $('wsFolderList'),
+  onAt: (at) => {
+    if (!wsPicking) return;
+    $('wsSaveBtn').disabled = Boolean(at && (!at.path || (at.missing && !at.creatable)));
+    setText('wsSaveBtn', !at?.name ? t('Work in this folder') : at.missing ? t('Create {name}', { name: at.name }) : t('Work in {name}', { name: at.name }));
+  },
+});
+async function browseFolders() {
+  const start = $('wsCwdInput').value.trim();
+  folderPicker.show(start === state.publicConfig.ownFolder ? '' : start, await Promise.race([recentFolders(), new Promise((r) => { setTimeout(r, 600, []); })]));
 }
 
 function openWorkspaceDialog(mode = 'create', { folder = false } = {}) {
   wsDlgMode = mode === 'edit' ? 'edit' : 'create';
   const ws = currentWorkspace();
   const isEdit = wsDlgMode === 'edit';
-  setText('wsDlgTitle', isEdit ? t('Session Settings · {session}', { session: ws.name }) : t('New Session'));
+  wsPicking = folder && isEdit && Boolean(state.publicConfig.thisComputer); // only the folder, picked from what is there
+  for (const el of $('workspaceForm').querySelectorAll('[data-ws-session]')) el.classList.toggle('hidden', wsPicking || (el.id === 'wsBrowseBtn' && !state.publicConfig.thisComputer));
+  $('workspaceForm').classList.toggle('is-picking', wsPicking);
+  folderPicker.hide();
+  $('wsSaveBtn').disabled = false;
+  setText('wsDlgTitle', wsPicking ? t('Choose a project folder') : isEdit ? t('Session Settings · {session}', { session: ws.name }) : t('New Session'));
   setText('wsSaveBtn', isEdit ? t('Save Changes') : t('Create Session'));
   $('wsNameInput').value = isEdit ? ws.name || '' : '';
   $('wsCwdInput').value = isEdit ? ws.cwd || '' : '';
@@ -1138,7 +1155,7 @@ function openWorkspaceDialog(mode = 'create', { folder = false } = {}) {
 
   const delBtn = $('wsDeleteBtn');
   if (delBtn) {
-    delBtn.classList.toggle('hidden', !isEdit || ws.id === 'default');
+    delBtn.classList.toggle('hidden', !isEdit || wsPicking || ws.id === 'default');
     delBtn.dataset.confirmArmed = '';
     delBtn.classList.remove('is-armed');
     delBtn.textContent = t('Delete session');
@@ -1154,7 +1171,7 @@ function openWorkspaceDialog(mode = 'create', { folder = false } = {}) {
     );
   }
   $('workspaceDialog').showModal();
-  suggestFolders();
+  if (wsPicking) return browseFolders();
   const first = $(folder ? 'wsCwdInput' : 'wsNameInput');
   first.focus();
   if (isEdit) first.select();
@@ -1165,6 +1182,7 @@ function bindWorkspaceDialog() {
   onClick('newWorkspaceBtn', () => openWorkspaceDialog('create'));
   onClick('editWorkspaceBtn', () => openWorkspaceDialog('edit'));
   bindDialog('workspaceDialog', 'closeWorkspaceBtn', 'wsCancelBtn');
+  onClick('wsBrowseBtn', () => (folderPicker.shown ? folderPicker.hide() : browseFolders()));
   onClick('wsDeleteBtn', async () => {
     const ws = currentWorkspace();
     if (!ws || ws.id === 'default' || !armDestructiveButton($('wsDeleteBtn'))) return;
@@ -1185,18 +1203,18 @@ function bindWorkspaceDialog() {
     e.preventDefault();
     setText('wsDlgErr', '');
     const name = $('wsNameInput').value.trim();
-    const cwd = $('wsCwdInput').value.trim();
     const description = $('wsDescInput').value.trim();
     if (!name) return setText('wsDlgErr', t('Session name is required.'));
     try {
+      const cwd = folderPicker.shown ? await folderPicker.take() : $('wsCwdInput').value.trim();
       if (wsDlgMode === 'edit') {
-        const res = await patchJson(`/api/workspaces/${wsEnc()}`, { name, cwd, description });
+        const res = await patchJson(`/api/workspaces/${wsEnc()}`, wsPicking ? { cwd } : { name, cwd, description });
         if (Array.isArray(res.workspaces)) state.workspaces = res.workspaces;
         $('workspaceDialog').close();
         renderWorkspaceBar();
         updateHeader();
         renderPlaybookStrip();
-        showToast(t('Session "{session}" updated', { session: res.workspace.name }), 'success');
+        if (!wsPicking) showToast(t('Session "{session}" updated', { session: res.workspace.name }), 'success');
       } else {
         const starter_providers = [...document.querySelectorAll('#wsStarterProviders input:checked')].map((i) => i.value);
         const res = await postJson('/api/workspaces', { name, cwd, description, starter_providers });
@@ -1289,7 +1307,8 @@ function updateHeader() {
     findings: [isSimple ? t('Notes') : presetWord(labels.ledgerTab || 'Ledger'), `${wsPre}${isSimple ? t('Notes your agents can look up') : t('Notes, decisions and secrets for agents')}`],
     automations: [t('Routines'), `${wsPre}${t('Scheduled prompts and saved skills')}`],
   };
-  setHidden('topChecks', true);
+  for (const id of ['topChecks', 'topFolder']) setHidden(id, true);
+  setHidden('topTopic', false);
   if (viewHeaders[state.view]) {
     setText('topTitle', viewHeaders[state.view][0]);
     setText('topTopic', viewHeaders[state.view][1]);
@@ -1302,7 +1321,13 @@ function updateHeader() {
     setText('topTitle', ch?.archived ? t('#{room} (archived)', { room }) : `#${room}`);
     const { name: folder } = projectFolder();
     const checker = syncTopChecks(ch);
-    setText('topTopic', folder && (!ch?.topic || ch.topic === 'Chat with your connected AIs in one place') ? checker ? folder : t('Folder: {name}', { name: folder }) : ch?.topic || t('Chat with your connected AIs in one place'));
+    const plain = !ch?.topic || ch.topic === 'Chat with your connected AIs in one place';
+    const pick = plain && state.publicConfig.thisComputer;
+    setText('topTopic', !plain ? ch.topic : folder ? checker ? folder : t('Folder: {name}', { name: folder }) : t('Chat with your connected AIs in one place'));
+    setText('topFolder', folder ? checker ? folder : t('Folder: {name}', { name: folder }) : t('Choose a project folder'));
+    $('topFolder').title = folder ? projectFolder().path : '';
+    setHidden('topFolder', !pick);
+    setHidden('topTopic', pick);
     const pinCount = ch?.pinned_count || 0;
     setText('pinnedBtnLabel', pinCount > 0 ? t('Pinned ({n})', { n: pinCount }) : t('Pinned'));
   }
