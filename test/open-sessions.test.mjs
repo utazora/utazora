@@ -226,8 +226,17 @@ test('Codex: only a finished reply from a short while ago counts', async (t) => 
   write([said('Shall I look there?')]); // still at it
   write([said('Old one?'), done], 3 * 3_600_000);
   write([said('Ours?'), done], 1000, { originator: 'agent-hub' });
+  // It asked in a message of its own and stopped. Once it has its answer, or while it works on, nothing waits.
+  const asks = (...titles) => ({ type: 'event_msg', payload: { type: 'item_completed', item: { type: 'AgentMessage', id: 'call_1', delivery: 'async', questions: titles.map((title) => ({ title, options: ['A', 'B'] })), content: [{ type: 'Text', text: titles.join('\n- A\n- B\n\n') }] } } });
+  const answered = { type: 'event_msg', payload: { type: 'user_message', message: '<send_user_message_question_reply>\n[{"answer":"A","question":"Which key?","questionItemId":"x"}]\n</send_user_message_question_reply>' } };
+  write([asks('Where should receipts go?'), said('I need your choice first.'), done], 2000);
+  write([said('First.'), asks('Pick a colour', 'Which size?'), done], 3000);
+  write([asks('Which key?'), said('I need it.'), done, answered, said('Done.'), done]);
+  write([asks('Still working?'), said('I look around meanwhile.')]);
   const got = await rows();
-  assert.deepEqual(got.map((r) => [r.app, r.question, r.folder, r.window_open]), [['Codex', 'Fixed. Should I add a test?', 'api', false]]);
+  assert.deepEqual(got.map((r) => [r.app, r.question, r.folder, r.window_open]), [
+    ['Codex', 'Fixed. Should I add a test?', 'api', false], ['Codex', 'Where should receipts go?', 'api', false], ['Codex', 'Pick a colour Which size?', 'api', false],
+  ]);
 });
 
 test('only the owner answers, and what stands in windows on this computer stays on it', async (t) => {

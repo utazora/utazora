@@ -105,6 +105,9 @@ test('the owner answers once: the next AI gets the answer, can ask once more, an
   const second = await r.turn('codex', 'make the search index faster');
   assert.match(second.text, /already answered these questions[\s\S]*Where should the search index live\?" The owner's answer on \d+ \w+ \d{4}: In Postgres/);
   assert.equal(second.text.match(/In Postgres/g).length, 1, 'not among the other notes as well');
+  // Codex answers before it has looked, unless that is the last thing it reads. Claude needs no such line.
+  assert.match(second.text, /\n\n\(If this needs files or commands, open and run them now, before you answer: [^\n]+\)$/);
+  assert.doesNotMatch(first.text, /If this needs files or commands/);
   second.ask({ id: 'q1', ...where });
   const [got] = await until(() => second.got.length && second.got, 'the earlier answer: it asks all the same');
   assert.match(got.updatedInput.answers.q1, /^In Postgres \(the owner's answer on/);

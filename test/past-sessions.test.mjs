@@ -178,12 +178,14 @@ test('a Codex thread reads without its hidden notes, doubles or undone turns', a
       item('user', 'undo me'), event('user_message', 'undo me'), item('assistant', 'undone answer'),
       { type: 'event_msg', payload: { type: 'thread_rolled_back', num_turns: 1 } },
       item('user', '<div>go on</div>'), event('user_message', '<div>go on</div>'), item('assistant', 'Sure.'), 'not json', { type: 'brand_new', payload: {} },
+      { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'AgentMessage', id: 'call_9', delivery: 'async', questions: [{ title: 'Which?', options: ['A', 'B'] }], content: [{ type: 'Text', text: 'Which?\n- A\n- B' }] } } },
+      item('user', '<send_user_message_question_reply>\n[{"answer":"B, but <b>small</b>","question":"Which?","questionItemId":"[1]"}]\n</send_user_message_question_reply>'), item('assistant', 'B then.'),
     ]);
     const lib = library({ provider: 'codex', dir: home });
     const got = await lib.read((await everything(lib))[0].key);
     assert.equal(got.session_id, id);
     assert.deepEqual(got.messages.map((m) => [m.role, m.text]), [
-      ['user', 'Build it'], ['assistant', 'On it.\n\nBuilt.'], ['user', '<div>go on</div>'], ['assistant', 'Sure.'],
+      ['user', 'Build it'], ['assistant', 'On it.\n\nBuilt.'], ['user', '<div>go on</div>'], ['assistant', 'Sure.\n\nWhich?\n- A\n- B'], ['user', 'B, but <b>small</b>'], ['assistant', 'B then.'],
     ]);
     assert.deepEqual(got.messages[1].tools, [{ name: 'shell', summary: 'npm test', status: 'error' }, { name: 'apply_patch', summary: 'src/a.js', status: 'done' }]);
   } finally { drop(home); }

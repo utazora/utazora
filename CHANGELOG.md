@@ -2,6 +2,24 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0. After 5.1.0 the numbers started again at 0.5.1.
 
+## [0.7.2] - 2026-12-30
+
+Codex asks with buttons, and looks before it answers.
+
+### Added
+- **Codex's questions come with buttons**: When Codex needs your choice, you get a card with its options. Press one, write your own answer, or just reply in the chat. Codex goes on from there, even if it had already stopped. Until now its question was plain text inside a reply.
+- **Codex's own windows too**: A question from a Codex window is under **Needs You**, also when Codex said something else after it.
+
+### Changed
+- **Codex looks before it answers**: Ask about a file and it opens the file. It often only said what it was going to look at, and stopped there.
+- **The reply is the answer**: What Codex says on the way is under **Thoughts**.
+- **"Waiting for you"**: An AI that asks you something says so in the room, on the Board and in notifications. It used to say that it needs approval.
+- **An answer you gave earlier is put to use**: The AI does the whole task with it, where it could stop after repeating it.
+
+### Fixed
+- **Two Codex on one sign-in**: While one waits for your answer, the other one works.
+- **On a phone** the answers to a question are big enough for a thumb.
+
 ## [0.7.1] - 2026-12-30
 
 Rooms from 0.5 and from Agent Hub open again after an update.

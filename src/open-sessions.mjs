@@ -163,7 +163,7 @@ export function createOpenSessions({
 
   /** A reply that ends with a question nobody answered yet. */
   function saidRow(ending, key, windowOpen) {
-    const question = ending?.last && ending.role === 'assistant' ? askedAtEnd(ending.text) : '';
+    const question = ending?.last && ending.role === 'assistant' ? shown(ending.asked, 400) || askedAtEnd(ending.text) : '';
     if (!question) return null;
     const id = `said:${crypto.createHash('sha256').update(`${key}\n${ending.at}\n${question}`).digest('hex').slice(0, 24)}`;
     return { id, kind: 'said', key, question, name: shown(ending.title, 80), folder: shown(ending.folder, 80), window_open: windowOpen };

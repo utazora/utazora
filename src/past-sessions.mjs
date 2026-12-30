@@ -245,8 +245,12 @@ function claudeSpoken(row) {
 const CODEX_CONTEXT = /^\s*(?:<(environment_context|user_instructions|skill|user_shell_command|turn_aborted|subagent_notification|permissions[ _]instructions|collaboration_mode|personality_spec|model_switch|apps_instructions|plugins_instructions|INSTRUCTIONS)\b[^>]*>|# AGENTS\.md instructions\b)/;
 const CODEX_REQUEST = '## My request for Codex:';
 
+const CODEX_ANSWERS = /^\s*<send_user_message_question_reply>\s*(\[[\s\S]*\])\s*<\/send_user_message_question_reply>\s*$/;
+
 function codexUserText(raw) {
   if (CODEX_CONTEXT.test(raw)) return '';
+  const said = parseLine(`{"answers":${CODEX_ANSWERS.exec(raw)?.[1]}}`)?.answers;
+  if (said) return said.map((a) => (said.length > 1 ? `${str(a?.question)} ${str(a?.answer)}` : str(a?.answer)).trim()).join('\n');
   const at = raw.indexOf(CODEX_REQUEST);
   return (at < 0 ? raw : raw.slice(at + CODEX_REQUEST.length)).trim();
 }
@@ -273,6 +277,10 @@ function codexSpoken(row) {
   if (p.item?.type === 'AgentMessage') return { role: 'assistant', text, from: 'turn' };
   return null;
 }
+
+/** What Codex asks in a message of its own. It says something else after that, so its last words do not show it. */
+const codexAsks = (row) => (row?.payload?.type === 'item_completed' && row.payload.item?.type === 'AgentMessage' && Array.isArray(row.payload.item.questions)
+  ? row.payload.item.questions.map((q) => str(q?.title).trim()).filter(Boolean).join(' ') : '');
 
 const SPOKEN = { claude: claudeSpoken, codex: codexSpoken };
 
@@ -389,14 +397,19 @@ function claudeEnding(rows) {
 
 function codexEnding(rows) {
   let finished = false;
+  let end = null;
   for (const row of rows.reverse()) {
     const event = row?.type === 'event_msg' ? str(row.payload?.type) : '';
-    if (event === 'task_complete' || event === 'turn_complete') finished = true;
+    if (!end && (event === 'task_complete' || event === 'turn_complete')) finished = true;
     if (event === 'turn_aborted') break;
     const said = codexSpoken(row);
-    if (said?.text) return { role: said.role, text: said.text, at: str(row.timestamp), last: finished };
+    if (said?.role === 'user' && said.text && end) break;
+    if (said?.text) end ??= { role: said.role, text: said.text, at: str(row.timestamp), last: finished };
+    const asked = codexAsks(row);
+    if (asked) return { ...end, asked };
+    if (end && (end.role === 'user' || !end.last)) break;
   }
-  return { role: '', text: '', at: '', last: false };
+  return end || { role: '', text: '', at: '', last: false };
 }
 
 async function readEnding(entry) {

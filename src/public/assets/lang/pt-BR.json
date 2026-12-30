@@ -1867,9 +1867,6 @@
  "Native Headless CLIs": "CLIs headless nativas",
  "Navigation": "Navegação",
  "Needs You": "Sua vez",
- "Needs approval": "Precisa de aprovação",
- "Needs approval or input": "Precisa de aprovação ou resposta",
- "Needs approval: {tool}": "Precisa de aprovação: {tool}",
  "Needs changes": "Precisa de alterações",
  "Needs review": "Para revisar",
  "Needs sign-in": "Precisa de login",
@@ -2898,7 +2895,6 @@
  "See which MCP server failed to connect": "Ver qual servidor MCP não conectou",
  "Select a check or comment to continue.": "Escolha um check ou comentário para continuar.",
  "Select one AI to check your connection, or two to compare their answers.": "Escolha uma IA para testar a conexão, ou duas para comparar as respostas.",
- "Select options or type answers above": "Escolha opções ou digite respostas acima",
  "Select repository": "Escolher repositório",
  "Select {name} as winner for #{n}": "Escolher {name} como vencedor de #{n}",
  "Selected": "Escolhida",
@@ -3294,7 +3290,6 @@
  "The account was not added.": "A conta não foi adicionada.",
  "The account was not removed.": "A conta não foi removida.",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "O agente também usa a sessão e a memória dele. Suas instruções aparecem na sala.",
- "The agent has a question": "O agente tem uma pergunta",
  "The apps were not connected.": "Os apps não foram conectados.",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "O arquiteto lê o código e escreve um plano. O construtor segue o plano, roda os testes e pede uma revisão. O revisor devolve os problemas ao construtor, ou diz a você que está pronto.",
  "The branch changed. Refresh to see the current worktrees.": "A branch mudou. Atualize para ver as worktrees atuais.",
@@ -3524,7 +3519,6 @@
  "Type /add @agent to add one.": "Digite /add @agente para adicionar uma.",
  "Type a command (↑/↓ for earlier ones)": "Digite um comando (↑/↓ para os anteriores)",
  "Type a message first.": "Digite uma mensagem antes.",
- "Type answer or pick an option above…": "Digite a resposta ou escolha uma opção acima…",
  "Type in the Message Box": "Digite na caixa de mensagem",
  "Type into Page": "Digitar na página",
  "Type the room name to confirm": "Digite o nome da sala para confirmar",
@@ -4002,7 +3996,6 @@
  "merged": "merge feito",
  "minimal": "mínima",
  "muted": "silenciada",
- "needs approval": "precisa de aprovação",
  "needs sign-in": "precisa de login",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "precisa de login: entre na CLI dele ou veja a chave de API e pergunte de novo",
  "never": "nunca",
@@ -4368,7 +4361,6 @@
   "other": "{n} registros de auditoria",
   "many": "{n} registros de auditoria"
  },
- "{n} awaiting approval": "{n} esperando aprovação",
  "{n} backup saved|{n} backups saved": {
   "one": "{n} backup salvo",
   "other": "{n} backups salvos",
@@ -4695,6 +4687,7 @@
   "other": "{n} alterações sem commit não entram no merge.",
   "many": "{n} alterações sem commit não entram no merge."
  },
+ "{n} waiting for you": "{n} esperando você",
  "{n} working": "{n} trabalhando",
  "{n} worktree|{n} worktrees": {
   "one": "{n} worktree",

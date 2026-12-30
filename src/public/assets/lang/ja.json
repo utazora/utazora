@@ -1803,9 +1803,6 @@
  "Native Headless CLIs": "ネイティブのヘッドレスCLI",
  "Navigation": "ナビゲーション",
  "Needs You": "対応待ち",
- "Needs approval": "承認待ち",
- "Needs approval or input": "承認か入力が必要です",
- "Needs approval: {tool}": "承認が必要：{tool}",
  "Needs changes": "修正が必要",
  "Needs review": "要確認",
  "Needs sign-in": "要サインイン",
@@ -2806,7 +2803,6 @@
  "See which MCP server failed to connect": "接続できなかったMCPサーバーを確認",
  "Select a check or comment to continue.": "チェックかコメントを選んでください。",
  "Select one AI to check your connection, or two to compare their answers.": "AIを1つ選ぶと接続を確認でき、2つ選ぶと答えを比べられます。",
- "Select options or type answers above": "上で選ぶか、回答を入力してください",
  "Select repository": "リポジトリを選択",
  "Select {name} as winner for #{n}": "#{n}の回答として{name}を選ぶ",
  "Selected": "選択中",
@@ -3190,7 +3186,6 @@
  "The account was not added.": "アカウントを追加できませんでした。",
  "The account was not removed.": "アカウントを外せませんでした。",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "エージェントは自分のセッションと記憶も使います。指示はルームに表示されます。",
- "The agent has a question": "エージェントからの質問",
  "The apps were not connected.": "アプリを接続できませんでした。",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "設計役がコードを読んで、計画を書きます。実装役は計画に沿って作り、テストを実行してレビューを頼みます。レビュー役は、問題があれば実装役に戻し、なければ完成を知らせます。",
  "The branch changed. Refresh to see the current worktrees.": "ブランチが変わりました。再読み込みすると、いまのworktreeが表示されます。",
@@ -3416,7 +3411,6 @@
  "Type /add @agent to add one.": "/add @agentと入力すると追加できます。",
  "Type a command (↑/↓ for earlier ones)": "コマンドを入力（↑／↓で履歴）",
  "Type a message first.": "先にメッセージを入力してください。",
- "Type answer or pick an option above…": "回答を入力するか、上から選ぶ…",
  "Type in the Message Box": "メッセージ欄での入力",
  "Type into Page": "ページに入力",
  "Type the room name to confirm": "確認のため、ルーム名を入力",
@@ -3544,7 +3538,7 @@
  "Wait for the image previews before sending.": "画像のプレビューができてから送ってください。",
  "Wait, then continue by itself": "待って、自動で続ける",
  "Waiting": "待ち",
- "Waiting for you": "サインインを待っています",
+ "Waiting for you": "あなたの対応待ち",
  "Waiting for {names}": "{names}の返事待ち",
  "Waiting for {name}": "{name}の返事待ち",
  "Waiting for {name} to reply…": "{name}の返信を待っています…",
@@ -3894,7 +3888,6 @@
  "merged": "マージ済み",
  "minimal": "最小",
  "muted": "ミュート中",
- "needs approval": "承認待ち",
  "needs sign-in": "要サインイン",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "要サインイン：CLIにサインインするかAPIキーを確認して、もう一度呼んでください",
  "never": "まだなし",
@@ -4222,7 +4215,6 @@
  "{n} audit entry|{n} audit entries": {
   "other": "監査ログ{n}件"
  },
- "{n} awaiting approval": "承認待ち {n}",
  "{n} backup saved|{n} backups saved": {
   "other": "バックアップを{n}件保存しました"
  },
@@ -4427,6 +4419,7 @@
  "{n} uncommitted change will not be merged.|{n} uncommitted changes will not be merged.": {
   "other": "コミットしていない変更{n}件は、マージされません。"
  },
+ "{n} waiting for you": "対応待ち {n}",
  "{n} working": "作業中 {n}",
  "{n} worktree|{n} worktrees": {
   "other": "worktree {n}件"

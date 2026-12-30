@@ -3,7 +3,7 @@ import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml, previewText } from './markdown.js';
 import {
-  agentBadges, agentHueClass, avatar, formatRelativeTime, formatTime,
+  agentBadges, agentHueClass, asksYou, avatar, formatRelativeTime, formatTime,
   messageAcknowledgements, plural, presence, renderHandoffCard, statusBadge,
 } from './views.js';
 import { agentContext } from './mentions.js';
@@ -34,6 +34,14 @@ const everyText = (sec) => (sec % 3600 === 0 ? t('every {n}h', { n: sec / 3600 }
 const btn = (cls, attrs, label) => `<button type="button" class="${cls}" ${attrs}>${label}</button>`;
 const jumpBtn = (seq, ch, label, cls = 'btn-secondary btn-xs') =>
   btn(cls, `data-board-jump-msg="${Number(seq)}" data-board-ch="${escHtml(ch)}"`, label);
+/** What an agent waits for, and what the button says that leads there. */
+const waitsFor = (ap) => {
+  const [icon, kind, what, open] = asksYou(ap) ? ['chat', t('A question for you'), ap.summary, t('Open Question')]
+    : ap.tool_name === 'ExitPlanMode' ? ['shield', t('Approval'), t('Approve this plan?'), t('Open Plan')]
+      : ['shield', t('Approval'), [ap.tool_name, ap.summary].filter(Boolean).join(': '), t('Decide')];
+  return { icon: iconSvg(icon), kind, what: String(what || ''), open };
+};
+
 const boardCard = ({ cls = '', head, extra = '', title, sub = '', footLeft, footRight = '' }) =>
   `<article class="board-card ${cls}"><div class="board-card-head">${head}</div>${extra}<div class="board-card-title">${title}</div>${sub}<div class="board-card-foot">${footLeft}${footRight}</div></article>`;
 
@@ -238,12 +246,12 @@ export function renderBoardView(model, {
     const id = escHtml(a.id);
     const badge = statusBadge(a, status, { reach });
     const sub = c || a.metadata?.teammate ? agentContext({ ...a, focus: '' }) : [a.client, a.model].filter(Boolean).join(' · ');
-    const activityLine = pendingApproval ? t('Needs approval: {tool}', { tool: pendingApproval.tool_name })
+    const activityLine = pendingApproval ? waitsFor(pendingApproval).what
       : step ? `${step.name}${step.summary ? `: ${step.summary}` : ''}`
       : run?.text ? t('Writing a reply…')
       : status === 'model_unavailable' ? t('Last run failed. Choose another model in Agents and retry.')
       : a.focus || '';
-    const primaryBtn = pendingApproval ? btn('btn-primary btn-xs', `data-owner-only="1" data-board-jump-approval="${escHtml(pendingApproval.id)}"`, `${iconSvg('shield')} ${t('Decide')}`)
+    const primaryBtn = pendingApproval ? btn('btn-primary btn-xs', `data-owner-only="1" data-board-jump-approval="${escHtml(pendingApproval.id)}"`, `${waitsFor(pendingApproval).icon} ${waitsFor(pendingApproval).open}`)
       : run ? btn('btn-danger btn-xs', `data-owner-only="1" data-kitchen-stop="${id}"`, `${iconSvg('stop')} ${t('Stop')}`)
       : btn('btn-secondary btn-xs', `data-board-ping="${id}" aria-label="${t('Mention @{name}', { name: id })}"`, '@');
     return `<article class="board-agent-tile ${agentHueClass(a.id)} ${status === 'awaiting_approval' ? 'needs-approval' : ''} ${status === 'offline' ? 'is-offline' : ''}" data-board-agent="${id}">
@@ -281,12 +289,12 @@ export function renderBoardView(model, {
     : `<div class="empty-state compact"><h3>${t('No agents yet')}</h3><p>${t('Add an AI, or connect an app such as Claude Code or Codex.')}</p></div>`;
 
   const needsItems = [
-    ...model.pendingApprovals.map((ap) => boardCard({
+    ...model.pendingApprovals.map((ap) => [ap, waitsFor(ap)]).map(([ap, waits]) => boardCard({
       cls: 'board-card-amber',
-      head: `<span class="tag-pill sev-medium">${iconSvg('shield')} ${t('Approval')}</span><span class="mono-meta">@${escHtml(ap.agent_id)}</span>`,
-      title: `${escHtml(ap.tool_name)}${ap.summary ? `: ${escHtml(ap.summary.slice(0, 90))}` : ''}`,
+      head: `<span class="tag-pill sev-medium">${waits.icon} ${waits.kind}</span><span class="mono-meta">@${escHtml(ap.agent_id)}</span>`,
+      title: escHtml(waits.what.slice(0, 120)),
       footLeft: `<span class="mono-meta">${escHtml(formatRelativeTime(ap.created_at))}</span>`,
-      footRight: btn('btn-primary btn-xs', `data-owner-only="1" data-board-jump-approval="${escHtml(ap.id)}"`, t('Decide')),
+      footRight: btn('btn-primary btn-xs', `data-owner-only="1" data-board-jump-approval="${escHtml(ap.id)}"`, waits.open),
     })),
     ...model.recovery.map((r) => boardCard({
       cls: 'board-card-amber',

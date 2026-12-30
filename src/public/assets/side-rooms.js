@@ -9,13 +9,12 @@ import { escHtml } from './markdown.js';
 import { agentHueClass } from './mentions.js';
 import { renderHearSwitch, renderNotifyBar } from './recipients.js';
 import { computeTextareaRows, getChannelDraft, loadSideRooms, saveSideRooms, takeOldSecondRoom } from './ux.js';
-import { renderMessageFeed } from './views.js';
+import { asksYou, renderMessageFeed } from './views.js';
 import { isQuiet } from './check-ui.js';
 
 const MAX_ROOMS = 4; // with the open one
 const MIN_WIDTH = 280;
 const PHONE = 780;
-const QUESTION_TOOLS = new Set(['AskUserQuestion', 'requestUserInput']);
 const $ = (id) => document.getElementById(id);
 
 /** How the rooms stand: 'cols' beside each other, 'left' one large and two small, 'grid' two by two, 'rows' one above the other, 'one' only the open room. */
@@ -36,7 +35,7 @@ export function roomStatus({ messages = [], runs = [], failed = [], human = 'hum
   const people = new Set([human, me, 'system']);
   const asking = runs.find((r) => (r.approvals || []).some((a) => a.status === 'pending'));
   if (asking) {
-    const question = asking.approvals.some((a) => a.status === 'pending' && QUESTION_TOOLS.has(a.tool_name));
+    const question = asking.approvals.some((a) => a.status === 'pending' && asksYou(a));
     const name = nameOf(asking.agent);
     return { kind: 'waits', agent: asking.agent, text: !owner ? t('{name} waits for the owner', { name }) : question ? t('{name} asks you something', { name }) : t('{name} needs your yes', { name }) };
   }

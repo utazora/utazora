@@ -1803,9 +1803,6 @@
  "Native Headless CLIs": "原生无界面 CLI",
  "Navigation": "导航",
  "Needs You": "等你处理",
- "Needs approval": "需要批准",
- "Needs approval or input": "需要审批或输入",
- "Needs approval: {tool}": "需要批准：{tool}",
  "Needs changes": "需要修改",
  "Needs review": "等你过目",
  "Needs sign-in": "需要登录",
@@ -2806,7 +2803,6 @@
  "See which MCP server failed to connect": "查看哪个 MCP 服务器连接失败",
  "Select a check or comment to continue.": "请选择一项检查或评论。",
  "Select one AI to check your connection, or two to compare their answers.": "选一个 AI 检查连接，或选两个对比回答。",
- "Select options or type answers above": "在上面选择或输入回答",
  "Select repository": "选择仓库",
  "Select {name} as winner for #{n}": "把 {name} 选为 #{n} 的最佳回答",
  "Selected": "已选",
@@ -3190,7 +3186,6 @@
  "The account was not added.": "账号没有添加成功。",
  "The account was not removed.": "账号没有移除成功。",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "智能体还会用到自己的会话和保存的记忆。你的指令会显示在房间里。",
- "The agent has a question": "智能体有问题要问",
  "The apps were not connected.": "应用没有连接成功。",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "架构师阅读代码并写出计划。开发者按计划修改，运行测试，然后请求审查。审查者把问题退回给开发者，或告诉你可以了。",
  "The branch changed. Refresh to see the current worktrees.": "分支变了。刷新即可看到当前的 Worktree。",
@@ -3416,7 +3411,6 @@
  "Type /add @agent to add one.": "输入 /add @智能体 即可添加。",
  "Type a command (↑/↓ for earlier ones)": "输入命令（↑/↓ 查看之前的命令）",
  "Type a message first.": "请先写一条消息。",
- "Type answer or pick an option above…": "输入回答，或在上面选一项…",
  "Type in the Message Box": "在输入框里输入",
  "Type into Page": "输入到页面",
  "Type the room name to confirm": "输入房间名以确认",
@@ -3894,7 +3888,6 @@
  "merged": "已合并",
  "minimal": "最低",
  "muted": "免打扰",
- "needs approval": "需要批准",
  "needs sign-in": "需要登录",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "需要登录：请登录它的 CLI 或检查 API 密钥，然后再问一次",
  "never": "从不",
@@ -4222,7 +4215,6 @@
  "{n} audit entry|{n} audit entries": {
   "other": "{n} 条审计记录"
  },
- "{n} awaiting approval": "{n} 个等待批准",
  "{n} backup saved|{n} backups saved": {
   "other": "已保存 {n} 份备份"
  },
@@ -4427,6 +4419,7 @@
  "{n} uncommitted change will not be merged.|{n} uncommitted changes will not be merged.": {
   "other": "{n} 处未提交的改动不会合并。"
  },
+ "{n} waiting for you": "{n} 个在等你",
  "{n} working": "{n} 个工作中",
  "{n} worktree|{n} worktrees": {
   "other": "{n} 个 Worktree"

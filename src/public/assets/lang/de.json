@@ -1835,9 +1835,6 @@
  "Native Headless CLIs": "Native CLIs ohne Oberfläche",
  "Navigation": "Navigation",
  "Needs You": "Du bist dran",
- "Needs approval": "Wartet auf dein OK",
- "Needs approval or input": "Braucht dein OK oder eine Antwort",
- "Needs approval: {tool}": "Braucht dein OK: {tool}",
  "Needs changes": "Änderungen nötig",
  "Needs review": "Zu prüfen",
  "Needs sign-in": "Nicht angemeldet",
@@ -2852,7 +2849,6 @@
  "See which MCP server failed to connect": "Zeigen, welcher MCP-Server sich nicht verbinden konnte",
  "Select a check or comment to continue.": "Wähl einen Check oder Kommentar aus, dann geht es weiter.",
  "Select one AI to check your connection, or two to compare their answers.": "Wähl eine KI, um die Verbindung zu testen, oder zwei, um ihre Antworten zu vergleichen.",
- "Select options or type answers above": "Oben auswählen oder Antwort schreiben",
  "Select repository": "Repository wählen",
  "Select {name} as winner for #{n}": "{name} als beste Antwort auf #{n} wählen",
  "Selected": "Gewählt",
@@ -3242,7 +3238,6 @@
  "The account was not added.": "Das Konto wurde nicht hinzugefügt.",
  "The account was not removed.": "Das Konto wurde nicht entfernt.",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "Der Agent nutzt auch seine Sitzung und sein Gedächtnis. Deine Anweisungen stehen im Raum.",
- "The agent has a question": "Der Agent hat eine Frage",
  "The apps were not connected.": "Die Apps wurden nicht verbunden.",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "Der Architekt liest den Code und schreibt einen Plan. Der Entwickler setzt ihn um, führt die Tests aus und bittet um eine Prüfung. Der Reviewer schickt Probleme an den Entwickler zurück oder sagt dir, dass alles fertig ist.",
  "The branch changed. Refresh to see the current worktrees.": "Der Branch hat sich geändert. Lade neu, um die aktuellen Worktrees zu sehen.",
@@ -3470,7 +3465,6 @@
  "Type /add @agent to add one.": "Tippe /add @agent, um eine zu holen.",
  "Type a command (↑/↓ for earlier ones)": "Befehl eingeben (↑/↓ für frühere)",
  "Type a message first.": "Schreib erst eine Nachricht.",
- "Type answer or pick an option above…": "Antwort schreiben oder oben eine auswählen…",
  "Type in the Message Box": "Ins Eingabefeld tippen",
  "Type into Page": "In die Seite tippen",
  "Type the room name to confirm": "Zum Bestätigen den Raumnamen eintippen",
@@ -3948,7 +3942,6 @@
  "merged": "gemergt",
  "minimal": "minimal",
  "muted": "stumm",
- "needs approval": "wartet auf dein OK",
  "needs sign-in": "nicht angemeldet",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "nicht angemeldet: in der CLI anmelden oder den API-Schlüssel prüfen, dann noch einmal fragen",
  "never": "nie",
@@ -4295,7 +4288,6 @@
   "one": "{n} Eintrag im Protokoll",
   "other": "{n} Einträge im Protokoll"
  },
- "{n} awaiting approval": "Wartet auf dein OK: {n}",
  "{n} backup saved|{n} backups saved": {
   "one": "{n} Backup gespeichert",
   "other": "{n} Backups gespeichert"
@@ -4561,6 +4553,7 @@
   "one": "{n} Änderung ohne Commit wird nicht gemergt.",
   "other": "{n} Änderungen ohne Commit werden nicht gemergt."
  },
+ "{n} waiting for you": "Wartet auf dich: {n}",
  "{n} working": "Arbeitet: {n}",
  "{n} worktree|{n} worktrees": {
   "one": "{n} Worktree",

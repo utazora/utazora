@@ -117,7 +117,7 @@ export function formatDateLabel(iso) {
 }
 
 const ATTN_TITLES = {
-  approval: t('Needs approval or input'),
+  approval: t('Waiting for you'),
   running: t('Agent running'),
   done: t('Completed reply unread'),
   error: t('Error or budget cap reached'),
@@ -433,7 +433,7 @@ export function presence(agent, managed, reach = null, avail = null, run = manag
 }
 
 const STATUS_LABELS = {
-  awaiting_approval: t('needs approval'),
+  awaiting_approval: t('Waiting for you'),
   budget_paused: t('Budget paused'),
   auth_paused: AUTH_PAUSED_LABEL,
   model_unavailable: t('Model unavailable'),
@@ -444,8 +444,7 @@ const STATUS_LABELS = {
 export const statusText = (status) => STATUS_LABELS[status] || CODES.get(status) || status;
 
 export function rosterStatusLabel(status, uiMode = 'full') {
-  if (['auth_paused', 'budget_paused', 'model_unavailable', 'disabled', 'queued'].includes(status)) return statusText(status);
-  if (status === 'awaiting_approval') return t('Needs approval');
+  if (['awaiting_approval', 'auth_paused', 'budget_paused', 'model_unavailable', 'disabled', 'queued'].includes(status)) return statusText(status);
   if (status === 'working' || status === 'running') return t('Working');
   if (status === 'offline') return t('Offline');
   if (uiMode === 'simple' || status === 'online') return t('Ready');
@@ -562,7 +561,7 @@ export function renderRoomStage(state, managed, runs) {
     ? `<button type="button" class="participant-offline-badge" data-open-room-roster="offline" title="${tn(offlineCount, 'Show {n} offline agent', 'Show {n} offline agents')}">${t('+{n} offline', { n: offlineCount })}</button>`
     : '';
   const counts = ['awaiting_approval', 'working', 'listening']
-    .map((s) => { const n = members.filter((p) => p.status === s).length; return !n ? '' : s === 'awaiting_approval' ? t('{n} awaiting approval', { n }) : s === 'working' ? t('{n} working', { n }) : t('{n} ready', { n }); })
+    .map((s) => { const n = members.filter((p) => p.status === s).length; return !n ? '' : s === 'awaiting_approval' ? t('{n} waiting for you', { n }) : s === 'working' ? t('{n} working', { n }) : t('{n} ready', { n }); })
     .filter(Boolean).join(' · ');
   return `<div class="participant-list">${chips}${offlinePill}</div><span class="room-counts">${counts}</span>`;
 }
@@ -3226,6 +3225,9 @@ export function renderInlineRelayCards(relays = [], { channel = '', channelLabel
 const nyMeta = (room, at) => [room && `#${escHtml(room)}`, at && escHtml(formatRelativeTime(at))].filter(Boolean).join(' · ');
 const nyHandle = (id) => `<strong>@${escHtml(String(id || 'agent').trim())}</strong>`;
 
+/** A question needs an answer, not a yes. */
+export const asksYou = (a) => a.tool_name === 'AskUserQuestion' || a.tool_name === 'requestUserInput';
+
 /** What it wants to do, word for word: a command, a file, an address. */
 export function approvalAsk(a) {
   const input = a.input || {}, command = input.command ?? input.cmd;
@@ -3344,7 +3346,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
     const isPlan = ap.tool_name === 'ExitPlanMode';
     const name = nyHandle(ap.agent_id);
     // A question needs an answer and a plan has to be read first. Only the card in the room offers both.
-    if (isPlan || ap.tool_name === 'AskUserQuestion' || ap.tool_name === 'requestUserInput') {
+    if (isPlan || asksYou(ap)) {
       return nyItem('ny-approval-item', `data-ny-approval-id="${eid}"`, {
         title: isPlan ? t('{name} has a plan for you to approve', { name }) : t('{name} has a question for you', { name }),
         meta,

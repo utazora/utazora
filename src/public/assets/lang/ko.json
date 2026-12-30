@@ -1803,9 +1803,6 @@
  "Native Headless CLIs": "네이티브 헤드리스 CLI",
  "Navigation": "내비게이션",
  "Needs You": "내 차례",
- "Needs approval": "승인 필요",
- "Needs approval or input": "승인이나 답변 필요",
- "Needs approval: {tool}": "승인 필요: {tool}",
  "Needs changes": "수정이 필요해요",
  "Needs review": "검토 필요",
  "Needs sign-in": "로그인 필요",
@@ -2806,7 +2803,6 @@
  "See which MCP server failed to connect": "어떤 MCP 서버가 연결되지 않았는지 보기",
  "Select a check or comment to continue.": "계속하려면 검사나 댓글을 고르세요.",
  "Select one AI to check your connection, or two to compare their answers.": "연결을 확인하려면 AI를 하나, 답변을 비교하려면 둘 고르세요.",
- "Select options or type answers above": "위에서 고르거나 답을 입력하세요",
  "Select repository": "저장소 고르기",
  "Select {name} as winner for #{n}": "#{n}의 승자로 {name} 고르기",
  "Selected": "고름",
@@ -3190,7 +3186,6 @@
  "The account was not added.": "계정을 추가하지 못했어요.",
  "The account was not removed.": "계정을 제거하지 못했어요.",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "에이전트는 자기 세션과 저장된 기억도 함께 써요. 여기 적은 지시는 대화방에 표시돼요.",
- "The agent has a question": "에이전트가 질문이 있어요",
  "The apps were not connected.": "앱을 연결하지 못했어요.",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "설계자가 코드를 읽고 계획을 써요. 개발자는 계획대로 만들고, 테스트를 돌린 다음 리뷰를 부탁해요. 리뷰어는 문제가 있으면 개발자에게 돌려보내고, 없으면 준비됐다고 알려 줘요.",
  "The branch changed. Refresh to see the current worktrees.": "브랜치가 바뀌었어요. 새로 고침하면 지금 워크트리를 볼 수 있어요.",
@@ -3416,7 +3411,6 @@
  "Type /add @agent to add one.": "/add @에이전트를 입력해 추가하세요.",
  "Type a command (↑/↓ for earlier ones)": "명령 입력(↑/↓로 이전 명령)",
  "Type a message first.": "먼저 메시지를 입력하세요.",
- "Type answer or pick an option above…": "답을 입력하거나 위에서 고르세요…",
  "Type in the Message Box": "메시지 입력란에 입력",
  "Type into Page": "페이지에 입력",
  "Type the room name to confirm": "확인을 위해 대화방 이름을 입력하세요",
@@ -3894,7 +3888,6 @@
  "merged": "병합됨",
  "minimal": "최소",
  "muted": "알림 끔",
- "needs approval": "승인 필요",
  "needs sign-in": "로그인 필요",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "로그인 필요: CLI에 로그인하거나 API 키를 확인한 다음 다시 물어보세요",
  "never": "없음",
@@ -4222,7 +4215,6 @@
  "{n} audit entry|{n} audit entries": {
   "other": "감사 항목 {n}개"
  },
- "{n} awaiting approval": "승인 대기 {n}",
  "{n} backup saved|{n} backups saved": {
   "other": "백업 {n}개 저장됨"
  },
@@ -4427,6 +4419,7 @@
  "{n} uncommitted change will not be merged.|{n} uncommitted changes will not be merged.": {
   "other": "커밋하지 않은 변경 {n}개는 병합되지 않아요."
  },
+ "{n} waiting for you": "응답 대기 {n}",
  "{n} working": "작업 중 {n}",
  "{n} worktree|{n} worktrees": {
   "other": "워크트리 {n}개"

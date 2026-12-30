@@ -7,7 +7,7 @@ import { t, tn } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml as esc, renderMarkdown } from './markdown.js';
 import { isTold, qaHead, qaTold, toldKept, wantsHtml } from './open-sessions-ui.js';
-import { agentHueClass, APPROVAL_LABELS, approvalAsk, approvalDeadline, approvalTitle, approvalWants, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, joinNames, memoryAuthor, noteText, stepName, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
+import { agentHueClass, APPROVAL_LABELS, approvalAsk, approvalDeadline, approvalTitle, approvalWants, asksYou, avatar, CHAT_ONLY_TIP, formatRelativeTime, HUB_TOOLS_TIP, joinNames, memoryAuthor, noteText, stepName, PROVIDER_NAMES, renderRoomStage, renderStructuredToolCards, rosterStatusLabel, SEAL, stepLine } from './views.js';
 import { readyToCall, shortName } from './ux.js';
 import { bindRecentFolders, refreshRecentFolders, rememberWorkingFolder } from './recent-folders.js';
 
@@ -651,7 +651,7 @@ export function renderRoomIndicators() {
   const chips = runs.filter((r) => !rs.cards.get(r.run_id)?.inView).map((r) => {
     const approval = r.approvals?.some((a) => a.status === 'pending');
     const step = r.activity?.findLast((a) => a.status === 'running');
-    const label = approval ? t('Needs approval') : step ? step.name : r.text ? t('Writing a reply') : r.status === 'queued' ? t('Queued') : t('Working');
+    const label = approval ? t('Waiting for you') : step ? step.name : r.text ? t('Writing a reply') : r.status === 'queued' ? t('Queued') : t('Working');
     steps.push(label);
     const body = `${iconSvg(approval ? 'shield' : 'chat')}<strong>@${esc(r.agent)}</strong> <span class="activity-step"></span><span class="run-elapsed" data-started="${esc(r.started_at)}"></span>`;
     return btnHtml(`activity-chip ${agentHueClass(r.agent)}${approval ? ' needs-approval' : ''}`, `data-view-run="${esc(r.run_id)}" title="${approval ? t('View pending approval') : t('View live activity')}"`, body)
@@ -819,7 +819,7 @@ function qaQuestionHtml(idEsc, q, qi) {
       }).join('')}</div>`
     : '';
   return `<li class="qa-question-item" data-qa-item="${qi}">${question}${optBtns}`
-    + `<input type="text" class="field-input compact qa-answer-input" data-qa-input="${idEsc}" data-qa-qidx="${qi}" data-qa-key="${esc(q.id || q.question || `q${qi}`)}" placeholder="${t('Type answer or pick an option above…')}" maxlength="2000" /></li>`;
+    + `<input type="text" class="field-input compact qa-answer-input" data-qa-input="${idEsc}" data-qa-qidx="${qi}" data-qa-key="${esc(q.id || q.question || `q${qi}`)}" placeholder="${opts.length ? t('Or type your answer…') : t('Your answer…')}" aria-label="${esc(String(q.question || q.prompt || ''))}" maxlength="2000" /></li>`;
 }
 
 function approvalVerdict(a) {
@@ -830,7 +830,7 @@ function approvalVerdict(a) {
 
 function approvalHtml(a) {
   const idEsc = esc(a.id);
-  const isQuestion = a.tool_name === 'AskUserQuestion' || a.tool_name === 'requestUserInput';
+  const isQuestion = asksYou(a);
   if (a.status !== 'pending') {
     const said = isQuestion && a.status === 'allowed' ? a.note : '';
     // The seal is yours: what a rule or a timeout decided gets none.
@@ -847,11 +847,11 @@ function approvalHtml(a) {
       : '';
   const told = isPlan || isQuestion, { cut, input: wants } = told ? {} : approvalWants(a);
   const name = esc(shortName(rs.ctx.state.agents?.find((one) => one.id === a.agent_id)?.display_name) || `@${a.agent_id}`);
-  const title = isPlan ? t('Approve this plan?') : isQuestion ? t('The agent has a question') : approvalTitle(a, name);
+  const title = isPlan ? t('Approve this plan?') : isQuestion ? t('{name} has a question for you', { name }) : approvalTitle(a, name);
   const actionsHtml = isTeammate() ? `<p class="approval-hint">${t('Only the owner can answer this.')}</p>` : isQuestion
     ? `<div class="approval-actions">
-        ${!questions.length ? `<input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Your answer…')}" maxlength="2000" />` : metaSpan(t('Select options or type answers above'), 'flex-1')}
-        ${btnHtml('btn-primary btn-xs', `data-submit-qa="${idEsc}"`, t('Submit answer'))}${btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="deny"`, t('Dismiss'))}
+        ${!questions.length ? `<input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Your answer…')}" maxlength="2000" />` : '<span class="flex-1"></span>'}
+        ${btnHtml('btn-primary btn-xs', `data-submit-qa="${idEsc}"`, t('Submit answer'))}${btnHtml('btn-secondary btn-xs', `data-approve="${idEsc}" data-decision="deny"`, t('Skip question'))}
       </div>`
     : isPlan ? `<div class="approval-actions">
         ${btnHtml('btn-primary btn-xs', `data-approve="${idEsc}" data-decision="allow"`, t('Approve plan'))}
@@ -867,7 +867,7 @@ function approvalHtml(a) {
         <input type="text" class="field-input compact flex-1" data-deny-note="${idEsc}" placeholder="${t('Deny, and say what to do instead')}" maxlength="2000" />
       </div>`}${cut ? `<pre>${esc(JSON.stringify(a.input, null, 2))}</pre>` : ''}`);
   return `<div class="approval-card ${a.protected ? 'approval-protected' : ''}" data-approval-id="${idEsc}">
-    <div class="approval-head">${iconSvg('shield')}<strong>${title}</strong>${moreHtml ? '' : approvalDeadline(a.expires_at)}</div>
+    <div class="approval-head">${iconSvg(isQuestion ? 'chat' : 'shield')}<strong>${title}</strong>${moreHtml ? '' : approvalDeadline(a.expires_at)}</div>
     ${told ? '' : wantsHtml(cut && wants.kind === 'command' ? { ...wants, what: '' } : wants, rs.openWants.has(a.id))}
     ${a.reason && !told && a.reason !== wants.description ? `<p class="approval-reason">${esc(a.reason)}</p>` : ''}${detail}${actionsHtml}${moreHtml}
   </div>`;

@@ -8,6 +8,8 @@
 //   SLOW                  -> streams delta and waits 700 ms, and on while the file FAKE_HOLD_FILE exists (or cancels on turn/interrupt)
 //   NEED_APPROVAL: <cmd>  -> sends item/commandExecution/requestApproval
 //   EDIT_FILE: <path>     -> sends item/fileChange/requestApproval + turn/diff/updated
+//   ASK: <q> | <a> | <b>  -> asks as Codex 0.177.4 does (`&&` between two questions of one call): goes on while the file
+//                            FAKE_HOLD_FILE exists, then ends its turn. The answer comes as a message, now or in the next turn.
 // FAKE_LOST_SESSION=<id> makes `thread/resume` fail for that thread.
 // It answers `turn/steer` as a server that does not know the method. With FAKE_CODEX_STEER set it takes the message,
 // reads it before the turn ends, and says so with a userMessage item (`no-echo`: without one, as before clientId).
@@ -156,8 +158,9 @@ if (argv[0] === 'app-server') {
       if (!process.env.FAKE_CODEX_STEER) return refuse('Invalid request: unknown variant `turn/steer`, expected one of `initialize`, `thread/start`, `turn/start`');
       if (!activeTurn) return refuse('no active turn to steer');
       if (activeTurn.id !== expectedTurnId) return refuse(`expected active turn id \`${expectedTurnId}\` but found \`${activeTurn.id}\``);
-      activeTurn.steers.push({ id: clientUserMessageId, text: (input || []).map((x) => x.text || '').join('\n') });
+      activeTurn.steers.push({ id: clientUserMessageId, text: (input || []).map((x) => x.text || '').join('\n'), parts: (input || []).length });
       out({ id: msg.id, result: { turnId: activeTurn.id } });
+      activeTurn.answered?.();
       return;
     }
 
@@ -216,6 +219,50 @@ if (argv[0] === 'app-server') {
         out({ method: 'turn/completed', params: { threadId, turn: { id: turnId, items: [], status } } });
       };
       turnState.finish = finish;
+
+      const say = (id, text, phase) => {
+        out({ method: 'item/started', params: { threadId, turnId, item: { id, type: 'agentMessage', text: '', phase } } });
+        for (const delta of text.match(/.{1,12}/gs)) out({ method: 'item/agentMessage/delta', params: { threadId, turnId, itemId: id, delta } });
+        out({ method: 'item/completed', params: { threadId, turnId, item: { id, type: 'agentMessage', text, phase } } });
+      };
+      const ANSWER = /^<send_user_message_question_reply>\n(\[.*\])\n<\/send_user_message_question_reply>$/s;
+      const answerIn = (text) => { try { return JSON.parse(ANSWER.exec(text)[1]); } catch { return null; } };
+      const write = () => out({ method: 'turn/diff/updated', params: { threadId, turnId, diff: `diff --git a/${turnId}.md b/${turnId}.md\nnew file mode 100644\n--- /dev/null\n+++ b/${turnId}.md\n@@ -0,0 +1 @@\n+${turnId}\n` } });
+      const reply = (text) => {
+        const answers = answerIn(text);
+        write();
+        say(`go_${turnId}`, 'I have the answer.', 'commentary');
+        say(`final_${turnId}`, answers ? answers.map((a) => `${a.question} -> ${a.answer} (${JSON.parse(a.questionItemId).slice(1).join(' ')})`).join('; ') : `Read: ${text.split('\n').at(-1)}`, 'final_answer');
+      };
+      const ask = /ASK:\s*(.+)/.exec(inputText);
+      if (ask) {
+        say(`say_${turnId}`, 'I look at the task.', 'commentary');
+        write();
+        const questions = ask[1].split('&&').map((q) => { const [title, ...options] = q.split('|').map((x) => x.trim()); return { title, ...(options.length ? { options } : {}) }; });
+        const item = { id: `call_${turnId}`, type: 'agentMessage', phase: 'final_answer', delivery: 'async', questions, text: questions.map((q) => [q.title, ...(q.options || []).map((o) => `- ${o}`)].join('\n')).join('\n\n') };
+        out({ method: 'item/started', params: { threadId, turnId, item } });
+        out({ method: 'item/completed', params: { threadId, turnId, item } });
+        const waits = () => {
+          if (fs.existsSync(process.env.FAKE_HOLD_FILE || '')) { turnState.timer = setTimeout(waits, 15); return; }
+          say(`wait_${turnId}`, 'I need your choice first.', 'final_answer');
+          finish('completed');
+        };
+        turnState.answered = () => {
+          clearTimeout(turnState.timer);
+          const { id, text } = turnState.steers.shift();
+          const heard = { id: `user_${id}`, type: 'userMessage', clientId: id, content: [{ type: 'text', text }] };
+          out({ method: 'item/started', params: { threadId, turnId, item: heard } });
+          reply(text);
+          finish('completed');
+        };
+        turnState.timer = setTimeout(waits, 30);
+        return;
+      }
+      if (answerIn(inputText) || inputText.includes('Your question to the owner is closed now.')) {
+        reply(inputText);
+        finish('completed');
+        return;
+      }
 
       const needCmd = /NEED_APPROVAL:\s*(.+)/i.exec(inputText);
       const editFile = /EDIT_FILE:\s*(\S+)/i.exec(inputText);

@@ -445,7 +445,7 @@ test('room participants use exact handles, scoped runs and recent posts even whe
   assert.doesNotMatch(html, /state-working|data-insert-mention="(?:other|old|codex)"/);
   const active = renderRoomStage(state, managed, [{ agent: 'editor', status: 'awaiting_approval' }]);
   assert.match(active, /state-awaiting_approval/);
-  assert.match(active, /1 awaiting approval/);
+  assert.match(active, /1 waiting for you/);
 });
 
 test('message cards use recorded recipients and acknowledgement has only the reaction action', () => {
@@ -936,7 +936,7 @@ test('an agent that waits for approval is not shown as working, on Radar or in i
   const radar = renderSwarmGraph({ agents: [builder, agent('neon', { status: 'working' })], managed: { builder: entry } });
   const under = (id) => radar.match(new RegExp(`data-radar-agent="${id}"[^]*?radar-node-sub"[^>]*>([^<]*)<`))[1];
   assert.match(radar, /radar-node[^"]*node-awaiting_approval/);
-  assert.equal(under('builder'), 'Needs approval');
+  assert.equal(under('builder'), 'Waiting for you');
   assert.equal(under('neon'), 'Working');
 
   const live = { run_id: 'r1', agent: 'builder', channel: 'general', status: 'awaiting_approval', started_at: '2026-11-28T03:00:00Z', activity: [] };
@@ -983,7 +983,7 @@ test('Board, Radar and the details give an agent the same status, and people are
   const switchedOff = (id, live) => ({ config: { id, provider: 'claude', enabled: false }, state: { status: 'disabled' }, run: live });
   const managed = { builder: switchedOff('builder', run), tester: switchedOff('tester') };
   const offBoard = renderBoardView(buildBoardModel({ agents: [off, idle], managed, liveRuns: [run] }), {});
-  for (const [a, label, liveRun] of [[off, 'Needs approval', run], [idle, 'Disabled', null]]) {
+  for (const [a, label, liveRun] of [[off, 'Waiting for you', run], [idle, 'Disabled', null]]) {
     assert.equal(pill(renderRosterList([a], managed, 'human')), label);
     assert.equal(under(a.id, renderSwarmGraph({ agents: [a], managed })), label);
     assert.equal(pill(offBoard.slice(offBoard.indexOf(`data-board-agent="${a.id}"`))), label);
@@ -5800,6 +5800,25 @@ test('Desktop notifications say who waits for what, without the text of any mess
     assert.equal(note.body, body);
     assert.doesNotMatch(JSON.stringify(note), /SECRET_TEXT/);
   }
+});
+
+test('What an AI asks is shown as a question, not as something to approve', () => {
+  const asks = { id: 'q', agent_id: 'codex', tool_name: 'AskUserQuestion', summary: 'Which colour? / Who <sees> it?', status: 'pending', created_at: '2026-12-30T03:00:00Z' };
+  const plan = { ...asks, id: 'p', agent_id: 'claude', tool_name: 'ExitPlanMode', summary: '' };
+  const tool = { ...asks, id: 't', agent_id: 'qwen', tool_name: 'Bash', summary: 'npm test' };
+  const html = renderBoardView(buildBoardModel({ agents: [agent('codex'), agent('claude'), agent('qwen')], approvals: [asks, plan, tool] }), {});
+  const text = (part) => part.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const cards = html.split('<article class="board-card').slice(1).map((part) => text(`<${part.split('</article>')[0]}`).replace(/ (?:\d+\w ago|just now)/, ''));
+  assert.deepEqual(cards, ['A question for you @codex Which colour? / Who &lt;sees&gt; it? Open Question', 'Approval @claude Approve this plan? Open Plan', 'Approval @qwen Bash: npm test Decide']);
+  const tile = (id) => text(html.split(`data-board-agent="${id}">`)[1].split('</article>')[0]);
+  assert.match(tile('codex'), /Waiting for you Which colour\? \/ Who &lt;sees&gt; it\? Open Question Details$/);
+  assert.match(tile('claude'), /Waiting for you Approve this plan\? Open Plan Details$/);
+  assert.match(tile('qwen'), /Waiting for you Bash: npm test Decide Details$/);
+  assert.deepEqual([asks, plan, tool].map((ap) => { const n = formatDesktopNotification('approval', ap); return [n.title, n.body]; }), [
+    ['Utazora · A question for you', '@codex is waiting for you'],
+    ['Utazora · Approval needed', '@claude has a plan for you to approve'],
+    ['Utazora · Approval needed', '@qwen is waiting to run Bash'],
+  ]);
 });
 
 test('A draft that would reach nobody offers the AIs that could answer', () => {

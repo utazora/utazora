@@ -6929,8 +6929,8 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
   .ny-item-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .ny-item-actions > :is(button, .ny-done) { min-height: 44px; }
   .ny-item-actions > :only-child, .ny-item-actions > .ny-kept { grid-column: 1 / -1; }
-  .ny-item .btn-ghost-xs, .ny-window-item .qa-opt-chip { min-height: 44px; }
-  .ny-window-item .qa-answer-input { min-height: 44px; font-size: 16px; }
+  .ny-item .btn-ghost-xs, :is(.ny-window-item, .approval-card) .qa-opt-chip { min-height: 44px; }
+  :is(.ny-window-item, .approval-card) .qa-answer-input { min-height: 44px; font-size: 16px; }
   .call-name { min-height: 44px; }
   .invite-row-actions { justify-content: flex-end; }
   .diff-gh-agent-field { justify-content: space-between; }
@@ -8881,7 +8881,6 @@ button.keys-row:hover, .is-recording .keys-row { background: var(--bg-surface-ho
 .board-job-main { flex: 1 1 220px; }
 .memory-add-row .field-input { min-width: 160px; }
 .usage-days { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
-.approval-actions > .mono-meta { flex-basis: 160px; }
 #connectAppsBtn { white-space: normal; }
 /* Korean breaks between words, and Latin names get a little air in Chinese and Japanese. */
 html:lang(ko) { word-break: keep-all; }
@@ -9209,8 +9208,6 @@ footer.talk-keys { padding: 16px 18px max(22px, env(safe-area-inset-bottom)); }
 .has-rooms .run-card { margin-left: 0; }
 .has-rooms .run-main { container-type: inline-size; }
 @container (max-width: 420px) { .has-rooms .run-main > .msg-head > .mono-meta:not(.run-elapsed) { display: none; } }
-.has-rooms .approval-actions:has(> .mono-meta) { justify-content: flex-end; }
-.has-rooms .approval-actions > .mono-meta { display: none; }
 
 .side-form { position: relative; flex: none; padding: 8px 10px 10px 14px; border-top: 1px solid var(--border); }
 .side-form .jump-bottom-pill { bottom: calc(100% + 10px); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }

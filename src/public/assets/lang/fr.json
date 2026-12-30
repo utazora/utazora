@@ -1867,9 +1867,6 @@
  "Native Headless CLIs": "CLI natifs sans interface",
  "Navigation": "Navigation",
  "Needs You": "À vous",
- "Needs approval": "Accord requis",
- "Needs approval or input": "Attend un accord ou une réponse",
- "Needs approval: {tool}": "Accord à donner : {tool}",
  "Needs changes": "À corriger",
  "Needs review": "À relire",
  "Needs sign-in": "Connexion requise",
@@ -2898,7 +2895,6 @@
  "See which MCP server failed to connect": "Voir quel serveur MCP n’a pas pu se connecter",
  "Select a check or comment to continue.": "Sélectionnez un check ou un commentaire pour continuer.",
  "Select one AI to check your connection, or two to compare their answers.": "Sélectionnez une IA pour vérifier la connexion, ou deux pour comparer leurs réponses.",
- "Select options or type answers above": "Choisissez ou tapez vos réponses ci-dessus",
  "Select repository": "Choisir un dépôt",
  "Select {name} as winner for #{n}": "Choisir {name} comme meilleure réponse à #{n}",
  "Selected": "Choisie",
@@ -3294,7 +3290,6 @@
  "The account was not added.": "Le compte n’a pas été ajouté.",
  "The account was not removed.": "Le compte n’a pas été retiré.",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "L’agent utilise aussi sa session et sa mémoire. Vos instructions apparaissent dans le salon.",
- "The agent has a question": "L’agent a une question",
  "The apps were not connected.": "Les apps n’ont pas été reliées.",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "L’agent de conception lit le code et écrit un plan. L’agent de réalisation le suit, lance les tests et demande une relecture. L’agent de relecture lui renvoie les problèmes, ou vous dit que c’est prêt.",
  "The branch changed. Refresh to see the current worktrees.": "La branche a changé. Actualisez pour voir les worktrees actuels.",
@@ -3524,7 +3519,6 @@
  "Type /add @agent to add one.": "Tapez /add @agent pour en ajouter une.",
  "Type a command (↑/↓ for earlier ones)": "Tapez une commande (↑/↓ pour les précédentes)",
  "Type a message first.": "Écrivez d’abord un message.",
- "Type answer or pick an option above…": "Tapez une réponse ou choisissez ci-dessus…",
  "Type in the Message Box": "À taper dans la zone de message",
  "Type into Page": "Écrire dans la page",
  "Type the room name to confirm": "Tapez le nom du salon pour confirmer",
@@ -4002,7 +3996,6 @@
  "merged": "mergée",
  "minimal": "minimal",
  "muted": "en sourdine",
- "needs approval": "accord requis",
  "needs sign-in": "connexion requise",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "connexion requise : connectez-vous dans son CLI ou vérifiez sa clé API, puis reposez votre question",
  "never": "jamais",
@@ -4368,7 +4361,6 @@
   "other": "{n} entrées d’audit",
   "many": "{n} entrées d’audit"
  },
- "{n} awaiting approval": "{n} en attente d’accord",
  "{n} backup saved|{n} backups saved": {
   "one": "{n} sauvegarde faite",
   "other": "{n} sauvegardes faites",
@@ -4695,6 +4687,7 @@
   "other": "{n} changements non commités ne seront pas mergés.",
   "many": "{n} changements non commités ne seront pas mergés."
  },
+ "{n} waiting for you": "{n} en attente de vous",
  "{n} working": "{n} au travail",
  "{n} worktree|{n} worktrees": {
   "one": "{n} worktree",

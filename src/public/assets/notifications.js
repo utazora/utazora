@@ -1,5 +1,6 @@
 // Opt-in desktop notifications (off by default; never includes message body text).
 import { t } from './i18n.js';
+import { asksYou } from './views.js';
 
 const STORAGE_KEY = 'ahub_desktop_notify';
 
@@ -14,7 +15,11 @@ const FORMATTERS = {
     const [tail, id] = seqPart(p);
     return [t('You were mentioned'), t('@{agent} mentioned you in #{room}', { agent: p.sender || 'agent', room: `${p.channel || 'general'}${tail}` }), `owner-mention-${id}`];
   },
-  approval: (p) => [t('Approval needed'), t('@{agent} is waiting to run {tool}', { agent: p.agent_id || 'agent', tool: p.tool_name || 'tool' }), `approval-${p.id || Date.now()}`],
+  approval: (p) => {
+    const agent = p.agent_id || 'agent', tag = `approval-${p.id || Date.now()}`;
+    if (asksYou(p)) return [t('A question for you'), t('{app} is waiting for you', { app: `@${agent}` }), tag];
+    return [t('Approval needed'), p.tool_name === 'ExitPlanMode' ? t('{name} has a plan for you to approve', { name: `@${agent}` }) : t('@{agent} is waiting to run {tool}', { agent, tool: p.tool_name || 'tool' }), tag];
+  },
   open_session: (p) => [p.kind === 'question' ? t('A question for you') : t('Approval needed'),
     p.folder ? t('{app} is waiting in {folder}', { app: p.app, folder: p.folder }) : t('{app} is waiting for you', { app: p.app }), `open-session-${p.id}`],
   desktop_approval: (p) => [t('Desktop approval needed'), t('@{agent} is waiting to use your desktop ({action})', { agent: p.agent, action: p.action }), `desktop-approval-${p.id}`],

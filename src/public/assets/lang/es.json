@@ -1867,9 +1867,6 @@
  "Native Headless CLIs": "CLI nativas sin interfaz",
  "Navigation": "Navegación",
  "Needs You": "Te toca",
- "Needs approval": "Espera aprobación",
- "Needs approval or input": "Necesita una aprobación o una respuesta",
- "Needs approval: {tool}": "Espera aprobación: {tool}",
  "Needs changes": "Necesita cambios",
  "Needs review": "Por revisar",
  "Needs sign-in": "Debe iniciar sesión",
@@ -2898,7 +2895,6 @@
  "See which MCP server failed to connect": "Ver qué servidor MCP no se pudo conectar",
  "Select a check or comment to continue.": "Elige un check o un comentario para continuar.",
  "Select one AI to check your connection, or two to compare their answers.": "Elige una IA para comprobar la conexión, o dos para comparar sus respuestas.",
- "Select options or type answers above": "Elige opciones o escribe las respuestas arriba",
  "Select repository": "Elegir repositorio",
  "Select {name} as winner for #{n}": "Elegir a {name} como ganador de #{n}",
  "Selected": "Elegida",
@@ -3294,7 +3290,6 @@
  "The account was not added.": "No se añadió la cuenta.",
  "The account was not removed.": "No se quitó la cuenta.",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "El agente usa además su sesión y la memoria guardada. Tus instrucciones aparecen en la sala.",
- "The agent has a question": "El agente tiene una pregunta",
  "The apps were not connected.": "Las apps no se conectaron.",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "El arquitecto lee el código y escribe un plan. El constructor lo sigue, ejecuta los tests y pide una revisión. El revisor le devuelve los problemas al constructor o te dice que está listo.",
  "The branch changed. Refresh to see the current worktrees.": "La rama cambió. Actualiza para ver los worktrees actuales.",
@@ -3524,7 +3519,6 @@
  "Type /add @agent to add one.": "Escribe /add @agent para añadir una.",
  "Type a command (↑/↓ for earlier ones)": "Escribe un comando (↑/↓ para los anteriores)",
  "Type a message first.": "Escribe primero un mensaje.",
- "Type answer or pick an option above…": "Escribe la respuesta o elige una opción arriba…",
  "Type in the Message Box": "Escribe en el cuadro de mensaje",
  "Type into Page": "Escribir en la página",
  "Type the room name to confirm": "Escribe el nombre de la sala para confirmar",
@@ -4002,7 +3996,6 @@
  "merged": "fusionado",
  "minimal": "mínima",
  "muted": "silenciada",
- "needs approval": "espera aprobación",
  "needs sign-in": "debe iniciar sesión",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "debe iniciar sesión: inicia sesión en su CLI o revisa su clave de API y pregúntale de nuevo",
  "never": "nunca",
@@ -4368,7 +4361,6 @@
   "many": "{n} de entradas en el registro",
   "other": "{n} entradas en el registro"
  },
- "{n} awaiting approval": "{n} por aprobar",
  "{n} backup saved|{n} backups saved": {
   "one": "{n} copia de seguridad guardada",
   "many": "{n} de copias de seguridad guardadas",
@@ -4695,6 +4687,7 @@
   "many": "{n} de cambios sin commit no se fusionarán.",
   "other": "{n} cambios sin commit no se fusionarán."
  },
+ "{n} waiting for you": "Te esperan: {n}",
  "{n} working": "{n} trabajando",
  "{n} worktree|{n} worktrees": {
   "one": "{n} worktree",

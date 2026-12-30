@@ -1,4 +1,5 @@
 // Codex app-server adapter: one long-lived `codex app-server --stdio` JSON-RPC v2 session.
+import { truncateUtf8Bytes } from '../diff.mjs';
 import { planOf, readCodexLimits } from '../plan-limits.mjs';
 import { estimateTurnCost, resolveContextWindow } from '../presets.mjs';
 import { isInsideDir } from '../workspace.mjs';
@@ -30,6 +31,12 @@ export function buildCodexAppServerArgs(config, { disableMcp = [], hubMcp = null
   ];
 }
 
+// Codex asks the owner in a message of its own, and works on or ends its turn (codex-rs, tag rust-v0.177.4,
+// core/src/tools/handlers/request_user_input_async.rs). It gets the answer as a message, written the way its own window writes it.
+const answerMessage = (answers) => `<send_user_message_question_reply>\n${JSON.stringify(answers)}\n</send_user_message_question_reply>`;
+const REPLY_INSTEAD = 'Your question to the owner is closed now. If this message does not answer it and you still have to know, ask again.';
+const WAITING_CHARS = 300;
+
 export class CodexAppServerSession extends StdioSession {
   constructor(opts) {
     super(opts, ['model', 'effort', 'approvalMode', 'planMode']);
@@ -51,12 +58,34 @@ export class CodexAppServerSession extends StdioSession {
     this.initInfo = null;
     this.lastError = '';
     this.steerMissing = false; // an older server without turn/steer
-    this.steers = new Map(); // id -> { read, accepted }
+    this.steers = new Map(); // id -> { read, accepted, asked }
     this.steerCalls = new Set();
+    this.turnParams = null;
+    this.shownQuestions = new Set();
+    this.replies = new Map(); // id -> the owner's answers that Codex has not read yet
+    this.heldTurn = null; // Codex ended its turn, and the owner still has a question of it to answer
+    this.mayStart = () => true; // for the turn after that: whether no other Codex works on this sign-in
+    this.parts = []; // { id, phase, text, asking }
+    this.earlierDiff = '';
   }
 
   /** null: not yet, the turn is still being set up. */
-  get canSteer() { return this.steerMissing ? false : this.busy && this.turnReady && this.activeTurnId ? true : null; }
+  get canSteer() {
+    if (this.heldTurn) return this.mayStart() ? true : null;
+    return this.steerMissing ? false : this.busy && this.turnReady && this.activeTurnId ? true : null;
+  }
+
+  /** Nothing runs until the owner has answered. */
+  get held() { return Boolean(this.heldTurn); }
+
+  /** Another Codex is done: go on with what came in the meantime. */
+  goOn() {
+    if (!this.heldTurn) return;
+    this.#tellReplies();
+    if (this.heldTurn && this.canSteer) this.emit('steerable');
+  }
+
+  get #questions() { return [...this.pendingPermissions].filter(([, p]) => p.kind === 'question').map(([key]) => key); }
 
   #request(method, params, timeoutMs = 30000) {
     return this.rpcRequest(method, params, { timeoutMs, jsonrpc: false, label: 'codex app-server' });
@@ -70,7 +99,7 @@ export class CodexAppServerSession extends StdioSession {
   #buildTurnEnd(ok, error) {
     const model = this.activeModel || this.config.model || '';
     return {
-      ok, resultText: this.turnText, costUsd: estimateTurnCost(model, this.lastUsage, { provider: 'codex' }),
+      ok, resultText: this.turnText, ...(ok ? this.#answer() : {}), costUsd: estimateTurnCost(model, this.lastUsage, { provider: 'codex' }),
       usage: this.lastUsage, lastStepUsage: this.lastStepUsage,
       ...resolveContextWindow(model, { provider: 'codex' }, this.modelContextWindow),
       model, sessionId: this.sessionId, diff: this.lastTurnDiff, error, denials: [],
@@ -86,7 +115,7 @@ export class CodexAppServerSession extends StdioSession {
       onExit: (code, signal, errMsg) =>
         this.handleExit(code, signal, errMsg, {
           label: 'codex app-server',
-          onCleanup: () => { this.initialized = false; this.threadReady = false; this.activeTurnId = null; },
+          onCleanup: () => { this.initialized = false; this.threadReady = false; this.activeTurnId = null; this.heldTurn = null; this.replies.clear(); },
           buildTurnEnd: (exitErr) => this.#buildTurnEnd(false, exitErr.message),
         }),
     });
@@ -109,6 +138,9 @@ export class CodexAppServerSession extends StdioSession {
     this.turnReady = false;
     this.lastError = '';
     this.steers.clear();
+    this.#dropQuestions();
+    this.parts = [];
+    this.earlierDiff = '';
 
     const overrides = turnOpts?.overrides && typeof turnOpts.overrides === 'object' ? turnOpts.overrides : {};
     const effectiveMode = overrides.planMode === true ? 'plan' : overrides.approvalMode || this.config.approvalMode;
@@ -120,30 +152,50 @@ export class CodexAppServerSession extends StdioSession {
     try {
       await this.#ensureThread();
       const serviceTier = this.config.speed === 'fast' ? 'priority' : this.config.speed === 'ultrafast' ? 'ultrafast' : null;
-      const input = this.#input(text, turnOpts?.images);
-      // RPC replies and notifications can arrive in the same read. Wait for
-      // the authoritative turn id before accepting early usage or completion.
-      this.earlyNotifications = [];
-      const turnRes = await this.#request('turn/start', {
-        threadId: this.sessionId, input, cwd: effectiveCwd, model: effectiveModel || null, effort: effectiveEffort || null,
+      this.turnParams = {
+        threadId: this.sessionId, cwd: effectiveCwd, model: effectiveModel || null, effort: effectiveEffort || null,
         ...(serviceTier ? { serviceTier } : {}),
         approvalPolicy: codexApprovalPolicy(effectiveMode),
         sandboxPolicy: codexSandboxPolicy(effectiveMode, effectiveCwd, this.config.addDirs, this.readOnlyDirs),
-      });
-      if (!this.busy) return;
-      if (turnRes?.turn?.id) this.activeTurnId = turnRes.turn.id;
-      const turnResModel = turnRes?.turn?.model || turnRes?.model || turnRes?.thread?.model || '';
-      if (turnResModel) this.activeModel = turnResModel;
-      const early = this.earlyNotifications;
-      this.earlyNotifications = null;
-      this.turnReady = true;
-      for (const [method, params] of early) this.#onNotification(method, params);
-      if (turnRes?.turn?.status && turnRes.turn.status !== 'inProgress') this.#finishTurn(turnRes.turn);
-      if (this.canSteer) this.emit('steerable');
+      };
     } catch (err) {
-      this.earlyNotifications = null;
-      if (this.busy) { this.busy = false; this.emit('turn_end', this.#buildTurnEnd(false, err.message || 'codex app-server turn failed')); }
+      return this.#failTurn(err);
     }
+    await this.#startTurn(this.#input(text, turnOpts?.images));
+  }
+
+  #failTurn(err) {
+    this.earlyNotifications = null;
+    if (!this.busy) return;
+    this.busy = false;
+    this.#dropQuestions();
+    this.emit('turn_end', this.#buildTurnEnd(false, err.message || 'codex app-server turn failed'));
+  }
+
+  /** A turn of Codex. The room's turn takes more than one when Codex ended its own before the owner had answered it. */
+  async #startTurn(input, taken = () => {}) {
+    this.heldTurn = null;
+    this.activeTurnId = null;
+    this.turnReady = false;
+    this.earlierDiff = this.lastTurnDiff && `${this.lastTurnDiff.replace(/\n$/, '')}\n`;
+    // RPC replies and notifications can arrive in the same read. Wait for
+    // the authoritative turn id before accepting early usage or completion.
+    this.earlyNotifications = [];
+    let turnRes;
+    try { turnRes = await this.#request('turn/start', { ...this.turnParams, input }); } catch (err) { return this.#failTurn(err); }
+    if (!this.busy) return;
+    if (turnRes?.turn?.id) this.activeTurnId = turnRes.turn.id;
+    const turnResModel = turnRes?.turn?.model || turnRes?.model || turnRes?.thread?.model || '';
+    if (turnResModel) this.activeModel = turnResModel;
+    const early = this.earlyNotifications;
+    this.earlyNotifications = null;
+    this.turnReady = true;
+    taken();
+    for (const [method, params] of early) this.#onNotification(method, params);
+    if (turnRes?.turn?.status && turnRes.turn.status !== 'inProgress') this.#finishTurn(turnRes.turn);
+    if (!this.canSteer) return;
+    this.#tellReplies();
+    this.emit('steerable');
   }
 
   /**
@@ -151,32 +203,67 @@ export class CodexAppServerSession extends StdioSession {
    * `turn/steer`: https://learn.chatgpt.com/docs/app-server. A turn that took a steer does not end before it has
    * read it, and says so with a userMessage item that carries our id (codex-rs, tag rust-v0.177.4, core/src/tasks/mod.rs).
    */
-  async steer(id, text, { images } = {}) {
+  async steer(id, text, { images, byOwner = false } = {}) {
     if (!this.canSteer) return false;
-    const entry = { read: false, accepted: false };
+    const asked = byOwner ? this.#questions : []; // the owner may answer in the chat instead
+    const input = this.#input(asked.length ? `${text}\n\n${REPLY_INSTEAD}` : text, images);
+    if (!this.heldTurn) return this.#steer(id, input, { asked });
+    this.steers.set(id, { read: false, accepted: true, asked });
+    await this.#startTurn(input, () => this.#noteRead(id));
+    return Boolean(this.steers.get(id)?.read);
+  }
+
+  #steer(id, input, { asked = [] } = {}) {
+    const entry = { read: false, accepted: false, asked };
     this.steers.set(id, entry);
-    const call = this.#request('turn/steer', { threadId: this.sessionId, clientUserMessageId: id, expectedTurnId: this.activeTurnId, input: this.#input(text, images) }, 10_000);
-    this.steerCalls.add(call);
-    try {
-      await call;
+    const call = this.#request('turn/steer', { threadId: this.sessionId, clientUserMessageId: id, expectedTurnId: this.activeTurnId, input }, 10_000).then(() => {
       entry.accepted = true;
       return true;
-    } catch (err) {
+    }, (err) => {
       const why = String(err.message || err);
       if (/timed out/.test(why)) return true; // It may have it: the end of the turn tells.
       if (/unknown variant|unknown method|method not found/i.test(why)) this.steerMissing = true;
       this.steers.delete(id);
       return false;
-    } finally {
-      this.steerCalls.delete(call);
-    }
+    }).finally(() => this.steerCalls.delete(call));
+    this.steerCalls.add(call);
+    return call;
   }
 
   #noteRead(id) {
     const entry = this.steers.get(id);
     if (!entry || entry.read) return;
     entry.read = true;
-    this.emit('steered', { id });
+    this.replies.delete(id);
+    const answers = entry.asked.filter((key) => this.pendingPermissions.delete(key));
+    this.emit('steered', { id, ...(answers.length ? { answers } : {}) });
+  }
+
+  /** It comes as started and as completed, whole both times. */
+  #ask(item) {
+    if (this.shownQuestions.has(item.id)) return;
+    this.shownQuestions.add(item.id);
+    const key = `question:${item.id}`;
+    this.pendingPermissions.set(key, { kind: 'question', itemId: item.id, titles: item.questions.map((q) => String(q?.title || '')) });
+    const input = { questions: item.questions.map((q) => ({ question: String(q?.title || ''), options: (Array.isArray(q?.options) ? q.options : []).map((label) => ({ label: String(label) })) })) };
+    this.emit('permission', { requestId: key, toolName: 'AskUserQuestion', input, summary: summarizeToolInput('AskUserQuestion', input), reason: '', suggestions: [], toolUseId: item.id });
+  }
+
+  /** Hands over the owner's answers: into the running turn, or as the next one when that turn is over. */
+  #tellReplies() {
+    if (this.heldTurn) {
+      if (!this.replies.size || !this.mayStart()) return;
+      const answers = [...this.replies.values()].flat();
+      this.replies.clear();
+      return void this.#startTurn(this.#input(answerMessage(answers)));
+    }
+    for (const [id, answers] of this.replies) if (this.canSteer && !this.steers.has(id)) void this.#steer(id, this.#input(answerMessage(answers)));
+  }
+
+  #dropQuestions() {
+    for (const key of this.#questions) this.pendingPermissions.delete(key);
+    this.replies.clear();
+    this.heldTurn = null;
   }
 
   #input(text, images) {
@@ -239,6 +326,18 @@ export class CodexAppServerSession extends StdioSession {
     const rec = this.pendingPermissions.get(key);
     if (!rec) return false;
     this.pendingPermissions.delete(key);
+    if (rec.kind === 'question') {
+      if (decision.interrupt) return true;
+      const given = decision.behavior === 'allow' ? decision.updatedInput?.answers || {} : {};
+      const none = decision.behavior === 'allow' ? 'The owner left this one open.' : decision.message || 'The owner gave no answer.';
+      this.replies.set(key, rec.titles.map((title, i) => ({
+        answer: String(given[title || `q${i}`] ?? '').trim() || none,
+        question: truncateUtf8Bytes(title.replace(/\s+/g, ' ').trim(), 512).text,
+        questionItemId: JSON.stringify(['request_user_input_async', rec.itemId, i]),
+      })));
+      this.#tellReplies();
+      return true;
+    }
     let result;
     if (rec.kind === 'command' || rec.kind === 'file_change') {
       result = { decision: decision.behavior === 'allow' ? (decision.always ? 'acceptForSession' : 'accept') : decision.interrupt ? 'cancel' : 'decline' };
@@ -257,6 +356,11 @@ export class CodexAppServerSession extends StdioSession {
   interrupt() {
     if (!this.alive) return false;
     this.denyAllPending({ behavior: 'deny', message: 'Interrupted by the human.', interrupt: true });
+    this.replies.clear();
+    if (this.heldTurn) { // Codex itself is done
+      this.heldTurn = null;
+      this.#finishTurn({ status: 'interrupted', error: { message: 'Interrupted by the human.' } });
+    }
     if (this.sessionId && this.activeTurnId) this.#request('turn/interrupt', { threadId: this.sessionId, turnId: this.activeTurnId }, 5000).catch(() => {});
     return true;
   }
@@ -325,7 +429,7 @@ export class CodexAppServerSession extends StdioSession {
         return this.#compacted();
       case 'item/agentMessage/delta':
         if (params.itemId) this.streamedItems.add(params.itemId);
-        if (params.delta) this.emitText(params.delta, params.itemId || null);
+        if (params.delta) this.#say(params.delta, params.itemId);
         return;
       case 'item/reasoning/summaryTextDelta':
       case 'item/reasoning/textDelta':
@@ -351,6 +455,7 @@ export class CodexAppServerSession extends StdioSession {
       case 'item/started': {
         const item = params.item || {};
         if (item.type === 'userMessage') return this.#noteRead(item.clientId);
+        if (item.type === 'agentMessage') return void (item.questions?.length ? this.#ask(item) : this.#part(item.id, item.phase));
         if (item.id) this.toolStartedAt.set(item.id, Date.now());
         const emitTool = (name, input) => { this.lastEmittedTool = true; this.emit('tool', { id: item.id, name, input, summary: summarizeToolInput(name, input) }); };
         if (item.type === 'commandExecution') emitTool('exec_command', { command: item.command, cwd: item.cwd });
@@ -367,7 +472,9 @@ export class CodexAppServerSession extends StdioSession {
         if (item.type === 'contextCompaction') return this.#compacted(item.id || 'compaction');
         const durationMs = toolDuration(this.toolStartedAt, item.id);
         if (item.type === 'agentMessage') {
-          if (!this.streamedItems.has(item.id) && item.text) this.emitText(item.text, item.id || null);
+          if (item.questions?.length) return this.#ask(item);
+          this.#part(item.id, item.phase);
+          if (!this.streamedItems.has(item.id) && item.text) this.#say(item.text, item.id);
         } else if (item.type === 'reasoning') {
           const text = Array.isArray(item.summary) ? item.summary.map((s) => (typeof s === 'string' ? s : s?.text || '')).join('\n') : String(item.summary || item.text || this.turnThinking || '');
           if (text.trim()) this.emit('thinking', { text: text.trim() });
@@ -390,7 +497,7 @@ export class CodexAppServerSession extends StdioSession {
         return;
       }
       case 'turn/diff/updated':
-        this.lastTurnDiff = String(params.diff || '');
+        this.lastTurnDiff = this.earlierDiff + String(params.diff || '');
         if (this.lastTurnDiff) this.emit('diff', { diff: this.lastTurnDiff, source: 'codex-app-server' });
         return;
       case 'thread/tokenUsage/updated': {
@@ -423,6 +530,33 @@ export class CodexAppServerSession extends StdioSession {
     }
   }
 
+  #part(id = '', phase = '') {
+    let part = this.parts.find((p) => p.id === id);
+    if (!part) this.parts.push(part = { id, phase: '', text: '', asking: this.#questions.length > 0 || this.replies.size > 0 });
+    if (phase) part.phase = phase;
+    return part;
+  }
+
+  /** Each message of Codex is a paragraph of its own. */
+  #say(delta, id) {
+    const part = this.#part(id);
+    if (id && !part.text && this.turnText && !this.turnText.endsWith('\n\n')) {
+      this.turnText += '\n\n';
+      this.emit('text', { delta: '\n\n' });
+    }
+    part.text += delta;
+    this.emitText(delta, id || null);
+  }
+
+  /** What the room reads is the answer. What Codex said on the way, and that it waits for the owner, stays with the steps. */
+  #answer() {
+    const said = this.parts.filter((p) => p.text.trim());
+    const answers = said.filter((p) => p.phase !== 'commentary');
+    const kept = answers.filter((p) => p === answers.at(-1) || !p.asking || p.text.length > WAITING_CHARS);
+    const text = (parts) => parts.map((p) => p.text.trim()).join('\n\n');
+    return kept.length && kept.length < said.length ? { finalText: text(kept), aside: text(said.filter((p) => !kept.includes(p))) } : {};
+  }
+
   #setModel(model) {
     if (!model || model === this.activeModel) return;
     this.activeModel = model;
@@ -444,14 +578,21 @@ export class CodexAppServerSession extends StdioSession {
   }
 
   #finishTurn(turn) {
-    if (!this.busy) return;
+    if (!this.busy || this.heldTurn) return;
     this.activeTurnId = null; // from here on a steer is refused
     if (this.steerCalls.size) return void Promise.allSettled([...this.steerCalls]).then(() => this.#finishTurn(turn));
-    this.busy = false;
     this.#setModel(turn?.model);
     const status = turn.status || 'completed';
     const ok = status === 'completed';
     if (ok) for (const [id, steer] of this.steers) if (steer.accepted) this.#noteRead(id);
+    if (ok && (this.replies.size || this.#questions.length)) {
+      this.heldTurn = turn;
+      this.#tellReplies();
+      if (this.heldTurn) this.emit('held');
+      return;
+    }
+    this.busy = false;
+    this.#dropQuestions();
     const details = [];
     const addDetail = (val) => { const s = String(val || '').slice(0, 240); if (s && !details.some((d) => d.includes(s))) details.push(s); };
     if (turn.error?.message) details.push(String(turn.error.message));

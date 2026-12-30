@@ -1803,9 +1803,6 @@
  "Native Headless CLIs": "CLI chạy không giao diện",
  "Navigation": "Điều hướng",
  "Needs You": "Cần bạn",
- "Needs approval": "Cần duyệt",
- "Needs approval or input": "Cần duyệt hoặc cần bạn trả lời",
- "Needs approval: {tool}": "Cần duyệt: {tool}",
  "Needs changes": "Cần sửa",
  "Needs review": "Cần xem lại",
  "Needs sign-in": "Cần đăng nhập",
@@ -2806,7 +2803,6 @@
  "See which MCP server failed to connect": "Xem máy chủ MCP nào không kết nối được",
  "Select a check or comment to continue.": "Chọn một check hoặc nhận xét để tiếp tục.",
  "Select one AI to check your connection, or two to compare their answers.": "Chọn một AI để kiểm tra kết nối, hoặc hai AI để so sánh câu trả lời.",
- "Select options or type answers above": "Chọn mục hoặc gõ câu trả lời ở trên",
  "Select repository": "Chọn repo",
  "Select {name} as winner for #{n}": "Chọn {name} là bản thắng của #{n}",
  "Selected": "Đã chọn",
@@ -3190,7 +3186,6 @@
  "The account was not added.": "Chưa thêm được tài khoản.",
  "The account was not removed.": "Chưa gỡ được tài khoản.",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "Agent còn dùng cả phiên và bộ nhớ đã lưu của nó. Chỉ dẫn của bạn sẽ hiện trong phòng.",
- "The agent has a question": "Agent có câu hỏi",
  "The apps were not connected.": "Chưa kết nối được các app.",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "Agent thiết kế đọc code và viết kế hoạch. Agent viết code làm theo, chạy test và nhờ review. Agent review trả lỗi về cho agent viết code, hoặc báo bạn là đã xong.",
  "The branch changed. Refresh to see the current worktrees.": "Nhánh đã thay đổi. Làm mới để xem các worktree hiện tại.",
@@ -3416,7 +3411,6 @@
  "Type /add @agent to add one.": "Gõ /add @agent để thêm.",
  "Type a command (↑/↓ for earlier ones)": "Gõ một lệnh (↑/↓ để xem lệnh trước)",
  "Type a message first.": "Hãy gõ tin nhắn trước.",
- "Type answer or pick an option above…": "Gõ câu trả lời hoặc chọn một mục ở trên…",
  "Type in the Message Box": "Gõ trong ô nhắn tin",
  "Type into Page": "Gõ vào trang",
  "Type the room name to confirm": "Gõ tên phòng để xác nhận",
@@ -3894,7 +3888,6 @@
  "merged": "đã merge",
  "minimal": "tối thiểu",
  "muted": "im lặng",
- "needs approval": "cần duyệt",
  "needs sign-in": "cần đăng nhập",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "cần đăng nhập: đăng nhập vào CLI hoặc kiểm tra API key, rồi hỏi lại",
  "never": "chưa bao giờ",
@@ -4222,7 +4215,6 @@
  "{n} audit entry|{n} audit entries": {
   "other": "{n} mục nhật ký"
  },
- "{n} awaiting approval": "{n} chờ duyệt",
  "{n} backup saved|{n} backups saved": {
   "other": "Đã lưu {n} bản sao lưu"
  },
@@ -4427,6 +4419,7 @@
  "{n} uncommitted change will not be merged.|{n} uncommitted changes will not be merged.": {
   "other": "{n} thay đổi chưa commit sẽ không được merge."
  },
+ "{n} waiting for you": "{n} đang chờ bạn",
  "{n} working": "{n} đang làm",
  "{n} worktree|{n} worktrees": {
   "other": "{n} worktree"

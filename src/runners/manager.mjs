@@ -159,6 +159,10 @@ function safePreview(value, maxChars = 1000) {
   return clip(redactSecrets(raw).trim(), maxChars);
 }
 
+/** Codex likes to answer with what it is going to look at, or that it cannot see a file it never opened. Said last, this makes it look first. */
+const CODEX_WORKS_FIRST = '(If this needs files or commands, open and run them now, before you answer: you are in the project folder. Say that something is missing only after you looked for it, and do not end with what you are going to do.)';
+const WITHOUT_ANSWER = 'Go on without an answer where you can, else stop and say what is missing.';
+
 /** The run card goes away when the turn ends, so the room keeps a record that a request was never answered. */
 function unansweredNotice(c, { toolName, summary, input }) {
   const sec = c.approvalTimeoutSec;
@@ -1024,7 +1028,7 @@ export class RunnerManager {
     return { ...this.#agentView(this.agents.get(config.id)), warning };
   }
 
-  /** True while another agent uses the same Codex sign-in, which allows one turn at a time. */
+  /** True while another agent uses the same Codex sign-in, which allows one turn at a time. One that waits for the owner's answer does not use it. */
   #codexBusy(st) {
     if (st.config.provider !== 'codex') return false;
     const account = accountKey(st.config, this.baseEnv);
@@ -1032,7 +1036,7 @@ export class RunnerManager {
     const login = this.codexLogins.get(account);
     if (Date.now() - login.at > 10 * 60_000) this.#refreshCodexLogin(st, login);
     if (login.kind === 'api-key') return false;
-    return [...this.agents.values()].some((o) => o !== st && o.current && o.config.provider === 'codex' && accountKey(o.current.startedAs || o.config, this.baseEnv) === account);
+    return [...this.agents.values()].some((o) => o !== st && o.current && !o.current.session?.held && o.config.provider === 'codex' && accountKey(o.current.startedAs || o.config, this.baseEnv) === account);
   }
 
   #refreshCodexLogin(st, login) {
@@ -1056,9 +1060,9 @@ export class RunnerManager {
   }
 
   #kickCodex(except) {
-    for (const o of this.agents.values()) {
-      if (o !== except && o.config.provider === 'codex' && !o.current && o.queue.length) setImmediate(() => this.#runNext(o));
-    }
+    const others = [...this.agents.values()].filter((o) => o !== except && o.config.provider === 'codex');
+    for (const o of others) o.current?.session?.goOn?.();
+    for (const o of others) if (!o.current && o.queue.length) setImmediate(() => this.#runNext(o));
   }
 
   onChannelRenamed(from, to) {
@@ -1821,7 +1825,7 @@ export class RunnerManager {
     const ok = targetSession?.respondPermission(pending.requestId, {
       behavior: decision === 'deny' ? 'deny' : 'allow',
       always: decision === 'allow_always',
-      message: effectiveNote ? `The human declined and said: ${effectiveNote}` : undefined,
+      message: effectiveNote ? `The human declined and said: ${effectiveNote}` : record.tool_name === 'AskUserQuestion' ? `The owner closed this question without an answer. ${WITHOUT_ANSWER}` : undefined,
       ...(forwardedUpdatedInput ? { updatedInput: forwardedUpdatedInput } : {}),
     });
     this.#afterApproval(st, resolved);
@@ -2307,7 +2311,7 @@ export class RunnerManager {
         `New message for you, sent while you work. Take it into account from here on and answer it in the same reply:\n${fmt(item.msg, 20000)}`,
         ...fileParts(item.msg, textExcerpts),
       ].join('\n\n');
-      taken = this.#canJoin(st, item) && (await ctx.session.steer(item.run.id, text, { images }));
+      taken = this.#canJoin(st, item) && (await ctx.session.steer(item.run.id, text, { images, byOwner: item.msg.meta?.actor === 'human' && item.msg.sender === this.config.defaultHuman }));
     } catch (err) {
       this.#pushLog(st, 'steer', redactSecrets(err.message));
     }
@@ -2324,12 +2328,20 @@ export class RunnerManager {
     this.#tellHears(st);
   }
 
-  #onSteered(st, id) {
+  /** `answers`: the open questions that this message replied to, so their cards are done. */
+  #onSteered(st, { id, answers = [] }) {
     const ctx = st.current;
     const steer = ctx?.steers.find((s) => s.item.run.id === id && !s.read);
     if (!steer) return;
     steer.read = true;
     this.#followup(steer.item, { followup: 'read', joined_run: ctx.run_id, status: 'running' });
+    const { sender, body } = steer.item.msg;
+    for (const [approvalId, pending] of answers.length ? [...this.pendingApprovals] : []) {
+      if (pending.session !== ctx.session || !answers.includes(pending.requestId)) continue;
+      clearTimeout(pending.timer);
+      this.pendingApprovals.delete(approvalId);
+      this.#afterApproval(st, this.store.resolveApproval(approvalId, { status: 'allowed', decided_by: sender, note: redactSecrets(String(body || '').replace(/^\s*@[\w-]+[\s,:]+/, '').replace(/\s+/g, ' ')).slice(0, 240) }));
+    }
   }
 
   /** Who the running turn can hear: '' nobody, 'owner', or 'all' people when a teammate or a program started it. */
@@ -2507,6 +2519,7 @@ export class RunnerManager {
     });
     st.session = session;
     st.sessionKey = fullKey;
+    session.mayStart = () => !this.#codexBusy(st);
     session.on('session', ({ sessionId, inventory, reportedContext }) => {
       const ctx = st.current;
       if (!ctx || ctx.session !== session || st.deleted || ctx.discardContext) return;
@@ -2531,7 +2544,8 @@ export class RunnerManager {
       limits: (u) => this.#onLimits(st, c, u, session),
       permission: (p) => this.#onPermission(st, p, session),
       steerable: () => { this.#tellHears(st); this.#steerWaiting(st); },
-      steered: ({ id }) => this.#onSteered(st, id),
+      steered: (s) => this.#onSteered(st, s),
+      held: () => this.#kickCodex(st),
       turn_end: (r) => this.#trackGit(this.#onTurnEnd(st, r)),
       log: ({ stream, text }) => this.#pushLog(st, stream, text),
       exit: () => {
@@ -3194,7 +3208,8 @@ export class RunnerManager {
         return;
       }
       for (const q of [item, ...st.queue]) q.carriedBy = null; // that process is gone
-      const turnText = outside ? this.#composeOutsideTurn(msg, outside, { planMode }) : this.#composeTurn(st, msg, { planMode, textExcerpts });
+      const asked = outside ? this.#composeOutsideTurn(msg, outside, { planMode }) : this.#composeTurn(st, msg, { planMode, textExcerpts });
+      const turnText = c.provider === 'codex' ? `${asked}\n\n${CODEX_WORKS_FIRST}` : asked;
       // The reopened session began under other instructions, and Claude Code keeps those. So the room's go in the message.
       const promptText = ctx.reopening ? wrapSystemPrompt(this.#systemPrompt(c), turnText) : turnText;
       ctx.turnSent = true;
@@ -3495,7 +3510,7 @@ export class RunnerManager {
       if (!this.pendingApprovals.has(id)) return;
       this.pendingApprovals.delete(id);
       const resolved = this.store.resolveApproval(id, { status: 'expired', decided_by: 'timeout', note: 'no decision in time' });
-      targetSession?.respondPermission(p.requestId, { behavior: 'deny', message: 'Nobody approved this in time; it was denied automatically.' });
+      targetSession?.respondPermission(p.requestId, { behavior: 'deny', message: p.toolName === 'AskUserQuestion' ? `Nobody answered in time. ${WITHOUT_ANSWER}` : 'Nobody approved this in time; it was denied automatically.' });
       this.#afterApproval(st, resolved);
       this.#notice(ctx.msg, unansweredNotice(c, p), `${c.id}:${id}`);
     }, c.approvalTimeoutSec * 1000);
@@ -3669,7 +3684,8 @@ export class RunnerManager {
         (ctx.interrupted || /^(?:Request )?(?:interrupted|cancell?ed|aborted)(?: by (?:the )?(?:human|user))?\.?$/i.test(r.error));
       if (cancelled) ctx.interrupted = true;
       const status = ctx.interrupted ? 'interrupted' : r.ok ? 'done' : 'error';
-      const rawBody = ctx.text.trim() || (r.resultText || '').trim();
+      const rawBody = (r.finalText || ctx.text).trim() || (r.resultText || '').trim();
+      if (r.aside) ctx.thinking = [r.aside, ctx.thinking.trim()].filter(Boolean).join('\n\n').slice(0, LIMITS.thinkingChars);
       const errStr = !r.ok ? String(r.error || 'unknown error').trim().slice(0, 800) : '';
       let errInfo = !r.ok ? classifyTurnError(`${rawBody}\n${errStr}`) : null;
       if (errInfo?.kind === 'auth' && rawBody.length > ERROR_ONLY_CHARS) errInfo = classifyTurnError(errStr);

@@ -1835,9 +1835,6 @@
  "Native Headless CLIs": "Arayüzsüz çalışan CLI’lar",
  "Navigation": "Gezinme",
  "Needs You": "Sıra sende",
- "Needs approval": "Onay bekliyor",
- "Needs approval or input": "Onay veya yanıt bekliyor",
- "Needs approval: {tool}": "Onay bekliyor: {tool}",
  "Needs changes": "Değişiklik gerekiyor",
  "Needs review": "İnceleme bekliyor",
  "Needs sign-in": "Giriş gerekli",
@@ -2852,7 +2849,6 @@
  "See which MCP server failed to connect": "Hangi MCP sunucusunun bağlanamadığını gör",
  "Select a check or comment to continue.": "Devam etmek için bir kontrol veya yorum seç.",
  "Select one AI to check your connection, or two to compare their answers.": "Bağlantını denemek için bir AI, yanıtları karşılaştırmak için iki AI seç.",
- "Select options or type answers above": "Yukarıdan seç ya da yanıtını yaz",
  "Select repository": "Depo seç",
  "Select {name} as winner for #{n}": "#{n} için kazananı seç: {name}",
  "Selected": "Seçildi",
@@ -3242,7 +3238,6 @@
  "The account was not added.": "Hesap eklenmedi.",
  "The account was not removed.": "Hesap kaldırılmadı.",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "Ajan kendi oturumunu ve kayıtlı hafızasını da kullanır. Talimatların odada görünür.",
- "The agent has a question": "Ajanın bir sorusu var",
  "The apps were not connected.": "Uygulamalar bağlanmadı.",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "Mimar kodu okuyup bir plan yazar. Geliştirici planı uygular, testleri çalıştırır ve inceleme ister. İnceleyici sorunları geliştiriciye geri yollar ya da sana hazır olduğunu söyler.",
  "The branch changed. Refresh to see the current worktrees.": "Branch değişti. Güncel worktree’leri görmek için yenile.",
@@ -3470,7 +3465,6 @@
  "Type /add @agent to add one.": "Eklemek için /add @ajan yaz.",
  "Type a command (↑/↓ for earlier ones)": "Bir komut yaz (öncekiler için ↑/↓)",
  "Type a message first.": "Önce bir mesaj yaz.",
- "Type answer or pick an option above…": "Yanıtını yaz ya da yukarıdan seç…",
  "Type in the Message Box": "Mesaj kutusuna yaz",
  "Type into Page": "Sayfaya yaz",
  "Type the room name to confirm": "Onaylamak için oda adını yaz",
@@ -3948,7 +3942,6 @@
  "merged": "merge edildi",
  "minimal": "en az",
  "muted": "sessizde",
- "needs approval": "onay bekliyor",
  "needs sign-in": "giriş gerekli",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "giriş gerekli: kendi CLI’ında giriş yap ya da API anahtarına bak, sonra yeniden sor",
  "never": "hiçbir zaman",
@@ -4295,7 +4288,6 @@
   "one": "{n} denetim kaydı",
   "other": "{n} denetim kaydı"
  },
- "{n} awaiting approval": "{n} onay bekliyor",
  "{n} backup saved|{n} backups saved": {
   "one": "{n} yedek kaydedildi",
   "other": "{n} yedek kaydedildi"
@@ -4561,6 +4553,7 @@
   "one": "Commit edilmemiş {n} değişiklik merge edilmeyecek.",
   "other": "Commit edilmemiş {n} değişiklik merge edilmeyecek."
  },
+ "{n} waiting for you": "{n} seni bekliyor",
  "{n} working": "{n} çalışıyor",
  "{n} worktree|{n} worktrees": {
   "one": "{n} worktree",

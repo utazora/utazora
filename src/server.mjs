@@ -1850,10 +1850,10 @@ function createOwnedHubServer(options, config, roomLock) {
       if (type === 'run_started' || type === 'run_finished') keepAwake?.sync();
       if (['run_started', 'run_finished', 'run_queue'].includes(type)) checks?.onRuns(payload);
       if (type === 'approval_requested') {
-        const ap = payload?.approval || payload || {};
+        const ap = payload?.approval || payload || {}, asks = ap.tool_name === 'AskUserQuestion';
         dispatchWebPush('approval', {
-          title: `Approval needed · @${ap.agent_id || ap.agent || 'agent'}`,
-          body: `${ap.tool_name || ap.tool || 'Action'}: ${ap.summary || 'Waiting for your approval'}`,
+          title: `${asks ? 'Question from' : 'Approval needed ·'} @${ap.agent_id || ap.agent || 'agent'}`,
+          body: asks ? ap.summary : ap.tool_name === 'ExitPlanMode' ? 'A plan is ready' : `${ap.tool_name || ap.tool || 'Action'}: ${ap.summary || 'Waiting for your approval'}`,
           tag: `ahub-approval-${ap.id || 'pending'}`,
         });
       } else if (type === 'relay_pending') {

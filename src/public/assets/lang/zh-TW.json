@@ -1803,9 +1803,6 @@
  "Native Headless CLIs": "原生無介面 CLI",
  "Navigation": "導覽",
  "Needs You": "等你處理",
- "Needs approval": "需要核准",
- "Needs approval or input": "需要核准或回覆",
- "Needs approval: {tool}": "需要核准：{tool}",
  "Needs changes": "需要修改",
  "Needs review": "待審查",
  "Needs sign-in": "需要登入",
@@ -2806,7 +2803,6 @@
  "See which MCP server failed to connect": "查看哪個 MCP 伺服器連線失敗",
  "Select a check or comment to continue.": "請選擇一項檢查或留言再繼續。",
  "Select one AI to check your connection, or two to compare their answers.": "選一個 AI 檢查連線，或選兩個比較回答。",
- "Select options or type answers above": "在上面選擇選項或輸入回答",
  "Select repository": "選擇 repo",
  "Select {name} as winner for #{n}": "選 {name} 為 #{n} 的最佳回答",
  "Selected": "已選擇",
@@ -3190,7 +3186,6 @@
  "The account was not added.": "帳號沒有新增。",
  "The account was not removed.": "帳號沒有移除。",
  "The agent also uses its session and saved memory. Your instructions appear in the room.": "這個 agent 也會用到它的工作階段和儲存的記憶。你的指示會出現在聊天室。",
- "The agent has a question": "agent 有問題要問你",
  "The apps were not connected.": "App 沒有連接成功。",
  "The architect reads the code and writes a plan. The builder follows it, runs the tests and asks for a review. The reviewer sends problems back to the builder, or tells you it is ready.": "架構師讀程式碼並寫出計畫。實作者照著計畫做，執行測試，再請人審查。審查者把問題退回給實作者，或告訴你已經可以了。",
  "The branch changed. Refresh to see the current worktrees.": "分支變了。重新整理就能看到目前的 worktree。",
@@ -3416,7 +3411,6 @@
  "Type /add @agent to add one.": "輸入 /add @agent 就能加入一個。",
  "Type a command (↑/↓ for earlier ones)": "輸入指令（↑/↓ 找先前的指令）",
  "Type a message first.": "請先輸入訊息。",
- "Type answer or pick an option above…": "輸入回答，或選上面的選項…",
  "Type in the Message Box": "在輸入框裡輸入",
  "Type into Page": "輸入到網頁",
  "Type the room name to confirm": "輸入聊天室名稱以確認",
@@ -3894,7 +3888,6 @@
  "merged": "已合併",
  "minimal": "最低",
  "muted": "靜音",
- "needs approval": "需要核准",
  "needs sign-in": "需要登入",
  "needs sign-in: sign in to its CLI or check its API key, then ask it again": "需要登入：請登入它的 CLI 或檢查 API 金鑰，再問它一次",
  "never": "從未",
@@ -4222,7 +4215,6 @@
  "{n} audit entry|{n} audit entries": {
   "other": "{n} 筆稽核記錄"
  },
- "{n} awaiting approval": "{n} 個等待核准",
  "{n} backup saved|{n} backups saved": {
   "other": "已儲存 {n} 份備份"
  },
@@ -4427,6 +4419,7 @@
  "{n} uncommitted change will not be merged.|{n} uncommitted changes will not be merged.": {
   "other": "{n} 個未 commit 的變更不會合併。"
  },
+ "{n} waiting for you": "{n} 個在等你",
  "{n} working": "{n} 個工作中",
  "{n} worktree|{n} worktrees": {
   "other": "{n} 個 worktree"
