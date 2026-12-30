@@ -101,8 +101,8 @@ export function createSideRooms(ctx) {
     names = saved.rooms.filter((name) => open.has(name)).slice(0, MAX_ROOMS - 1);
     share = saved.share;
     main.name = '';
-    // A link or a notice may have asked for a room already.
-    if (names.length && state.channel === ctx.firstRoom(workspace) && (saved.main === 'all' || open.has(saved.main))) state.channel = main.name = saved.main;
+    // Opens where you were last. A link or a notice may have asked for a room already.
+    if (state.channel === ctx.firstRoom(workspace) && (saved.main === 'all' || open.has(saved.main))) state.channel = main.name = saved.main;
     // The second room of the old split view becomes a room beside this one.
     if (takeOldSecondRoom(window.localStorage) && !names.length && state.uiMode !== 'simple') {
       names = ctx.openRooms().map((c) => c.name).filter((name) => name !== state.channel).slice(0, 1);
@@ -115,6 +115,7 @@ export function createSideRooms(ctx) {
   function sync() {
     $('sideRoomsBtn').classList.toggle('hidden', state.isPopoutMode || state.view !== 'chat');
     if (state.isPopoutMode || !state.channels.length || !stage()) return;
+    const asked = state.channel;
     if (workspace !== (state.workspaceId || 'default')) { for (const room of rooms.values()) drop(room); restore(); }
     const open = new Set(ctx.openRooms().map((c) => c.name));
     const before = `${main.name} ${names}`;
@@ -127,6 +128,7 @@ export function createSideRooms(ctx) {
     names = names.filter((name) => open.has(name) && name !== main.name);
     if (before !== `${main.name} ${names}`) save();
     draw();
+    if (state.channel !== asked) ctx.changed(); // the list of rooms still marks the first one
   }
 
   function draw() {

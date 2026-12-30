@@ -258,7 +258,7 @@ export function loadSplitMode(storage) {
 export const saveSplitMode = (storage, mode) =>
   persist(storage, SPLIT_MODE_STORAGE_KEY, SPLIT_MODES.has(mode) ? mode : 'off');
 
-/** The rooms somebody put side by side in a project session: the open one, those beside it, and the width of the first. */
+/** The rooms on screen in a project session: the open one, those beside it, and the width of the first. */
 export function loadSideRooms(storage, workspaceId = 'default') {
   const saved = readPlainObj(storage, SIDE_ROOMS_STORAGE_KEY)?.[workspaceId];
   const rooms = Array.isArray(saved?.rooms) ? [...new Set(saved.rooms.filter((name) => name && typeof name === 'string'))] : [];
@@ -267,7 +267,7 @@ export function loadSideRooms(storage, workspaceId = 'default') {
 }
 export function saveSideRooms(storage, workspaceId = 'default', { main = '', rooms = [], share = 0 } = {}) {
   const all = readPlainObj(storage, SIDE_ROOMS_STORAGE_KEY) || {};
-  if (rooms.length || share) putCapped(all, workspaceId, { main, rooms, ...(share ? { share: Number(share.toFixed(3)) } : {}) }, 40);
+  if (main || rooms.length || share) putCapped(all, workspaceId, { main, rooms, ...(share ? { share: Number(share.toFixed(3)) } : {}) }, 40);
   else delete all[workspaceId];
   writeJson(storage, SIDE_ROOMS_STORAGE_KEY, all, !Object.keys(all).length);
 }

@@ -25,8 +25,8 @@ test('rooms side by side: the choice is kept per project session, and an unreada
   saveSideRooms(storage, 'shop', { main: 'shop__general', rooms: ['shop__orders'] });
   assert.deepEqual(loadSideRooms(storage, 'default'), { main: 'general', rooms: ['website', 'words'], share: 0.4 });
   assert.deepEqual(loadSideRooms(storage, 'shop'), { main: 'shop__general', rooms: ['shop__orders'], share: 0 });
-  saveSideRooms(storage, 'shop', { main: 'shop__general', rooms: [] });
-  assert.deepEqual(loadSideRooms(storage, 'shop'), { main: '', rooms: [], share: 0 });
+  saveSideRooms(storage, 'shop', { main: 'shop__orders', rooms: [] });
+  assert.deepEqual(loadSideRooms(storage, 'shop'), { main: 'shop__orders', rooms: [], share: 0 });
   for (const broken of ['{', '[]', '{"default":7}', '{"default":{"rooms":[1,null,"a","a"],"main":{},"share":9}}']) {
     const { main, rooms, share } = loadSideRooms(store({ ahub_side_rooms_v1: broken }), 'default');
     assert.deepEqual([main, share], ['', 0]);
