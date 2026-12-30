@@ -1194,6 +1194,7 @@ export class RunnerManager {
     const stopP = this.#stopAllSessions(st).catch(() => {});
     st.stopped = stopP;
     this.agents.delete(id);
+    if (st.config.provider === 'codex') stopP.then(() => this.#kickCodex(st)); // one that waited for this sign-in
     this.#clearPrecompacted(st.config.uid);
     for (const [k, v] of [...this.hopPauses.entries()]) if (v.target === id) this.hopPauses.delete(k);
     this.store.deleteAgentConfig(id, st.config.uid);
@@ -3307,6 +3308,7 @@ export class RunnerManager {
         this.#closeOutRun(st, ctx, `removed from #${ctx.kickedFromChannel} mid-run`);
         this.#broadcastAgents();
         setImmediate(() => this.#runNext(st));
+        if (c.provider === 'codex') this.#kickCodex(st);
         return;
       }
       if (ctx.interrupted) {

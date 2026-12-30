@@ -252,6 +252,17 @@ suite('its question in the room', { concurrency: 6 }, () => {
     await r.say('@cx hello');
     assert.match((await r.reply(2)).body, /^Read: /);
     assert.equal(r.decided(first.id)[0], 'allowed', 'the talk went on without it');
+
+    // Only one works at a time. The one that waited goes on when the other is deleted, and what that asked is gone.
+    r.hold();
+    await r.say(`@cy ${ASK}`);
+    const last = await r.card();
+    await r.working('cy');
+    await r.say('@cx hello again');
+    await until(() => r.runner.agents.get('cx').queue.length, 'cx to wait');
+    await r.owner('DELETE', '/api/runner/agents/cy');
+    assert.match((await r.reply(3)).body, /me=cx/);
+    assert.equal(r.decided(last.id)[0], 'expired');
   });
 
   test('is not asked twice: the answer from before goes to it, and one answer serves every AI that asks the same', async (t) => {
@@ -281,6 +292,13 @@ suite('its question in the room', { concurrency: 6 }, () => {
     r.release();
     assert.equal((await r.reply(2)).body, 'Which `@team` colour? -> *Blue*; Which size? -> L');
     assert.deepEqual(r.db.getMessage(r.from('human').at(-1).seq).mentions.filter((m) => m !== 'cx'), []);
+  });
+
+  test('is text in a sealed answer, where a card would tell it too early', async (t) => {
+    const r = await room(t, { ids: ['cx', 'cy'] });
+    await r.say(`@cx @cy ${ASK}`, { to: ['cx', 'cy'], require_blind_round: true });
+    for (const id of ['cx', 'cy']) assert.equal((await r.reply(1, id)).body, `I need your choice first.\n\n${QUESTION}`);
+    assert.deepEqual([(await r.open()).length, r.runner.store.listApprovals({}).length], [0, 0]);
   });
 
   test('is text in the answer to somebody outside, who gets no word of the room’s own rules for Codex', async (t) => {
