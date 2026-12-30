@@ -2,7 +2,7 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0. After 5.1.0 the numbers started again at 0.5.1.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-30
 
 Call every AI at once, answer the ones in your other windows too, and answer each question only once.
 

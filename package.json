@@ -1,7 +1,7 @@
 {
   "name": "agent-hub",
   "mcpName": "io.github.utazora/utazora",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "One chat room for all your AIs. Put Claude, Codex, Gemini and Cursor in the same chat, say who you want by name, and they answer you and each other. Runs on your computer.",
   "license": "MIT",
   "type": "module",
