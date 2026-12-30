@@ -783,6 +783,11 @@ test('Bug #1 (updatedInput), Bug #3 (paths[] drift), auto_safe & plan mode gatin
     evaluateAutoSafe('Edit', { file_path: roFile }, { allowedRoots: [workDir], readOnlyDirs: [roDir], cwd: workDir }).allow,
     false,
   );
+  // What decides about its own freedom is asked for, and "~" is a folder far away.
+  for (const file of ['opencode.json', 'sub/opencode.jsonc', '.opencode/agent/a.md', '.git/hooks/pre-commit', '.claude/settings.json', '~/.bashrc', '~']) {
+    assert.equal(evaluateAutoSafe('file_change', { path: file }, { allowedRoots: [workDir], cwd: workDir }).allow, false, file);
+  }
+  for (const file of ['.gitignore', '.github/a.yml', 'routes/$id.tsx']) assert.equal(evaluateAutoSafe('Write', { file_path: file }, { allowedRoots: [workDir], cwd: workDir }).allow, true, file);
   assert.equal(
     evaluateAutoSafe('Bash', { command: 'git push origin main' }, { allowedRoots: [workDir], cwd: workDir }).allow,
     false,

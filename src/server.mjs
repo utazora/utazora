@@ -3045,7 +3045,7 @@ function createOwnedHubServer(options, config, roomLock) {
         return jsonDone(200, {
           ok: true, service: 'agent-hub', version: VERSION, ui_hash: uiBuildHash, preset: config.preset,
           started_at: startedAt, latest_seq: db.getLatestSeq(), fts: db.ftsAvailable, pid: process.pid, instance_id: instance, ...proof,
-          ...(hubClosed ? { closing: true } : {}), // Somebody quit the app and opened it again at once: it waits for this one to end.
+          ...(hubClosed || roomStop?.accepted() ? { closing: true } : {}), // Somebody quit the app and opened it again at once: it waits for this one to end.
         });
       }
       if (pathname === '/.well-known/agent-card.json' || pathname === '/.well-known/agent.json') {

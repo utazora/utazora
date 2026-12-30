@@ -1,5 +1,6 @@
 // Generic Agent Client Protocol (ACP v1) stdio adapter for Oh My Pi (`omp acp`),
 // Antigravity (`agy acp`), and custom ACP stdio agents (Gemini CLI, OpenCode, Goose, ...).
+import path from 'node:path';
 import { estimateTurnCost, resolveContextWindow } from '../presets.mjs';
 import { openCodeAsks } from '../opencode-rules.mjs';
 import { StdioSession, emitToolResult, emitUsageEvent, extractTextContent, normalizePlanItems, toolDuration, wrapSystemPrompt } from './shared.mjs';
@@ -23,26 +24,32 @@ export function pickAcpPermissionOption(options = [], decision = {}) {
 const bare = (title, ...names) => !title || names.includes(title.toLowerCase());
 const linesOf = (text) => (text ? String(text).replace(/\r?\n$/, '').split(/\r?\n/) : []);
 
-function normalizeAcpToolCall(toolCall = {}) {
+/**
+ * What a call does, for the room's rules. The AI writes `rawInput` and can add to it, so what the program says about the
+ * call comes first: a file change stays one, whatever else is in there. `goose` calls every step "other" and puts its own
+ * tool first in the title: "write · /shop/a.txt".
+ */
+function normalizeAcpToolCall(toolCall = {}, { cwd = '', goose = false } = {}) {
   const kind = String(toolCall.kind || '').toLowerCase();
   const title = String(toolCall.title || '').trim();
   const rawInput = toolCall.rawInput && typeof toolCall.rawInput === 'object' ? toolCall.rawInput : {};
+  const [, tool = '', about = title] = /^([\w-]+) · (.+)$/s.exec(title) || [];
+  if (kind === 'edit' || kind === 'write' || kind === 'delete' || (goose && (tool === 'write' || tool === 'edit'))) {
+    const { command: _a, cmd: _b, code: _c, cwd: _d, ...change } = rawInput;
+    const paths = Array.isArray(toolCall.locations) ? toolCall.locations.map((l) => l.path).filter(Boolean) : [];
+    if (goose && !paths.length && typeof rawInput.path === 'string') paths.push(rawInput.path);
+    const input = { ...change, ...(paths.length ? { paths } : {}) };
+    return { toolName: 'file_change', input, summary: summarizeToolInput('file_change', input) || title };
+  }
   const cmd = rawInput.command ?? rawInput.cmd ?? '';
   if (rawInput.code && !cmd) return { toolName: 'script', input: rawInput, summary: summarizeToolInput('script', { code: rawInput.code }) }; // OpenCode's `execute`: a script of tool calls, each with its own question
   if (kind === 'execute' || kind === 'shell' || kind === 'bash' || cmd) {
-    const input = { ...rawInput, command: cmd || title };
+    const { cwd: at, ...rest } = rawInput, folder = rawInput.workdir ?? at;
+    const elsewhere = typeof folder === 'string' && folder && path.resolve(cwd, folder) !== path.resolve(cwd);
+    const input = { ...rest, command: elsewhere ? `cd "${folder}" && ${cmd || title}` : cmd || title };
     return { toolName: 'shell', input, summary: bare(title, 'shell', kind) ? cmd && summarizeToolInput('shell', input) : summarizeToolInput('shell', input) || title };
   }
-  const paths = Array.isArray(toolCall.locations) ? toolCall.locations.map((l) => l.path).filter(Boolean) : [];
-  // Goose calls every step "other" and puts its own tool first in the title: "write · /shop/a.txt".
-  const writes = kind === 'other' && typeof rawInput.path === 'string' && /^(?:write|edit) · /.test(title);
-  if (writes && !paths.length) paths.push(rawInput.path);
-  if (kind === 'edit' || kind === 'write' || kind === 'delete' || writes) {
-    const input = { ...rawInput, ...(paths.length ? { paths } : {}) };
-    return { toolName: 'file_change', input, summary: summarizeToolInput('file_change', input) || title };
-  }
   const named = String(toolCall.name || '').trim(); // OpenCode's question has it; its title is the address or the path
-  const [, tool = '', about = title] = /^([\w-]+) · (.+)$/s.exec(title) || [];
   const name = { webfetch: 'WebFetch', websearch: 'WebSearch' }[named] || named || tool || title || kind || 'tool';
   return { toolName: name, input: rawInput, summary: summarizeToolInput(name, rawInput) || (about === name ? '' : about) };
 }
@@ -64,6 +71,7 @@ export class AcpSession extends StdioSession {
     this.provider = opts.provider || 'acp';
     this.hubMcp = opts.hubMcp || null;
     this.extraMcpServers = Array.isArray(opts.extraMcpServers) ? opts.extraMcpServers : [];
+    this.goose = opts.config.preset === 'goose' || /(?:^|[\\/])goose(?:\.(?:exe|cmd))?$/i.test(opts.command?.file || '');
     this.initialized = false;
     this.sessionReady = false;
     this.sentInstructions = Boolean(opts.resumeSessionId);
@@ -115,13 +123,17 @@ export class AcpSession extends StdioSession {
 
   async #setModeIfMatched(approvalMode) {
     if (!approvalMode || !this.availableModes.length) return;
-    const asks = /ask|default|code|normal|^approve$/i; // `approve` is what Goose calls it
+    const asks = /ask|default|code|normal|^approve$|^build$/i; // `approve` is what Goose calls it, `build` OpenCode
     const re = approvalMode === 'plan' || approvalMode === 'read-only' ? /plan|read[-_]?only/i : approvalMode === 'auto-edits' ? /accept[-_]?edits|auto[-_]?edits|edit/i : asks;
     const ids = this.availableModes.map((m) => String(m.id || ''));
     // Without a mode of that kind it has to ask, and Utazora answers by the setting. Goose would otherwise run everything.
     const wanted = ids.find((id) => re.test(id)) || ids.find((id) => asks.test(id)) || null;
     if (wanted && wanted !== this.currentModeId) {
-      await this.#request('session/set_mode', { sessionId: this.sessionId, modeId: wanted }, 5000).then(() => { this.currentModeId = wanted; }).catch(() => {});
+      try { await this.#request('session/set_mode', { sessionId: this.sessionId, modeId: wanted }, 15_000); } catch (err) {
+        this.sessionReady = false; // The next message tries again.
+        throw new Error(`It could not be told how much it may do without asking, so it did not start. Send your message again. (${err.message})`);
+      }
+      this.currentModeId = wanted;
     }
   }
 
@@ -285,6 +297,8 @@ export class AcpSession extends StdioSession {
     }
   }
 
+  #normalize(toolCall) { return normalizeAcpToolCall(toolCall, { cwd: this.cwd, goose: this.goose }); }
+
   #onAgentRequest(msg) {
     const params = msg.params || {};
     if (msg.method !== 'session/request_permission') {
@@ -292,14 +306,14 @@ export class AcpSession extends StdioSession {
     }
     const options = Array.isArray(params.options) ? params.options : [];
     // Goose asks for Utazora's own tools as well, by this title. They have their own limits in the room.
-    const once = /^agent-hub: hub [a-z ]+$/.test(params.toolCall?.title || '') && !params.toolCall.rawInput?.command && options.find((o) => o?.kind === 'allow_once');
+    const once = this.goose && /^agent-hub: hub [a-z ]+(?: · |$)/.test(params.toolCall?.title || '') && options.find((o) => o?.kind === 'allow_once');
     if (once) return this.writeJson({ jsonrpc: '2.0', id: msg.id, result: { outcome: { outcome: 'selected', optionId: once.optionId } } });
     if (this.activeApprovalMode === 'read-only') {
       const reject = pickAcpPermissionOption(options, { behavior: 'deny' });
       return this.writeJson({ jsonrpc: '2.0', id: msg.id, result: { outcome: reject ? { outcome: 'selected', optionId: reject.optionId } : { outcome: 'cancelled' } } });
     }
     const key = String(msg.id);
-    const norm = normalizeAcpToolCall(params.toolCall || {});
+    const norm = this.#normalize(params.toolCall || {});
     const allowAlways = options.find((o) => o?.kind === 'allow_always');
     this.pendingPermissions.set(key, { id: msg.id, options, toolCall: params.toolCall || {} });
     this.emit('permission', {
@@ -344,7 +358,7 @@ export class AcpSession extends StdioSession {
     }
     if (kind === 'tool_call') {
       this.lastEmittedTool = true;
-      const norm = normalizeAcpToolCall(update);
+      const norm = this.#normalize(update);
       const id = update.toolCallId || update.id || '';
       if (id) { this.toolTitles.set(id, norm.toolName); this.toolStartedAt.set(id, Date.now()); }
       return this.emit('tool', { id, name: norm.toolName, input: norm.input, summary: norm.summary });
@@ -352,7 +366,7 @@ export class AcpSession extends StdioSession {
     if (kind === 'tool_call_update') {
       // Some name the tool first and say later what it does.
       if (update.toolCallId && this.toolTitles.has(update.toolCallId) && (update.rawInput || update.title)) {
-        const norm = normalizeAcpToolCall(update);
+        const norm = this.#normalize(update);
         if (norm.summary) this.emit('tool', { id: update.toolCallId, name: this.toolTitles.get(update.toolCallId), input: norm.input, summary: norm.summary, update: true });
       }
       const textBlocks = [];

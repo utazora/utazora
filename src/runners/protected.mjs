@@ -1,6 +1,8 @@
 // Actions that must never be auto-approved (push, publish, payments, submissions, on-chain txs),
 // read-only pinned folder guards, saved approval rule matching, plan-mode gating, and auto_safe evaluation.
-import { findReadOnlyMatch, isInsideDir } from './workspace.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import { canonicalPath, findReadOnlyMatch, isInsideDir } from './workspace.mjs';
 
 /** Files whose content never goes to an AI or onto the page. */
 export const SECRET_FILE_RE =
@@ -71,6 +73,9 @@ const commandText = (input) => {
   return Array.isArray(c) ? c.join(' ') : String(c);
 };
 const isWindowsDriveOrUnc = (p) => /^[A-Za-z]:[\\/]/.test(p) || /^\\\\/.test(p);
+/** Settings that decide what an AI app or Git may run by itself. An AI that could change them would give itself leave. */
+const LEAVE_RE = /(?:^|[\\/])(?:\.(?:git|opencode|claude|codex|goose|gemini|cursor|vscode)(?:[\\/]|$)|opencode\.jsonc?$|\.mcp\.json$)/i;
+const givesLeave = (target, roots, baseCwd) => roots.some((root) => isInsideDir(target, root, baseCwd) && LEAVE_RE.test(path.relative(canonicalPath(root), canonicalPath(target, baseCwd))));
 const isUnsafeDynamicPathToken = (p) => /^~(?:[\\/]|$)/.test(p) || /\$[A-Za-z_{(]/.test(p) || /%[^%\s]+%/.test(p);
 
 /** Claude Code deny rules for auto/yolo: each protected command as prefix, inside compounds, and behind `git -C`. */
@@ -95,7 +100,7 @@ export function protectedReason(toolName, input = {}) {
 
 export function collectInputPaths(input = {}) {
   const out = [];
-  const push = (v) => { if (typeof v === 'string' && v.trim()) out.push(v.trim()); };
+  const push = (v) => { if (typeof v === 'string' && v.trim()) out.push(v.trim().replace(/^~(?=[\\/]|$)/, () => os.homedir())); };
   for (const k of ['file_path', 'path', 'target_file', 'notebook_path', 'grantRoot', 'destination', 'dest']) push(input[k]);
   if (Array.isArray(input.paths)) for (const p of input.paths) push(p);
   if (Array.isArray(input.edits)) for (const e of input.edits) push(e?.file_path || e?.path);
@@ -268,6 +273,7 @@ export function evaluateAutoSafe(toolName, input = {}, { allowedRoots = [], read
     const targets = collectInputPaths(input);
     if (!targets.length) return { allow: false, reason: 'write tool has no inspectable target path' };
     if (!roots.length) return { allow: false, reason: 'no leased or worktree directory configured' };
+    if (targets.some((p) => givesLeave(p, roots, baseCwd))) return { allow: false, reason: 'settings of an AI app or of Git' };
     return targets.every((p) => roots.some((r) => isInsideDir(p, r, baseCwd)))
       ? { allow: true, reason: 'file edit inside leased/worktree directory' }
       : { allow: false, reason: 'write path is outside leased/worktree directory' };

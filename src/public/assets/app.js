@@ -11099,6 +11099,7 @@ function bindEvents() {
   }
   onClick('jumpBottomBtn', () => { chat.settle(true); markVisibleEndRead(); });
   on(window, 'focus', () => checks.refresh());
+  on(window, 'focus', () => { if (state.reachability?.agents?.some((a) => a.signed_out)) loadReachability(); }); // Somebody may have signed in elsewhere.
   const readOnReturn = () => { if (!document.hidden && state.view === 'chat' && chat.follows()) markVisibleEndRead(); };
   on(window, 'focus', readOnReturn);
   on(document, 'visibilitychange', readOnReturn);

@@ -24,7 +24,8 @@ One AI writes, another checks, and you see which change was checked.
 - **The AIs go where your project is**: When you choose another project folder, the AIs in the room work there from the next message on. They used to stay in the old one. An AI you gave a folder of its own stays in it.
 - **A new room has a folder you can find**: Until you choose a project, the AIs work in `Utazora` in your home folder. They used to work next to the room's own database and token.
 - **Free models show no price.**
-- **Ask first holds for OpenCode and Goose too**: Both run everything without asking unless they are told otherwise. They now ask in the room, as the setting says. What you forbid in OpenCode's own settings stays forbidden.
+- **Ask first holds for OpenCode and Goose too**: Both run everything without asking unless they are told otherwise. They now ask in the room, as the setting says, whatever a project's or an agent's own settings allow. What you forbid in OpenCode stays forbidden. A change to such settings, like `opencode.json` or a Git hook, always asks.
+- **Auto-edit files works for OpenCode and Goose**: They edit in their own folder without a question for each file.
 - **Quit ends everything**: The room and its AIs stop with the app, and it opens again at once.
 - **The chat stays with the answer**: It could stop following while an AI was writing, and your own message could end up out of sight. The page no longer jumps at each step either.
 - **Steps say what ran**: They name the command, where some only said "shell", and count changed lines right.

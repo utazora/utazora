@@ -2197,6 +2197,8 @@ test('an installed AI that nobody signed in to is never called ready', async () 
     await waitFor(() => paused('claude'), { label: 'claude needs a sign-in' });
     assert.equal(await paused('opencode'), false, 'OpenCode answers without an account');
     assert.equal(asked, 1, 'the answer is kept for a while');
+    for (const known of ctx.hub.runtime.runner.signInAnswers.values()) known.until = 0;
+    assert.equal(await paused('claude'), true, 'it stays so while it is asked again');
     answer = 'signed_in';
     ctx.hub.runtime.runner.cliSignedIn({ provider: 'claude' });
     await waitFor(async () => (await paused('claude')) === false, { label: 'claude is ready' });

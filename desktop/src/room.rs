@@ -1218,10 +1218,48 @@ pub fn stop_builtin_room(settings: &Settings, runtime_paths: &RuntimePaths) {
 /// The same for an app that is quitting: it does not wait, the room and its AIs end by themselves within seconds.
 pub fn end_builtin_room(settings: &Settings, runtime_paths: &RuntimePaths) {
     if let (None, Some(data_dir)) = (&settings.directory, runtime_paths.builtin_data_dir()) {
+        if ask_room_to_end(settings.port, &data_dir).is_some() {
+            return;
+        }
         if let Some(mut stop) = stop_command(settings, runtime_paths, &data_dir) {
             let _ = stop.spawn();
         }
     }
+}
+
+/// Tells the room itself, signed with its token. From then on it says that it is closing, so an app that is opened again
+/// right away waits for a room of its own. None when it did not agree; `src/room-stop.mjs` is the other side.
+fn ask_room_to_end(port: u16, data_dir: &Path) -> Option<()> {
+    let token = try_read_room_token(data_dir)?;
+    let nonce = generate_nonce_hex().ok()?;
+    let wait = Duration::from_secs(1);
+    let get = format!(
+        "GET /health?nonce={nonce} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    );
+    let mut socket = dial_loopback(port, wait, wait).ok()?;
+    socket.write_all(get.as_bytes()).ok()?;
+    let (_, answer) = read_http_response(socket).ok()?;
+    let room: serde_json::Value = serde_json::from_str(answer.split_once("\r\n\r\n")?.1).ok()?;
+    let sign = |purpose: &str| {
+        let (instance, pid, start) = (&room["instance_id"], &room["pid"], &room["stop_id"]);
+        let (instance, start) = (instance.as_str()?, start.as_str()?);
+        let text = format!("agent-hub:{purpose}:{nonce}:{instance}:{port}:{pid}:{start}");
+        Some(hmac_sha256_hex(token.trim().as_bytes(), text.as_bytes()))
+    };
+    if !constant_time_eq(
+        room["owner_proof"].as_str()?.as_bytes(),
+        sign("owner")?.as_bytes(),
+    ) {
+        return None;
+    }
+    let body = serde_json::json!({ "nonce": nonce, "proof": sign("stop")? }).to_string();
+    let post = format!(
+        "POST /api/room/stop HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let mut socket = dial_loopback(port, wait, wait).ok()?;
+    socket.write_all(post.as_bytes()).ok()?;
+    matches!(read_http_response(socket), Ok((202, _))).then_some(())
 }
 
 /// Lets the room finish what it is writing and end its AIs. It gives up by itself after some seconds.
@@ -2502,11 +2540,10 @@ mod tests {
         let room_pid = || fs::read_to_string(data_dir.join("hub.pid")).ok();
         let first = room_pid();
         end_builtin_room(&guard.settings, &runtime_paths);
-        let deadline = Instant::now() + Duration::from_secs(15);
-        while probe_health(port, None).is_ok_and(|room| !room.closing) && Instant::now() < deadline
-        {
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        assert!(
+            !probe_health(port, None).is_ok_and(|room| !room.closing),
+            "the room knows at once that it is ending"
+        );
 
         // Opened again at once, the app gets a room of its own and not the one that is ending.
         connect_with_retry_budget(

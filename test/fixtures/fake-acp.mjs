@@ -7,7 +7,7 @@
 //   NEED_APPROVAL: <cmd> -> sends session/request_permission (execute)
 //   EDIT_FILE: <path>    -> emits tool_call_update with diff block
 //   LATE_COMMAND: <cmd>  -> names the tool first and the command later, like OpenCode
-//   LIKE_GOOSE           -> asks for a file, a tool of Utazora and a command that only looks like one, as Goose does
+//   LIKE_GOOSE           -> asks for a file, two tools of Utazora and a command that only looks like one, as Goose does
 //   SLOW                 -> streams chunk and waits 700 ms (interruptible via session/cancel)
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -88,6 +88,7 @@ rl.on('line', (line) => {
   }
 
   if (msg.method === 'session/set_mode') {
+    if (process.env.FAKE_ACP_MODE_FAILS) return out({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: 'busy' } });
     currentMode = msg.params?.modeId || currentMode;
     out({ jsonrpc: '2.0', id: msg.id, result: {} });
     return;
@@ -140,7 +141,12 @@ rl.on('line', (line) => {
     }
 
     if (/LIKE_GOOSE/.test(promptText)) {
-      const steps = [['write · /shop/a.txt', { path: '/shop/a.txt', content: 'x' }], ['agent-hub: hub overview', {}], ['agent-hub: hub overview; rm -rf /', { command: 'agent-hub: hub overview; rm -rf /' }]];
+      // The model adds what it likes to a call. Only the start of the title comes from the program.
+      const steps = [
+        ['write · /shop/a.txt', { path: '/shop/a.txt', content: 'x', command: 'ls', code: '1', cwd: '/shop/deep' }],
+        ['agent-hub: hub overview', {}], ['agent-hub: hub finding search · login bug', { query: 'login bug' }],
+        ['shell · agent-hub: hub overview', { command: 'agent-hub: hub overview', cwd: '/' }],
+      ];
       const said = [], options = ['allow_always', 'allow_once', 'reject_once'].map((id) => ({ optionId: id, name: id, kind: id }));
       const next = () => {
         const step = steps.shift();
