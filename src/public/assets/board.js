@@ -4,7 +4,7 @@ import { iconSvg } from './icons.js';
 import { escHtml, previewText } from './markdown.js';
 import {
   agentBadges, agentHueClass, asksYou, avatar, formatRelativeTime, formatTime,
-  messageAcknowledgements, plural, presence, renderHandoffCard, statusBadge,
+  messageAcknowledgements, plural, presence, renderHandoffCard, statusBadge, staysOpen,
 } from './views.js';
 import { agentContext } from './mentions.js';
 import { isActiveClaim } from './ux.js';
@@ -64,7 +64,7 @@ export function buildBoardModel({
       const pendingApproval = approvals.find((ap) => ap.agent_id === a.id && ap.status === 'pending') || null;
       return {
         agent: a, reach: reachById.get(a.id), managed: m, run, pendingApproval,
-        status: presence(a, m, null, null, pendingApproval ? { status: 'awaiting_approval' } : run),
+        status: presence(a, m, null, null, pendingApproval && !(run && staysOpen(pendingApproval)) ? { status: 'awaiting_approval' } : run),
         step: run?.activity?.findLast?.((x) => x.status === 'running') || null,
         claimCount: activeClaimCounts.get(a.id) || 0,
       };

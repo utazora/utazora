@@ -169,7 +169,7 @@ export function createKeptAnswers({ db, owner, changed = () => {} }) {
       const replies = questions.map((q, i) => [q.id || q.question || `q${i}`, found[i].length
         ? `${found[i].map((a) => `${a.answer} (the owner's answer on ${day(a.at)} to "${a.question}")`).join('; before that: ')}. The owner did not see your question now. If this settles it, go on and say in a few words that you used that answer. If it does not fit, ask the same question once more and it goes to the owner.`
         : 'Not answered yet. Ask this one again on its own, and it goes to the owner.']);
-      return { ids: used.map((a) => a.id), all: found.every((f) => f.length), answers: Object.fromEntries(replies), summary: redactSecrets(used.map((a) => a.answer).join(', ')) };
+      return { ids: used.map((a) => a.id), all: found.every((f) => f.length), answers: Object.fromEntries(replies), given: found.map(([a]) => a?.answer || ''), summary: redactSecrets(used.map((a) => a.answer).join(', ')) };
     },
   };
 }

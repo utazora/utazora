@@ -5057,8 +5057,7 @@ function createOwnedHubServer(options, config, roomLock) {
       const wsId = c.sp.get('workspace_id') || '';
       const nowMs = Date.now();
       const pending_relays = db.listPendingRelays({ status: 'pending', limit: 100 });
-      const pending_approvals = (typeof runner?.store?.listApprovals === 'function' ? runner.store.listApprovals({ status: 'pending', limit: 100 }) : [])
-        .map((ap) => ({ ...ap, channel: runner.store.getRun(ap.run_id)?.channel || '' }));
+      const pending_approvals = typeof runner?.store?.listApprovals === 'function' ? runner.store.listApprovals({ status: 'pending', limit: 100 }) : [];
       // Not waiting on the owner: a proposal that another agent can decide, or one left behind in an archived room.
       // People, agents with a token of their own and managed API agents cannot decide proposals.
       const canDecide = (id) => {
@@ -5481,6 +5480,7 @@ function createOwnedHubServer(options, config, roomLock) {
         meta: {
           actor: isTeammate ? 'teammate' : c.actor === 'human' && sender === config.defaultHuman ? 'human' : c.actor === 'human' ? 'web' : 'api',
           ...(isTeammate ? { human_teammate: true } : {}),
+          ...(c.actor === 'human' && sender === config.defaultHuman ? { typed: true } : {}), // by the owner, now: nothing that writes in their name has it
           ...(c.boundAgent && !isTeammate ? { scoped_token: true } : {}),
           ...(cleanOverrides ? { overrides: cleanOverrides } : {}),
           ...(resolvedAttachments.length ? { attachments: resolvedAttachments } : {}),
@@ -6130,6 +6130,7 @@ function createOwnedHubServer(options, config, roomLock) {
         broadcastEvent('channel_renamed', { from, to: current.name });
       }
       if (db.isDefaultGeneralChannel(current) && body.archived) throw new HttpError(400, 'Cannot archive the default #general channel');
+      if (body.archived) runner?.onChannelArchived(current.name);
       return {
         channel: db.updateChannel(current.name, {
           topic: body.topic,

@@ -2736,6 +2736,7 @@ function messageRenderState() {
     managed: managedAgentStates(),
     liveRuns: Array.isArray(snap?.liveRuns) ? snap.liveRuns : Array.isArray(snap?.live) ? snap.live : [],
     followups: snap.followups,
+    openAsks: new Set(snap.approvals.map((a) => a.id)),
     runsUnknown: Boolean(state.publicConfig.runnersEnabled) && !snap.loaded,
   };
 }
@@ -7359,7 +7360,7 @@ function connectSSE() {
 
     if (matchesCurrentFeedFilter(msg) && !state.messages.some((m) => m.seq === msg.seq)) {
       const welcomeOnly = !$('messageList').childElementCount && !$('playbookStrip').classList.contains('hidden');
-      const nearBottom = welcomeOnly || chat.follows();
+      const nearBottom = welcomeOnly || chat.follows() || Boolean(msg.meta?.answers); // its card was at the end, and goes now
       state.messages.push(msg);
       const shown = isFeedFiltered() || !isQuiet(msg, findLoadedMessageBySeq);
       if (shown) appendMessageToFeed(msg, { stickToBottom: nearBottom });

@@ -1024,7 +1024,8 @@ export class HubDB {
     const maxBlobs = clampLimit(keepBlobs, 100, maxKeep, 10);
     let deleted = 0, trimmed = 0;
     const oldStmt = this.db.prepare(
-      "SELECT id FROM runner_runs WHERE status NOT IN ('queued', 'running', 'awaiting_approval') ORDER BY started_at DESC, rowid DESC LIMIT -1 OFFSET ?",
+      `SELECT id FROM runner_runs WHERE status NOT IN ('queued', 'running', 'awaiting_approval')
+        ${this.hasTable('runner_approvals') ? "AND id NOT IN (SELECT run_id FROM runner_approvals WHERE status = 'pending')" : ''} ORDER BY started_at DESC, rowid DESC LIMIT -1 OFFSET ?`,
     );
     try {
       const oldIds = oldStmt.all(maxKeep).map((r) => r.id);
@@ -1032,7 +1033,7 @@ export class HubDB {
         const ph = sqlPlaceholders(oldIds.length);
         this.#withTx(() => {
           if (this.hasTable('runner_turn_events')) this.db.prepare(`DELETE FROM runner_turn_events WHERE run_id IN (${ph})`).run(...oldIds);
-          if (this.hasTable('runner_approvals')) this.db.prepare(`DELETE FROM runner_approvals WHERE run_id IN (${ph}) AND status != 'pending'`).run(...oldIds);
+          if (this.hasTable('runner_approvals')) this.db.prepare(`DELETE FROM runner_approvals WHERE run_id IN (${ph})`).run(...oldIds);
           deleted = Number(this.db.prepare(`DELETE FROM runner_runs WHERE id IN (${ph})`).run(...oldIds)?.changes || 0);
         });
       }

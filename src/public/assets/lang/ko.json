@@ -2955,8 +2955,8 @@
  "Skill name (slash slug)": "스킬 이름(슬래시 명령용)",
  "Skill removed": "스킬을 제거했어요",
  "Skills": "스킬",
+ "Skip": "건너뛰기",
  "Skip for now": "지금은 건너뛰기",
- "Skip question": "질문 건너뛰기",
  "Skipped": "건너뛰었어요",
  "Skipped by @all": "@all은 건너뛰어요",
  "Skipped {n}.": "{n}개를 건너뛰었어요.",
@@ -3071,7 +3071,6 @@
  "Sub-thread of {room}": "{room}의 하위 스레드",
  "Sub-threads": "하위 스레드",
  "Submit (Enter)": "제출(Enter)",
- "Submit answer": "답변 제출",
  "Submitted": "제출됨",
  "Submitted · Sealed": "제출함 · 가려짐",
  "Subscription": "구독",
@@ -3415,7 +3414,6 @@
  "Type into Page": "페이지에 입력",
  "Type the room name to confirm": "확인을 위해 대화방 이름을 입력하세요",
  "Type what you would say, e.g. hey astrid fix the crate": "말할 내용을 입력해 보세요. 예: hey astrid fix the crate",
- "Type your answer below and press Submit.": "아래에 답을 입력하고 ‘답변 제출’을 누르세요.",
  "Type {room} to confirm": "확인을 위해 입력하세요: {room}",
  "TypeScript Kimi Code CLI (@moonshot-ai/kimi-code) reads ~/.kimi-code/mcp.json ($KIMI_CODE_HOME/mcp.json), replacing legacy Python ~/.kimi/mcp.json.": "TypeScript판 Kimi Code CLI(@moonshot-ai/kimi-code)는 ~/.kimi-code/mcp.json($KIMI_CODE_HOME/mcp.json)을 읽어요. 예전 Python판의 ~/.kimi/mcp.json을 대신해요.",
  "Ultra": "울트라",
@@ -3543,7 +3541,6 @@
  "Waiting for {name}": "{name}님의 답을 기다리는 중",
  "Waiting for {name} to reply…": "{name}님의 답글을 기다리는 중…",
  "Waiting for {name} to submit": "{name}님의 제출을 기다리는 중",
- "Waiting on you": "나를 기다리는 일",
  "Waiting…": "기다리는 중…",
  "Waits for an approval in the room.": "대화방에서 승인을 기다리고 있어요.",
  "Waits for these scopes (comma-separated keys, optional)": "먼저 끝나야 할 작업 범위(쉼표로 구분한 키, 선택)",
@@ -4107,6 +4104,7 @@
  "{name} has it.": "{name}님이 맡았어요.",
  "{name} has not answered yet": "{name}님이 아직 답하지 않았어요",
  "{name} has not answered yet.": "{name}님이 아직 답하지 않았어요.",
+ "{name} has questions for you": "{name}님이 몇 가지를 질문했어요",
  "{name} has reached its spending limit.": "{name}님이 지출 상한에 도달했어요.",
  "{name} has used up its plan for now.": "{name}님이 지금 쓸 수 있는 요금제 한도를 다 썼어요.",
  "{name} hears this once its request is answered": "요청에 답하면 {name}님이 들어요",
@@ -4419,7 +4417,8 @@
  "{n} uncommitted change will not be merged.|{n} uncommitted changes will not be merged.": {
   "other": "커밋하지 않은 변경 {n}개는 병합되지 않아요."
  },
- "{n} waiting for you": "응답 대기 {n}",
+ "{n} waiting": "기다리는 중 {n}",
+ "{n} waiting for you": "나를 기다리는 중 {n}",
  "{n} working": "작업 중 {n}",
  "{n} worktree|{n} worktrees": {
   "other": "워크트리 {n}개"

@@ -1096,6 +1096,27 @@ async function redraws({ page, post, db, url, broadcast }) {
   for (const answer of [option('web'), card.locator('[data-qa-input]')]) assert.ok(Math.round((await answer.boundingBox()).height) >= 44);
   await page.setViewportSize({ width: 1280, height: 850 });
 
+  // The agent is done and its question is still open: with what is typed in it, and not a second time in the reply it came with.
+  const asked = page.locator('.run-card[data-run-id="r3"]'), field = '.run-card[data-run-id="r3"] [data-qa-input]';
+  const question = { ...approval('a6', 'AskUserQuestion', { questions: [{ question: 'Which port?', options: [{ label: '8080' }] }] }), run_id: 'r3' };
+  broadcast('run_started', { run: { run_id: 'r3', agent: 'codi', channel: 'general', status: 'running', started_at: new Date().toISOString(), activity: [step(1)] } });
+  broadcast('approval_requested', { approval: question });
+  await asked.getByText('Working').waitFor();
+  await page.locator(field).fill('The one from before');
+  await select(field, 4, 7);
+  const reply = db.postMessage({ channel: 'general', sender: 'codi', body: 'I need your choice.\n\n**Which port?**\n- 8080', meta: { asks: { ids: ['a6'], text: '**Which port?**\n- 8080' } } });
+  broadcast('message', reply);
+  broadcast('run_finished', { run_id: 'r3', agent: 'codi', channel: 'general', status: 'done', message_seq: reply.seq });
+  await asked.getByText('Working').waitFor({ state: 'detached' });
+  assert.deepEqual(await typed(field), ['The one from before', true, 4, 7]);
+  assert.equal(await asked.locator('[data-stop-agent]').count(), 0);
+  const row = page.locator(`#messageList [data-seq="${reply.seq}"]`).first();
+  await row.getByText('I need your choice.').waitFor();
+  assert.equal(await row.getByText('Which port?').isVisible(), false);
+  broadcast('approval_resolved', { approval: { ...question, status: 'allowed', decided_by: 'human', note: '8080' } });
+  await asked.waitFor({ state: 'detached' });
+  assert.equal(await row.getByText('Which port?').isVisible(), true);
+
   // Another prompt is queued while one is being changed.
   const queue = (...texts) => broadcast('run_queue', { agent_id: 'codi', queue: texts.map((text, i) => ({ id: `q${i}`, text, mode: 'queue', channel: 'general' })) });
   const strip = page.locator('#promptQueueStrip');

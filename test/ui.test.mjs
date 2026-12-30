@@ -2862,23 +2862,23 @@ test('v3.4.0 Unified Needs You Drawer groups by what the owner has to do, with A
   );
 
   const [, waiting, review, notices] = fullHtml.split('<section class="ny-group">');
-  assert.match(waiting, /<h3>Waiting on you <span class="mono-meta">3<\/span><\/h3>/);
+  assert.match(waiting, /<h3>Waiting for you <span class="mono-meta">3<\/span><\/h3>/);
   assert.match(review, /<h3>Ready to review <span class="mono-meta">2<\/span><\/h3>/);
   assert.match(notices, /<h3>Notices <span class="mono-meta">1<\/span><\/h3>/);
 
-  // Waiting on you: held relay (with draft override, escaping, Approve & Relay + Drop)
+  // Waiting for you: held relay (with draft override, escaping, Approve & Relay + Drop)
   assert.match(fullHtml, /@claude[\s\S]*?-&gt;[\s\S]*?@codex/);
   assert.match(fullHtml, /class="field-textarea relay-edit-input"[^>]*data-relay-edit-input="rel_42"[^>]*>Edited prompt for &lt;codex&gt;<\/textarea>/);
   assert.match(fullHtml, /data-approve-relay="rel_42"[^>]*>Approve &amp; Relay<\/button>/);
   assert.match(fullHtml, /data-drop-relay="rel_42"[^>]*>Drop<\/button>/);
 
-  // Waiting on you: tool approval
+  // Waiting for you: tool approval
   assert.match(waiting, /Let <strong>@codex<\/strong> use Bash\?/);
   assert.match(waiting, /<pre class="approval-what">rm -rf &lt;tmp&gt;<\/pre>/);
   assert.match(waiting, /data-ny-approve-tool="apr_9"[^>]*>Allow once<\/button>/);
   assert.match(waiting, /data-ny-deny-tool="apr_9"[^>]*>Deny<\/button>/);
 
-  // Waiting on you: paused agent + the files it holds + Resume + Release Leases
+  // Waiting for you: paused agent + the files it holds + Resume + Release Leases
   assert.match(waiting, /<strong>@gemini<\/strong> is on hold after 4 agent-to-agent messages in a row/);
   assert.match(waiting, /Resume lets it answer message #205\./);
   assert.match(waiting, /Other agents cannot edit <code>src\/auth\/oauth\.mjs<\/code> until it is released\./);
@@ -2915,7 +2915,7 @@ test('v3.4.0 Unified Needs You Drawer groups by what the owner has to do, with A
     unmerged_worktrees: [{ id: 'wt_1', branch: 'feat/x', ahead: 2 }, { id: 'wt_2', branch: 'feat/y', ahead: 1, in_progress: true }],
   });
   assert.match(partialHtml, /<h3>Ready to review <span class="mono-meta">1<\/span><\/h3>/);
-  assert.doesNotMatch(partialHtml, /Waiting on you|Notices/);
+  assert.doesNotMatch(partialHtml, /Waiting for you|Notices/);
   assert.match(partialHtml, /Still being worked on: <code>feat\/y<\/code>/);
 });
 
@@ -5978,10 +5978,10 @@ test('Needs You shows all that another window wants, and keeps what you answered
   const [, said] = /aria-labelledby="(\S+-done) /.exec(done);
   assert.match(done, new RegExp(`<span class="ny-done" id="${said}">`), 'a screen reader hears what you decided');
   assert.equal(done.match(/data-os-answer="allow"/g).length, 1, 'only the open one has buttons');
-  assert.match(done, /Waiting on you <span class="mono-meta">1<\/span>/);
+  assert.match(done, /Waiting for you <span class="mono-meta">1<\/span>/);
   const question = row({ kind: 'question', questions: [{ question: 'Pay with?', multiSelect: true, header: 'Checkout', options: [{ label: 'Card', description: 'Takes a day', preview: '+--+' }, { label: 'PayPal', description: '' }] }] });
   const drafts = new Map([['open_1:0', 'and invoice'], ['open_1:0:pick', ['PayPal']]]);
-  assert.match(list([question], { windowDrafts: drafts }), /Checkout<\/span>Pay with\?[^]*Card<small>Takes a day<\/small><code class="qa-preview">\+--\+<\/code>[^]*aria-pressed="true">PayPal[^]*value="and invoice"[^]*Skip question/, 'what was typed stays next to what was picked');
+  assert.match(list([question], { windowDrafts: drafts }), /Checkout<\/span>Pay with\?[^]*Card<small>Takes a day<\/small><code class="qa-preview">\+--\+<\/code>[^]*aria-pressed="true">PayPal[^]*value="and invoice"[^]*Skip<\/button>/, 'what was typed stays next to what was picked');
 });
 
 test('A message that named nobody offers the AIs that can answer it', () => {

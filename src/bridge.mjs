@@ -370,6 +370,7 @@ export class TelegramBridge {
         body,
         meta: {
           actor: 'human',
+          typed: true,
           source: 'telegram',
           telegram_chat_id: chatId,
           telegram_message_id: msg?.message_id ?? null,

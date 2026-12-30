@@ -3,7 +3,7 @@ import { api, showToast } from './api.js';
 import { t } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { escHtml, renderMarkdown } from './markdown.js';
-import { approvalTitle, formatRelativeTime, nyDone, nyItem, nyText } from './views.js';
+import { approvalTitle, asksTitle, formatRelativeTime, nyDone, nyItem, nyText } from './views.js';
 
 const MARK = { claude: 'ai-claude', codex: 'ai-codex' };
 const act = (cls, attrs, label, busy) => `<button type="button" class="${cls} btn-xs" ${attrs}${busy ? ' disabled' : ''}>${label}</button>`;
@@ -57,8 +57,8 @@ export function openSessionItem(s, { drafts = null, busyIds = null } = {}) {
       wantsHtml(s.input, open) + cut, answers(t('Deny'), t('Allow once')), (s.protected ? ' is-protected' : '') + (open ? ' is-tall' : ''));
   }
   if (s.kind === 'question') {
-    return row(t('{name} has a question for you', { name }), `<ul class="approval-questions qa-interactive-list">${s.questions.map((q, i) => questionHtml(s.id, q, i, drafts, off, s.cut)).join('')}</ul>${cut}`,
-      answers(t('Skip question'), t('Submit answer')), ' is-tall');
+    return row(asksTitle({ input: s }, name), `<ul class="approval-questions qa-interactive-list">${s.questions.map((q, i) => questionHtml(s.id, q, i, drafts, off, s.cut)).join('')}</ul>${cut}`,
+      answers(t('Skip'), t('Send')), ' is-tall');
   }
   if (s.kind === 'plan') {
     return row(t('{name} has a plan for you to approve', { name }), `${s.plan ? `<div class="approval-plan msg-body">${renderMarkdown(s.plan)}</div>` : ''}${s.more ? `<pre class="approval-what">${escHtml(s.more)}</pre>` : ''}${cut}`, answers(t('Deny'), t('Approve plan')), ' is-tall');

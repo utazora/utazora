@@ -116,8 +116,10 @@ export function formatDateLabel(iso) {
   return d.toLocaleDateString(clockLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** Only the owner can answer. Everybody else sees that it waits, not that it waits for them. */
+export const waitingLabel = () => (globalThis.document?.documentElement?.dataset?.actorRole === 'teammate' ? t('Waiting') : t('Waiting for you'));
+
 const ATTN_TITLES = {
-  approval: t('Waiting for you'),
   running: t('Agent running'),
   done: t('Completed reply unread'),
   error: t('Error or budget cap reached'),
@@ -211,7 +213,7 @@ export function renderChannelList(state) {
     const hasDraft = Boolean(getChannelDraft(state.drafts, c.name, wsId).trim());
     const isMuted = isChannelMuted(mutedSet, c.name, wsId);
     const label = c.display_name || c.name;
-    const attn = mapGet(attnMap, c.name);
+    const attn = mapGet(attnMap, c.name), attnTitle = attn === 'approval' ? waitingLabel() : ATTN_TITLES[attn];
     const chWt = mapGet(wtMap, c.name);
     const isTemp = c.kind === 'temp' && !isGeneralChannel(c);
     const prefix = isSubthread ? '<span class="channel-prefix channel-sub-prefix" aria-hidden="true">↳</span>'
@@ -223,7 +225,7 @@ export function renderChannelList(state) {
     return `<div class="channel-row${c.archived ? ' archived' : ''}${isMuted ? ' is-muted' : ''}${isPinned ? ' is-pinned' : ''}${isTemp ? ' is-temp' : ''}${isSubthread ? ' is-subthread' : ''}${attn ? ` has-attn-${escHtml(attn)}` : ''}${state.sideRooms?.includes(c.name) ? ' is-beside' : ''}">
       <button type="button" class="channel-btn ${isActive ? 'active' : ''}" data-ch="${escHtml(c.name)}" title="${escHtml(c.topic || label)}${isTemp ? ` ${t('(sub-thread)')}` : ''}${isMuted ? ` ${t('(muted)')}` : ''}">
         <span class="channel-name-wrap">
-          ${attn && ATTN_TITLES[attn] ? `<span class="attn-ring attn-${escHtml(attn)}" title="${escHtml(ATTN_TITLES[attn])}" aria-label="${escHtml(ATTN_TITLES[attn])}"></span>` : ''}
+          ${attnTitle ? `<span class="attn-ring attn-${escHtml(attn)}" title="${escHtml(attnTitle)}" aria-label="${escHtml(attnTitle)}"></span>` : ''}
           ${prefix}<span class="channel-label">${escHtml(label)}</span>
           ${isPinned && !isGeneralChannel(c) ? `<span class="channel-pin-mark" title="${t('Pinned room')}" aria-label="${t('Pinned')}">${iconSvg('pin')}</span>` : ''}
           ${mergedTag}
@@ -433,7 +435,6 @@ export function presence(agent, managed, reach = null, avail = null, run = manag
 }
 
 const STATUS_LABELS = {
-  awaiting_approval: t('Waiting for you'),
   budget_paused: t('Budget paused'),
   auth_paused: AUTH_PAUSED_LABEL,
   model_unavailable: t('Model unavailable'),
@@ -441,7 +442,7 @@ const STATUS_LABELS = {
   queued: t('Queued'),
 };
 
-export const statusText = (status) => STATUS_LABELS[status] || CODES.get(status) || status;
+export const statusText = (status) => (status === 'awaiting_approval' ? waitingLabel() : STATUS_LABELS[status]) || CODES.get(status) || status;
 
 export function rosterStatusLabel(status, uiMode = 'full') {
   if (['awaiting_approval', 'auth_paused', 'budget_paused', 'model_unavailable', 'disabled', 'queued'].includes(status)) return statusText(status);
@@ -561,7 +562,7 @@ export function renderRoomStage(state, managed, runs) {
     ? `<button type="button" class="participant-offline-badge" data-open-room-roster="offline" title="${tn(offlineCount, 'Show {n} offline agent', 'Show {n} offline agents')}">${t('+{n} offline', { n: offlineCount })}</button>`
     : '';
   const counts = ['awaiting_approval', 'working', 'listening']
-    .map((s) => { const n = members.filter((p) => p.status === s).length; return !n ? '' : s === 'awaiting_approval' ? t('{n} waiting for you', { n }) : s === 'working' ? t('{n} working', { n }) : t('{n} ready', { n }); })
+    .map((s) => { const n = members.filter((p) => p.status === s).length; return !n ? '' : s === 'awaiting_approval' ? (isTeammateView(state) ? t('{n} waiting', { n }) : t('{n} waiting for you', { n })) : s === 'working' ? t('{n} working', { n }) : t('{n} ready', { n }); })
     .filter(Boolean).join(' · ');
   return `<div class="participant-list">${chips}${offlinePill}</div><span class="room-counts">${counts}</span>`;
 }
@@ -1447,7 +1448,12 @@ export function renderMessageHtml(
   const checkHtml = isBlindSealedReply ? '' : renderCheck(m, { owner: !isTeammateView(state), seal: SEAL, checker: offersCheck ? state.checkerFor?.(m) : null, newest, nameOf });
 
   const markdown = (text) => renderMarkdown(text, knownAgents);
-  const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderAsked(m, markdown, nameOf) || renderVerdict(m, markdown) || markdown(m.body)}</div>`;
+  const { ids = [], text: tail = '' } = m.meta?.asks || {}, said = () => {
+    if (!tail || !m.body.endsWith(tail)) return markdown(m.body);
+    const attrs = inThread ? '' : ` data-asks="${escHtml(ids.join(' '))}"${ids.some((id) => state.openAsks?.has(id)) ? ' hidden' : ''}`;
+    return `${markdown(m.body.slice(0, -tail.length).trim())}<div${attrs}>${markdown(tail)}</div>`;
+  };
+  const renderedBody = isBlindSealedReply ? sealedPlaceholder : `<div class="msg-body">${renderAsked(m, markdown, nameOf) || renderVerdict(m, markdown) || said()}</div>`;
   const bodyBlock = state.editingSeq === m.seq
     ? `<div class="inline-edit-box">
         <textarea class="field-textarea" data-edit-textarea="${m.seq}" rows="3">${escHtml(m.body)}</textarea>
@@ -3227,6 +3233,9 @@ const nyHandle = (id) => `<strong>@${escHtml(String(id || 'agent').trim())}</str
 
 /** A question needs an answer, not a yes. */
 export const asksYou = (a) => a.tool_name === 'AskUserQuestion' || a.tool_name === 'requestUserInput';
+/** The AI does not wait for the answer: it went on, or is done. Its question is open until you answer. */
+export const staysOpen = (a) => asksYou(a) && !a.expires_at;
+export const asksTitle = (a, name) => (a.input?.questions?.length > 1 ? t('{name} has questions for you', { name }) : t('{name} has a question for you', { name }));
 
 /** What it wants to do, word for word: a command, a file, an address. */
 export function approvalAsk(a) {
@@ -3348,7 +3357,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
     // A question needs an answer and a plan has to be read first. Only the card in the room offers both.
     if (isPlan || asksYou(ap)) {
       return nyItem('ny-approval-item', `data-ny-approval-id="${eid}"`, {
-        title: isPlan ? t('{name} has a plan for you to approve', { name }) : t('{name} has a question for you', { name }),
+        title: isPlan ? t('{name} has a plan for you to approve', { name }) : asksTitle(ap, name),
         meta,
         body: isPlan ? '' : nyText(ap.summary),
         actions: act('btn-secondary', `data-ny-open-approval="${eid}"`, isPlan ? t('Open Plan') : t('Open Question')),
@@ -3446,7 +3455,7 @@ export function renderNeedsYouDrawer(data = {}, { nowMs = Date.now(), channelLab
   });
 
   const markRead = mentions.length > 1 ? btn('btn-ghost-xs', 'data-ny-mark-read="1"', t('Mark mentions as read')) : '';
-  const groups = nyGroup(t('Waiting on you'), [...computer, ...relays, ...tools, ...windowRows(false), ...proposals, ...answers, ...acks, ...mentions, ...paused], markRead)
+  const groups = nyGroup(t('Waiting for you'), [...computer, ...relays, ...tools, ...windowRows(false), ...proposals, ...answers, ...acks, ...mentions, ...paused], markRead)
     + nyGroup(t('Ready to review'), [...blind, ...worktrees])
     + nyGroup(t('Asked in your other windows'), windowRows(true))
     + nyGroup(t('Notices'), [...usage, ...blockedScopes, ...leases]);

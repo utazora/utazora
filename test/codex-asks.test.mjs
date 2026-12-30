@@ -1,5 +1,5 @@
-// Codex asks in a message of its own and does not wait: it works on, or ends its turn. The owner gets a card either way,
-// and Codex the answer, in the turn that runs or in the next one.
+// Codex asks in a message of its own and does not wait: it works on, or ends its turn. The question stays open in the room
+// either way, and the owner's answer is a message like any other, into the turn that runs or into the next one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,10 +7,12 @@ import path from 'node:path';
 import { suite, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CodexAppServerSession } from '../src/runners/adapters/codex-app-server.mjs';
+import { Keychain, memoryBackend } from '../src/runners/keychain.mjs';
 import { createHubServer } from '../src/server.mjs';
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-codex.mjs');
 const TOKEN = 'ahub_test_token_asks_0123456789abcdef0123456789';
+const WORKS_FIRST = 'open and run them now, before you answer';
 const ASK = 'ASK: Where do receipts go? | Database | Files';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(check, label, timeoutMs = 15_000) {
@@ -29,240 +31,270 @@ const folder = (t, stop) => {
   return home;
 };
 
-function codex(t, { steers = '1' } = {}) {
-  const home = folder(t, () => session.stop());
-  const hold = path.join(home, 'hold');
-  const session = new CodexAppServerSession({
-    provider: 'codex', config: { id: 'cx', approvalMode: 'auto-edits' }, cwd: home, systemPrompt: '',
-    command: { file: process.execPath, prefixArgs: [FAKE] }, env: { ...bare(home), FAKE_HOLD_FILE: hold, FAKE_CODEX_STEER: steers },
-  });
-  const x = { session, sent: [], cards: [], read: [], ends: [], hold: () => fs.writeFileSync(hold, ''), release: () => fs.rmSync(hold, { force: true }) };
-  const write = session.writeJson.bind(session);
-  session.writeJson = (m) => { if (/^turn\//.test(m.method || '')) x.sent.push([m.method, m.params.input]); return write(m); };
-  for (const [event, list] of [['permission', x.cards], ['steered', x.read], ['turn_end', x.ends]]) session.on(event, (e) => list.push(e));
-  x.card = (n = 1) => until(() => x.cards.length >= n && x.cards[n - 1], 'the question');
-  x.held = () => until(() => session.held, 'Codex to stop');
-  x.end = () => until(() => x.ends[0], 'the end');
-  x.answer = (card, answers) => session.respondPermission(card.requestId, { behavior: 'allow', updatedInput: { ...card.input, answers } });
-  x.told = (n) => { const [, [part, ...more]] = x.sent[n]; assert.deepEqual([part.type, more], ['text', []]); return part.text; };
-  return x;
-}
-const envelope = (...answers) => `<send_user_message_question_reply>\n${JSON.stringify(answers)}\n</send_user_message_question_reply>`;
-const itemOf = (turn, i = 0) => JSON.stringify(['request_user_input_async', `call_turn_${turn}`, i]);
-const FILES = envelope({ answer: 'Files', question: 'Where do receipts go?', questionItemId: itemOf(1) });
+suite('Codex itself', { concurrency: 4 }, () => {
+  function codex(t) {
+    const home = folder(t, () => session.stop());
+    const hold = path.join(home, 'hold');
+    const session = new CodexAppServerSession({
+      provider: 'codex', config: { id: 'cx', approvalMode: 'auto-edits' }, cwd: home, systemPrompt: '',
+      command: { file: process.execPath, prefixArgs: [FAKE] }, env: { ...bare(home), FAKE_HOLD_FILE: hold, FAKE_CODEX_STEER: '1' },
+    });
+    const x = { session, asked: [], cards: [], ends: [], hold: () => fs.writeFileSync(hold, '') };
+    for (const [event, list] of [['question', x.asked], ['permission', x.cards], ['turn_end', x.ends]]) session.on(event, (e) => list.push(e));
+    x.end = (n = 1) => until(() => x.ends[n - 1], 'the end');
+    return x;
+  }
 
-suite('a question from Codex', { concurrency: 6 }, () => {
-  test('is a card once, and the answer goes into the running turn as Codex’s own window sends it', async (t) => {
-    const x = codex(t);
-    x.hold();
-    x.session.sendTurn(ASK);
-    const card = await x.card();
-    assert.equal(card.toolName, 'AskUserQuestion');
-    assert.deepEqual(card.input, { questions: [{ question: 'Where do receipts go?', options: [{ label: 'Database' }, { label: 'Files' }] }] });
-    await until(() => x.session.canSteer, 'the turn');
-    assert.equal(x.answer(card, { 'Where do receipts go?': 'Files' }), true);
-    const end = await x.end();
-    assert.deepEqual(x.sent.map(([method]) => method), ['turn/start', 'turn/steer']);
-    assert.equal(x.told(1), FILES);
-    assert.equal(x.cards.length, 1, 'it comes as started and as completed');
-    assert.equal(end.ok, true);
-    assert.equal(end.finalText, 'Where do receipts go? -> Files (call_turn_1 0)');
-    assert.equal(end.aside, 'I look at the task.\n\nI have the answer.');
-    assert.equal(x.answer(card, {}), false, 'answered once');
-  });
-
-  test('stays open when Codex stops, and the answer starts its next turn within the same reply', async (t) => {
+  test('asks once, and its turn ends like any other', async (t) => {
     const x = codex(t);
     x.session.sendTurn(ASK);
-    await x.held();
-    assert.deepEqual([x.ends.length, x.session.busy], [0, true]);
-    x.answer(x.cards[0], { 'Where do receipts go?': 'Files' });
     const end = await x.end();
-    assert.deepEqual(x.sent.map(([method]) => method), ['turn/start', 'turn/start']);
-    assert.equal(x.told(1), FILES);
-    assert.equal(end.resultText, 'I look at the task.\n\nI need your choice first.\n\nI have the answer.\n\nWhere do receipts go? -> Files (call_turn_1 0)');
-    assert.equal(end.finalText, 'Where do receipts go? -> Files (call_turn_1 0)');
-    assert.equal(end.aside, 'I look at the task.\n\nI need your choice first.\n\nI have the answer.');
-    const file = (n) => `diff --git a/turn_${n}.md b/turn_${n}.md\nnew file mode 100644\n--- /dev/null\n+++ b/turn_${n}.md\n@@ -0,0 +1 @@\n+turn_${n}\n`;
-    assert.equal(end.diff, file(1) + file(2), 'what both turns changed, oldest first');
-    await sleep(50);
-    assert.equal(x.ends.length, 1);
-    // Nothing of it is left for the next message.
-    x.ends.length = 0;
+    assert.deepEqual(x.asked, [{ id: 'call_turn_1', questions: [{ question: 'Where do receipts go?', options: [{ label: 'Database' }, { label: 'Files' }] }] }], 'it comes as started and as completed');
+    assert.deepEqual([x.cards.length, end.ok, x.session.busy], [0, true, false], 'nothing waits for the answer');
+    assert.equal(end.resultText, 'I look at the task.\n\nI need your choice first.');
+    assert.deepEqual([end.finalText, end.aside], ['I need your choice first.', 'I look at the task.']);
     x.session.sendTurn('hello');
-    const next = await x.end();
-    assert.deepEqual([next.ok, next.finalText, next.diff, x.sent.length], [true, undefined, '', 3]);
+    const next = await x.end(2);
+    assert.deepEqual([next.ok, next.finalText, next.aside], [true, undefined, undefined], 'nothing of it is left for the next turn');
   });
 
-  test('reaches an older Codex, which takes nothing into a running turn, with the next one', async (t) => {
-    const x = codex(t, { steers: '' });
+  test('asks two things in one, with and without options, and hears a message while it goes on', async (t) => {
+    const x = codex(t);
     x.hold();
-    x.session.sendTurn(ASK);
-    const card = await x.card();
-    await until(() => x.session.canSteer, 'the turn');
-    x.answer(card, { 'Where do receipts go?': 'Files' });
-    await until(() => x.session.steerMissing, 'the refusal');
-    x.release();
-    assert.equal((await x.end()).finalText, 'Where do receipts go? -> Files (call_turn_1 0)');
-    assert.deepEqual(x.sent.map(([method]) => method), ['turn/start', 'turn/steer', 'turn/start']);
-    assert.equal(x.told(2), FILES);
+    x.session.sendTurn('JUST ASK: Which\tcolour? && Which size? | S | L');
+    await until(() => x.asked.length && x.session.canSteer, 'the question');
+    assert.deepEqual(x.asked[0].questions, [{ question: 'Which\tcolour?', options: [] }, { question: 'Which size?', options: [{ label: 'S' }, { label: 'L' }] }]);
+    assert.equal(await x.session.steer('sam', 'The build is green.'), true);
+    assert.equal((await x.end()).finalText, 'Read: The build is green.');
+  });
+});
+
+async function room(t, { ids = ['cx'], steers = '1' } = {}) {
+  const home = folder(t, () => hub.close());
+  const hold = path.join(home, 'hold'), prompts = path.join(home, 'prompts');
+  const env = { ...bare(home), FAKE_HOLD_FILE: hold, FAKE_CODEX_STEER: steers, FAKE_CODEX_PROMPTS_FILE: prompts };
+  const open = async () => {
+    hub = createHubServer({
+      host: '127.0.0.1', port: 0, dataDir: path.join(home, 'data'), rootDir: home, token: TOKEN, seed: true, bridgeEnabled: false, autoWakeEnabled: false,
+      runnerEnv: env, runnerKeychain: new Keychain({ backend: memoryBackend() }),
+    });
+    ({ url } = await hub.listen());
+    const login = await fetch(`${url}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: TOKEN }) });
+    headers = { 'Content-Type': 'application/json', Cookie: login.headers.get('set-cookie').split(';')[0] };
+  };
+  let hub, url, headers;
+  await open();
+  const owner = async (method, route, body) => (await fetch(url + route, { method, headers, body: body && JSON.stringify(body) })).json();
+  const decide = (card, body) => owner('POST', `/api/runner/approvals/${card.id}`, body);
+  const r = {
+    owner, env, get runner() { return hub.runtime.runner; }, get db() { return hub.db; },
+    restart: async () => { await hub.close(); await open(); },
+    hold: () => fs.writeFileSync(hold, ''), release: () => fs.rmSync(hold, { force: true }),
+    prompts: () => fs.readFileSync(prompts, 'utf8').trim().split('\n').map((l) => JSON.parse(l).text),
+    say: async (body, more) => (await owner('POST', '/api/messages', { channel: 'general', sender: 'human', body, ...more })).message,
+    /** Written in the owner's name by the app: a routine, a pull request, a note about a secret. */
+    asOwner: (body, more) => hub.runtime.postAndBroadcast({ channel: 'general', sender: 'human', body, delivery_mode: 'steer', meta: { actor: 'human' }, ...more }).message,
+    outside: (message) => hub.outside.postAndBroadcast(message),
+    open: async () => (await owner('GET', '/api/needs-you')).pending_approvals,
+    card: (n = 1) => until(async () => (await r.open()).length >= n && (await r.open()).sort((a, b) => a.created_at.localeCompare(b.created_at))[n - 1], 'the card'),
+    press: (card, ...answers) => decide(card, { decision: 'allow', updatedInput: { ...card.input, answers: Object.fromEntries(card.input.questions.map((q, i) => [q.question, answers[i] || ''])) } }),
+    skip: (card) => decide(card, { decision: 'deny' }),
+    from: (sender, channel = 'general') => hub.db.readMessages({ channel, sender, limit: 50 }),
+    reply: (n = 1, id = 'cx') => until(() => r.from(id)[n - 1], `answer ${n} of ${id}`),
+    idle: (id = 'cx') => until(() => !r.runner.agents.get(id).current && !r.runner.agents.get(id).queue.length, `${id} to be done`),
+    working: (id = 'cx') => until(() => r.runner.agents.get(id).current?.session?.canSteer, `${id} to work`),
+    runs: () => r.runner.store.listRuns({ limit: 50 }).length,
+    decided: (id) => { const a = r.runner.store.getApproval(id); return [a.status, a.decided_by, a.note]; },
+  };
+  for (const id of ids) await owner('POST', '/api/runner/agents', { id, provider: 'codex', command: [process.execPath, FAKE], hubTools: false, contextMessages: 0, approvalMode: 'auto-edits' });
+  return r;
+}
+const QUESTION = '**Where do receipts go?**\n- Database\n- Files';
+
+suite('its question in the room', { concurrency: 6 }, () => {
+  test('is answered into the turn that asked, while that goes on', async (t) => {
+    const r = await room(t);
+    r.hold();
+    const asked = await r.say(`@cx ${ASK}`);
+    const card = await r.card();
+    assert.deepEqual([card.channel, card.tool_name, card.expires_at, r.runner.liveRuns()[0].status], ['general', 'AskUserQuestion', '', 'running'], 'it works on, and nothing runs out');
+    await r.working();
+    await r.press(card, 'Files');
+    const reply = await r.reply();
+    assert.equal(reply.body, 'Where do receipts go? -> Files');
+    assert.deepEqual([reply.meta.asks, reply.meta.approvals, r.runs()], [undefined, 0, 2], 'the answer was read in the same turn');
+    const answer = r.from('human').at(-1);
+    assert.deepEqual([answer.body, answer.reply_to, answer.to, answer.meta.answers], ['> Where do receipts go?\n\nFiles', asked.seq, ['cx'], [card.id]]);
+    assert.deepEqual(r.decided(card.id), ['allowed', 'human', 'Files']);
+    assert.equal((await r.press(card, 'Database')).ok, undefined, 'answered once');
   });
 
-  test('is told what came of it when the owner answers half of it, closes it, or does not come', async (t) => {
-    const cases = [
-      [{ behavior: 'allow', updatedInput: { answers: { 'Which size?': 'L' } } }, 'The owner left this one open.', 'L'],
-      [{ behavior: 'deny' }, 'The owner gave no answer.', 'The owner gave no answer.'],
-      [{ behavior: 'deny', message: 'Nobody answered in time.' }, 'Nobody answered in time.', 'Nobody answered in time.'],
-    ];
-    await Promise.all(cases.map(async ([decision, first, second]) => {
-      const x = codex(t);
-      x.session.sendTurn('ASK: Which\tcolour? && Which size? | S | L');
-      await x.held();
-      assert.deepEqual(x.cards[0].input.questions, [{ question: 'Which\tcolour?', options: [] }, { question: 'Which size?', options: [{ label: 'S' }, { label: 'L' }] }]);
-      x.session.respondPermission(x.cards[0].requestId, decision);
-      await x.end();
-      assert.equal(x.told(1), envelope({ answer: first, question: 'Which colour?', questionItemId: itemOf(1, 0) }, { answer: second, question: 'Which size?', questionItemId: itemOf(1, 1) }));
-    }));
+  test('stays open after its turn, with what it said, and the answer starts the next one with the same settings', async (t) => {
+    const r = await room(t);
+    const root = await r.say('A thread');
+    await r.say(`@cx ${ASK}`, { reply_to: root.seq, overrides: { planMode: true, effort: 'high' } });
+    const reply = await r.reply();
+    const [card] = await r.open();
+    assert.equal(reply.body, `I need your choice first.\n\n${QUESTION}`, 'other AIs read what it asks');
+    assert.equal(reply.meta.thinking, 'I look at the task.');
+    assert.deepEqual(reply.meta.asks, { ids: [card.id], text: QUESTION });
+    await r.idle();
+    await r.press(card, 'Files');
+    assert.equal((await r.reply(2)).body, 'Where do receipts go? -> Files');
+    const answer = r.from('human').at(-1);
+    assert.equal(answer.reply_to, root.seq);
+    assert.deepEqual([answer.meta.overrides.planMode, answer.meta.overrides.effort], [true, 'high']);
+    assert.match(r.prompts().at(-1), /\[Mode: PLAN/);
+    assert.equal((await r.open()).length, 0);
   });
 
-  test('is closed by a message of the owner, not by one of somebody else', async (t) => {
-    for (const stopped of [false, true]) {
-      const x = codex(t);
-      if (!stopped) x.hold();
-      x.session.sendTurn(ASK);
-      const card = await x.card();
-      await (stopped ? x.held() : until(() => x.session.canSteer, 'the turn'));
-      assert.equal(await x.session.steer('sam', 'The build is green.'), true);
-      await until(() => x.read.length, 'sam');
-      assert.deepEqual(x.read, [{ id: 'sam' }]);
-      assert.equal(x.told(1), 'The build is green.');
-      await x.held();
-      assert.equal(await x.session.steer('kim', 'Files, please.', { byOwner: true }), true);
-      assert.deepEqual(x.read[1], { id: 'kim', answers: [card.requestId] });
-      assert.match(x.told(2), /^Files, please\.\n\nYour question to the owner is closed now\. /);
-      await x.end();
-      assert.equal(x.session.respondPermission(card.requestId, { behavior: 'allow' }), false);
+  test('is all there is when Codex says nothing else', async (t) => {
+    const r = await room(t);
+    await r.say(`@cx JUST ${ASK}`);
+    assert.equal((await r.reply()).body, QUESTION);
+    assert.equal((await r.open()).length, 1);
+  });
+
+  test('is still open after a restart', async (t) => {
+    const r = await room(t);
+    await r.say(`@cx ${ASK}`);
+    assert.match((await r.reply()).body, /^I need your choice first\./);
+    await r.idle();
+    await r.restart();
+    const [card] = await r.open();
+    await r.press(card, 'Files');
+    assert.equal((await r.reply(2)).body, 'Where do receipts go? -> Files');
+    // One that was asked in a turn the restart cut off is gone with it.
+    r.hold();
+    await r.say('@cx ASK: Which colour? | Blue | Green');
+    const cut = await r.card();
+    await r.restart();
+    assert.deepEqual([await r.open(), r.decided(cut.id)[0]], [[], 'expired']);
+  });
+
+  test('is closed by what the owner writes, wherever and however, and by nobody else', async (t) => {
+    const r = await room(t, { ids: ['cx', 'cy'] });
+    await r.say(`@cx ${ASK}`);
+    await r.reply();
+    await r.idle();
+    const card = await r.card();
+    r.asOwner('@cx Look at the new pull request.');
+    await r.reply(2);
+    r.db.upsertAgent({ id: 'sam', display_name: 'Sam', status: 'online' });
+    r.asOwner('@cx Database, I think.', { sender: 'sam', meta: {} });
+    await r.reply(3);
+    await r.say('@cy hello');
+    await r.reply(1, 'cy');
+    await r.idle();
+    assert.deepEqual((await r.open()).map((a) => a.id), [card.id], 'a routine in the owner’s name is not the owner');
+    await r.say('@cx Files, like last time', { reply_to: (await r.reply()).seq, overrides: { planMode: true } });
+    const read = await r.reply(4);
+    assert.match(read.body, /@cx Files, like last time Your question to the owner is closed now\. If this message does not answer it and you still have to know, ask again\.$/);
+    assert.deepEqual([await r.open(), r.decided(card.id)], [[], ['allowed', 'human', 'Files, like last time']]);
+  });
+
+  test('is closed by a message that Codex reads while it works', async (t) => {
+    const r = await room(t);
+    r.hold();
+    await r.say(`@cx ${ASK}`);
+    await r.card();
+    await r.working();
+    await r.say('@cx Files');
+    assert.match((await r.reply()).body, /^Read: .*Files Your question to the owner is closed now\./s);
+    assert.equal((await r.open()).length, 0);
+  });
+
+  test('can be skipped: Codex hears it while it works, and is left alone when it is done', async (t) => {
+    const r = await room(t);
+    r.hold();
+    await r.say(`@cx ${ASK}`);
+    const first = await r.card();
+    await r.working();
+    await r.skip(first);
+    assert.equal((await r.reply()).body, 'Read: The owner closed this question without an answer: "Where do receipts go?" Go on without an answer where you can, else stop and say what is missing.');
+    r.release();
+    await r.say('@cx ASK: Which colour? | Blue | Green');
+    await r.reply(2);
+    await r.idle();
+    const runs = r.runs();
+    await r.skip(await r.card());
+    await sleep(100);
+    assert.deepEqual([await r.open(), r.runs()], [[], runs]);
+  });
+
+  test('goes with the turn that is stopped, the room and the AI', async (t) => {
+    const r = await room(t, { ids: ['cx', 'cy'] });
+    r.hold();
+    await r.say(`@cx ${ASK}`);
+    const stopped = await r.card();
+    await r.owner('POST', '/api/runner/agents/cx/interrupt', {});
+    await r.idle();
+    assert.equal(r.decided(stopped.id)[0], 'expired');
+    r.release();
+    for (const [name, close] of [['shut', () => r.owner('PATCH', '/api/channels/shut', { archived: true })], ['gone', () => r.owner('DELETE', '/api/channels/gone')], ['shop', () => r.owner('DELETE', '/api/runner/agents/cx')]]) {
+      await r.owner('POST', '/api/channels', { name });
+      await r.say(`@cx ASK: What about ${name}? | Yes | No`, { channel: name });
+      assert.equal((await r.card()).channel, name);
+      await until(() => r.from('cx', name).length, 'the reply');
+      await r.idle();
+      await close();
+      assert.deepEqual(await r.open(), [], name);
     }
   });
 
-  test('takes both answers at once when it asked twice and another Codex worked in between', async (t) => {
-    const x = codex(t);
-    x.session.sendTurn(ASK);
-    const first = await x.card();
-    await x.held();
-    await x.session.steer('sam', 'ASK: Which size? | S | L');
-    const second = await x.card(2);
-    await x.held();
-    x.session.mayStart = () => false;
-    x.answer(first, { 'Where do receipts go?': 'Files' });
-    x.answer(second, { 'Which size?': 'L' });
-    x.session.goOn();
-    assert.deepEqual([x.sent.length, x.session.held], [2, true], 'not while the other one works');
-    x.session.mayStart = () => true;
-    x.session.goOn();
-    await x.end();
-    assert.equal(x.sent.length, 3);
-    assert.equal(x.told(2), envelope({ answer: 'Files', question: 'Where do receipts go?', questionItemId: itemOf(1) }, { answer: 'L', question: 'Which size?', questionItemId: itemOf(2) }));
+  test('keeps nobody else from working, on the same sign-in too', async (t) => {
+    const r = await room(t, { ids: ['cx', 'cy'] });
+    await r.say(`@cx ${ASK}`);
+    await r.reply();
+    const first = await r.card();
+    await r.say('@cy hello');
+    assert.match((await r.reply(1, 'cy')).body, /me=cy/);
+    await r.say('@cx hello');
+    assert.match((await r.reply(2)).body, /^Read: /);
+    assert.equal(r.decided(first.id)[0], 'allowed', 'the talk went on without it');
   });
 
-  test('ends with the turn that is stopped or whose Codex is gone', async (t) => {
-    const x = codex(t);
-    x.session.sendTurn(ASK);
-    await x.held();
-    x.session.interrupt();
-    assert.deepEqual([x.ends[0].ok, x.ends[0].error, x.session.held, x.session.busy], [false, 'Interrupted by the human.', false, false]);
-    assert.equal(x.answer(x.cards[0], {}), false);
-    x.session.sendTurn(ASK);
-    await x.held();
-    x.session.child.kill();
-    await until(() => x.ends[1], 'the end');
-    assert.deepEqual([x.ends[1].ok, x.session.held], [false, false]);
-    assert.deepEqual(x.sent.map(([method]) => method), ['turn/start', 'turn/start']);
+  test('is not asked twice: the answer from before goes to it, and one answer serves every AI that asks the same', async (t) => {
+    const r = await room(t, { ids: ['cx', 'cy'] });
+    const same = 'ASK: Which database should we use? | Postgres | SQLite';
+    await r.say(`@cx ${same}`);
+    await r.reply();
+    await r.say(`@cy ${same}`);
+    await r.reply(1, 'cy');
+    await r.idle('cy');
+    await r.press(await r.card(1), 'Postgres');
+    assert.equal((await r.reply(2)).body, 'Which database should we use? -> Postgres');
+    assert.equal((await r.reply(2, 'cy')).body, 'Which database should we use? -> Postgres');
+    await r.idle('cy');
+    r.hold();
+    await r.say('@cx ASK: What database do you want to use? | Postgres | SQLite');
+    assert.match((await r.reply(3)).body, /^What database do you want to use\? -> Postgres \(the owner's answer on .+ ask the same question once more and it goes to the owner\.$/);
+    assert.equal((await r.open()).length, 0);
   });
-});
 
-async function room(t) {
-  const home = folder(t, () => hub.close());
-  const hold = path.join(home, 'hold');
-  const hub = createHubServer({
-    host: '127.0.0.1', port: 0, dataDir: path.join(home, 'data'), rootDir: home, token: TOKEN, seed: true, bridgeEnabled: false, autoWakeEnabled: false,
-    runnerEnv: { ...bare(home), FAKE_HOLD_FILE: hold, FAKE_CODEX_STEER: '1' },
+  test('is a card as well when an older Codex takes nothing into its turn, and two answers are one message', async (t) => {
+    const r = await room(t, { steers: '' });
+    r.hold();
+    await r.say('@cx ASK: Which @team colour? | *Blue* | Green && Which size?');
+    const card = await r.card();
+    await r.press(card, '*Blue*', 'L');
+    r.release();
+    assert.equal((await r.reply(2)).body, 'Which `@team` colour? -> *Blue*; Which size? -> L');
+    assert.deepEqual(r.db.getMessage(r.from('human').at(-1).seq).mentions.filter((m) => m !== 'cx'), []);
   });
-  const { url } = await hub.listen();
-  const login = await fetch(`${url}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: TOKEN }) });
-  const headers = { 'Content-Type': 'application/json', Cookie: login.headers.get('set-cookie').split(';')[0] };
-  const owner = async (method, route, body) => (await fetch(url + route, { method, headers, body: body && JSON.stringify(body) })).json();
-  const { runner } = hub.runtime;
-  const r = {
-    owner, runner, hold: () => fs.writeFileSync(hold, ''), release: () => fs.rmSync(hold, { force: true }),
-    agent: (id) => owner('POST', '/api/runner/agents', { id, provider: 'codex', command: [process.execPath, FAKE], hubTools: false, contextMessages: 0, approvalMode: 'auto-edits' }),
-    say: (body) => owner('POST', '/api/messages', { channel: 'general', sender: 'human', body }),
-    card: () => until(async () => (await owner('GET', '/api/needs-you')).pending_approvals[0], 'the card'),
-    answer: (card, text) => owner('POST', `/api/runner/approvals/${card.id}`, { decision: 'allow', message: text, updatedInput: { ...card.input, answers: { [card.input.questions[0].question]: text } } }),
-    reply: (id, n = 1) => until(() => hub.db.readMessages({ channel: 'general', sender: id, limit: 50 })[n - 1], `answer ${n} of ${id}`),
-    session: (id) => runner.agents.get(id).current?.session,
-    notes: () => hub.db.readMessages({ channel: 'general', sender: 'system', limit: 50 }).map((m) => m.body),
-  };
-  return r;
-}
 
-test('the room posts the answer, keeps what Codex said on the way with its steps, and does not ask the same twice', async (t) => {
-  const r = await room(t);
-  await r.agent('cx');
-  await r.say('@cx ASK: Which database should we use? | Postgres | SQLite');
-  const card = await r.card();
-  await until(() => r.session('cx')?.held, 'Codex to stop');
-  assert.equal(r.runner.liveRuns()[0].status, 'awaiting_approval');
-  await r.answer(card, 'Postgres');
-  const first = await r.reply('cx');
-  assert.equal(first.body, 'Which database should we use? -> Postgres (call_turn_1 0)');
-  assert.equal(first.meta.thinking, 'I look at the task.\n\nI need your choice first.\n\nI have the answer.');
-
-  await r.say('@cx ASK: What database do you want to use? | Postgres | SQLite');
-  assert.match((await r.reply('cx', 2)).body, /^What database do you want to use\? -> Postgres/);
-  assert.equal(r.runner.store.listApprovals({ status: 'pending' }).length, 0);
-
-  // Or the owner just writes.
-  await r.say('@cx ASK: Which colour should the button have? | Blue | Green');
-  await r.card();
-  await until(() => r.session('cx')?.held, 'Codex to stop');
-  await r.say('@cx Blue, like the logo');
-  assert.match((await r.reply('cx', 3)).body, /^Read: /);
-  const done = r.runner.store.listApprovals({ status: 'allowed' })[0];
-  assert.deepEqual([done.decided_by, done.note], ['human', 'Blue, like the logo']);
-  assert.equal((await r.owner('GET', '/api/needs-you')).pending_approvals.length, 0);
-});
-
-test('a question that is skipped, or that nobody answers in time, lets Codex go on without an answer', async (t) => {
-  const r = await room(t);
-  await r.agent('cx');
-  await r.say(`@cx ${ASK}`);
-  await r.owner('POST', `/api/runner/approvals/${(await r.card()).id}`, { decision: 'deny' });
-  const goOn = 'Go on without an answer where you can, else stop and say what is missing. (call_turn_';
-  assert.equal((await r.reply('cx')).body, `Where do receipts go? -> The owner closed this question without an answer. ${goOn}1 0)`);
-
-  r.runner.agents.get('cx').config.approvalTimeoutSec = 0.3;
-  await r.say('@cx ASK: Which colour should the button have? | Blue | Green');
-  assert.match((await r.reply('cx', 2)).body, new RegExp(`^Which colour should the button have\\? -> Nobody answered in time\\. ${goOn.replace(/[.()]/g, '\\$&')}`));
-  assert.equal(r.runner.store.listApprovals({ status: 'pending' }).length, 0);
-  assert.match(r.notes().at(-1), /^`cx` asked "Which colour should the button have\?" and got no answer within 0\.3 seconds, so it went on without one\.$/);
-});
-
-test('while one Codex waits for the owner another one on the same sign-in works, and still only one at a time', async (t) => {
-  const r = await room(t);
-  for (const id of ['cx', 'cy']) await r.agent(id);
-  await r.say(`@cx ${ASK}`);
-  const card = await r.card();
-  await until(() => r.session('cx')?.held, 'cx to stop');
-  r.hold();
-  await r.say('@cy SLOW work');
-  await until(() => r.session('cy')?.canSteer, 'cy to work');
-  await r.answer(card, 'Files');
-  await sleep(100);
-  assert.equal(r.session('cx').held, true, 'cy is not done');
-  r.release();
-  const other = await r.reply('cy');
-  const mine = await r.reply('cx');
-  assert.equal(mine.body, 'Where do receipts go? -> Files (call_turn_1 0)');
-  assert.ok(mine.seq > other.seq, 'it went on after cy was done');
+  test('is text in the answer to somebody outside, who gets no word of the room’s own rules for Codex', async (t) => {
+    const r = await room(t);
+    const outside = { service: 'slack', person: 'Mina', place: '#dev' };
+    r.outside({ channel: 'general', sender: 'from-slack', to: ['cx'], body: ASK, client: 'slack', meta: { actor: 'outside', outside } });
+    assert.equal((await r.reply()).body, `I need your choice first.\n\n${QUESTION}`);
+    assert.equal((await r.open()).length, 0);
+    await r.idle();
+    await r.say('@cx hello', { overrides: { planMode: true } });
+    await r.reply(2);
+    await r.idle();
+    await r.say('@cx hello');
+    await r.reply(3);
+    assert.deepEqual(r.prompts().map((p) => p.includes(WORKS_FIRST)), [false, false, true], 'not for others, not for a plan');
+  });
 });

@@ -388,7 +388,7 @@ export function createSideRooms(ctx) {
     const here = (r) => (room.name === 'all' || r.channel === room.name);
     const snap = ctx.runs();
     const now = roomStatus({
-      messages: isMain ? state.messages : room.messages, runs: snap.liveRuns.filter(here), failed: snap.failedRuns.filter(here),
+      messages: isMain ? state.messages : room.messages, runs: [...snap.askedRuns, ...snap.liveRuns].filter(here), failed: snap.failedRuns.filter(here),
       human: state.publicConfig.defaultHuman || 'human', me: state.currentSender, owner: !ctx.isTeammate(), fresh: room.fresh, nameOf,
     });
     const was = room.shown;

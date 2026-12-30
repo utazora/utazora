@@ -5218,7 +5218,7 @@ body.is-resizing-panel { user-select: none; cursor: col-resize; }
     font-size: 11px;
     border-radius: var(--radius-sm);
   }
-  .approval-actions button { min-height: 40px; padding-inline: 12px; }
+  .approval-actions button { min-height: 44px; padding-inline: 14px; }
   .approval-choice button { min-height: 46px; }
   /* The room gets the screen. Model, mode and permission are behind the button with the sliders. */
   .composer-context:not(.is-open) > .kitchen-bar-wrap { display: none; }
@@ -6930,7 +6930,8 @@ body.is-popout-mode .app-shell.roster-collapsed:has(#rosterMode:not(.hidden)) {
   .ny-item-actions > :is(button, .ny-done) { min-height: 44px; }
   .ny-item-actions > :only-child, .ny-item-actions > .ny-kept { grid-column: 1 / -1; }
   .ny-item .btn-ghost-xs, :is(.ny-window-item, .approval-card) .qa-opt-chip { min-height: 44px; }
-  :is(.ny-window-item, .approval-card) .qa-answer-input { min-height: 44px; font-size: 16px; }
+  :is(.ny-window-item, .approval-card) :is(.qa-answer-input, .qa-question-text) { font-size: 16px; }
+  :is(.ny-window-item, .approval-card) .qa-answer-input { min-height: 44px; }
   .call-name { min-height: 44px; }
   .invite-row-actions { justify-content: flex-end; }
   .diff-gh-agent-field { justify-content: space-between; }

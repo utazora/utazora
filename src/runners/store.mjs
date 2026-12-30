@@ -199,7 +199,8 @@ export class RunnerStore {
       this.memoryFts = false;
     }
     const ts = nowIso();
-    this.#run("UPDATE runner_approvals SET status = 'expired', decided_at = ? WHERE status = 'pending'", ts);
+    // A question without a deadline is still open: the AI ended its turn with it.
+    this.#run("UPDATE runner_approvals SET status = 'expired', decided_at = ? WHERE status = 'pending' AND NOT (tool_name = 'AskUserQuestion' AND expires_at = '' AND run_id IN (SELECT id FROM runner_runs WHERE status = 'done'))", ts);
     this.#run("UPDATE runner_runs SET status = 'not_started', ended_at = ?, error = 'hub restarted before it started' WHERE status = 'queued'", ts);
     this.#run("UPDATE runner_runs SET status = 'interrupted', ended_at = ?, error = 'hub restarted mid-run; check its work before retrying' WHERE status IN ('running','awaiting_approval')", ts);
     this.#run("UPDATE runner_jobs SET status = 'interrupted', pid = NULL, last_stopped_at = ? WHERE status IN ('running','scheduled')", ts);
@@ -472,7 +473,7 @@ export class RunnerStore {
   }
 
   getApproval(id) {
-    const r = this.#get('SELECT * FROM runner_approvals WHERE id = ?', id);
+    const r = this.#get(`${APPROVALS} WHERE id = ?`, id);
     return r ? hydrateApproval(r) : null;
   }
 
@@ -482,7 +483,7 @@ export class RunnerStore {
     if (status && status !== 'all') { conds.push('status = ?'); vals.push(status); }
     if (agent) { conds.push('agent_id = ?'); vals.push(agent); }
     const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
-    return this.#all(`SELECT * FROM runner_approvals ${where} ORDER BY created_at DESC LIMIT ?`, ...vals, clamp(limit, 1, 500, 100)).map(hydrateApproval);
+    return this.#all(`${APPROVALS} ${where} ORDER BY created_at DESC LIMIT ?`, ...vals, clamp(limit, 1, 500, 100)).map(hydrateApproval);
   }
 
   resolveApproval(id, { status, decided_by = '', note = '' }) {
@@ -622,6 +623,9 @@ function hydrateJob(r) {
     last_stopped_at: r.last_stopped_at || null, created_by: r.created_by || '',
   };
 }
+
+/** With the room it belongs to, also after its run is over. */
+const APPROVALS = "SELECT *, COALESCE((SELECT channel FROM runner_runs WHERE runner_runs.id = run_id), '') AS channel FROM runner_approvals";
 
 function hydrateApproval(r) {
   const { input_json, instance_uid: _uid, ...rest } = r;
