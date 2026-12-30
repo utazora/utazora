@@ -1906,7 +1906,7 @@ async function closeAndJoin({ page, post, db, url }) {
   await post('/api/runner/agents', { id: 'reader', provider: 'codex' });
   await page.locator('[data-check][data-checker="reader"]').waitFor();
 
-  await page.route('**/window/*', (route) => route.abort()); // The app takes the address and stays on the page.
+  await page.route('**/window/*', (route) => route.fulfill({ contentType: 'text/html', body: '' })); // The app takes the address and stays on the page.
   const pressX = () => page.evaluate(() => !window.dispatchEvent(new Event('utazora-close', { cancelable: true })));
   for (const [id, answer] of [['leaveKeep', 'keep'], ['leaveQuit', 'quit'], ['closeLeaveBtn', 'stay']]) {
     assert.ok(await pressX(), 'the page takes the question');

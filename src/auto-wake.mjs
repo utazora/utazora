@@ -770,6 +770,12 @@ export class AutoWakeEngine {
     this.broadcastEvent('auto_wake_status', payload);
   }
 
+  /** For whoever sits at this computer: an AI that nobody signed in to must not look ready. */
+  askSignIns() {
+    const { detectedClis, managedList, managedById } = this.#buildSnapshot();
+    this.runnerManager?.askSignIns?.(detectedClis.filter((cli) => cli.found && !this.#findManagedRunnerFor(cli.id, cli, managedList, managedById)), () => this.broadcastReachability());
+  }
+
   broadcastReachability(channel = null) {
     if (!this.closed) this.broadcastEvent('reachability_updated', this.getReachability({ channel }));
   }
@@ -1633,7 +1639,7 @@ export class AutoWakeEngine {
       const answersHere = externalApp && this.#answersHere(id, rec.dbAgent, Boolean(cliId), claimOwners);
       const effectiveManaged = exactManaged || (!externalApp || answersHere ? managed : null);
       const authPaused = Boolean(effectiveManaged?.state?.auth_paused || (rec.dbAgent?.metadata?.managed && rec.dbAgent?.metadata?.auth_paused));
-      const signedOut = Boolean(rec.cli?.found && !managed && !externalApp && this.runnerManager?.cliSignedOut?.(rec.cli, () => this.broadcastReachability()));
+      const signedOut = Boolean(rec.cli?.found && !managed && !externalApp && this.runnerManager?.cliSignedOut?.(rec.cli));
       const budgetPaused = Boolean(effectiveManaged?.state?.budget_paused);
       const isExternalUnopted = externalApp && !answersHere && !this.#isExplicitPerAgentOptIn(id) && !exactManaged;
 
@@ -1684,6 +1690,7 @@ export class AutoWakeEngine {
         waiter_active: waiterActive,
         status,
         auth_paused: authPaused || signedOut,
+        ...(signedOut ? { signed_out: true } : {}),
         budget_paused: budgetPaused,
         ...(agentsPaused || (externalApp && wakeable && this.runnerManager?.paused) ? { agents_paused: true } : {}),
         ...(rec.cli_aliases?.length ? { cli_aliases: rec.cli_aliases } : {}),

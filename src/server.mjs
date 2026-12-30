@@ -1786,6 +1786,7 @@ function createOwnedHubServer(options, config, roomLock) {
     onInstalled: () => { clearPresetBinaryCache(); autoWake.listDetectedClis({ refresh: true }); autoWake.broadcastReachability(); },
     onSignedIn: (cli, id) => {
       runner?.cliSignedIn(cli);
+      autoWake.broadcastReachability();
       try { accounts?.signedIn(id); } catch (err) { console.warn('[accounts] the new AI could not join', err?.message); }
     },
     accounts: () => (accounts?.all() || []).map((a) => ({ id: a.id, of: a.provider, label: a.label, cli: accounts.cliOf(a) })),
@@ -3852,8 +3853,10 @@ function createOwnedHubServer(options, config, roomLock) {
   }
 
   // ---------------- Exact Authenticated REST Route Table (O(1) dispatch) ----------------
-  const reachabilityRoute = (c) =>
-    autoWake.getReachability({ workspaceId: c.sp.get('workspace_id') || null, channel: c.sp.get('channel') || null });
+  const reachabilityRoute = (c) => {
+    if (c.actor === 'human' && !c.boundAgent && isDirectLoopbackRequest(c.req)) autoWake.askSignIns();
+    return autoWake.getReachability({ workspaceId: c.sp.get('workspace_id') || null, channel: c.sp.get('channel') || null });
+  };
   const setupDefs = (setupOpts) => buildClientDefinitions({
     homeDir: setupOpts.homeDir || os.homedir(), cwd: setupOpts.cwd,
     platform: process.platform, appDataDir: setupOpts.appDataDir, env: setupOpts.env,

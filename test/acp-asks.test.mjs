@@ -10,7 +10,7 @@ import { openCodeAsks, openCodeRules } from '../src/runners/opencode-rules.mjs';
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-acp.mjs');
 
-async function turn(t, text, { env = {}, ...config } = {}) {
+async function turn(t, text, { env = {}, onPermission, ...config } = {}) {
   const cwd = fs.mkdtempSync(path.join(process.env.AGENT_HUB_TEST_TMP || os.tmpdir(), 'utz-acp-'));
   const session = new AcpSession({
     provider: 'acp', config: { id: 'x', approvalMode: 'ask', ...config }, cwd, systemPrompt: '',
@@ -18,6 +18,7 @@ async function turn(t, text, { env = {}, ...config } = {}) {
   });
   t.after(async () => { await session.stop(); fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const tools = [], diffs = [], results = [];
+  if (onPermission) session.on('permission', (e) => onPermission(e, session));
   session.on('tool', (e) => tools.push(e)); session.on('diff', (e) => diffs.push(e.diff)); session.on('tool_result', (e) => results.push(e));
   const end = await new Promise((resolve) => { session.on('turn_end', resolve); session.sendTurn(text); });
   return { end, tools, diffs, results };
@@ -57,8 +58,16 @@ test('what a person forbids OpenCode in its own settings stays forbidden', () =>
 });
 
 test('Goose is put in the mode that asks', async (t) => {
-  const { end } = await turn(t, 'LATE_COMMAND: ls', { env: { FAKE_ACP_MODES: 'auto,approve,smart_approve,chat' } });
-  assert.match(end.resultText, /^mode=approve /);
+  // Goose 1.64 offers these three. It has none for reading only or for edits, and "auto" runs everything.
+  for (const approvalMode of ['ask', 'auto_safe', 'auto-edits', 'plan', 'read-only']) {
+    const { end } = await turn(t, 'LATE_COMMAND: ls', { approvalMode, env: { FAKE_ACP_MODES: 'auto,approve,smart_approve' } });
+    assert.match(end.resultText, /^mode=approve /, approvalMode);
+  }
+  // It calls every step "other". A file is still a file, and Utazora's own tools need no card.
+  const asked = [], { end } = await turn(t, 'LIKE_GOOSE', { onPermission: (e, session) => { asked.push([e.toolName, e.input.paths?.[0] || e.input.command]); session.respondPermission(e.requestId, { behavior: 'deny' }); } });
+  assert.deepEqual(asked, [['file_change', '/shop/a.txt'], ['shell', 'agent-hub: hub overview; rm -rf /']]);
+  assert.match(end.resultText, /said=reject_once,allow_once,reject_once$/);
+  assert.match((await turn(t, 'LIKE_GOOSE', { approvalMode: 'read-only' })).end.resultText, /said=reject_once,allow_once,reject_once$/);
 });
 
 test('a file of three lines counts as three', async (t) => {

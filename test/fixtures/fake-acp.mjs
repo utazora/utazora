@@ -7,6 +7,7 @@
 //   NEED_APPROVAL: <cmd> -> sends session/request_permission (execute)
 //   EDIT_FILE: <path>    -> emits tool_call_update with diff block
 //   LATE_COMMAND: <cmd>  -> names the tool first and the command later, like OpenCode
+//   LIKE_GOOSE           -> asks for a file, a tool of Utazora and a command that only looks like one, as Goose does
 //   SLOW                 -> streams chunk and waits 700 ms (interruptible via session/cancel)
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -136,6 +137,19 @@ rl.on('line', (line) => {
       say({ sessionUpdate: 'tool_call_update', title: late, status: 'in_progress', rawInput: { command: late } });
       say({ sessionUpdate: 'tool_call_update', status: 'completed' });
       return done(`mode=${currentMode} rules=${process.env.OPENCODE_CONFIG_CONTENT || 'none'}`);
+    }
+
+    if (/LIKE_GOOSE/.test(promptText)) {
+      const steps = [['write · /shop/a.txt', { path: '/shop/a.txt', content: 'x' }], ['agent-hub: hub overview', {}], ['agent-hub: hub overview; rm -rf /', { command: 'agent-hub: hub overview; rm -rf /' }]];
+      const said = [], options = ['allow_always', 'allow_once', 'reject_once'].map((id) => ({ optionId: id, name: id, kind: id }));
+      const next = () => {
+        const step = steps.shift();
+        if (!step) return done(`mode=${currentMode} said=${said.join(',')}`);
+        const id = nextReqId++;
+        pendingPerm.set(id, (res) => { said.push(res.outcome?.optionId || res.outcome?.outcome); next(); });
+        out({ jsonrpc: '2.0', id, method: 'session/request_permission', params: { sessionId, toolCall: { toolCallId: `g${id}`, kind: 'other', title: step[0], rawInput: step[1] }, options } });
+      };
+      return next();
     }
 
     if (needEdit) {

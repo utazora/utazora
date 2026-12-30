@@ -493,12 +493,16 @@ export class RunnerManager {
     return entry.answer;
   }
 
-  /** Whether a CLI on this computer last said that nobody is signed in to it. Asks it when that is not known yet or was a while ago, and calls `changed` if the answer is another one. */
-  cliSignedOut(cli, changed) {
-    if (!canCheckSignIn(cli)) return false;
-    const known = this.signInAnswers.get(this.#loginKey(cli)), out = known?.said === 'signed_out';
-    if (!known || (out && Date.now() > known.until + 15_000)) this.cliSignIn(cli).then((answer) => { if ((answer === 'signed_out') !== out && !this.closed) changed(); });
-    return out;
+  /** Whether a CLI on this computer last said that nobody is signed in to it. Asks nothing. */
+  cliSignedOut(cli) { return canCheckSignIn(cli) && this.signInAnswers.get(this.#loginKey(cli))?.said === 'signed_out'; }
+
+  /** Asks the CLIs that have not said yet, or said no a while ago. `changed` is called for each new answer. */
+  askSignIns(clis, changed) {
+    for (const cli of clis) {
+      const known = this.signInAnswers.get(this.#loginKey(cli)), out = this.cliSignedOut(cli);
+      if (!canCheckSignIn(cli) || (known && !(out && Date.now() > known.until + 15_000))) continue;
+      this.cliSignIn(cli).then((answer) => { if ((answer === 'signed_out') !== out && !this.closed) changed(); });
+    }
   }
 
   /** A sign-in inside Utazora worked. Its agents go on, also where the CLI cannot be asked. */

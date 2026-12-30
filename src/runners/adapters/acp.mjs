@@ -34,13 +34,17 @@ function normalizeAcpToolCall(toolCall = {}) {
     return { toolName: 'shell', input, summary: bare(title, 'shell', kind) ? cmd && summarizeToolInput('shell', input) : summarizeToolInput('shell', input) || title };
   }
   const paths = Array.isArray(toolCall.locations) ? toolCall.locations.map((l) => l.path).filter(Boolean) : [];
-  if (kind === 'edit' || kind === 'write' || kind === 'delete') {
+  // Goose calls every step "other" and puts its own tool first in the title: "write · /shop/a.txt".
+  const writes = kind === 'other' && typeof rawInput.path === 'string' && /^(?:write|edit) · /.test(title);
+  if (writes && !paths.length) paths.push(rawInput.path);
+  if (kind === 'edit' || kind === 'write' || kind === 'delete' || writes) {
     const input = { ...rawInput, ...(paths.length ? { paths } : {}) };
     return { toolName: 'file_change', input, summary: summarizeToolInput('file_change', input) || title };
   }
   const named = String(toolCall.name || '').trim(); // OpenCode's question has it; its title is the address or the path
-  const name = { webfetch: 'WebFetch', websearch: 'WebSearch' }[named] || named || title || kind || 'tool';
-  return { toolName: name, input: rawInput, summary: summarizeToolInput(name, rawInput) || (title === name ? '' : title) };
+  const [, tool = '', about = title] = /^([\w-]+) · (.+)$/s.exec(title) || [];
+  const name = { webfetch: 'WebFetch', websearch: 'WebSearch' }[named] || named || tool || title || kind || 'tool';
+  return { toolName: name, input: rawInput, summary: summarizeToolInput(name, rawInput) || (about === name ? '' : about) };
 }
 
 function formatAcpDiffBlock(block) {
@@ -111,8 +115,11 @@ export class AcpSession extends StdioSession {
 
   async #setModeIfMatched(approvalMode) {
     if (!approvalMode || !this.availableModes.length) return;
-    const re = approvalMode === 'plan' || approvalMode === 'read-only' ? /plan|read[-_]?only/i : approvalMode === 'auto-edits' ? /accept[-_]?edits|auto[-_]?edits|edit/i : /ask|default|code|normal|^approve$/i; // `approve` is what Goose calls it
-    const wanted = this.availableModes.map((m) => String(m.id || '')).find((id) => re.test(id)) || null;
+    const asks = /ask|default|code|normal|^approve$/i; // `approve` is what Goose calls it
+    const re = approvalMode === 'plan' || approvalMode === 'read-only' ? /plan|read[-_]?only/i : approvalMode === 'auto-edits' ? /accept[-_]?edits|auto[-_]?edits|edit/i : asks;
+    const ids = this.availableModes.map((m) => String(m.id || ''));
+    // Without a mode of that kind it has to ask, and Utazora answers by the setting. Goose would otherwise run everything.
+    const wanted = ids.find((id) => re.test(id)) || ids.find((id) => asks.test(id)) || null;
     if (wanted && wanted !== this.currentModeId) {
       await this.#request('session/set_mode', { sessionId: this.sessionId, modeId: wanted }, 5000).then(() => { this.currentModeId = wanted; }).catch(() => {});
     }
@@ -284,6 +291,9 @@ export class AcpSession extends StdioSession {
       return this.writeJson({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: `Utazora does not handle ACP client method '${msg.method}'` } });
     }
     const options = Array.isArray(params.options) ? params.options : [];
+    // Goose asks for Utazora's own tools as well, by this title. They have their own limits in the room.
+    const once = /^agent-hub: hub [a-z ]+$/.test(params.toolCall?.title || '') && !params.toolCall.rawInput?.command && options.find((o) => o?.kind === 'allow_once');
+    if (once) return this.writeJson({ jsonrpc: '2.0', id: msg.id, result: { outcome: { outcome: 'selected', optionId: once.optionId } } });
     if (this.activeApprovalMode === 'read-only') {
       const reject = pickAcpPermissionOption(options, { behavior: 'deny' });
       return this.writeJson({ jsonrpc: '2.0', id: msg.id, result: { outcome: reject ? { outcome: 'selected', optionId: reject.optionId } : { outcome: 'cancelled' } } });
