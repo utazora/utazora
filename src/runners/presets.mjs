@@ -197,8 +197,6 @@ export const CLI_PRESETS = [
   id, label, vendor, provider: id, region: 'china', command, args, fullCommand: [command], commandLine: command, outputFormat, envKey, install, note,
 }));
 
-const LEGACY_PRESET_ALIASES = Object.freeze({ moonshot: 'kimi', zhipu: 'glm' });
-
 /** Subscription "coding plan" endpoints whose terms forbid direct use from your own apps. */
 export const BLOCKED_ENDPOINTS = [
   [/^https?:\/\/coding(-intl)?\.dashscope\.aliyuncs\.com\//i,
@@ -222,11 +220,6 @@ export function blockedEndpoint(baseUrl) {
 
 export function blockedKeyKind(key) {
   return /^sk-sp-/i.test(String(key || '').trim()) ? 'a Qwen Coding Plan key (sk-sp-…), which may not be used from your own apps' : null;
-}
-
-export function presetById(id) {
-  const clean = LEGACY_PRESET_ALIASES[id] || id;
-  return MODEL_PRESETS.find((p) => p.id === clean) || null;
 }
 
 export const acpPresetById = (id) => ACP_PRESETS.find((p) => p.id === id) || null;

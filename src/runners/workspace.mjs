@@ -1,6 +1,6 @@
 // Workspace safety helpers: canonical path matching, read-only deny rules,
 // per-agent git worktree isolation, and built-in fs.statfs disk-quota health checks.
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { bootstrapWorktree, detachUntrackedWorktreeLinks } from '../worktrees.mjs';
@@ -69,14 +69,6 @@ export function worktreePathFor(dataDir, agentId) {
   return path.join(dataDir, 'runners', String(agentId), 'worktree');
 }
 
-function runGitSync(args, cwd, env = process.env) {
-  try {
-    return { ok: true, stdout: execFileSync('git', args, { cwd, env, windowsHide: true, timeout: GIT_TIMEOUT_MS, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(), stderr: '' };
-  } catch (err) {
-    return { ok: false, stdout: String(err.stdout || '').trim(), stderr: String(err.stderr || err.message || '').trim() };
-  }
-}
-
 function runGitAsync(args, cwd, env = process.env) {
   return new Promise((resolve) => {
     execFile('git', args, { cwd, env, windowsHide: true, timeout: GIT_TIMEOUT_MS, maxBuffer: 256 * 1024 }, (err, stdout, stderr) => {
@@ -88,12 +80,6 @@ function runGitAsync(args, cwd, env = process.env) {
 function buildWorktreeInfo(worktreeDir, headRes, branchRes, statusRes) {
   const lines = statusRes.ok && statusRes.stdout ? statusRes.stdout.split(/\r?\n/).filter(Boolean) : [];
   return { exists: true, path: worktreeDir, branch: branchRes.ok ? branchRes.stdout : '', head: headRes.stdout, dirty: lines.length > 0, files_changed: lines.length };
-}
-
-export function inspectWorktreeSync(worktreeDir, env = process.env) {
-  if (!worktreeDir || !fs.existsSync(worktreeDir)) return EMPTY_WT(worktreeDir);
-  const head = runGitSync(['rev-parse', '--short', 'HEAD'], worktreeDir, env);
-  return head.ok ? buildWorktreeInfo(worktreeDir, head, runGitSync(['rev-parse', '--abbrev-ref', 'HEAD'], worktreeDir, env), runGitSync(['status', '--porcelain'], worktreeDir, env)) : EMPTY_WT(worktreeDir);
 }
 
 export async function inspectWorktree(worktreeDir, env = process.env) {
@@ -124,20 +110,6 @@ export async function ensureAgentWorktree({ repoDir, worktreeDir, agentId, env =
   const gitCommonDir = common.ok && common.stdout ? path.resolve(top.stdout, common.stdout) : '';
   const hydrated = await bootstrapWorktree(top.stdout, worktreeDir, env, gitCommonDir).catch(() => ({ copied: [], linked: [], hydrated_ms: 0 }));
   return { created: true, repo: top.stdout, bootstrapped: hydrated, ...(await inspectWorktree(worktreeDir, env)) };
-}
-
-/** Legacy synchronous wrapper; prefer async `ensureAgentWorktree`. */
-export function ensureAgentWorktreeSync({ repoDir, worktreeDir, agentId, env = process.env }) {
-  if (!repoDir || !fs.existsSync(repoDir)) throw new Error(`worktree source folder does not exist: ${repoDir || '(empty)'}`);
-  const top = runGitSync(['rev-parse', '--show-toplevel'], repoDir, env);
-  assertWorktreeSource(repoDir, top, top.ok && top.stdout ? runGitSync(['rev-parse', '--verify', 'HEAD'], top.stdout, env) : { ok: false });
-  const existing = inspectWorktreeSync(worktreeDir, env);
-  if (existing.exists) return { created: false, repo: top.stdout, ...existing };
-  fs.mkdirSync(path.dirname(worktreeDir), { recursive: true });
-  let add = runGitSync(['worktree', 'add', '-B', wtBranch(agentId), worktreeDir, 'HEAD'], top.stdout, env);
-  if (!add.ok) add = runGitSync(['worktree', 'add', '--detach', worktreeDir, 'HEAD'], top.stdout, env);
-  if (!add.ok) throw new Error(`failed to create git worktree: ${add.stderr || 'unknown git error'}`);
-  return { created: true, repo: top.stdout, ...inspectWorktreeSync(worktreeDir, env) };
 }
 
 /** Remove an agent's isolated worktree; refuses dirty worktrees unless `force: true`. */

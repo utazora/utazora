@@ -210,7 +210,6 @@ export function loadConfig(options = {}) {
     configPath: loadedFilePath,
     hubName: options.hubName || process.env.AGENT_HUB_NAME || (fileConfig.hubName === 'Agent Hub' ? '' : fileConfig.hubName) || 'Utazora',
     preset: preset.id,
-    presetSpec: preset,
     labels: { ...preset.labels, ...(fileConfig.labels || {}) },
     host,
     port,

@@ -1069,10 +1069,6 @@ export class AutoWakeEngine {
     }
   }
 
-  onMessagePosted(msg, opts = {}) {
-    return this.onMessage(msg, opts);
-  }
-
   onMessage(msg, { wokenByWaiter = new Set(), onlyTarget = null } = {}) {
     const outcomes = [];
     if (this.closed || !msg || msg.deleted_at || msg.sender === 'system' || msg.meta?.managed_notice) return outcomes;

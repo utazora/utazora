@@ -95,9 +95,6 @@ export const PROVIDER_TERMS = {
   ),
 };
 
-/** Account types an owner can declare for agy (Utazora cannot see which login agy holds). */
-export const AGY_ACCOUNTS = ['consumer', 'cloud-project', 'enterprise'];
-
 /** Claude subscription OAuth tokens (from `claude setup-token` or the CLI's own store) start like this. */
 export function looksLikeClaudeOAuth(value) {
   return /^sk-ant-oat\d*-/i.test(String(value || '').trim());

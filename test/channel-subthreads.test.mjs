@@ -105,7 +105,7 @@ test('DB merge-back and Tidy enforce workspace and full ancestry before writes',
   const before = db.getChannel('branch');
   for (const targetChannel of ['branch', 'part-0', parent, 'other__general', 'missing']) {
     assert.throws(() => db.prepareChannelMergeBack('branch', { targetChannel }), { status: targetChannel === 'missing' ? 404 : 400 });
-    assert.throws(() => db.completeChannelMergeBack('branch', { targetChannel }), { status: targetChannel === 'missing' ? 404 : 400 });
+    assert.throws(() => db.mergeChannelBack('branch', { targetChannel, sender: 'human' }), { status: targetChannel === 'missing' ? 404 : 400 });
   }
   const result = db.tidyChannels({
     parent_channel: parent, archive_empty: true,
@@ -127,7 +127,7 @@ test('DB merge-back and Tidy enforce workspace and full ancestry before writes',
   // A nested source can still move its children up to a safe ancestor.
   const prep = db.prepareChannelMergeBack('part-1');
   assert.equal(prep.target.name, 'part-0');
-  db.completeChannelMergeBack('part-1', { targetChannel: prep.target.name });
+  db.mergeChannelBack('part-1', { targetChannel: prep.target.name, sender: 'human' });
   assert.equal(db.getChannel('part-2').parent_channel, 'part-0');
   assert.equal(db.getChannel('part-1').archived, true);
 });

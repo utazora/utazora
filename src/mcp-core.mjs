@@ -100,8 +100,6 @@ export function createMcpTraceBuffer(maxSize = MAX_MCP_TRACES) {
 
 const defaultTraceBuffer = createMcpTraceBuffer(MAX_MCP_TRACES);
 export const recordMcpTrace = (entry, buffer = defaultTraceBuffer) => (buffer || defaultTraceBuffer).record(entry);
-export const getMcpTraces = (filter = {}, buffer = defaultTraceBuffer) => (buffer || defaultTraceBuffer).list(filter);
-export const clearMcpTraces = (buffer = defaultTraceBuffer) => (buffer || defaultTraceBuffer).clear();
 
 function enforceBoundIdentity(boundAgent, claimed, fieldName, aliases) {
   if (!boundAgent) return '';

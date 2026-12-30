@@ -703,5 +703,5 @@ export function createRamGuard({
     if (timer) { clearInterval(timer); timer = null; }
   }
 
-  return { start, stop, snapshot, enforce, freeNow, getConfig, setConfig, getLastSnapshot: () => lastSnapshot };
+  return { start, stop, snapshot, enforce, freeNow, getConfig, setConfig };
 }

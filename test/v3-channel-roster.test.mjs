@@ -1090,15 +1090,6 @@ test('v3.0.3 @all skips offline non-invited agents, enriched /members exposes of
       assert.ok(!deliveredIds.includes(excluded), `@all delivered_to must skip offline/cold ${excluded}`);
     }
 
-    // Verify HubDB.getEffectiveChannelMembers matches
-    const dbEff = ctx.hub.db.getEffectiveChannelMembers('general', { activeWaiters: ctx.hub.runtime.getActiveWaiters() });
-    for (const excluded of ['ghost-1', 'ghost-2', 'stale-old', 'dead-runner']) {
-      assert.ok(!dbEff.includes(excluded), `db.getEffectiveChannelMembers must exclude ${excluded}`);
-    }
-    for (const expected of ['claude', 'codex', 'idle-ext', 'invited-offline', 'live-runner']) {
-      assert.ok(dbEff.includes(expected), `db.getEffectiveChannelMembers must include ${expected}`);
-    }
-
     // 3. Owner-only auth check on bulk roster endpoints
     assert.equal(
       (await ctx.req('POST', '/api/channels/general/members/kick-offline', {}, { asOwner: false })).status,

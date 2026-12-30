@@ -1842,41 +1842,6 @@ export class HubDB {
     return Array.isArray(meta?.excluded_channels) && meta.excluded_channels.some((c) => normalizeChannel(c) === ch);
   }
 
-  getEffectiveChannelMembers(channel, { workspaceId = null, activeWaiters = new Set() } = {}) {
-    const ch = normalizeChannel(channel);
-    const roster = this.getChannelRoster(ch, workspaceId);
-    const waiters = toSet(activeWaiters);
-    const memberSet = new Set(roster.members);
-    const kickedSet = new Set(roster.kicked);
-    const rowById = new Map();
-    const metaById = new Map();
-    const blocked = new Set();
-    for (const r of this._stmt('SELECT id, status, last_seen, metadata_json FROM agents ORDER BY id ASC').all()) {
-      const ameta = safeJsonParse(r.metadata_json, {});
-      rowById.set(r.id, r);
-      metaById.set(r.id, ameta);
-      if (this.#isAgentBlockedInChannel(ameta, ch)) blocked.add(r.id);
-    }
-    const effective = new Set();
-    if (roster.restricted) {
-      for (const id of memberSet) if (!this.#isReservedAgent(id) && !kickedSet.has(id) && !blocked.has(id)) effective.add(id);
-      return [...effective].sort();
-    }
-    for (const id of new Set([...rowById.keys(), ...memberSet, ...waiters])) {
-      if (this.#isReservedAgent(id) || kickedSet.has(id) || blocked.has(id)) continue;
-      if (memberSet.has(id)) { effective.add(id); continue; }
-      const row = rowById.get(id);
-      const ameta = metaById.get(id) || {};
-      if (ameta.placeholder) continue;
-      if (ameta.managed) {
-        if (this.#isRoleKicked(ameta, id, false, kickedSet) || ameta.budget_paused || ameta.auth_paused) continue;
-        if ((row ? this.computeEffectiveStatus(row, waiters) : 'offline') === 'offline') continue;
-      } else if (!waiters.has(id) && (!row || this.computeEffectiveStatus(row, waiters) === 'offline')) continue;
-      if (this.isAgentAllowedInChannel(ch, id, { workspaceId: roster.workspace_id, isBroadcastAll: true, roster })) effective.add(id);
-    }
-    return [...effective].sort();
-  }
-
   kickOfflineChannelMembers(channel, { workspaceId = null, actor = this.defaultHuman, activeWaiters = new Set(), offlineManagedIds = new Set() } = {}) {
     const { ch, wsId } = this.#resolveChannelWs(channel, workspaceId);
     const waiters = toSet(activeWaiters), offlineManaged = toSet(offlineManagedIds);
@@ -2132,14 +2097,6 @@ export class HubDB {
       last_seq: digest.last_seq,
       participants: digest.participants,
     };
-  }
-
-  completeChannelMergeBack(sourceName, { targetChannel, mergedSeq = null, archive = true } = {}) {
-    if (!String(targetChannel || '').trim()) throw statusError(400, 'A merge target is required');
-    return this.#withTx(() => {
-      const { src, target } = this.#mergeChannels(sourceName, targetChannel);
-      return this.#applyChannelMerge(src, target, mergedSeq, archive);
-    });
   }
 
   mergeChannelBack(sourceName, {
@@ -3575,16 +3532,6 @@ export class HubDB {
     if (!norm || !ch) return globalSeq;
     const r = this._stmt('SELECT last_read_seq FROM channel_cursors WHERE agent_id = ? AND channel = ?').get(norm, ch);
     return Math.max(globalSeq, Number(r?.last_read_seq || 0));
-  }
-
-  getChannelCursors(agentId) {
-    const norm = normalizeAgent(agentId, this.aliases);
-    const map = new Map();
-    if (!norm) return map;
-    for (const r of this._stmt('SELECT channel, last_read_seq FROM channel_cursors WHERE agent_id = ?').all(norm)) {
-      map.set(r.channel, Number(r.last_read_seq || 0));
-    }
-    return map;
   }
 
   getEffectiveCursor(agentId) {
@@ -5174,13 +5121,6 @@ export class HubDB {
     return this._stmt('DELETE FROM channel_worktrees WHERE workspace_id = ? AND channel = ?').run(wsId, ch).changes > 0;
   }
 
-  listChannelWorktrees(workspaceId = null) {
-    const cleanWs = normWsFilter(workspaceId);
-    return cleanWs
-      ? this._stmt('SELECT * FROM channel_worktrees WHERE workspace_id = ? ORDER BY updated_at DESC').all(cleanWs)
-      : this._stmt('SELECT * FROM channel_worktrees ORDER BY updated_at DESC').all();
-  }
-
   // ---------------- Rooms continued from another app ----------------
 
   /** Has anyone but the app itself written here? */
@@ -5296,14 +5236,6 @@ export class HubDB {
   getAttachment(id) {
     const cleanId = String(id || '').trim();
     return cleanId ? this._stmt('SELECT * FROM attachments WHERE id = ?').get(cleanId) || null : null;
-  }
-
-  listAttachments(workspaceId = null, limit = 50) {
-    const lim = clampLimit(limit, 50, 200);
-    const cleanWs = normWsFilter(workspaceId);
-    return cleanWs
-      ? this._stmt('SELECT * FROM attachments WHERE workspace_id = ? ORDER BY created_at DESC LIMIT ?').all(cleanWs, lim)
-      : this._stmt('SELECT * FROM attachments ORDER BY created_at DESC LIMIT ?').all(lim);
   }
 
   // ---------------- v3.0 Channel Fork & Chat Rewind ----------------
