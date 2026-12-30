@@ -15,6 +15,7 @@ Codex asks with buttons, and looks before it answers.
 - **Shorter replies from Codex**: What it says on the way to its answer is under **Thoughts**.
 - **"Waiting for you"**: An AI that asks you something says so in the room, on the Board and in notifications. It used to say that it needs approval.
 - **An answer you gave earlier is put to use**: The AI does the whole task with it. It sometimes only repeated the answer and stopped.
+- **In All rooms** a card that waits for you says which room it is from.
 
 ### Fixed
 - **On a phone** the answers to a question are big enough for a thumb.
