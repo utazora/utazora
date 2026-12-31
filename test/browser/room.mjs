@@ -1173,8 +1173,11 @@ async function redraws({ page, post, db, url, broadcast }) {
   db.ensureChannel('general');
   db.ensureChannel('design');
   await page.setViewportSize({ width: 1280, height: 850 });
+  // The first list of running work comes from the room, which does not know the runs of this test.
+  const listed = page.waitForResponse('**/api/runner/runs?limit=100');
   await page.goto(url);
   await page.locator('#connIndicator.conn-live').waitFor();
+  await listed;
   // In one step: a locator finds the field first and uses it later, and it can be drawn again in between.
   const select = (field, from, to) => page.evaluate(([css, a, b]) => document.querySelector(css).setSelectionRange(a, b), [field, from, to]);
   const typed = (field) => page.evaluate((css) => {
