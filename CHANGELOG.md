@@ -15,6 +15,9 @@ All notable changes to Utazora are documented here. It was called Agent Hub up t
 - **Rewind in two windows**: When you take messages back, they are gone from every open window at once.
 - **A room with an underscore in its name**, as Docker Compose makes them, can be reached from the command line too.
 - **The Edit button under Settings, Safety & Approvals** was broken into pieces in Russian, Chinese and other languages.
+- **Git says when it did not work**: A push that Git refuses was shown as "Pushed branch to remote". Now you see the refusal, and the list of changes is read again.
+- **Search on every computer**: On a Node.js without full-text search, a search for several words finds them again, and saving messages works.
+- **Live picture of the browser**: When the first picture does not come, it starts once more by itself.
 
 ## [0.7.2] - 2026-12-31
 
