@@ -2,6 +2,14 @@
 
 All notable changes to Utazora are documented here. It was called Agent Hub up to 4.4.0. After 5.1.0 the numbers started again at 0.5.1.
 
+## [Unreleased]
+
+### Added
+- **LLM Council**: Three AIs answer the same question on their own, rank all the answers without seeing who wrote them, and the chair writes one final answer. You can also let an AI in a room ask the council whenever it needs advice. Open **Workflows** and pick **LLM Council**. By @radiatewishbone. [How it works](docs/LLM-COUNCIL.md).
+
+### Fixed
+- **Renaming a room while an AI answers**: The answer went to the old name and brought the old room back. Now it stays in its thread.
+
 ## [0.7.3] - 2026-12-31
 
 Background jobs show what they do, and Claude's cost is counted right.

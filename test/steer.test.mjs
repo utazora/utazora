@@ -630,6 +630,19 @@ suite('a message to an agent that is working', { concurrency: 5 }, () => {
 });
 
 // npm run test:real-claude: the installed Claude Code with an empty settings folder against a local mock API. No account, no usage.
+test('An answer at work goes to its room under the new name', async (t) => {
+  const r = await room(t);
+  await r.agent({ id: 'cc' });
+  r.hub.db.ensureChannel('shop');
+  const seq = await r.say('@cc SLOW', { channel: 'shop' });
+  await r.working(seq);
+  await r.owner('PATCH', '/api/channels/shop', { name: 'store' });
+  assert.equal(r.runner.liveRuns()[0].channel, 'store');
+  await r.ended(seq);
+  assert.deepEqual(r.hub.db.readMessages({ channel: 'store', limit: 10 }).map((m) => [m.sender, m.reply_to]), [['human', null], ['cc', seq]]);
+  assert.equal(r.hub.db.getChannel('shop'), null);
+});
+
 test('REAL claude CLI: a message sent while a command runs is read in the same turn', { skip: process.env.AGENT_HUB_TEST_REAL_CLAUDE !== '1' || !resolveCommand('claude') }, async (t) => {
   const mock = await startMockAnthropic();
   t.after(() => mock.close());

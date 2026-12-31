@@ -12751,6 +12751,7 @@ initWorkflows({
   async onWorkflowApplied(res) {
     await loadOverview().catch(() => {});
     if (!res?.channel) return;
+    if (res.council_lead && !res.kickoff_seq) return;
     const messages = selectChannel(res.channel);
     if (!res.kickoff_seq && res.kickoff_draft) {
       // Text that already waits in this room becomes the task.

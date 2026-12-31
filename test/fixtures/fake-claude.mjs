@@ -12,7 +12,7 @@
 //   STEPS: <n>             -> n tool calls of 150 ms, then "Done. Heard: <what came in between>"
 //   HOOK_DROP              -> in a message during a turn: dropped without a word, as a UserPromptSubmit hook can do
 //   CRASH_NOW              -> in a message during a turn: the process ends before anyone reads it
-// While the file FAKE_HOLD_FILE exists, a STEPS or SLOW turn goes on, so that a test never races its end.
+// While the file FAKE_HOLD_FILE exists, a STEPS or SLOW turn and a council's review go on, so that a test never races its end.
 // While the file FAKE_SIGNED_OUT_FILE names `claude`, `auth status` and every turn say it is signed out.
 // FAKE_LIMITS_FILE is JSON, read again on every turn: { claude: { <account folder or 'default'>: { events: [rate_limit_info…],
 //   refuse: rate_limit_info (the turn ends at the limit), partial: text written before that, usage: the get_usage answer } } }
@@ -137,6 +137,30 @@ async function handleTurn(fullText) {
       if (echo) await streamText('Noted. ');
     }
     await streamText(`Done. Heard: ${heard.join(' | ') || 'nothing'}`);
+    return result('ok');
+  }
+  if (text.includes('CONSULT_LEAD')) {
+    if (text.includes('could not reach a final answer')) {
+      await streamText('Resumed without advice.');
+    } else if (text.includes('Joint recommendation')) {
+      await streamText('Continuing with the recommendation.');
+    } else if (fullText.includes('reply with ONLY "/council "')) {
+      await streamText('/council COUNCIL_TEST');
+    } else await streamText('No council configured.');
+    return result('ok');
+  }
+  if (text.includes('WHAT_DID_YOU_SAY')) {
+    await streamText(fullText.includes('Joint recommendation') ? 'I gave the final answer.' : 'I do not know.');
+    return result('ok');
+  }
+  if (text.includes('COUNCIL_TEST')) {
+    if (text.startsWith('Evaluate each response')) {
+      if (/chair|member-|Room secret|New message for you:/.test(text) || !['A', 'B', 'C'].every((x) => text.includes(`Response ${x}:\nIndependent opinion`))) return result('unexpected review context', true);
+      if (!(await streamText('B offers the strongest evidence.\nFINAL RANKING:\n1. Response B\n2. Response C\n3. Response A', held() ? 5 : 0))) return result('Request interrupted by user', true);
+    } else if (text.startsWith('As chair')) {
+      if (!text.includes('Response B · @') || !text.includes('3/3 valid ballots') || text.split('strongest evidence').length !== 4) return result('incomplete synthesis context', true);
+      await streamText('Joint recommendation');
+    } else await streamText('Independent opinion');
     return result('ok');
   }
   const lastLine = text.split(/\r?\n/).filter(Boolean).slice(-1)[0] || '';

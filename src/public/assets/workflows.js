@@ -43,6 +43,18 @@ export const TEMPLATE_WORDS = {
       workerB: [t('Worker B'), t('Does part B in its own worktree')],
     },
   },
+  'llm-council': {
+    name: t('LLM Council'),
+    tagline: t('Three independent answers, anonymous peer review and one final answer.'),
+    howItWorks: t('Three agents answer on their own. Then each ranks all the answers without seeing who wrote them. The chair weighs the reviews and writes the final answer. That makes seven turns, all in one thread.'),
+    whenToUse: t('Hard decisions where you want one recommendation and the arguments behind it.'),
+    kickoffPlaceholder: t('What should the council decide?'),
+    roles: {
+      chair: [t('Chair'), t('Answers, reviews and writes the final answer')],
+      memberB: [t('Member B'), t('Answers independently and ranks the responses')],
+      memberC: [t('Member C'), t('Answers independently and ranks the responses')],
+    },
+  },
   'blind-council': {
     name: t('Blind Round'), tagline: t('Two models answer the same question without seeing each other.'),
     howItWorks: t('Both agents get your question at the same time and read the code without editing. Their answers stay hidden until both are in, then you compare them.'),
@@ -132,6 +144,8 @@ const wf = {
   cwd: '',
   folders: new Map(), // session id -> the folder typed there, kept the same way
   taskPrompt: '',
+  councilLeads: [],
+  councilLead: '',
   busy: false,
 };
 
@@ -475,6 +489,7 @@ function renderFlow() {
     // Workflows saved by older versions use other words for the same steps.
     const step = String(raw).replaceAll(' || ', ' + ').replace('(sealed)', '(blind)').replace(' (worktrees)', '').replace('You pick winner', 'You compare');
     if (/^You\b/.test(step)) return `<span class="wf-flow-node wf-flow-human">${esc(step === 'You' ? t('You') : step === 'You compare' ? t('You compare') : step)}</span>`;
+    if (src.id === 'llm-council' && step === 'Peer review') return `<span class="wf-flow-node">${t('Peer review')}</span>`;
     const blind = step.endsWith(' (blind)');
     const text = (blind ? step.slice(0, -8) : step).replace(/[\w-]+/g, (name) => names.get(name) || name);
     const who = text.includes('@') ? text : `@${text}`;
@@ -505,6 +520,7 @@ const field = (label, control) => `<label class="wf-field"><span>${label}</span>
 function renderAgent(agent, idx) {
   const p = providerById(agent.provider);
   const options = fieldOptions(agent);
+  const council = !building() && selected().id === 'llm-council';
   const at = (name) => `data-wf-field="${name}" data-wf-idx="${idx}"`;
   const pick = (label, name) => (options[name] ? field(label, `<select class="field-select compact" ${at(name)}>${options[name]}</select>`) : '');
   const write = (label, name, max) => field(label, `<input type="text" class="field-input compact" ${at(name)} value="${esc(agent[name])}" maxlength="${max}" autocomplete="off" />`);
@@ -520,8 +536,8 @@ function renderAgent(agent, idx) {
     + `<span class="wf-role-hint">${esc(hint)}</span></summary>`
     + '<div class="wf-role-body">'
     + (isInstalled(p) ? '' : `<p class="wf-role-missing">${t('{name} is not installed on this computer. Install it, or choose another provider.', { name: esc(tool) })}</p>`)
-    + `<div class="wf-role-grid">${building() ? write(t('Role'), 'label', 48) : ''}${write(t('Handle'), 'handle', 32)}${pick(t('Provider'), 'provider')}${pick(t('Model'), 'model')}${pick(t('Permissions'), 'approvalMode')}${pick(t('Effort'), 'effort')}${building() ? write(t('What it does'), 'roleHint', 120) : ''}</div>`
-    + `<label class="check-row"><input type="checkbox" ${at('worktree')}${agent.worktree ? ' checked' : ''} /><span>${t('Work in its own git worktree')}</span></label>`
+    + `<div class="wf-role-grid">${building() ? write(t('Role'), 'label', 48) : ''}${write(t('Handle'), 'handle', 32)}${pick(t('Provider'), 'provider')}${pick(t('Model'), 'model')}${council ? '' : pick(t('Permissions'), 'approvalMode')}${pick(t('Effort'), 'effort')}${building() ? write(t('What it does'), 'roleHint', 120) : ''}</div>`
+    + (council ? '' : `<label class="check-row"><input type="checkbox" ${at('worktree')}${agent.worktree ? ' checked' : ''} /><span>${t('Work in its own git worktree')}</span></label>`)
     + field(t('Instructions'), `<textarea class="field-textarea wf-prompt-area" rows="6" ${at('instructions')}>${esc(instructionsOf(agent))}</textarea>`)
     + (building() ? `<p class="field-hint">${t('Write {names} to mention another agent, and {room} for the room.', { names: others, room: '<code>#{{channel}}</code>' })}</p>` : '')
     + (building() && wf.builder.roles.length > 2 ? `<button type="button" class="btn-secondary btn-xs wf-remove" data-wf-remove-role="${idx}">${t('Remove Agent')}</button>` : '')
@@ -531,7 +547,21 @@ function renderAgent(agent, idx) {
 const footer = (cancelId, okId, okLabel) => `<div class="wf-detail-footer"><span id="wfApplyError" class="form-error" role="alert"></span>`
   + `<div class="wf-footer-actions"><button type="button" class="btn-secondary btn-sm" id="${cancelId}">${t('Cancel')}</button>`
   + `<button type="button" class="btn-primary btn-sm" id="${okId}"${wf.busy ? ' disabled' : ''}>${okLabel}</button></div></div>`;
-const launchLabel = () => (wf.busy ? t('Starting…') : wf.taskPrompt.trim() ? t('Start') : t('Set Up Team'));
+function launchLabel() {
+  if (wf.busy) return t('Starting…');
+  if (selected()?.id === 'llm-council') return wf.councilLead ? t('Connect Council') : t('Start');
+  return wf.taskPrompt.trim() ? t('Start') : t('Set Up Team');
+}
+
+function councilOptions() {
+  if (!wf.councilLeads.length) return '';
+  const choices = wf.councilLeads.filter((a) => !a.council).map(({ id }) =>
+    `<option value="${esc(id)}"${wf.councilLead === id ? ' selected' : ''}>@${esc(id)}</option>`).join('');
+  const links = wf.councilLeads.filter((a) => a.council).map(({ id, council }) =>
+    `<p class="field-hint">@${esc(id)} → #${esc(roomLabel(council))} <button type="button" class="btn-secondary btn-xs" data-wf-unlink="${esc(id)}">${t('Disconnect')}</button></p>`).join('');
+  return links + (choices ? field(t('Who asks the council'),
+    `<select id="wfCouncilLead" class="field-select compact"><option value="">${t('Me, now')}</option>${choices}</select>`) : '');
+}
 
 function adviceSlot() {
   wf.shownAdvice = renderAdvice();
@@ -541,22 +571,24 @@ function adviceSlot() {
 function templateHtml(tpl) {
   const here = roomLabel(currentRoom());
   const inNew = wf.roomMode === 'new';
-  const actions = tpl.custom
+  const linked = tpl.id === 'llm-council' && wf.councilLead;
+  const actions = tpl.id === 'llm-council' ? '' : tpl.custom
     ? `<button type="button" class="btn-secondary btn-xs" id="wfEditCustomBtn">${t('Edit')}</button><button type="button" class="btn-secondary btn-xs" id="wfDeleteCustomBtn">${t('Delete')}</button>`
     : `<button type="button" class="btn-secondary btn-xs" id="wfCloneCustomBtn" title="${t('Change a copy of this workflow and save it as your own')}">${t('Customize')}</button>`;
   return '<div class="wf-detail-scroll">'
     + `<div class="wf-detail-head"><h3 class="wf-detail-title">${esc(textOf(tpl, 'name'))}</h3><div class="wf-detail-actions">${actions}</div></div>`
     + `<p class="wf-flow-bar">${renderFlow()}</p>`
     + `<dl class="wf-explain-grid"><div><dt>${t('How it works')}</dt><dd>${esc(textOf(tpl, 'howItWorks'))}</dd></div><div><dt>${t('When to use it')}</dt><dd>${esc(textOf(tpl, 'whenToUse'))}</dd></div></dl>`
-    + `<label class="wf-field wf-task"><span class="wf-section-label">${t('Task')}</span><textarea id="wfTaskPrompt" class="field-textarea" rows="3" placeholder="${esc(textOf(tpl, 'kickoffPlaceholder'))}">${esc(wf.taskPrompt)}</textarea></label>`
-    + `<p class="field-hint">${t('Without a task the team is set up and waits for your first message in the room.')}</p>`
+    + (tpl.id === 'llm-council' ? councilOptions() : '')
+    + (linked ? `<p class="field-hint">${t('Tell @{lead} when to ask the council. Each question gets its own thread in the council’s room. The final answer comes back here, and @{lead} goes on.', { lead: esc(wf.councilLead) })}</p>` : `<label class="wf-field wf-task"><span class="wf-section-label">${t('Task')}</span><textarea id="wfTaskPrompt" class="field-textarea" rows="3" placeholder="${esc(textOf(tpl, 'kickoffPlaceholder'))}">${esc(wf.taskPrompt)}</textarea></label>`
+    + (tpl.id === 'llm-council' ? '' : `<p class="field-hint">${t('Without a task the team is set up and waits for your first message in the room.')}</p>`))
     + adviceSlot()
     + `<div class="wf-roles-head-row"><h4 class="wf-section-label">${t('Agents')}</h4><button type="button" class="btn-secondary btn-xs${wf.changed.has(tpl.id) ? '' : ' hidden'}" id="wfResetBtn">${t('Undo Changes')}</button></div>`
     + `<div class="wf-roles-list">${agentsOf(tpl).map(renderAgent).join('')}</div>`
     + `<h4 class="wf-section-label">${t('Room')}</h4><div class="wf-roles-list"><details class="wf-role-card" data-wf-fold="room"${wf.open.has('room') ? ' open' : ''}>`
     + `<summary><span class="wf-role-who">${inNew ? t('New room') : t('This room')} <span class="wf-room-now mono-meta">#${esc(roomName())}</span></span><span class="wf-role-setup wf-folder-now" title="${esc(wf.cwd)}">${esc(folderNote())}</span>${iconSvg('chevronDown')}</summary>`
     + '<div class="wf-role-body"><div class="wf-role-grid">'
-    + field(t('Room'), `<select id="wfRoomMode" class="field-select compact"><option value="new"${inNew ? ' selected' : ''}>${t('New room')}</option><option value="current"${inNew ? '' : ' selected'}>${t('This room (#{room})', { room: esc(here) })}</option></select>`)
+    + field(t('Room'), `<select id="wfRoomMode"${linked ? ' disabled' : ''} class="field-select compact"><option value="new"${inNew ? ' selected' : ''}>${t('New room')}</option><option value="current"${inNew ? '' : ' selected'}>${t('This room (#{room})', { room: esc(here) })}</option></select>`)
     + (inNew ? field(t('Room name'), `<input id="wfChannelName" type="text" class="field-input compact" value="${esc(wf.channelName)}" placeholder="${esc(tpl.defaultChannel)}" maxlength="64" autocomplete="off" />`) : '')
     + '</div>'
     + field(t('Folder the agents work in'), `<input id="wfCwdInput" type="text" class="field-input compact" value="${esc(wf.cwd)}" placeholder="${t('The project folder')}" autocomplete="off" />`)
@@ -631,6 +663,7 @@ function selectTemplate(id) {
   if (!tpl) return;
   wf.mode = 'browse';
   if (!wf.builder?.touched) wf.builder = null;
+  if (wf.selectedId !== tpl.id) wf.councilLead = '';
   wf.selectedId = tpl.id;
   // A room of that name may be left from an earlier run. "New room" should mean a new one.
   if (!wf.roomTyped) wf.channelName = wf.ctx?.freeRoomName?.(tpl.defaultChannel) || tpl.defaultChannel;
@@ -748,7 +781,9 @@ function addAgent() {
 }
 
 async function loadWorkflows(selectId = null) {
-  const res = await api('/api/runner/workflows');
+  const res = await api(`/api/runner/workflows?channel=${encodeURIComponent(currentRoom())}`);
+  wf.councilLeads = res.councilLeads || [];
+  wf.councilLead = '';
   const before = wf.templates;
   wf.templates = res?.templates || [];
   wf.patterns = res?.patterns || [];
@@ -835,6 +870,12 @@ async function deleteSelected() {
 async function startSelected() {
   const tpl = selected();
   if (!tpl || wf.busy) return;
+  const lead = tpl.id === 'llm-council' && wf.councilLead;
+  if (tpl.id === 'llm-council' && !lead && !wf.taskPrompt.trim()) {
+    showError(t('Enter a question to start the council.'));
+    $('wfTaskPrompt').focus();
+    return;
+  }
   const inNew = wf.roomMode === 'new';
   const channel = inNew ? wf.channelName.trim() || tpl.defaultChannel : currentRoom();
   showError('');
@@ -849,7 +890,8 @@ async function startSelected() {
         channelName: inNew ? channel : undefined,
         workspace_id: sessionId(),
         cwd: wf.cwd.trim(),
-        taskPrompt: wf.taskPrompt.trim(),
+        taskPrompt: lead ? '' : wf.taskPrompt.trim(),
+        ...(lead ? { councilLead: lead, sourceChannel: currentRoom() } : {}),
         agents: agentsOf(tpl).map((a) => ({
           roleKey: a.key,
           id: a.handle,
@@ -862,13 +904,15 @@ async function startSelected() {
         })),
       }),
     });
-    wf.taskPrompt = '';
+    if (!lead) wf.taskPrompt = '';
     wf.roomTyped = false;
     wf.folders.delete(sessionId());
     forgetChanges(tpl.id);
     $('workflowsDialog')?.close();
     await wf.ctx?.onWorkflowApplied?.(res);
-    showToast(res.kickoff_seq
+    showToast(res.council_lead
+      ? t('Council connected to @{lead} in #{room}', { lead: res.council_lead, room: roomLabel(res.source_channel) })
+      : res.kickoff_seq
       ? t('Started {name} in #{room}', { name: textOf(tpl, 'name'), room: roomLabel(res.channel) })
       : t('The team is ready in #{room}. Write the task and send it.', { room: roomLabel(res.channel) }), 'success', 4000);
   } catch (err) {
@@ -901,10 +945,25 @@ function onEdit(e) {
   const value = el.type === 'checkbox' ? el.checked : el.value;
   if (el.dataset.wfField) editAgent(Number(el.dataset.wfIdx), el.dataset.wfField, value);
   else if (el.dataset.wfText) Object.assign(wf.builder, { [el.dataset.wfText]: value, touched: true });
+  else if (el.id === 'wfCouncilLead') {
+    wf.councilLead = value;
+    if (value) wf.roomMode = 'new';
+    renderDetail();
+    showError('');
+  }
   else if (el.id === 'wfRoomMode') { wf.roomMode = value; renderDetail(); }
   else if (el.id === 'wfChannelName') { wf.channelName = value; wf.roomTyped = Boolean(value.trim()); refreshTexts(); }
   else if (el.id === 'wfCwdInput') { wf.cwd = value; wf.folders.set(sessionId(), value); refreshTexts(); }
   else if (el.id === 'wfTaskPrompt') { wf.taskPrompt = value; $('wfLaunchBtn').textContent = launchLabel(); }
+}
+
+async function disconnectCouncil(lead) {
+  try {
+    await api('/api/runner/workflows/council/unlink', {
+      method: 'POST', body: JSON.stringify({ lead, channel: currentRoom() }),
+    });
+    await loadWorkflows('llm-council');
+  } catch (err) { showError(err.message); }
 }
 
 function onDetailClick(e) {
@@ -917,7 +976,9 @@ function onDetailClick(e) {
   const clone = hit('#wfCloneCustomBtn');
   const edit = hit('#wfEditCustomBtn');
   const cancel = hit('#wfCancelBuilderBtn');
-  if (fix) applyFix(fix.dataset.wfFix);
+  const unlink = hit('[data-wf-unlink]');
+  if (unlink) disconnectCouncil(unlink.dataset.wfUnlink);
+  else if (fix) applyFix(fix.dataset.wfFix);
   else if (pattern) switchPattern(pattern.dataset.wfPattern);
   else if (remove) {
     if (wf.ctx?.confirmFirst?.(remove) === false) return;

@@ -654,6 +654,13 @@ async function orchestrationWorkflows({ page, post, db, url }) {
   await dlg.locator('.wf-tpl-card').first().waitFor();
   assert.ok((await dlg.locator('.wf-tpl-card').count()) >= 6);
 
+  await dlg.locator('[data-wf-select="llm-council"]').click();
+  assert.equal(await dlg.locator('[data-wf-agent]').count(), 3);
+  assert.match(await dlg.locator('.wf-flow-bar').innerText(), /Peer review/);
+  await dlg.locator('#wfLaunchBtn').click();
+  await dlg.getByText('Enter a question to start the council.').first().waitFor();
+  assert.equal(await dlg.locator('#wfTaskPrompt').evaluate((el) => document.activeElement === el), true);
+
   // Every row says who does what with which tool before anything is opened
   await dlg.locator('[data-wf-select="builder-reviewer"]').click();
   await dlg.getByText('How it works').waitFor();
@@ -671,6 +678,20 @@ async function orchestrationWorkflows({ page, post, db, url }) {
   await page.locator('#topTitle').filter({ hasText: '#wf-browser-demo' }).waitFor();
   assert.match(await page.locator('#msgInput').inputValue(), /^@builder /);
   assert.equal(db.listChannels().some((c) => c.name === 'wf-browser-demo'), true);
+
+  // Connecting a council leaves the owner in the lead's room and does not spend a turn.
+  await btn.click();
+  await dlg.locator('[data-wf-select="llm-council"]').click();
+  await dlg.locator('#wfCouncilLead').selectOption('builder');
+  assert.equal(await dlg.locator('#wfTaskPrompt').count(), 0);
+  await dlg.locator('#wfLaunchBtn').click();
+  await dlg.waitFor({ state: 'detached' });
+  assert.match(await page.locator('#topTitle').innerText(), /wf-browser-demo/);
+  assert.ok(db.getChannel('llm-council'));
+  await btn.click();
+  await dlg.locator('[data-wf-unlink="builder"]').click();
+  await dlg.locator('[data-wf-unlink="builder"]').waitFor({ state: 'detached' });
+  await dlg.locator('#closeWorkflowsBtn').click();
 
   // What someone typed outlives Customize, Cancel and closing. A copy holds no numbered handles and no room of today
   await btn.click();

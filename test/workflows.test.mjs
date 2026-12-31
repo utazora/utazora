@@ -13,6 +13,7 @@ import {
   workflowTemplateById,
 } from '../src/runners/workflows.mjs';
 import { createHubServer } from '../src/server.mjs';
+import { parseBallot, runCouncil } from '../src/runners/council.mjs';
 import { Keychain, memoryBackend } from '../src/runners/keychain.mjs';
 import { useWords } from '../src/public/assets/i18n.js';
 import { adviceWords, PATTERN_WORDS, TEMPLATE_WORDS } from '../src/public/assets/workflows.js';
@@ -559,4 +560,112 @@ test('HTTP custom workflow CRUD persists in SQLite, analyzes health, launches cu
   assert.equal(del.status, 200);
   const afterDel = await req('/api/runner/workflows');
   assert.equal(afterDel.data.templates.some((x) => x.id === customId), false);
+});
+
+test('LLM Council runs independent answers, anonymous reviews and one synthesis in the question thread', async (t) => {
+  const { hub, req, root } = await withHub(t);
+  const apply = (body) => req('/api/runner/workflows/apply', { method: 'POST', body: { templateId: 'llm-council', ...body } });
+  assert.equal((await apply({})).status, 400);
+  assert.equal((await req('/api/runner/agents')).data.agents.length, 0);
+  const agents = ['chair', 'member-b', 'member-c'].map((id) => ({
+    id, provider: 'claude', command: [process.execPath, path.join(import.meta.dirname, 'fixtures/fake-claude.mjs')], approvalMode: 'auto-edits',
+  }));
+  hub.db.postMessage({ channel: 'general', sender: 'human', body: 'Room secret' });
+  const res = await apply({ taskPrompt: 'COUNCIL_TEST', agents, cwd: root });
+  assert.equal(res.status, 201, JSON.stringify(res.data));
+  assert.ok(res.data.agents.every((a) => a.config.approvalMode === 'read-only' && !a.config.hubTools));
+  const replies = () => hub.db.readMessages({ channel: 'general', limit: 30 }).filter((m) => m.reply_to === res.data.kickoff_seq);
+  for (let i = 0; i < 200 && !replies().some((m) => /Joint recommendation|Council stopped/.test(m.body)); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  const rows = replies();
+  assert.deepEqual(rows.map((m) => m.meta.council_stage), [
+    'Independent answer', 'Independent answer', 'Independent answer',
+    'Peer review', 'Peer review', 'Peer review', undefined, 'Final answer',
+  ], rows.map((m) => m.body).join('\n'));
+  assert.match(rows[6].body, /Response B · @\S+ · 1\.00[\s\S]*Response C · @\S+ · 2\.00[\s\S]*Response A · @\S+ · 3\.00/);
+  assert.equal(rows[7].sender, 'chair');
+  assert.match(rows[7].body, /Joint recommendation/);
+});
+
+test('Council scores only complete rankings and preserves critiques when a ballot is invalid', async () => {
+  const ballot = 'A is weak.\nFINAL RANKING:\n1. Response B\n2. Response A';
+  assert.deepEqual(parseBallot(ballot, ['A', 'B']), ['B', 'A']);
+  assert.deepEqual(parseBallot('1. **Response B**\n2) Response A\n', ['A', 'B']), ['B', 'A'], 'some AIs send the list alone');
+  for (const text of ['Response B beats Response A', ballot.replace('2.', '1.'), ballot.replace('B', 'A'), ballot + '\n3. Response C', ballot.slice(0, -14)]) {
+    assert.equal(parseBallot(text, ['A', 'B']), null);
+  }
+  const updates = [];
+  await runCouncil(['one', 'two', 'three'], 'Q', async (id, stage, prompt) => {
+    if (stage === 'Independent answer') return id === 'three' ? null : 'opinion';
+    if (stage === 'Peer review') return id === 'two' ? 'No preference' : ballot;
+    assert.equal(id, 'one');
+    assert.match(prompt, /1\.00/);
+    assert.match(prompt, /No preference/);
+    return 'joint answer';
+  }, (body) => updates.push(body));
+  assert.equal(updates.length, 1);
+  assert.match(updates[0], /1\/2 valid ballots · 2\/3 answers/);
+});
+
+test('A council goes on without a chair that did not answer', async () => {
+  const turns = [];
+  const final = await runCouncil(['one', 'two', 'three'], 'Q', async (id, stage) => {
+    turns.push(`${id} ${stage}`);
+    return id === 'one' ? null : stage === 'Final answer' ? 'joint answer' : 'opinion';
+  }, () => {});
+  assert.equal(final, 'joint answer');
+  assert.deepEqual(turns.slice(3), ['two Peer review', 'three Peer review', 'two Final answer']);
+});
+
+test('Council stops before review if only one agent answers', async () => {
+  const updates = [];
+  await runCouncil(['one', 'two', 'three'], 'Q', async (id, stage) => {
+    assert.equal(stage, 'Independent answer');
+    return id === 'one' ? 'opinion' : null;
+  }, (body) => updates.push(body));
+  assert.match(updates[0], /at least two/i);
+});
+
+test('A linked lead yields the turn, consults fresh councils and resumes only in the source thread', async (t) => {
+  const { hub, req, root } = await withHub(t);
+  const config = { provider: 'claude', command: [process.execPath, path.join(import.meta.dirname, 'fixtures/fake-claude.mjs')], cwd: root, hubTools: false };
+  const post = (route, body) => req(route, { method: 'POST', body });
+  const lead = await post('/api/runner/agents', { ...config, id: 'lead', channels: ['general'] });
+  assert.equal(lead.status, 201, JSON.stringify(lead.data));
+  const setup = {
+    templateId: 'llm-council', sourceChannel: 'general', councilLead: 'lead', channelName: 'advice',
+    agents: ['chair', 'member-b', 'member-c'].map((id) => ({ ...config, id })),
+  };
+  assert.equal((await post('/api/runner/workflows/apply', { ...setup, channelName: 'general' })).status, 400);
+  const result = await post('/api/runner/workflows/apply', { ...setup, createChannel: true });
+  assert.equal(result.status, 201, JSON.stringify(result.data));
+  assert.equal(result.data.kickoff_seq, null);
+  const links = async () => (await req('/api/runner/workflows?channel=general')).data.councilLeads;
+  assert.deepEqual(await links(), [{ id: 'lead', council: 'advice' }]);
+  const messages = (channel) => hub.db.readMessages({ channel, limit: 100 });
+  for (let i = 1; i <= 2; i++) {
+    const ask = await post('/api/messages', { channel: 'general', sender: 'human', body: `@lead CONSULT_LEAD Room secret ${i}` });
+    assert.ok(ask.ok, JSON.stringify(ask.data));
+    const thread = () => messages('general').filter((m) => m.reply_to === ask.data.message.seq);
+    for (let n = 0; n < 160 && thread().length < 3; n++) await new Promise((resolve) => setTimeout(resolve, 50));
+    const rows = thread();
+    assert.equal(rows.length, 3, JSON.stringify([...rows, ...messages('advice')].map((m) => m.body)));
+    assert.equal(rows[1].meta.council_result, rows[0].seq);
+    assert.match(rows[1].body, /Joint recommendation/);
+    assert.equal(rows[2].sender, 'lead');
+    assert.match(rows[2].body, /Continuing with the recommendation/);
+    const side = messages('advice');
+    assert.equal(side.filter((m) => m.meta.council_request).length, i);
+    assert.equal(side.filter((m) => m.reply_to === rows[1].meta.council_seq && m.meta.council_stage).length, 7);
+    assert.ok(side.every((m) => !m.body.includes('Room secret')));
+  }
+  hub.db.updateChannel('advice', { archived: true });
+  const blocked = await post('/api/messages', { channel: 'general', sender: 'human', body: '@lead CONSULT_LEAD again' });
+  const replies = () => messages('general').filter((m) => m.reply_to === blocked.data.message.seq);
+  for (let i = 0; i < 100 && replies().length < 3; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.match(replies()[1].body, /could not reach a final answer/);
+  assert.equal(replies()[2].body, 'Resumed without advice.');
+  assert.ok((await post('/api/runner/workflows/council/unlink', { lead: 'lead', channel: 'general' })).ok);
+  assert.deepEqual(await links(), [{ id: 'lead', council: '' }]);
 });

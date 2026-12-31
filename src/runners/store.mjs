@@ -102,6 +102,11 @@ const SCHEMA_SQL = `
     last_stopped_at TEXT, created_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS runner_councils (
+    lead_uid TEXT NOT NULL, channel TEXT NOT NULL, council_channel TEXT NOT NULL, members_json TEXT NOT NULL,
+    PRIMARY KEY (lead_uid, channel)
+  );
+  CREATE TABLE IF NOT EXISTS runner_council_rounds (seq INTEGER PRIMARY KEY, request_seq INTEGER);
   CREATE TABLE IF NOT EXISTS runner_workflows (
     id TEXT PRIMARY KEY, spec_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
   );
@@ -228,6 +233,7 @@ export class RunnerStore {
 
   deleteAgentConfig(id, uid = '') {
     if (uid) {
+      this.#run('DELETE FROM runner_councils WHERE lead_uid = ? OR EXISTS (SELECT 1 FROM json_each(members_json) WHERE value = ?)', uid, uid);
       this.#run('DELETE FROM runner_sessions WHERE instance_uid = ?', uid);
       this.#run('DELETE FROM runner_limit_waits WHERE instance_uid = ?', uid);
     }
@@ -320,12 +326,15 @@ export class RunnerStore {
   renameSessionChannel(fromChannel, toChannel) {
     if (fromChannel && toChannel && fromChannel !== toChannel) {
       this.#run('UPDATE OR REPLACE runner_sessions SET channel_id = ?, updated_at = ?, context_revision = lower(hex(randomblob(16))) WHERE channel_id = ?', String(toChannel), nowIso(), String(fromChannel));
+      this.#run('UPDATE runner_councils SET channel = ? WHERE channel = ?', toChannel, fromChannel);
+      this.#run('UPDATE runner_councils SET council_channel = ? WHERE council_channel = ?', toChannel, fromChannel);
       this.#run('UPDATE runner_limit_waits SET channel = ? WHERE channel = ?', String(toChannel), String(fromChannel));
     }
   }
 
   deleteSessionChannel(channel) {
     if (!channel) return;
+    this.#run('DELETE FROM runner_councils WHERE channel = ? OR council_channel = ?', channel, channel);
     this.#run('DELETE FROM runner_sessions WHERE channel_id = ?', String(channel));
     this.#run('DELETE FROM runner_limit_waits WHERE channel = ?', String(channel));
   }
@@ -572,6 +581,26 @@ export class RunnerStore {
   deleteJob(id) { return this.#deleteBy('runner_jobs', 'id', String(id)); }
 
   // ---------------- Custom orchestration workflows ----------------
+
+  linkCouncil(leadUid, channel, target, members) {
+    this.#insert('runner_councils', {
+      lead_uid: leadUid, channel, council_channel: target, members_json: JSON.stringify(members),
+    }, { conflict: 'lead_uid, channel', update: ['council_channel', 'members_json'] });
+  }
+
+  councilFor(leadUid, channel) {
+    const row = this.#get('SELECT * FROM runner_councils WHERE lead_uid = ? AND channel = ?', leadUid, channel);
+    return row && { channel: row.council_channel, members: JSON.parse(row.members_json) };
+  }
+
+  unlinkCouncil(leadUid, channel) {
+    this.#run('DELETE FROM runner_councils WHERE lead_uid = ? AND channel = ?', leadUid, channel);
+  }
+
+  /** A council at work: its question, and the lead's message that asked for it. Whatever is left here at a start was cut off. */
+  openCouncil(seq, requestSeq) { this.#run('INSERT OR REPLACE INTO runner_council_rounds (seq, request_seq) VALUES (?, ?)', seq, requestSeq); }
+  closeCouncil(seq) { this.#run('DELETE FROM runner_council_rounds WHERE seq = ?', seq); }
+  openCouncils() { return this.#all('SELECT seq, request_seq FROM runner_council_rounds ORDER BY seq'); }
 
   listWorkflows() {
     return this.#all('SELECT id, spec_json, created_at, updated_at FROM runner_workflows ORDER BY updated_at DESC, id ASC')
