@@ -1,7 +1,7 @@
 // SQLite persistence for managed agents (additive tables only; backward-compatible with older hubs).
 import crypto from 'node:crypto';
 import { nowIso } from '../config.mjs';
-import { buildSafeFtsQuery } from '../db.mjs';
+import { buildSafeFtsQuery, searchTerms } from '../db.mjs';
 
 const MAX_EVENT_BYTES = 128 * 1024;
 const MAX_APPROVAL_BYTES = 2 * 1024 * 1024;
@@ -184,20 +184,7 @@ export class RunnerStore {
       CREATE INDEX IF NOT EXISTS idx_runner_runs_uid ON runner_runs(instance_uid, started_at);
       CREATE INDEX IF NOT EXISTS idx_runner_runs_joined ON runner_runs(joined_run) WHERE joined_run != '';
     `);
-    try {
-      this.db.exec(`
-        CREATE VIRTUAL TABLE IF NOT EXISTS agent_memory_fts USING fts5(content, tags_json, content='agent_memory', content_rowid='id', tokenize='unicode61');
-        CREATE TRIGGER IF NOT EXISTS agent_memory_ai AFTER INSERT ON agent_memory BEGIN
-          INSERT INTO agent_memory_fts(rowid, content, tags_json) VALUES (new.id, new.content, new.tags_json);
-        END;
-        CREATE TRIGGER IF NOT EXISTS agent_memory_ad AFTER DELETE ON agent_memory BEGIN
-          INSERT INTO agent_memory_fts(agent_memory_fts, rowid, content, tags_json) VALUES ('delete', old.id, old.content, old.tags_json);
-        END;
-      `);
-      this.memoryFts = true;
-    } catch {
-      this.memoryFts = false;
-    }
+    this.memoryFts = this.hub.memoryFts;
     const ts = nowIso();
     // A question without a deadline is still open: the AI ended its turn with it.
     this.#run("UPDATE runner_approvals SET status = 'expired', decided_at = ? WHERE status = 'pending' AND NOT (tool_name = 'AskUserQuestion' AND expires_at = '' AND run_id IN (SELECT id FROM runner_runs WHERE status = 'done'))", ts);
@@ -608,7 +595,10 @@ export class RunnerStore {
         );
       } catch { rows = null; }
     }
-    if (!rows) rows = this.#all("SELECT * FROM agent_memory WHERE (owner_uid = ? AND owner_uid != '') OR scope = 'shared' ORDER BY id DESC LIMIT ?", uid, lim);
+    if (!rows) {
+      const { sql, terms } = searchTerms(q, ['content', 'tags_json'], { any: true });
+      rows = this.#all(`SELECT * FROM agent_memory WHERE ((owner_uid = ? AND owner_uid != '') OR scope = 'shared')${q ? ' AND ' + sql : ''} ORDER BY id DESC LIMIT ?`, uid, ...terms, lim);
+    }
     return rows.map((r) => ({ ...r, tags: parse(r.tags_json, []) }));
   }
 }

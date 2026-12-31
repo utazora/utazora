@@ -6,6 +6,7 @@
  "#{room} (archived)": "#{room} (đã lưu trữ)",
  "#{room} archived": "Đã lưu trữ #{room}",
  "#{room} deleted ({n} message). Export saved.|#{room} deleted ({n} messages). Export saved.": {
+  "one": "Đã xóa #{room} ({n} tin nhắn). Đã lưu bản xuất.",
   "other": "Đã xóa #{room} ({n} tin nhắn). Đã lưu bản xuất."
  },
  "#{room} is active again": "#{room} đã hoạt động lại",
@@ -15,6 +16,7 @@
  "#{room} is now a sub-thread": "#{room} giờ là luồng phụ",
  "#{room} is open to connected AIs": "#{room} mở cho mọi AI đã kết nối",
  "#{room} locked to {n} online AI|#{room} locked to {n} online AIs": {
+  "one": "#{room} giờ chỉ dành cho {n} AI đang online",
   "other": "#{room} giờ chỉ dành cho {n} AI đang online"
  },
  "#{room} now notifies room AIs without @mention": "#{room} giờ báo cho các AI trong phòng mà không cần @nhắc",
@@ -44,6 +46,7 @@
  "+ New Job": "+ Việc mới",
  "+ New isolated worktree…": "+ Worktree riêng mới…",
  "+{n} ahead|+{n} ahead": {
+  "one": "trước +{n}",
   "other": "trước +{n}"
  },
  "+{n} more": "+{n} nữa",
@@ -75,6 +78,7 @@
  "<strong>Undo file edits + chat</strong> (restores isolated worktree snapshot)": "<strong>Hoàn tác cả file và chat</strong> (khôi phục bản lưu của worktree riêng)",
  "<strong>{name}</strong> in #{room}": "<strong>{name}</strong> trong #{room}",
  "<strong>{n}</strong> recent message|<strong>{n}</strong> recent messages": {
+  "one": "<strong>{n}</strong> tin nhắn gần đây",
   "other": "<strong>{n}</strong> tin nhắn gần đây"
  },
  "<strong>{today}</strong> today, {spent} in the last {days} days. {tokens} tokens in {runs}.": "Hôm nay <strong>{today}</strong>, {spent} trong {days} ngày qua. {tokens} token trong {runs}.",
@@ -154,6 +158,7 @@
  "AIs": "Các AI",
  "AIs save what they learn here, and look it up the next time.": "AI lưu những gì học được vào đây và tra lại vào lần sau.",
  "AIs, {n} open session|AIs, {n} open sessions": {
+  "one": "AI, {n} phiên đang mở",
   "other": "AI, {n} phiên đang mở"
  },
  "API and local models run inside Utazora. Add them in Agents.": "Model qua API và model trên máy chạy ngay trong Utazora. Thêm chúng trong mục Agent.",
@@ -237,12 +242,15 @@
  "Added": "Đã thêm",
  "Added @{agent} to #{room}": "Đã thêm @{agent} vào #{room}",
  "Added Utazora to {n} app and turned on file protection.|Added Utazora to {n} apps and turned on file protection.": {
+  "one": "Đã thêm Utazora vào {n} app và bật bảo vệ file.",
   "other": "Đã thêm Utazora vào {n} app và bật bảo vệ file."
  },
  "Added Utazora to {n} app.|Added Utazora to {n} apps.": {
+  "one": "Đã thêm Utazora vào {n} app.",
   "other": "Đã thêm Utazora vào {n} app."
  },
  "Added Utazora to {n} app|Added Utazora to {n} apps": {
+  "one": "Đã thêm Utazora vào {n} app",
   "other": "Đã thêm Utazora vào {n} app"
  },
  "Added to the agent's instructions, e.g. Keep replies short and cite file:line.": "Thêm vào chỉ dẫn của agent, VD: Trả lời ngắn gọn và dẫn file:dòng.",
@@ -337,9 +345,11 @@
  "Analyst A": "Phân tích A",
  "Analyst B": "Phân tích B",
  "And {n} more file. Type a name to find one.|And {n} more files. Type a name to find one.": {
+  "one": "Và {n} file nữa. Gõ tên để tìm.",
   "other": "Và {n} file nữa. Gõ tên để tìm."
  },
  "And {n} more folder. Type its name above.|And {n} more folders. Type the name above.": {
+  "one": "Và {n} thư mục nữa. Gõ tên ở trên.",
   "other": "Và {n} thư mục nữa. Gõ tên ở trên."
  },
  "Annotate": "Đánh dấu",
@@ -383,18 +393,22 @@
  "Archive #{room}? It moves to Archived and becomes read-only: nobody can post there and agents stop answering in it. A reply that is already being written still lands there. Its messages stay searchable, and Unarchive brings it back.": "Lưu trữ #{room}? Phòng chuyển vào mục Đã lưu trữ và chỉ còn đọc được: không ai đăng được ở đó, agent cũng ngừng trả lời. Câu trả lời đang viết dở vẫn sẽ vào phòng. Bạn vẫn tìm được tin nhắn trong đó, và Bỏ lưu trữ sẽ mở lại phòng.",
  "Archive empty rooms, group side tasks as sub-threads, or pull finished ones back into another room.": "Lưu trữ phòng trống, gom việc phụ thành luồng phụ, hoặc đưa phòng đã xong về một phòng khác.",
  "Archive it|Archive all {n}": {
+  "one": "Lưu trữ {n} phòng",
   "other": "Lưu trữ {n} phòng"
  },
  "Archive room": "Lưu trữ phòng",
  "Archive this room afterwards. Its messages stay searchable.": "Sau đó lưu trữ phòng này. Vẫn tìm được tin nhắn trong đó.",
  "Archive {n} room|Archive {n} rooms": {
+  "one": "Lưu trữ {n} phòng",
   "other": "Lưu trữ {n} phòng"
  },
  "Archived ({n})": "Đã lưu trữ ({n})",
  "Archived {n} empty room|Archived {n} empty rooms": {
+  "one": "Đã lưu trữ {n} phòng trống",
   "other": "Đã lưu trữ {n} phòng trống"
  },
  "Archived {n} room|Archived {n} rooms": {
+  "one": "Đã lưu trữ {n} phòng",
   "other": "Đã lưu trữ {n} phòng"
  },
  "Archive…": "Lưu trữ…",
@@ -430,6 +444,7 @@
  "Attach images": "Đính kèm ảnh",
  "Attach images to reply": "Đính kèm ảnh vào câu trả lời",
  "Attach up to {n} images per message.|Attach up to {n} images per message.": {
+  "one": "Mỗi tin nhắn đính kèm được tối đa {n} ảnh.",
   "other": "Mỗi tin nhắn đính kèm được tối đa {n} ảnh."
  },
  "Attached diff review comments": "Nhận xét diff đính kèm",
@@ -502,15 +517,18 @@
  "Blind compare round status": "Tình trạng vòng so sánh kín",
  "Blind compare supports up to 6 agents at once.": "So sánh kín hỗ trợ tối đa 6 agent cùng lúc.",
  "Blind compare · {n} agents (sealed)|Blind compare · {n} agents (sealed)": {
+  "one": "So sánh kín · {n} agent (còn giữ kín)",
   "other": "So sánh kín · {n} agent (còn giữ kín)"
  },
  "Blind compare · {n} independent answers|Blind compare · {n} independent answers": {
+  "one": "So sánh kín · {n} câu trả lời độc lập",
   "other": "So sánh kín · {n} câu trả lời độc lập"
  },
  "Blind comparison ready to edit": "Bản so sánh kín đã sẵn sàng để sửa",
  "Blind mode": "Vòng kín",
  "Blind round revealed": "Đã công bố vòng kín",
  "Blind round revealed: all {n} answers are in|Blind round revealed: all {n} answers are in": {
+  "one": "Đã công bố vòng kín: có đủ {n} câu trả lời",
   "other": "Đã công bố vòng kín: có đủ {n} câu trả lời"
  },
  "Blind round started for {names} (#{seq}). Answers stay sealed until everyone has answered.": "Đã mở vòng kín cho {names} (#{seq}). Câu trả lời được giữ kín cho đến khi tất cả trả lời xong.",
@@ -556,6 +574,7 @@
  "Built-in agents are off": "Agent có sẵn đang tắt",
  "Built-in agents are off here, so workflows cannot run.": "Agent có sẵn đang tắt ở đây nên không chạy được quy trình.",
  "Bus sync complete ({n} imported)|Bus sync complete ({n} imported)": {
+  "one": "Đã đồng bộ bus (nhập {n})",
   "other": "Đã đồng bộ bus (nhập {n})"
  },
  "By agent · limits across all sessions": "Theo agent · giới hạn tính mọi phiên",
@@ -575,6 +594,7 @@
  "Call @{id} again": "Gọi lại @{id}",
  "Call {name}": "Gọi {name}",
  "Call {n} AI in #{room}|Call {n} AIs in #{room} at once": {
+  "one": "Gọi cùng lúc {n} AI trong #{room}",
   "other": "Gọi cùng lúc {n} AI trong #{room}"
  },
  "Calling {name}…": "Đang gọi {name}…",
@@ -743,6 +763,7 @@
  "Collapse this column": "Thu gọn cột này",
  "Colours of the AIs": "Màu của các AI",
  "Combine and send {n} queued prompt to @{id}|Combine and send all {n} queued prompts to @{id} together": {
+  "one": "Gộp và gửi {n} prompt đang chờ cho @{id}",
   "other": "Gộp và gửi {n} prompt đang chờ cho @{id}"
  },
  "Comma-separated file paths (e.g. src/server.mjs, test/e2e.test.mjs)": "Các đường dẫn file, cách nhau bằng dấu phẩy (VD: src/server.mjs, test/e2e.test.mjs)",
@@ -783,11 +804,13 @@
  "Compare with": "So sánh với",
  "Compare without names": "So sánh ẩn tên",
  "Compare · {n} agent|Compare · {n} agents": {
+  "one": "So sánh · {n} agent",
   "other": "So sánh · {n} agent"
  },
  "Compared with the main checkout": "So với thư mục làm việc chính",
  "Compared with {branch}": "So với {branch}",
  "Comparing {n} agents side by side|Comparing {n} agents side by side": {
+  "one": "Đang so sánh {n} agent cạnh nhau",
   "other": "Đang so sánh {n} agent cạnh nhau"
  },
  "Completed reply unread": "Có câu trả lời chưa đọc",
@@ -842,9 +865,11 @@
  "Continue with another agent": "Làm tiếp với agent khác",
  "Continue.dev loads standalone YAML files inside .continue/mcpServers/ so your main config.yaml is not changed.": "Continue.dev đọc các file YAML riêng trong .continue/mcpServers/, nên config.yaml chính của bạn không bị thay đổi.",
  "Continues by itself as soon as possible.|{n} messages continue by themselves as soon as possible.": {
+  "one": "{n} tin nhắn sẽ tự chạy tiếp sớm nhất có thể.",
   "other": "{n} tin nhắn sẽ tự chạy tiếp sớm nhất có thể."
  },
  "Continues by itself in {time}.|{n} messages continue by themselves in {time}.": {
+  "one": "{n} tin nhắn sẽ tự chạy tiếp sau {time}.",
   "other": "{n} tin nhắn sẽ tự chạy tiếp sau {time}."
  },
  "Conventions and notes about this project. Agents read this when they start a session here.": "Quy ước và ghi chú về dự án này. Agent đọc phần này khi bắt đầu một phiên ở đây.",
@@ -1021,6 +1046,7 @@
  "Defaults & Limits": "Mặc định và giới hạn",
  "Delete": "Xóa",
  "Delete #{room} and its {n} message?|Delete #{room} and its {n} messages?": {
+  "one": "Xóa #{room} và {n} tin nhắn trong đó?",
   "other": "Xóa #{room} và {n} tin nhắn trong đó?"
  },
  "Delete @{id}": "Xóa @{id}",
@@ -1194,6 +1220,7 @@
  "Export transcript": "Xuất bản ghi chat",
  "Export transcript…": "Xuất bản ghi chat…",
  "Exported {n} entry.|Exported {n} entries.": {
+  "one": "Đã xuất {n} mục.",
   "other": "Đã xuất {n} mục."
  },
  "Exporting…": "Đang xuất…",
@@ -1274,6 +1301,7 @@
  "Fixer": "Sửa lỗi",
  "Flaky tests, regressions, and bugs where the cause is not clear yet.": "Test lúc được lúc không, lỗi hồi quy, và lỗi chưa rõ nguyên nhân.",
  "Flow chart with {n} box|Flow chart with {n} boxes": {
+  "one": "Lưu đồ có {n} ô",
   "other": "Lưu đồ có {n} ô"
  },
  "Folder": "Thư mục",
@@ -1540,6 +1568,7 @@
  "Last turn": "Lượt trước",
  "Last used {time}": "Dùng lần cuối {time}",
  "Last {n} day|Last {n} days": {
+  "one": "{n} ngày qua",
   "other": "{n} ngày qua"
  },
  "Latency": "Độ trễ",
@@ -1609,6 +1638,7 @@
  "Load them too": "Tải cả những cái này",
  "Load {language}": "Tải {language}",
  "Loaded {n} live models from {name}|Loaded {n} live models from {name}": {
+  "one": "Đã tải {n} model đang có từ {name}",
   "other": "Đã tải {n} model đang có từ {name}"
  },
  "Loading GitHub issues and pull requests…": "Đang tải issue và pull request từ GitHub…",
@@ -1682,6 +1712,7 @@
  "Memory": "Bộ nhớ",
  "Memory archived": "Đã lưu trữ ghi chú",
  "Memory is {pct}% full, so only {n} turn can run at a time.|Memory is {pct}% full, so only {n} turns can run at a time.": {
+  "one": "RAM đã đầy {pct}%, nên chỉ chạy được {n} lượt cùng lúc.",
   "other": "RAM đã đầy {pct}%, nên chỉ chạy được {n} lượt cùng lúc."
  },
  "Memory is {pct}% full. New turns wait until it drops below 90%. Turns that are already running carry on.": "RAM đã đầy {pct}%. Lượt mới phải đợi đến khi xuống dưới 90%. Các lượt đang chạy vẫn chạy tiếp.",
@@ -1783,6 +1814,7 @@
  "Move down": "Chuyển xuống",
  "Move up": "Chuyển lên",
  "Moved {n} room under #{target}|Moved {n} rooms under #{target}": {
+  "one": "Đã chuyển {n} phòng vào dưới #{target}",
   "other": "Đã chuyển {n} phòng vào dưới #{target}"
  },
  "Moving…": "Đang chuyển…",
@@ -2040,6 +2072,7 @@
  "On a project event": "Khi dự án có sự kiện",
  "On a schedule": "Theo lịch",
  "On for {n} device|On for {n} devices": {
+  "one": "Đang bật trên {n} thiết bị",
   "other": "Đang bật trên {n} thiết bị"
  },
  "On hold until you approve it. You can edit it first.": "Đang giữ lại cho đến khi bạn duyệt. Bạn có thể sửa trước.",
@@ -2058,6 +2091,7 @@
  "One agent plans, one builds, one reviews.": "Một agent lập kế hoạch, một viết code, một review.",
  "One agent proposes a change, another looks for bugs, regressions and missed cases.": "Một agent đề xuất thay đổi, agent kia tìm lỗi, lỗi hồi quy và trường hợp bỏ sót.",
  "One colour is hard to read.|{n} colours are hard to read.": {
+  "one": "{n} màu khó đọc.",
   "other": "{n} màu khó đọc."
  },
  "One moment": "Đợi một chút",
@@ -2171,6 +2205,7 @@
  "Other": "Khác",
  "Other URL…": "URL khác…",
  "Other agents cannot edit {files} until it is released.|Other agents cannot edit {files} until they are released.": {
+  "one": "Các agent khác không sửa được {files} cho đến khi được trả lại.",
   "other": "Các agent khác không sửa được {files} cho đến khi được trả lại."
  },
  "Other apps": "App khác",
@@ -2193,6 +2228,7 @@
  "Paste the key and press Save key. It goes to {store} and is never shown again.": "Dán key rồi bấm Lưu key. Key được cất vào {store} và không bao giờ hiện lại.",
  "Paste the value": "Dán giá trị vào đây",
  "Paste {n} line? It runs as soon as it is pasted.|Paste {n} lines? Each one runs as soon as it is pasted.": {
+  "one": "Dán {n} dòng? Dán xong là chạy ngay.",
   "other": "Dán {n} dòng? Dán xong là chạy ngay."
  },
  "Patch {n}": "Patch {n}",
@@ -2261,6 +2297,7 @@
  "Posted {time}": "Đăng {time}",
  "Posts a summary in the room you choose.": "Đăng bản tóm tắt vào phòng bạn chọn.",
  "Posts a summary of #{room} ({n} message) in the room you choose.|Posts a summary of #{room} ({n} messages) in the room you choose.": {
+  "one": "Đăng bản tóm tắt của #{room} ({n} tin nhắn) vào phòng bạn chọn.",
   "other": "Đăng bản tóm tắt của #{room} ({n} tin nhắn) vào phòng bạn chọn."
  },
  "Posts the events you pick to ntfy, Slack, Discord, Telegram or your own URL. It never sends whole conversations.": "Đăng các sự kiện bạn chọn lên ntfy, Slack, Discord, Telegram hoặc URL của bạn. Không bao giờ gửi cả cuộc trò chuyện.",
@@ -2333,6 +2370,7 @@
  "Pulled back into {room}": "Đã đưa về {room}",
  "Pulled latest changes": "Đã pull thay đổi mới nhất",
  "Pulled {n} room back into #{target}|Pulled {n} rooms back into #{target}": {
+  "one": "Đã đưa {n} phòng về #{target}",
   "other": "Đã đưa {n} phòng về #{target}"
  },
  "Pulled {what} ({version} @ {commit}) with SQLite backup — restarting Utazora…": "Đã tải về {what} ({version} @ {commit}) và sao lưu SQLite. Đang khởi động lại Utazora…",
@@ -2390,6 +2428,7 @@
  "Read message aloud": "Đọc tin nhắn thành tiếng",
  "Read on": "Đọc tiếp",
  "Read {n} time|Read {n} times": {
+  "one": "Đã đọc {n} lần",
   "other": "Đã đọc {n} lần"
  },
  "Read-only": "Chỉ đọc",
@@ -2461,6 +2500,7 @@
  "Released scopes": "Phạm vi đã trả lại",
  "Released scopes (collapsed, drop here to release)": "Phạm vi đã trả lại (đang thu gọn, thả vào đây để trả lại)",
  "Released {n} lease held by @{agent}|Released {n} leases held by @{agent}": {
+  "one": "Đã trả lại {n} phạm vi do @{agent} giữ",
   "other": "Đã trả lại {n} phạm vi do @{agent} giữ"
  },
  "Releases": "Bản phát hành",
@@ -2488,12 +2528,15 @@
  "Remove {name}": "Gỡ {name}",
  "Remove {name}?": "Gỡ {name}?",
  "Remove {n} offline agent from #{room}. Invited AIs stay.|Remove {n} offline agents from #{room}. Invited AIs stay.": {
+  "one": "Gỡ {n} agent offline khỏi #{room}. AI được mời vẫn ở lại.",
   "other": "Gỡ {n} agent offline khỏi #{room}. AI được mời vẫn ở lại."
  },
  "Remove {n} offline agent from Utazora? {names}|Remove {n} offline agents from Utazora? {names}": {
+  "one": "Gỡ {n} agent offline khỏi Utazora? {names}",
   "other": "Gỡ {n} agent offline khỏi Utazora? {names}"
  },
  "Remove {n} offline external agent from Utazora. You can restore them later.|Remove {n} offline external agents from Utazora. You can restore them later.": {
+  "one": "Gỡ {n} agent bên ngoài đang offline khỏi Utazora. Sau này bạn có thể đưa chúng trở lại.",
   "other": "Gỡ {n} agent bên ngoài đang offline khỏi Utazora. Sau này bạn có thể đưa chúng trở lại."
  },
  "Removed": "Đã gỡ",
@@ -2501,6 +2544,7 @@
  "Removed @{name} from #{room}": "Đã gỡ @{name} khỏi #{room}",
  "Removed @{name} from this room": "Đã gỡ @{name} khỏi phòng này",
  "Removed @{name} from this room ({n} token revoked)|Removed @{name} from this room ({n} tokens revoked)": {
+  "one": "Đã gỡ @{name} khỏi phòng này (thu hồi {n} token)",
   "other": "Đã gỡ @{name} khỏi phòng này (thu hồi {n} token)"
  },
  "Removed Agents ({n})": "Agent đã gỡ ({n})",
@@ -2510,9 +2554,11 @@
  "Removed from saved": "Đã bỏ lưu",
  "Removed from saved.": "Đã bỏ lưu.",
  "Removed {n} offline agent from #{room}|Removed {n} offline agents from #{room}": {
+  "one": "Đã gỡ {n} agent offline khỏi #{room}",
   "other": "Đã gỡ {n} agent offline khỏi #{room}"
  },
  "Removed {n} offline agent from Utazora|Removed {n} offline agents from Utazora": {
+  "one": "Đã gỡ {n} agent offline khỏi Utazora",
   "other": "Đã gỡ {n} agent offline khỏi Utazora"
  },
  "Removes @{id} everywhere and cancels its access tokens": "Gỡ @{id} khỏi mọi nơi và hủy các token truy cập của nó",
@@ -2830,6 +2876,7 @@
  "Sending to {name}…": "Đang gửi đến {name}…",
  "Sending…": "Đang gửi…",
  "Sent encrypted test alert to {n} device.|Sent encrypted test alert to {n} devices.": {
+  "one": "Đã gửi thử thông báo mã hóa đến {n} thiết bị.",
   "other": "Đã gửi thử thông báo mã hóa đến {n} thiết bị."
  },
  "Sent the console output to {room}": "Đã gửi nội dung console vào {room}",
@@ -2837,9 +2884,11 @@
  "Sent the screenshot to {room}": "Đã gửi ảnh chụp vào {room}",
  "Sent to {name}": "Đã gửi đến {name}",
  "Sent {n} queued prompt to @{agent}|Sent {n} queued prompts together to @{agent}": {
+  "one": "Đã gửi {n} prompt đang chờ cho @{agent}",
   "other": "Đã gửi {n} prompt đang chờ cho @{agent}"
  },
  "Sequence diagram with {n} participant|Sequence diagram with {n} participants": {
+  "one": "Sơ đồ tuần tự có {n} bên tham gia",
   "other": "Sơ đồ tuần tự có {n} bên tham gia"
  },
  "Server time": "Giờ máy chủ",
@@ -2848,6 +2897,7 @@
  "Session \"{session}\" deleted (exports saved)": "Đã xóa phiên “{session}” (đã lưu bản xuất)",
  "Session \"{session}\" ready": "Phiên “{session}” đã sẵn sàng",
  "Session \"{session}\" ready ({n} built-in agent added)|Session \"{session}\" ready ({n} built-in agents added)": {
+  "one": "Phiên “{session}” đã sẵn sàng (đã thêm {n} agent có sẵn)",
   "other": "Phiên “{session}” đã sẵn sàng (đã thêm {n} agent có sẵn)"
  },
  "Session \"{session}\" ready ({n} starter agent warning)": "Phiên “{session}” đã sẵn sàng ({n} cảnh báo về agent ban đầu)",
@@ -2925,6 +2975,7 @@
  "Show who is in this room": "Xem ai đang ở trong phòng này",
  "Show {n} more": "Hiện thêm {n}",
  "Show {n} offline agent|Show {n} offline agents": {
+  "one": "Hiện {n} agent offline",
   "other": "Hiện {n} agent offline"
  },
  "Showing the first {n} of {total} lines.": "Đang hiện {n} dòng đầu trên {total}.",
@@ -3148,6 +3199,7 @@
  "Terminal": "Terminal",
  "Terminal (Ctrl+J)": "Terminal (Ctrl+J)",
  "Terminal (Ctrl+J), {n} running|Terminal (Ctrl+J), {n} running": {
+  "one": "Terminal (Ctrl+J), {n} đang chạy",
   "other": "Terminal (Ctrl+J), {n} đang chạy"
  },
  "Terminal command": "Lệnh terminal",
@@ -3191,10 +3243,12 @@
  "The branch or base changed while reading commits. Try again.": "Nhánh hoặc nhánh gốc vừa thay đổi trong lúc đọc commit. Hãy thử lại.",
  "The builder makes the change, runs the tests and asks for a review. The reviewer reads the diff without editing, then sends problems back to the builder or tells you it is ready.": "Agent viết code làm xong thì chạy test và nhờ review. Agent review đọc diff mà không sửa, rồi trả lỗi về cho agent viết code hoặc báo bạn là đã xong.",
  "The check passed|All {n} passed": {
+  "one": "Mọi check đều đạt ({n})",
   "other": "Mọi check đều đạt ({n})"
  },
  "The decision, bug or finding in one line": "Quyết định, lỗi hoặc phát hiện, gói trong một dòng",
  "The first {n} row. The others are in Source.|The first {n} rows. The others are in Source.": {
+  "one": "{n} hàng đầu. Phần còn lại nằm trong Nguồn.",
   "other": "{n} hàng đầu. Phần còn lại nằm trong Nguồn."
  },
  "The folder is missing, and every commit is already merged.": "Thư mục không còn, và mọi commit đã được merge.",
@@ -3899,6 +3953,7 @@
  "not in #{room}": "không ở trong #{room}",
  "not in #{room}: will not start a run here": "không ở trong #{room}: sẽ không chạy ở đây",
  "not in {n} room|not in {n} rooms": {
+  "one": "không ở trong {n} phòng",
   "other": "không ở trong {n} phòng"
  },
  "note": "ghi chú",
@@ -4063,9 +4118,11 @@
  "{names} asked for changes": "{names} đã yêu cầu sửa",
  "{names} can edit files.": "{names} sửa được file.",
  "{names} is on it|{names} are on it": {
+  "one": "{names} đang làm",
   "other": "{names} đang làm"
  },
  "{names} is ready. Call it by name in a room and it is listed here.|{names} are ready. Call one by name in a room and it is listed here.": {
+  "one": "{names} đã sẵn sàng. Gọi tên trong một phòng và nó sẽ hiện ở đây.",
   "other": "{names} đã sẵn sàng. Gọi tên trong một phòng và nó sẽ hiện ở đây."
  },
  "{names} leaves the room. What it wrote stays.": "{names} sẽ rời phòng. Những gì đã viết vẫn ở lại.",
@@ -4122,6 +4179,7 @@
  "{name} is not signed in.": "{name} chưa đăng nhập.",
  "{name} is not signed in. The room says what to do.": "{name} chưa đăng nhập. Trong phòng có ghi cần làm gì.",
  "{name} is on hold after {n} agent-to-agent message in a row|{name} is on hold after {n} agent-to-agent messages in a row": {
+  "one": "{name} đang bị giữ lại sau {n} tin nhắn liên tiếp giữa các agent",
   "other": "{name} đang bị giữ lại sau {n} tin nhắn liên tiếp giữa các agent"
  },
  "{name} is paused": "{name} đang tạm dừng",
@@ -4164,262 +4222,339 @@
  "{name}’s claim on {target} runs out soon": "Phạm vi {target} của {name} sắp hết hạn",
  "{n} / {limit} chars": "{n} / {limit} ký tự",
  "{n} ACP preset|{n} ACP presets": {
+  "one": "{n} mẫu ACP",
   "other": "{n} mẫu ACP"
  },
  "{n} AI on|{n} AIs on": {
+  "one": "{n} AI đang bật",
   "other": "{n} AI đang bật"
  },
  "{n} AIs are working": "{n} AI đang làm",
  "{n} AI|{n} AIs": {
+  "one": "{n} AI",
   "other": "{n} AI"
  },
  "{n} CLI preset|{n} CLI presets": {
+  "one": "{n} mẫu CLI",
   "other": "{n} mẫu CLI"
  },
  "{n} MCP server failed|{n} MCP servers failed": {
+  "one": "{n} máy chủ MCP bị lỗi",
   "other": "{n} máy chủ MCP bị lỗi"
  },
  "{n} MCP tool|{n} MCP tools": {
+  "one": "{n} công cụ MCP",
   "other": "{n} công cụ MCP"
  },
  "{n} PR|{n} PRs": {
+  "one": "{n} PR",
   "other": "{n} PR"
  },
  "{n} active|{n} active": {
+  "one": "{n} đang hoạt động",
   "other": "{n} đang hoạt động"
  },
  "{n} agent handoff step|{n} agent handoff steps": {
+  "one": "{n} bước bàn giao giữa các agent",
   "other": "{n} bước bàn giao giữa các agent"
  },
  "{n} agent session open|{n} agent sessions open": {
+  "one": "{n} phiên agent đang mở",
   "other": "{n} phiên agent đang mở"
  },
  "{n} agent used #{room} before and is offline now.|{n} agents used #{room} before and are offline now.": {
+  "one": "{n} agent từng dùng #{room} và giờ đang offline.",
   "other": "{n} agent từng dùng #{room} và giờ đang offline."
  },
  "{n} agents can edit the same files at once.": "{n} agent có thể sửa cùng một file cùng lúc.",
  "{n} agents is a lot for one workflow.": "{n} agent là hơi nhiều cho một quy trình.",
  "{n} agent|{n} agents": {
+  "one": "{n} agent",
   "other": "{n} agent"
  },
  "{n} ahead": "trước {n}",
  "{n} approval|{n} approvals": {
+  "one": "{n} lần duyệt",
   "other": "{n} lần duyệt"
  },
  "{n} app|{n} apps": {
+  "one": "{n} app",
   "other": "{n} app"
  },
  "{n} audit entry|{n} audit entries": {
+  "one": "{n} mục nhật ký",
   "other": "{n} mục nhật ký"
  },
  "{n} backup saved|{n} backups saved": {
+  "one": "Đã lưu {n} bản sao lưu",
   "other": "Đã lưu {n} bản sao lưu"
  },
  "{n} behind": "sau {n}",
  "{n} browser|{n} browsers": {
+  "one": "{n} trình duyệt",
   "other": "{n} trình duyệt"
  },
  "{n} byte|{n} bytes": {
+  "one": "{n} byte",
   "other": "{n} byte"
  },
  "{n} call|{n} calls": {
+  "one": "{n} lần gọi",
   "other": "{n} lần gọi"
  },
  "{n} changed": "{n} thay đổi",
  "{n} changed file|{n} changed files": {
+  "one": "{n} file đã thay đổi",
   "other": "{n} file đã thay đổi"
  },
  "{n} characters.|{n} characters.": {
+  "one": "{n} ký tự.",
   "other": "{n} ký tự."
  },
  "{n} check failed|{n} checks failed": {
+  "one": "{n} check bị lỗi",
   "other": "{n} check bị lỗi"
  },
  "{n} commit|{n} commits": {
+  "one": "{n} commit",
   "other": "{n} commit"
  },
  "{n} conversation|{n} conversations": {
+  "one": "{n} cuộc trò chuyện",
   "other": "{n} cuộc trò chuyện"
  },
  "{n} d": "{n} ngày",
  "{n} earlier step|{n} earlier steps": {
+  "one": "{n} bước trước đó",
   "other": "{n} bước trước đó"
  },
  "{n} empty": "{n} trống",
  "{n} empty room|{n} empty rooms": {
+  "one": "{n} phòng trống",
   "other": "{n} phòng trống"
  },
  "{n} error|{n} errors": {
+  "one": "{n} lỗi",
   "other": "{n} lỗi"
  },
  "{n} estimated remaining": "còn khoảng {n}",
  "{n} failed": "{n} lỗi",
  "{n} failing check|{n} failing checks": {
+  "one": "{n} check bị lỗi",
   "other": "{n} check bị lỗi"
  },
  "{n} file|{n} files": {
+  "one": "{n} file",
   "other": "{n} file"
  },
  "{n} h": "{n} giờ",
  "{n} hears this now|{n} hear this now": {
+  "one": "{n} AI nhận ngay",
   "other": "{n} AI nhận ngay"
  },
  "{n} image ready|{n} images ready": {
+  "one": "{n} ảnh đã sẵn sàng",
   "other": "{n} ảnh đã sẵn sàng"
  },
  "{n} invited|{n} invited": {
+  "one": "{n} được mời",
   "other": "{n} được mời"
  },
  "{n} issue|{n} issues": {
+  "one": "{n} issue",
   "other": "{n} issue"
  },
  "{n} line|{n} lines": {
+  "one": "{n} dòng",
   "other": "{n} dòng"
  },
  "{n} memory note|{n} memory notes": {
+  "one": "{n} ghi chú trong bộ nhớ",
   "other": "{n} ghi chú trong bộ nhớ"
  },
  "{n} message|{n} messages": {
+  "one": "{n} tin nhắn",
   "other": "{n} tin nhắn"
  },
  "{n} min": "{n} phút",
  "{n} min left": "còn {n} phút",
  "{n} model found: pick one in Model.|{n} models found: pick one in Model.": {
+  "one": "Tìm thấy {n} model: chọn một ở ô Model.",
   "other": "Tìm thấy {n} model: chọn một ở ô Model."
  },
  "{n} model preset|{n} model presets": {
+  "one": "{n} mẫu model",
   "other": "{n} mẫu model"
  },
  "{n} model, listed by {tool}|{n} models, listed by {tool}": {
+  "one": "{n} model, theo {tool}",
   "other": "{n} model, theo {tool}"
  },
  "{n} more MCP server on this computer, not loaded|{n} more MCP servers on this computer, not loaded": {
+  "one": "Còn {n} máy chủ MCP trên máy này, chưa tải",
   "other": "Còn {n} máy chủ MCP trên máy này, chưa tải"
  },
  "{n} more app|{n} more apps": {
+  "one": "Còn {n} app",
   "other": "Còn {n} app"
  },
  "{n} more character|{n} more characters": {
+  "one": "Thêm {n} ký tự",
   "other": "Thêm {n} ký tự"
  },
  "{n} more file. Type more of the name.|{n} more files. Type more of the name.": {
+  "one": "Còn {n} file nữa. Gõ thêm vài chữ của tên.",
   "other": "Còn {n} file nữa. Gõ thêm vài chữ của tên."
  },
  "{n} msg|{n} msgs": {
+  "one": "{n} tin",
   "other": "{n} tin"
  },
  "{n} needs sign-in|{n} need sign-in": {
+  "one": "{n} cần đăng nhập",
   "other": "{n} cần đăng nhập"
  },
  "{n} new message|{n} new messages": {
+  "one": "{n} tin nhắn mới",
   "other": "{n} tin nhắn mới"
  },
  "{n} notice|{n} notices": {
+  "one": "{n} thông báo",
   "other": "{n} thông báo"
  },
  "{n} of {total}": "{n} trên {total}",
  "{n} of {total} running": "{n}/{total} đang chạy",
  "{n} offline": "{n} offline",
  "{n} offline|{n} offline": {
+  "one": "{n} offline",
   "other": "{n} offline"
  },
  "{n} participant|{n} participants": {
+  "one": "{n} thành viên",
   "other": "{n} thành viên"
  },
  "{n} passed": "{n} đạt",
  "{n} pending|{n} pending": {
+  "one": "{n} đang chờ",
   "other": "{n} đang chờ"
  },
  "{n} pinned read-only|{n} pinned read-only": {
+  "one": "{n} thư mục chỉ đọc",
   "other": "{n} thư mục chỉ đọc"
  },
  "{n} process|{n} processes": {
+  "one": "{n} tiến trình",
   "other": "{n} tiến trình"
  },
  "{n} question|{n} questions": {
+  "one": "{n} câu hỏi",
   "other": "{n} câu hỏi"
  },
  "{n} queued": "{n} đang chờ",
  "{n} ready": "{n} sẵn sàng",
  "{n} recipients|{n} recipients": {
+  "one": "{n} người nhận",
   "other": "{n} người nhận"
  },
  "{n} reply|{n} replies": {
+  "one": "{n} câu trả lời",
   "other": "{n} câu trả lời"
  },
  "{n} repos": "{n} repo",
  "{n} repo|{n} repos": {
+  "one": "{n} repo",
   "other": "{n} repo"
  },
  "{n} request did not finish|{n} requests did not finish": {
+  "one": "{n} yêu cầu chưa xong",
   "other": "{n} yêu cầu chưa xong"
  },
  "{n} restart|{n} restarts": {
+  "one": "chạy lại {n} lần",
   "other": "chạy lại {n} lần"
  },
  "{n} room|{n} rooms": {
+  "one": "{n} phòng",
   "other": "{n} phòng"
  },
  "{n} running": "{n} đang chạy",
  "{n} run|{n} runs": {
+  "one": "{n} lượt chạy",
   "other": "{n} lượt chạy"
  },
  "{n} scope|{n} scopes": {
+  "one": "{n} phạm vi",
   "other": "{n} phạm vi"
  },
  "{n} selected. Pick a draft to edit before sending.|{n} selected. Pick a draft to edit before sending.": {
+  "one": "Đã chọn {n}. Chọn một bản nháp để sửa trước khi gửi.",
   "other": "Đã chọn {n}. Chọn một bản nháp để sửa trước khi gửi."
  },
  "{n} selected. Posting shares these items in #{room}.|{n} selected. Posting shares these items in #{room}.": {
+  "one": "Đã chọn {n}. Khi đăng, các mục này sẽ hiện trong #{room}.",
   "other": "Đã chọn {n}. Khi đăng, các mục này sẽ hiện trong #{room}."
  },
  "{n} selected.|{n} selected.": {
+  "one": "Đã chọn {n}.",
   "other": "Đã chọn {n}."
  },
  "{n} session|{n} sessions": {
+  "one": "{n} phiên",
   "other": "{n} phiên"
  },
  "{n} setup app|{n} setup apps": {
+  "one": "{n} app để thiết lập",
   "other": "{n} app để thiết lập"
  },
  "{n} shown|{n} shown": {
+  "one": "Đang hiện {n}",
   "other": "Đang hiện {n}"
  },
  "{n} step|{n} steps": {
+  "one": "{n} bước",
   "other": "{n} bước"
  },
  "{n} sub-thread|{n} sub-threads": {
+  "one": "{n} luồng phụ",
   "other": "{n} luồng phụ"
  },
  "{n} thread|{n} threads": {
+  "one": "{n} luồng",
   "other": "{n} luồng"
  },
  "{n} to review": "{n} cần xem lại",
  "{n} tok": "{n} tok",
  "{n} tokens": "{n} token",
  "{n} token|{n} tokens": {
+  "one": "{n} token",
   "other": "{n} token"
  },
  "{n} tool call|{n} tool calls": {
+  "one": "{n} lần gọi công cụ",
   "other": "{n} lần gọi công cụ"
  },
  "{n} tool|{n} tools": {
+  "one": "{n} công cụ",
   "other": "{n} công cụ"
  },
  "{n} uncommitted": "{n} chưa commit",
  "{n} uncommitted change in {name}|{n} uncommitted changes in {name}": {
+  "one": "{n} thay đổi chưa commit trong {name}",
   "other": "{n} thay đổi chưa commit trong {name}"
  },
  "{n} uncommitted change stayed in the worktree.|{n} uncommitted changes stayed in the worktree.": {
+  "one": "{n} thay đổi chưa commit vẫn nằm trong worktree.",
   "other": "{n} thay đổi chưa commit vẫn nằm trong worktree."
  },
  "{n} uncommitted change will not be merged.|{n} uncommitted changes will not be merged.": {
+  "one": "{n} thay đổi chưa commit sẽ không được merge.",
   "other": "{n} thay đổi chưa commit sẽ không được merge."
  },
  "{n} waiting": "{n} đang chờ",
  "{n} waiting for you": "{n} đang chờ bạn",
  "{n} working": "{n} đang làm",
  "{n} worktree|{n} worktrees": {
+  "one": "{n} worktree",
   "other": "{n} worktree"
  },
  "{n}% of its {limit} limit used": "đã dùng {n}% hạn mức {limit}",
@@ -4430,6 +4565,7 @@
  "{n}-day": "{n} ngày",
  "{n}-hour": "{n} giờ",
  "{n}/{total} independent answer|{n}/{total} independent answers": {
+  "one": "{n}/{total} câu trả lời độc lập",
   "other": "{n}/{total} câu trả lời độc lập"
  },
  "{n}d ago": "{n} ngày trước",
@@ -4454,6 +4590,7 @@
  "{s}s": "{s}s",
  "{time} on average": "trung bình {time}",
  "{total} tokens ({in} in, {out} out) in {n} turn|{total} tokens ({in} in, {out} out) in {n} turns": {
+  "one": "{total} token ({in} vào, {out} ra) trong {n} lượt",
   "other": "{total} token ({in} vào, {out} ra) trong {n} lượt"
  },
  "{usage}. The provider has not confirmed the window size.": "{usage}. Nhà cung cấp chưa xác nhận kích thước cửa sổ.",

@@ -695,6 +695,48 @@ test('HubDB FTS5 search handles multi-word and punctuation-heavy queries safely'
   }
 });
 
+test('Unindexed search matches literal terms before limits and keeps private notes scoped', (t) => {
+  const db = new HubDB(':memory:');
+  t.after(() => db.close());
+  db.ftsAvailable = db.memoryFts = false;
+  const store = new RunnerStore(db);
+  db.postMessage({ sender: 'codex', body: 'Parser at 95% in lexer.cpp' });
+  db.postMessage({ sender: 'codex', body: 'Parser at 950 in lexer.cpp' });
+  const hits = db.readMessages({ query: 'LEXER 95%', limit: 1 });
+  assert.deepEqual(hits.map((m) => m.body), ['Parser at 95% in lexer.cpp']);
+  db.logFinding({ project: 'core', title: 'Adopt WAL', tags: ['sqlite'] });
+  assert.equal(db.searchFindings({ query: 'sqlite WAL' }).length, 1);
+  assert.equal(db.searchFindings({ query: 'sqlite missing' }).length, 0);
+  db.saveMemory({ scope: 'shared', content: 'first', tags: ['vault'] });
+  db.saveMemory({ owner_uid: 'one', content: 'unrelated' });
+  db.saveMemory({ owner_uid: 'two', content: 'vault' });
+  const options = { query: 'missing vault', limit: 1 };
+  assert.deepEqual(db.recallMemory({ owner_uid: 'one', ...options }).map((m) => m.content), ['first']);
+  assert.deepEqual(store.listMemory('one', options).map((m) => m.content), ['first']);
+  assert.deepEqual(store.listMemory('one', { query: '%' }), []);
+});
+
+test('Reopening a room restores search after writes without index triggers', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-search-'));
+  const file = path.join(dir, 'room.sqlite');
+  let db = new HubDB(file);
+  t.after(() => {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  db.saveMemory({ scope: 'shared', content: 'obsolete' });
+  db.db.exec('DROP TRIGGER IF EXISTS agent_memory_ai; DROP TRIGGER IF EXISTS agent_memory_ad; DELETE FROM agent_memory');
+  db.saveMemory({ scope: 'shared', content: 'replacement' });
+  db.close();
+  db = new HubDB(file);
+  assert.deepEqual(db.recallMemory({ query: 'replacement' }).map((m) => m.content), ['replacement']);
+  assert.deepEqual(db.recallMemory({ query: 'obsolete' }), []);
+  if (db.db.prepare("SELECT 1 FROM pragma_module_list WHERE name = 'fts5'").get()) {
+    assert.equal(db.memoryFts, true);
+    assert.equal(db.db.prepare("SELECT count(*) n FROM agent_memory_fts WHERE agent_memory_fts MATCH 'obsolete'").get().n, 0);
+  }
+});
+
 test('HubDB indexed mentions_for remains exact beyond 550 intervening messages', () => {
   const db = new HubDB(':memory:');
   try {
@@ -1927,24 +1969,39 @@ test('A2A keeps proposal decisions, channel names and scoped permissions separat
 test('The room of the desktop app ends when the app was thrown away, not while an update replaces it or its window is open', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-gone-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  t.mock.timers.enable({ apis: ['setInterval'] });
+  // Early Node 22 mock timers keep firing an interval cleared inside its callback.
+  let poll;
+  const timer = { unref() {} };
+  t.mock.method(globalThis, 'setInterval', (fn, ms) => {
+    assert.equal(ms, 1000);
+    poll = fn;
+    return timer;
+  });
+  t.mock.method(globalThis, 'clearInterval', (handle) => {
+    assert.equal(handle, timer);
+    poll = null;
+  });
+  function tick(seconds) {
+    for (let i = 0; i < seconds; i++) poll?.();
+  }
   const app = path.join(dir, 'app');
   let ended = 0;
   fs.writeFileSync(app, '');
   let open = false;
   onceGone(app, () => ended++, () => open, 1000);
-  t.mock.timers.tick(3000);
+  tick(3);
   fs.rmSync(app);
-  t.mock.timers.tick(2000);
+  tick(2);
   fs.writeFileSync(app, 'the new one');
-  t.mock.timers.tick(1000);
+  tick(1);
   fs.rmSync(app);
-  t.mock.timers.tick(2000);
+  tick(2);
   open = true;
-  t.mock.timers.tick(60_000);
+  tick(60);
   open = false;
-  t.mock.timers.tick(2000);
+  tick(2);
   assert.equal(ended, 0);
-  t.mock.timers.tick(5000);
+  tick(5);
   assert.equal(ended, 1);
+  assert.equal(poll, null);
 });

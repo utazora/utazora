@@ -57,6 +57,14 @@ test('The script finds what the app shows, and says which text it cannot transla
     ['Close & go', 'Hi there', 'Read "<a href="#x">the guide</a>" &amp; go.', 'Save']);
 });
 
+test('Vietnamese counts keep the same wording whether ICU selects one or other', () => {
+  const words = readWords('vi');
+  assert.equal(words['{n} message|{n} messages'].one, '{n} tin nhắn');
+  useWords('vi', words);
+  assert.equal(plural(1, 'message'), '1 tin nhắn');
+  assert.equal(plural(2, 'message'), '2 tin nhắn');
+});
+
 test('Every dictionary fits the app: nothing broken, and no value or tag lost', () => {
   const { texts, bad } = everyText();
   assert.deepEqual(bad, []);

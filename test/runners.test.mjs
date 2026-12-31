@@ -1314,6 +1314,7 @@ test('Channels: delete writes an export, then removes the channel and every row 
     }
     const seqs = hub.db.db.prepare("SELECT seq FROM messages WHERE channel = 'doomed'").all().map((r) => r.seq);
     assert.ok(seqs.length >= 2);
+    assert.ok(hub.db.readMessages({ query: 'quokkavault' }).some((row) => row.seq === m.seq));
 
     assert.equal((await call('DELETE', '/api/channels/doomed')).status, 403, 'agent token cannot delete');
     assert.equal((await owner('DELETE', '/api/channels/general')).status, 400);
@@ -1335,7 +1336,9 @@ test('Channels: delete writes an export, then removes the channel and every row 
     assert.equal(q('SELECT COUNT(*) c FROM message_mentions WHERE seq IN ($SEQS)'), 0);
     assert.equal(q('SELECT COUNT(*) c FROM message_deliveries WHERE seq IN ($SEQS)'), 0);
     assert.equal(q("SELECT COUNT(*) c FROM runner_runs WHERE channel = 'doomed'"), 0);
-    assert.equal(q("SELECT COUNT(*) c FROM messages_fts WHERE messages_fts MATCH 'quokkavault'"), 0);
+    const hasFts5 = Boolean(q("SELECT COUNT(*) c FROM pragma_module_list WHERE name = 'fts5'"));
+    assert.equal(hub.db.ftsAvailable, hasFts5);
+    if (hasFts5) assert.equal(q("SELECT COUNT(*) c FROM messages_fts WHERE messages_fts MATCH 'quokkavault'"), 0);
     assert.equal((await call('GET', '/api/messages?query=quokkavault&limit=5&mark_read=false')).json.messages.length, 0);
     assert.ok(!(await call('GET', '/api/channels?include_archived=true')).json.channels.some((c) => c.name === 'doomed'));
     // Bindings: dropped where the agent has other channels; an agent that had only this one listens nowhere.

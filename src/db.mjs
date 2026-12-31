@@ -424,6 +424,14 @@ export function buildSafeFtsQuery(input) {
   return tokens.length ? tokens.map((t) => `"${t}"*`).join(' AND ') : '';
 }
 
+// Bind literal terms separately so they can match different columns, before LIMIT.
+export function searchTerms(query, columns, { any = false } = {}) {
+  const terms = query.split(/\s+/).map((term) => term.replace(/"/g, '')).filter(Boolean).slice(0, any ? 6 : 12);
+  const text = columns.join(' || char(10) || ');
+  const sql = terms.map(() => `instr(lower(${text}), lower(?)) > 0`).join(any ? ' OR ' : ' AND ');
+  return { sql: sql ? `(${sql})` : '0', terms };
+}
+
 function automationEnabled(value, fallback) {
   if (value === undefined) return Number(fallback);
   if (value === true || value === 1) return 1;
@@ -457,6 +465,8 @@ export class HubDB {
       try { this.db.exec('PRAGMA mmap_size = 134217728;'); } catch { /* mmap may be unavailable */ }
     }
     this.db.exec('PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
+    this.hasFts5 = Boolean(this.db.prepare("SELECT 1 FROM pragma_module_list WHERE name = 'fts5'").get());
+    this.schemaKey = this.hasFts5 ? SCHEMA_VER_META_KEY : `${SCHEMA_VER_META_KEY}_nofts`;
     this.ftsAvailable = false;
     this.trigramFtsAvailable = false;
     this.memoryFts = false;
@@ -518,8 +528,10 @@ export class HubDB {
   }
 
   #syncSchemaVersionMeta() {
+    // Retry an incomplete rebuild on the next open instead of trusting stale tables.
+    if (this.hasFts5 && !(this.ftsAvailable && this.trigramFtsAvailable && this.memoryFts)) return;
     const ver = Number(this.db.prepare('PRAGMA schema_version').get()?.schema_version || 0);
-    this.db.prepare('INSERT INTO hub_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(SCHEMA_VER_META_KEY, String(ver));
+    this.db.prepare('INSERT INTO hub_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(this.schemaKey, String(ver));
   }
 
   #hasSingleColUniqueIndex(table, col) {
@@ -578,9 +590,9 @@ export class HubDB {
       try {
         const metaRows = this.db
           .prepare('SELECT key, value FROM hub_meta WHERE key IN (\'deliveries_v1\', \'mentions_text_v1\', ?)')
-          .all(SCHEMA_VER_META_KEY);
+          .all(this.schemaKey);
         const metaMap = new Map(metaRows.map((r) => [r.key, r.value]));
-        if (Number(metaMap.get(SCHEMA_VER_META_KEY)) === schemaVer) {
+        if (Number(metaMap.get(this.schemaKey)) === schemaVer) {
           const existingTables = this.db.prepare(
             `SELECT name FROM sqlite_master WHERE type = 'table'
              AND name IN ('messages_fts', 'messages_trigram_fts', 'agent_memory_fts', 'runner_runs',
@@ -588,9 +600,9 @@ export class HubDB {
                'agent_memory', 'channel_stats', 'thread_index', 'runner_turn_events', 'runner_approvals')`,
           ).all();
           for (const r of existingTables) this._knownTables.add(r.name);
-          this.ftsAvailable = this._knownTables.has('messages_fts');
-          this.trigramFtsAvailable = this._knownTables.has('messages_trigram_fts');
-          this.memoryFts = this._knownTables.has('agent_memory_fts');
+          this.ftsAvailable = this.hasFts5 && this._knownTables.has('messages_fts');
+          this.trigramFtsAvailable = this.hasFts5 && this._knownTables.has('messages_trigram_fts');
+          this.memoryFts = this.hasFts5 && this._knownTables.has('agent_memory_fts');
           if (!metaMap.has('deliveries_v1')) this.migrateDeliveries();
           if (!metaMap.has('mentions_text_v1')) this.migrateMentionsText();
           if (this._knownTables.has('runner_runs')) {
@@ -618,6 +630,30 @@ export class HubDB {
       this._tableColsCache = null;
       this._stmts.clear();
     }
+  }
+
+  #ensureFts(table, fts, id, columns, options = {}) {
+    const prefix = options.prefix || fts;
+    const triggers = [`${prefix}_ai`, `${prefix}_ad`];
+    if (options.includeUpdate !== false) triggers.push(`${prefix}_au`);
+    if (!this.hasFts5) {
+      // Without the module, inherited triggers would block ordinary writes.
+      for (const name of triggers) this.db.exec(`DROP TRIGGER IF EXISTS ${name};`);
+      return false;
+    }
+    try {
+      return this.#withTx(() => {
+        // Reconnect the triggers and rebuild stale indexes in the same transaction.
+        const trigger = this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?");
+        const indexed = triggers.every((name) => trigger.get(name));
+        this.db.exec(ftsTriggersSql(table, fts, id, columns, options));
+        const empty = !this.db.prepare(`SELECT 1 FROM ${fts}_docsize LIMIT 1`).get();
+        if (!indexed || (empty && this.db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get())) {
+          this.db.exec(`INSERT INTO ${fts}(${fts}) VALUES ('rebuild');`);
+        }
+        return true;
+      });
+    } catch { return false; }
   }
 
   #runFullMigrate() {
@@ -722,30 +758,12 @@ export class HubDB {
       }
     }
 
-    const rebuildFtsIfEmpty = (fts, hasRows) => {
-      if (hasRows && !this.db.prepare(`SELECT 1 FROM ${fts}_docsize LIMIT 1`).get()) {
-        this.db.exec(`INSERT INTO ${fts}(${fts}) VALUES ('rebuild');`);
-      }
-    };
-    try {
-      this.db.exec(
-        ftsTriggersSql('messages', 'messages_fts', 'seq', ['subject', 'body', 'files_json', 'sender', 'channel']) +
-        ftsTriggersSql('findings', 'findings_fts', 'id', ['title', 'root_cause', 'notes', 'ext_id', 'contest', 'prior_art_checked', 'files_json', 'tags_json']),
-      );
-      rebuildFtsIfEmpty('messages_fts', hasMessages);
-      rebuildFtsIfEmpty('findings_fts', Boolean(this.db.prepare('SELECT 1 FROM findings LIMIT 1').get()));
-      this.ftsAvailable = true;
-    } catch { this.ftsAvailable = false; }
-
-    try {
-      this.db.exec(
-        ftsTriggersSql('messages', 'messages_trigram_fts', 'seq', ['subject', 'body', 'files_json', 'sender'], {
-          tokenize: 'trigram', updateCols: 'subject, body, files_json, sender',
-        }),
-      );
-      rebuildFtsIfEmpty('messages_trigram_fts', hasMessages);
-      this.trigramFtsAvailable = true;
-    } catch { this.trigramFtsAvailable = false; }
+    const messagesFts = this.#ensureFts('messages', 'messages_fts', 'seq', ['subject', 'body', 'files_json', 'sender', 'channel']);
+    const findingsFts = this.#ensureFts('findings', 'findings_fts', 'id', ['title', 'root_cause', 'notes', 'ext_id', 'contest', 'prior_art_checked', 'files_json', 'tags_json']);
+    this.ftsAvailable = messagesFts && findingsFts;
+    this.trigramFtsAvailable = this.#ensureFts('messages', 'messages_trigram_fts', 'seq', ['subject', 'body', 'files_json', 'sender'], {
+      tokenize: 'trigram', updateCols: 'subject, body, files_json, sender',
+    });
 
     const decStatsSql = (guard) => `
       UPDATE channel_stats SET
@@ -938,7 +956,7 @@ export class HubDB {
   ensureRunnerRunIndexes() {
     if (!this.hasTable('runner_runs')) return false;
     this.db.exec(idxSql(RUNNER_RUN_INDEX_DDLS));
-    if (this.db.prepare('SELECT 1 FROM hub_meta WHERE key = ?').get(SCHEMA_VER_META_KEY)) this.#syncSchemaVersionMeta();
+    if (this.db.prepare('SELECT 1 FROM hub_meta WHERE key = ?').get(this.schemaKey)) this.#syncSchemaVersionMeta();
     return true;
   }
 
@@ -1618,13 +1636,7 @@ export class HubDB {
       ['idx_agent_memory_room', 'agent_memory(scope, channel, id)'],
       ['idx_agent_memory_project', 'agent_memory(scope, project_dir, id)'],
     ]));
-    this.memoryFts = false;
-    try {
-      this.db.exec(ftsTriggersSql('agent_memory', 'agent_memory_fts', 'id', ['content', 'tags_json'], { prefix: 'agent_memory', includeUpdate: false }));
-      this.memoryFts = true;
-    } catch {
-      this.memoryFts = false;
-    }
+    this.memoryFts = this.#ensureFts('agent_memory', 'agent_memory_fts', 'id', ['content', 'tags_json'], { prefix: 'agent_memory', includeUpdate: false });
   }
 
   #hydrateMemory(r) {
@@ -1741,7 +1753,13 @@ export class HubDB {
         } catch { rows = null; }
       }
     }
-    if (!rows) rows = this._stmt(`SELECT m.* FROM agent_memory m WHERE ${where} ORDER BY m.id DESC LIMIT ?`).all(...w.params, lim);
+    if (!rows) {
+      if (q) {
+        const { sql, terms } = searchTerms(q, ['m.content', 'm.tags_json'], { any: true });
+        w.and(sql, ...terms);
+      }
+      rows = this._stmt(`SELECT m.* FROM agent_memory m ${w.sql()} ORDER BY m.id DESC LIMIT ?`).all(...w.params, lim);
+    }
     if (touch && rows.length) {
       const ts = nowIso();
       this.touchMemoryNotes(rows.map((r) => r.id));
@@ -3469,8 +3487,8 @@ export class HubDB {
         w.and('messages_fts MATCH ?', ftsExpr);
         usedFts = true;
       } else {
-        const q = `%${qRaw}%`;
-        w.and(likeExpr, q, q, q);
+        const { sql, terms } = searchTerms(qRaw, ['m.body', 'm.subject', 'm.files_json', 'm.sender', 'm.channel']);
+        w.and(sql, ...terms);
       }
     }
     const cappedLimit = clampLimit(limit, 50, 201);
@@ -4105,7 +4123,10 @@ export class HubDB {
     if (qRaw) {
       const ftsExpr = this.ftsAvailable ? buildSafeFtsQuery(qRaw) : '';
       if (ftsExpr) { joins.push('JOIN findings_fts ON findings_fts.rowid = f.id'); w.and('findings_fts MATCH ?', ftsExpr); usedFts = true; }
-      else pushLike(w.conds, w.params);
+      else {
+        const { sql, terms } = searchTerms(qRaw, ['f.title', 'f.root_cause', 'f.notes', 'f.ext_id', 'f.contest', 'f.files_json', 'f.prior_art_checked', 'f.tags_json']);
+        w.and(sql, ...terms);
+      }
     }
     const cappedLimit = clampLimit(limit, 100, 300);
     const runQuery = (jSql, cList, pList) => {

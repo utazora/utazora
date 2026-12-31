@@ -67,6 +67,8 @@ async function play(cli, home) {
   // Everything else is the usual fake, signed in or not as this folder says.
   if (!isIn()) { fs.mkdirSync(folder, { recursive: true }); signOutFolder(folder); }
   process.env.FAKE_SIGNED_OUT_FILE = path.join(folder, 'fake-signed-out');
+  // Install the protocol reader before the login reader can consume initialize.
+  await import(cli === 'claude' ? './fake-claude.mjs' : './fake-codex.mjs');
   if (cli === 'codex' && argv[0] === 'app-server') {
     const rl = readline.createInterface({ input: process.stdin });
     rl.on('line', (line) => {
@@ -77,7 +79,6 @@ async function play(cli, home) {
       login((ok) => out({ method: 'account/login/completed', params: { loginId: 'l1', success: ok, error: ok ? null : 'Access was denied' } }));
     });
   }
-  await import(cli === 'claude' ? './fake-claude.mjs' : './fake-codex.mjs');
 }
 
 if (process.env.FAKE_CLI && process.env.FAKE_HOME) await play(process.env.FAKE_CLI, process.env.FAKE_HOME);

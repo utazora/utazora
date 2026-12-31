@@ -357,7 +357,8 @@ test('Full E2E: auth, security headers, REST CRUD, SSE replay, abortable wait, b
     assert.equal(health.status, 200);
     const healthJson = await health.json();
     assert.equal(healthJson.ok, true);
-    assert.equal(healthJson.fts, true);
+    const hasFts5 = Boolean(hub.db.db.prepare("SELECT 1 FROM pragma_module_list WHERE name = 'fts5'").get());
+    assert.equal(healthJson.fts, hasFts5);
 
     assert.equal((await fetch(`${url}/api/overview`)).status, 401);
     assert.equal(

@@ -19,6 +19,7 @@ const MAX_MESSAGE = 1_048_576;
 const FRAME_MS = [50, 100]; // Chromium sends two pictures before it waits for an answer: up to 40 a second, and half of that for the largest.
 const QUALITY = 85;
 const CHECK_MS = 150;
+const FIRST_FRAME_MS = 2_000;
 const TRAVEL_MS = 260; // The mark arrives before the click does.
 const WORKING_MS = 20_000; // An AI thinks between two steps. For this long the page still counts as its own.
 const HELD_MS = 120_000; // Nobody touches the page for this long: then it is free again.
@@ -162,6 +163,7 @@ export function createBrowserLive({
   let answered = 0;
   let answerTimer = null;
   let checkTimer = null;
+  let firstFrameTimer = null;
   let checked = 0;
   let sharpened = 0; // How often a sharper one was asked for.
   let posing = 0; // A part of the page is being photographed, so the picture shows the wrong size.
@@ -213,6 +215,7 @@ export function createBrowserLive({
   const receivePicture = ({ data: next, sessionId, metadata = {} }) => {
     clearTimeout(checkTimer);
     if (posed) return void quietly(browser.send('Page.screencastFrameAck', { sessionId }));
+    clearTimeout(firstFrameTimer);
     const { scrollOffsetX: x = 0, scrollOffsetY: y = 0 } = metadata;
     const scrolled = x !== scroll[0] || y !== scroll[1];
     // The same picture again, for example after a screenshot. Nobody needs it.
@@ -233,14 +236,19 @@ export function createBrowserLive({
     return undefined;
   };
   /** Pictures are made only while somebody looks, and no larger than they are shown. */
-  const film = ({ again = false } = {}) => {
+  const film = ({ again = false, retry = true } = {}) => {
     const { width: page } = browser.status().viewport;
     const wanted = running() ? [...viewers].filter((viewer) => viewer.on).map((viewer) => between(viewer.width, page, page * 2)) : [];
     const width = Math.round(Math.max(0, ...wanted));
     if (width === casting && !again) return;
+    clearTimeout(firstFrameTimer);
     // Only a fresh start gives a picture at once, in the new size.
     if (casting && running()) quietly(browser.send('Page.stopScreencast'));
     if (width) quietly(browser.send('Page.startScreencast', { format: 'jpeg', quality: QUALITY, maxWidth: width, maxHeight: width * 4 }));
+    // Chromium can accept the request before navigation and never send a picture. Try once more.
+    if (width && !picture && !posed && retry) {
+      firstFrameTimer = setTimeout(() => film({ again: true, retry: false }), FIRST_FRAME_MS);
+    }
     casting = width;
     owed = [];
     if (!width) [picture, data] = [null, ''];
@@ -248,6 +256,7 @@ export function createBrowserLive({
 
   /** The pictures of a photo come late, some after it is done. Then a fresh start shows the page as it is. */
   const pose = (on) => {
+    clearTimeout(firstFrameTimer);
     clearTimeout(poseTimer);
     posing = Math.max(0, posing + (on ? 1 : -1));
     if (on) posed = true;
@@ -406,6 +415,7 @@ export function createBrowserLive({
         return infoSoon();
       case 'room.connected':
       case 'room.closed':
+        clearTimeout(firstFrameTimer);
         [casting, loading, dialog, picture, data, owed] = [0, false, null, null, '', []];
         if (method === 'room.connected') film();
         else {
@@ -607,7 +617,7 @@ export function createBrowserLive({
     shutdown() {
       closed = true;
       for (const viewer of [...viewers]) viewer.socket.close(1001, 'closing');
-      for (const timer of [answerTimer, checkTimer, poseTimer, infoTimer, quietTimer, dialogTimer]) clearTimeout(timer);
+      for (const timer of [answerTimer, checkTimer, firstFrameTimer, poseTimer, infoTimer, quietTimer, dialogTimer]) clearTimeout(timer);
       release();
     },
   };
