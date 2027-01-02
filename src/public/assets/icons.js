@@ -102,7 +102,7 @@ const EMBLEMS = new Map(Object.entries({
   zhipu: 'prism', glm: 'prism', 'glm-cn': 'prism', minimax: 'sparkles', 'minimax-cn': 'sparkles',
   doubao: 'cloud', 'doubao-intl': 'cloud', stepfun: 'wave', siliconflow: 'grid', 'siliconflow-cn': 'grid',
   xai: 'zap', grok: 'zap', 'meta-llama': 'sparkles', mistral: 'zap', vibe: 'zap',
-  cohere: 'prism', openrouter: 'grid', groq: 'zap', together: 'users', fireworks: 'sparkles',
+  cohere: 'prism', openrouter: 'grid', groq: 'zap', together: 'users', fireworks: 'sparkles', 'aiapi-network': 'grid',
   lmstudio: 'bot', llamacpp: 'bot',
 }));
 

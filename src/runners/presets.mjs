@@ -153,6 +153,10 @@ export const MODEL_PRESETS = [
     ['accounts/fireworks/models/deepseek-v4p1-flash', 'accounts/fireworks/models/llama4-maverick-instruct-basic'],
     'Fast serverless inference; click Detect models to load current account model IDs.',
     'https://docs.fireworks.ai/tools-sdks/openai-compatibility', 'https://fireworks.ai/terms-of-service'],
+  ['aiapi-network', 'AI API (aiapi.network)', 'router', 'https://api.aiapi.network/v1', 'AIAPI_NETWORK_API_KEY',
+    ['gpt-6.1-terra', 'glm-5.3-flash'],
+    'Models from several labs with one prepaid key; click Detect models for the current list.',
+    'https://aiapi.network/llms.txt', 'https://aiapi.network/terms'],
   // Local / Offline (no key required)
   ['ollama', 'Ollama (local)', 'local', 'http://127.0.0.1:11434/v1', '', [],
     'Runs on this computer, no key needed.',

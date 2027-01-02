@@ -2340,12 +2340,12 @@ test('v2.1 OpenAICompatSession: streamed SSE delta.tool_calls -> real hub_post i
 });
 
 // ---------------------------------------------------------------------------
-// 13. v2.2 28 Model Presets + 10 ACP + 4 CLI Presets & GET /api/runner/presets
+// 13. v2.2 29 Model Presets + 10 ACP + 4 CLI Presets & GET /api/runner/presets
 // ---------------------------------------------------------------------------
 
-test('v2.2 Presets: 28 MODEL_PRESETS pass checkTerms() with valid groups, 10 ACP + 4 CLI presets, and GET /api/runner/presets', async () => {
+test('v2.2 Presets: 29 MODEL_PRESETS pass checkTerms() with valid groups, 10 ACP + 4 CLI presets, and GET /api/runner/presets', async () => {
   const validGroups = new Set(['frontier', 'china', 'router', 'local']);
-  assert.equal(MODEL_PRESETS.length, 28);
+  assert.equal(MODEL_PRESETS.length, 29);
   assert.equal(ACP_PRESETS.length, 10);
   assert.equal(CLI_PRESETS.length, 4);
 
@@ -2391,7 +2391,7 @@ test('v2.2 Presets: 28 MODEL_PRESETS pass checkTerms() with valid groups, 10 ACP
     const res = await fetch(`${ctx.url}/api/runner/presets`, { headers: ctx.bearer });
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.equal(body.presets.length, 28);
+    assert.equal(body.presets.length, 29);
     assert.equal(body.acpPresets.length, 10);
     assert.equal(body.cliPresets.length, 4);
     for (const ap of body.acpPresets) {
