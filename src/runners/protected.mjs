@@ -247,6 +247,78 @@ export function planModeBlockReason(toolName, input = {}) {
   return '';
 }
 
+// Codex's display may split ^ and $ into adjacent quoted fragments. Only
+// recognize one literal command when the action reproduces the whole display.
+function codexLiteralRead(input, roots, cwd) {
+  const raw = input.command;
+  const prefix = JSON.stringify('C:\\Program Files\\PowerShell\\7\\pwsh.exe') + ' -Command ';
+  if (process.platform !== 'win32' || typeof raw !== 'string' || !raw.startsWith(prefix)) return null;
+  const shown = raw.slice(prefix.length);
+  if (!/^["'](?:rg |Get-FileHash |Test-Path )/.test(shown)) return null;
+  if (/^["']rg /.test(shown) && !/[|^$]/.test(shown)) return null;
+  const ask = { allow: false, reason: 'unverified PowerShell inspection' };
+  const actions = input.commandActions;
+  if (!Array.isArray(actions) || actions.length !== 1 || raw.length > 16384) return ask;
+  const cmd = actions[0]?.command;
+  if (typeof cmd !== 'string' || !cmd || cmd.length > 8192 || !path.isAbsolute(cwd)) return ask;
+  const rendered = JSON.stringify(cmd);
+  const anchors = rendered.replace(/[$^]/g, (ch) => '"' + "'" + ch + "'" + '"');
+  const simple = !/['\\$^]/.test(cmd) && shown === "'" + cmd + "'";
+  if (!simple && shown !== rendered && shown !== anchors) return ask;
+  if (!roots.some((r) => isInsideDir(cwd, r))) return ask;
+  if (/[\x00-\x1f\x7f;&<>\x60@#\u0085\u2018-\u201f\u2028\u2029]|\$\(|\$\{/u.test(cmd)) return ask;
+
+  // No expression evaluation, nested quoting, expansion, or operators. A pipe
+  // can only survive in a quoted regex, never in a path or between tokens.
+  const tokens = [];
+  const scan = /(?:'([^']+)'|"([^"]+)"|([a-zA-Z0-9_.\/-]+))(?: +|$)/y;
+  for (let pos = 0; pos < cmd.length;) {
+    scan.lastIndex = pos;
+    const match = scan.exec(cmd);
+    if (!match || tokens.length >= 128 || match[2]?.includes('$')) return ask;
+    tokens.push({ text: match[1] ?? match[2] ?? match[3], quoted: !match[3] });
+    pos = scan.lastIndex;
+  }
+  const take = (re) => {
+    if (!tokens.length || tokens[0].quoted || !re.test(tokens[0].text)) return false;
+    tokens.shift();
+    return true;
+  };
+  const paths = [];
+  if (take(/^rg$/)) {
+    let pattern = false;
+    while (tokens.length) {
+      if (take(/^(?:-n|-F|-i|-c|--count|--line-number|--fixed-strings)$/)) continue;
+      if (take(/^-(?:m|C|B|A)$/)) {
+        if (!take(/^[0-9]{1,6}$/)) return ask;
+      } else if (take(/^-e$/) || !pattern) {
+        if (!tokens[0]?.quoted || tokens[0].text.startsWith('-')) return ask;
+        tokens.shift();
+        pattern = true;
+      } else paths.push(tokens.shift().text);
+    }
+    if (!pattern) return ask;
+  } else {
+    if (take(/^Get-FileHash$/)) {
+      if (take(/^-Algorithm$/i) && !take(/^SHA256$/i)) return ask;
+    } else if (take(/^Test-Path$/)) {
+      if (take(/^-PathType$/i) && !take(/^(?:Leaf|Container|Any)$/i)) return ask;
+    } else return ask;
+    take(/^-(?:Path|LiteralPath)$/i);
+    if (tokens.length !== 1) return ask;
+    paths.push(tokens[0].text);
+  }
+  if (!paths.length) return ask;
+  for (const file of paths) {
+    if (file.length > 512 || file.split('/').some((s) =>
+      !/^[\p{L}\p{N}_.][\p{L}\p{N}_. -]*$/u.test(s) || /[. ]$/.test(s) ||
+      /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(s) || SECRET_FILE_RE.test(s))) return ask;
+    const full = path.resolve(cwd, file);
+    if (!roots.some((r) => isInsideDir(full, r)) || givesLeave(full, roots, cwd)) return ask;
+  }
+  return { allow: true, reason: 'literal workspace read in PowerShell' };
+}
+
 /** Smart `auto_safe` evaluator: auto-approves in-scope reads/edits; prompts for mutations, escapes, and protected actions. */
 export function evaluateAutoSafe(toolName, input = {}, { allowedRoots = [], readOnlyDirs = [], cwd = '' } = {}) {
   const name = String(toolName || '');
@@ -283,16 +355,19 @@ export function evaluateAutoSafe(toolName, input = {}, { allowedRoots = [], read
     const cmd = commandText(input).trim();
     if (!cmd) return { allow: false, reason: 'empty shell command' };
     const unwrapped = unwrapWindowsShellCommand(cmd);
+    const literal = name === 'exec_command' ? codexLiteralRead(input, readableRoots, baseCwd) : null;
+    if (literal && !literal.allow) return literal;
     for (const candidate of unwrapped && unwrapped !== cmd ? [cmd, unwrapped] : [cmd]) {
       const candInput = candidate === cmd ? input : { ...input, command: candidate, cmd: candidate };
       const candGuard = protectedReason(name, candInput);
       if (candGuard) return { allow: false, reason: `protected action (${candGuard})` };
       const candRo = readOnlyDirReason(name, candInput, readOnlyDirs, cwd);
       if (candRo) return { allow: false, reason: candRo };
-      if (DESTRUCTIVE_SHELL_RE.test(candidate) || MUTATING_SHELL_RE.test(candidate) || SHELL_CHAIN_RE.test(candidate)) {
+      if (DESTRUCTIVE_SHELL_RE.test(candidate) || MUTATING_SHELL_RE.test(candidate) || (!literal && SHELL_CHAIN_RE.test(candidate))) {
         return { allow: false, reason: 'mutating, destructive, or chained shell command requires approval' };
       }
     }
+    if (literal) return literal;
     const targetCmd = unwrapped || cmd;
     if (!SAFE_READ_ONLY_SHELL_RE.test(targetCmd)) return { allow: false, reason: 'shell command requires approval in auto_safe mode' };
     const tokens = extractCommandPathTokens(targetCmd);
