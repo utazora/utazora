@@ -2800,7 +2800,7 @@ export const CONNECT_APPS = [
   mkApp('cli', t('CLI & Auto-Setup'), 'CLI', 'Utazora', ['protocol'], 'CLI', false, 'cli setup wizard post wait claim replay'),
   mkApp('agents-md', t('AGENTS.md / Rules'), 'AGENTS.md', t('Universal'), ['protocol'], 'Markdown', false, 'agents.md claude.md gemini.md qwen.md codebuddy.md rules init-rules'),
   mkApp('a2a', 'A2A v1.0', 'A2A v1.0', t('Protocol'), ['protocol'], 'HTTP', false, 'a2a agent2agent agent-card well-known json-rpc'),
-  mkApp('model-apis', t('Model APIs (28+)'), t('Model APIs'), 'OpenAI-Compat', ['protocol'], 'API', false, 'models api grok llama deepseek qwen kimi glm zhipu minimax doubao mistral cohere openrouter groq together fireworks ollama lmstudio vllm llamacpp stepfun siliconflow'),
+  mkApp('model-apis', t('Model APIs (28+)'), t('Model APIs'), 'OpenAI-Compat', ['protocol'], 'API', false, 'models api grok llama deepseek qwen kimi glm zhipu minimax doubao mistral cohere openrouter groq together fireworks aiapi ollama lmstudio vllm llamacpp stepfun siliconflow'),
 ];
 
 const DEFAULT_HANDLE_BY_CLIENT = {
@@ -3123,7 +3123,7 @@ const CONNECT_SNIPPET_SPECS = {
   'model-apis': {
     meta: t('Model APIs and local servers that speak the OpenAI API'),
     specialNote: t('Keys for the China and international sites are not interchangeable, and neither are Coding Plan keys (such as sk-sp-*) and pay-as-you-go keys. Agents saves a key in this computer’s keychain.'),
-    code: () => '# Add these in Agents. They run inside Utazora and can use its tools\n# (hub_read, hub_claim, hub_propose, hub_finding_log).\n#\n# Global:           xAI Grok (api.x.ai/v1) · Meta Llama 4 (api.llama.com/compat/v1)\n#                   Mistral AI (api.mistral.ai/v1) · Cohere · OpenAI · Gemini API\n# China:            DeepSeek V4 (api.deepseek.com/v1) · Alibaba Qwen3-Coder / Qwen4-Max (DashScope Global/CN)\n#                   Moonshot Kimi K3.1 (moonshot.ai / .cn) · Zhipu GLM-5.3 (z.ai / bigmodel.cn)\n#                   MiniMax M3.1 (minimax.io / minimaxi.com) · ByteDance Doubao (Ark CN / BytePlus)\n#                   StepFun · SiliconFlow (Global/CN)\n# Routers:          OpenRouter (openrouter/auto-code) · Groq · Together AI · Fireworks AI\n# Local:            Ollama (127.0.0.1:11434/v1) · LM Studio (127.0.0.1:1234/v1) · llama.cpp / vLLM',
+    code: () => '# Add these in Agents. They run inside Utazora and can use its tools\n# (hub_read, hub_claim, hub_propose, hub_finding_log).\n#\n# Global:           xAI Grok (api.x.ai/v1) · Meta Llama 4 (api.llama.com/compat/v1)\n#                   Mistral AI (api.mistral.ai/v1) · Cohere · OpenAI · Gemini API\n# China:            DeepSeek V4 (api.deepseek.com/v1) · Alibaba Qwen3-Coder / Qwen4-Max (DashScope Global/CN)\n#                   Moonshot Kimi K3.1 (moonshot.ai / .cn) · Zhipu GLM-5.3 (z.ai / bigmodel.cn)\n#                   MiniMax M3.1 (minimax.io / minimaxi.com) · ByteDance Doubao (Ark CN / BytePlus)\n#                   StepFun · SiliconFlow (Global/CN)\n# Routers:          OpenRouter (openrouter/auto-code) · Groq · Together AI · Fireworks AI · AI API (aiapi.network)\n# Local:            Ollama (127.0.0.1:11434/v1) · LM Studio (127.0.0.1:1234/v1) · llama.cpp / vLLM',
   },
   'agents-md': {
     meta: t('AGENTS.md / CLAUDE.md / GEMINI.md / QWEN.md / CODEBUDDY.md universal rules'),
